@@ -43,7 +43,11 @@ export const db =
   globalThis.mysqlPool ??
   mysql.createPool({
     uri: parsedUrl.toString(),
-    connectionLimit: 10,
+    connectionLimit: Number(process.env.MYSQL_CONNECTION_LIMIT ?? 3),
+    maxIdle: Number(process.env.MYSQL_MAX_IDLE ?? 3),
+    idleTimeout: 60_000,
+    enableKeepAlive: true,
+    keepAliveInitialDelay: 0,
     waitForConnections: true,
     namedPlaceholders: true,
     ssl:
@@ -56,6 +60,4 @@ export const db =
         : undefined,
   });
 
-if (process.env.NODE_ENV !== "production") {
-  globalThis.mysqlPool = db;
-}
+globalThis.mysqlPool = db;

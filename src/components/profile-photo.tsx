@@ -46,13 +46,13 @@ export function ProfilePhoto({ code, name, personType, size = "sm", fit = "cover
         className={imageClassName}
         fill
         onError={() => setAttempt((value) => value + 1)}
+        quality={72}
         sizes={imageSizes[size]}
         src={
           isFallback
             ? "/profile-images/default-profile.svg"
             : `/profile-images/${personType}/${code}.${extensions[attempt]}`
         }
-        unoptimized
       />
     </span>
   );
