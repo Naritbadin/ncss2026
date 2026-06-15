@@ -1,0 +1,61 @@
+import mysql from "mysql2/promise";
+import { readFileSync } from "node:fs";
+
+const databaseUrl = process.env.DATABASE_URL;
+
+if (!databaseUrl) {
+  throw new Error("DATABASE_URL is required");
+}
+
+const parsedUrl = new URL(databaseUrl);
+const sslMode = parsedUrl.searchParams.get("ssl-mode");
+parsedUrl.searchParams.delete("ssl-mode");
+
+function getAivenCaCert() {
+  const inlineCert = process.env.AIVEN_CA_CERT?.replace(/\\n/g, "\n").trim();
+  const certPath = process.env.AIVEN_CA_CERT_PATH?.trim();
+  const cert = certPath ? readFileSync(certPath, "utf8").trim() : inlineCert;
+
+  if (!cert) {
+    throw new Error(
+      "AIVEN_CA_CERT or AIVEN_CA_CERT_PATH is required when ssl-mode=REQUIRED",
+    );
+  }
+
+  if (
+    !cert.includes("-----BEGIN CERTIFICATE-----") ||
+    !cert.includes("-----END CERTIFICATE-----")
+  ) {
+    throw new Error("Aiven CA certificate is incomplete or invalid");
+  }
+
+  return cert;
+}
+
+const aivenCaCert =
+  sslMode?.toUpperCase() === "REQUIRED" ? getAivenCaCert() : undefined;
+
+declare global {
+  var mysqlPool: mysql.Pool | undefined;
+}
+
+export const db =
+  globalThis.mysqlPool ??
+  mysql.createPool({
+    uri: parsedUrl.toString(),
+    connectionLimit: 10,
+    waitForConnections: true,
+    namedPlaceholders: true,
+    ssl:
+      sslMode?.toUpperCase() === "REQUIRED"
+        ? {
+            ca: aivenCaCert || undefined,
+            minVersion: "TLSv1.2",
+            rejectUnauthorized: true,
+          }
+        : undefined,
+  });
+
+if (process.env.NODE_ENV !== "production") {
+  globalThis.mysqlPool = db;
+}

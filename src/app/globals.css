@@ -1,0 +1,91 @@
+@import "tailwindcss";
+
+:root {
+  --background: #f5f7f8;
+  --foreground: #17211f;
+  --card: #ffffff;
+  --card-foreground: #17211f;
+  --popover: #ffffff;
+  --popover-foreground: #17211f;
+  --primary: #dcefeb;
+  --primary-foreground: #174b43;
+  --secondary: #eef2f3;
+  --secondary-foreground: #344340;
+  --muted: #f1f4f4;
+  --muted-foreground: #64716e;
+  --accent: #e8f4f1;
+  --accent-foreground: #245b52;
+  --destructive: #c24141;
+  --destructive-foreground: #ffffff;
+  --border: #dde4e3;
+  --input: #d4dddb;
+  --ring: #82b9ae;
+  --radius: 0.5rem;
+  --surface: #ffffff;
+  --surface-strong: #f8faf9;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-surface: var(--surface);
+  --color-surface-strong: var(--surface-strong);
+  --font-sans: var(--font-kanit);
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  min-height: 100dvh;
+}
+
+* {
+  border-color: var(--border);
+}
+
+button,
+select,
+input {
+  font: inherit;
+}
+
+::selection {
+  background: #c9e5df;
+}
+
+.glass-surface {
+  border: 1px solid var(--border);
+  background: var(--card);
+  box-shadow: 0 1px 2px rgba(23, 33, 31, 0.04);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .interactive-lift {
+    transition:
+      transform 160ms ease,
+      box-shadow 160ms ease,
+      border-color 180ms ease,
+      background-color 180ms ease;
+  }
+
+  .interactive-lift:hover {
+    transform: translateY(-0.5px);
+  }
+}

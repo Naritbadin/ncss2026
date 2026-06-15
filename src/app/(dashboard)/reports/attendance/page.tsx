@@ -1,0 +1,140 @@
+import Link from "next/link";
+import type { RowDataPacket } from "mysql2";
+import { CalendarRange, Users } from "lucide-react";
+import { resetClassAttendance } from "@/actions/attendance-reset";
+
+import { AttendanceOverviewChart } from "@/components/attendance-overview-chart";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
+import { SubmitButton } from "@/components/ui/submit-button";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { requireRole } from "@/lib/auth";
+import { db } from "@/lib/db";
+import { bangkokNow, formatThaiDate } from "@/lib/school-time";
+
+export const dynamic = "force-dynamic";
+
+type ClassroomRow = RowDataPacket & { id: number; name: string };
+type OverviewRow = RowDataPacket & { id:number;name:string;student_count:number;session_id:number|null;present_count:number;late_count:number;leave_count:number;absent_count:number };
+type SummaryRow = RowDataPacket & { status: string; count: number };
+type PersonRow = RowDataPacket & {
+  id: number; student_number: number | null; student_code: string; fullname: string;
+  status: string | null; present_count: number; late_count: number; leave_count: number; absent_count: number; total_count: number;
+};
+type Props = { searchParams?: Promise<{ classroomId?: string; date?: string; month?: string; view?: string }> };
+
+export default async function AttendanceReportPage({ searchParams }: Props) {
+  const user = await requireRole(["admin", "teacher", "executive"]);
+  const params = await searchParams;
+  const today = bangkokNow().date;
+  const view = params?.view === "monthly" ? "monthly" : "daily";
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(params?.date ?? "") ? String(params?.date) : today;
+  const month = /^\d{4}-\d{2}$/.test(params?.month ?? "") ? String(params?.month) : today.slice(0, 7);
+  const [classrooms] = await db.execute<ClassroomRow[]>(
+    user.role === "teacher"
+      ? `SELECT c.id,c.name FROM classrooms c INNER JOIN classroom_advisors ca ON ca.classroom_id=c.id
+         INNER JOIN academic_years ay ON ay.id=c.academic_year_id AND ay.is_active=TRUE
+         WHERE ca.teacher_user_id=:userId ORDER BY c.class_level,c.room`
+      : `SELECT c.id,c.name FROM classrooms c INNER JOIN academic_years ay ON ay.id=c.academic_year_id AND ay.is_active=TRUE
+         ORDER BY c.class_level,c.room`,
+    user.role === "teacher" ? { userId: user.id } : {},
+  );
+  const requestedId = Number(params?.classroomId);
+  const classroom = classrooms.find((item) => item.id === requestedId) ?? classrooms[0];
+  const classroomId = classroom?.id ?? 0;
+  const [overview] = user.role !== "teacher" && view === "daily"
+    ? await db.execute<OverviewRow[]>(`SELECT c.id,c.name,COUNT(DISTINCT se.student_id) student_count,sas.id session_id,
+       COUNT(DISTINCT CASE WHEN sar.status='มาเรียน' THEN sar.id END) present_count,
+       COUNT(DISTINCT CASE WHEN sar.status='สาย' THEN sar.id END) late_count,
+       COUNT(DISTINCT CASE WHEN sar.status IN ('ลาป่วย','ลากิจ') THEN sar.id END) leave_count,
+       COUNT(DISTINCT CASE WHEN sar.status='ขาด' THEN sar.id END) absent_count
+       FROM classrooms c INNER JOIN academic_years ay ON ay.id=c.academic_year_id AND ay.is_active=TRUE
+       LEFT JOIN student_enrollments se ON se.classroom_id=c.id AND se.status='กำลังศึกษา'
+       LEFT JOIN student_attendance_sessions sas ON sas.classroom_id=c.id AND sas.attendance_date=:date
+       LEFT JOIN student_attendance_records sar ON sar.session_id=sas.id
+       GROUP BY c.id,c.name,sas.id ORDER BY c.class_level,c.room`,{date})
+    : [[] as OverviewRow[],[]];
+
+  const [summary] = classroomId
+    ? await db.execute<SummaryRow[]>(
+        view === "daily"
+          ? `SELECT sar.status,COUNT(*) count FROM student_attendance_sessions sas
+             INNER JOIN student_attendance_records sar ON sar.session_id=sas.id
+             WHERE sas.classroom_id=:classroomId AND sas.attendance_date=:date GROUP BY sar.status`
+          : `SELECT sar.status,COUNT(*) count FROM student_attendance_sessions sas
+             INNER JOIN student_attendance_records sar ON sar.session_id=sas.id
+             WHERE sas.classroom_id=:classroomId AND DATE_FORMAT(sas.attendance_date,'%Y-%m')=:month GROUP BY sar.status`,
+        view === "daily" ? { classroomId, date } : { classroomId, month },
+      )
+    : [[] as SummaryRow[], []];
+  const counts = Object.fromEntries(summary.map((item) => [item.status, Number(item.count)]));
+  const [people] = classroomId
+    ? await db.execute<PersonRow[]>(
+        view === "daily"
+          ? `SELECT s.id,se.student_number,s.student_code,CONCAT(s.prefix,s.firstname,' ',s.lastname) fullname,sar.status,
+             0 present_count,0 late_count,0 leave_count,0 absent_count,0 total_count
+             FROM student_enrollments se INNER JOIN students s ON s.id=se.student_id
+             INNER JOIN academic_years ay ON ay.id=se.academic_year_id AND ay.is_active=TRUE
+             LEFT JOIN student_attendance_sessions sas ON sas.classroom_id=se.classroom_id AND sas.attendance_date=:date
+             LEFT JOIN student_attendance_records sar ON sar.session_id=sas.id AND sar.student_id=s.id
+             WHERE se.classroom_id=:classroomId AND se.status='กำลังศึกษา' ORDER BY se.student_number`
+          : `SELECT s.id,se.student_number,s.student_code,CONCAT(s.prefix,s.firstname,' ',s.lastname) fullname,NULL status,
+             SUM(sar.status='มาเรียน') present_count,SUM(sar.status='สาย') late_count,
+             SUM(sar.status IN ('ลาป่วย','ลากิจ')) leave_count,SUM(sar.status='ขาด') absent_count,
+             COUNT(sar.id) total_count
+             FROM student_enrollments se INNER JOIN students s ON s.id=se.student_id
+             INNER JOIN academic_years ay ON ay.id=se.academic_year_id AND ay.is_active=TRUE
+             LEFT JOIN student_attendance_sessions sas ON sas.classroom_id=se.classroom_id AND DATE_FORMAT(sas.attendance_date,'%Y-%m')=:month
+             LEFT JOIN student_attendance_records sar ON sar.session_id=sas.id AND sar.student_id=s.id
+             WHERE se.classroom_id=:classroomId AND se.status='กำลังศึกษา'
+             GROUP BY s.id,se.student_number,s.student_code,s.prefix,s.firstname,s.lastname ORDER BY se.student_number`,
+        view === "daily" ? { classroomId, date } : { classroomId, month },
+      )
+    : [[] as PersonRow[], []];
+  const total = Object.values(counts).reduce((sum, value) => sum + Number(value), 0);
+  const overviewChart = overview.map((room) => {
+    const present = Number(room.present_count);
+    const late = Number(room.late_count);
+    const leave = Number(room.leave_count);
+    const absent = Number(room.absent_count);
+    const studentCount = Number(room.student_count);
+    return {
+      id: Number(room.id),
+      name: room.name,
+      studentCount,
+      present,
+      late,
+      leave,
+      absent,
+      unrecorded: Math.max(studentCount - present - late - leave - absent, 0),
+      confirmed: Boolean(room.session_id),
+    };
+  });
+
+  return (
+    <div className="space-y-6">
+      <section><p className="text-sm font-medium text-[#39766b]">ห้องที่ปรึกษา</p><h2 className="mt-1 text-2xl font-semibold">สรุปการมาเรียน</h2><p className="mt-1 text-muted-foreground">ห้อง {classroom?.name ?? "-"} · {view === "daily" ? formatThaiDate(date) : `เดือน ${month}`}</p></section>
+      {overviewChart.length ? <Card><CardHeader><CardTitle>ภาพรวมทุกห้อง</CardTitle><p className="text-sm text-muted-foreground">เลื่อนเมาส์เพื่อดูตัวเลข หรือคลิกแท่งกราฟเพื่อเปิดรายละเอียดรายห้อง</p></CardHeader><CardContent><AttendanceOverviewChart data={overviewChart} date={date} /></CardContent></Card>:null}
+      <section className="scroll-mt-24 space-y-4" id="room-detail">
+      <div className="rounded-md border-l-4 border-[#82b9ae] bg-white px-4 py-3"><p className="text-sm text-muted-foreground">รายละเอียดห้องที่เลือก</p><p className="text-lg font-semibold">{classroom?.name ?? "-"}</p></div>
+      <div className="flex gap-2"><Button asChild variant={view === "daily" ? "default" : "outline"}><Link href={`?view=daily&classroomId=${classroomId}&date=${date}#room-detail`}>รายวัน</Link></Button><Button asChild variant={view === "monthly" ? "default" : "outline"}><Link href={`?view=monthly&classroomId=${classroomId}&month=${month}#room-detail`}>รายเดือน</Link></Button></div>
+      <form className="grid gap-3 rounded-lg border bg-white p-4 sm:grid-cols-[1fr_180px_auto]">
+        <input type="hidden" name="view" value={view} />
+        <Select name="classroomId" defaultValue={String(classroomId)}>{classrooms.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</Select>
+        <Input name={view === "daily" ? "date" : "month"} type={view === "daily" ? "date" : "month"} defaultValue={view === "daily" ? date : month} />
+        <SubmitButton pendingText="กำลังเปิดรายงาน" variant="outline">เปิดรายงาน</SubmitButton>
+      </form>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        {[['ทั้งหมด',total],['มาเรียน',counts['มาเรียน']??0],['สาย',counts['สาย']??0],['ลา',(counts['ลาป่วย']??0)+(counts['ลากิจ']??0)],['ขาด',counts['ขาด']??0]].map(([label,value]) => <Card key={String(label)}><CardContent className="p-4 sm:p-4"><p className="text-sm text-muted-foreground">{label}</p><p className="mt-1 text-2xl font-semibold tabular-nums">{value}</p></CardContent></Card>)}
+      </div>
+      <Card><CardHeader className="flex-row items-center justify-between"><CardTitle className="flex items-center gap-2"><Users className="h-5 w-5" />รายบุคคล</CardTitle>{user.role === "admin" && view === "daily" ? <Button asChild variant="outline"><Link href={`/homeroom?classroomId=${classroomId}&date=${date}`}>แก้ไขข้อมูล</Link></Button> : null}</CardHeader><CardContent>
+        <Table><TableHeader><TableRow><TableHead>เลขที่</TableHead><TableHead>ชื่อ-สกุล</TableHead>{view === "daily" ? <TableHead>สถานะ</TableHead> : <><TableHead>มา</TableHead><TableHead>สาย</TableHead><TableHead>ลา</TableHead><TableHead>ขาด</TableHead><TableHead>อัตรามาเรียน</TableHead></>}</TableRow></TableHeader><TableBody>{people.map((person) => <TableRow key={person.id}><TableCell>{person.student_number ?? "-"}</TableCell><TableCell><Link className="font-medium hover:underline" href={`/reports/attendance/students/${person.id}?classroomId=${classroomId}&month=${month}`}>{person.fullname}</Link></TableCell>{view === "daily" ? <TableCell>{person.status ?? "ยังไม่ยืนยัน"}</TableCell> : <><TableCell>{person.present_count}</TableCell><TableCell>{person.late_count}</TableCell><TableCell>{person.leave_count}</TableCell><TableCell>{person.absent_count}</TableCell><TableCell>{person.total_count ? `${Math.round(((Number(person.present_count)+Number(person.late_count))/Number(person.total_count))*100)}%` : "-"}</TableCell></>}</TableRow>)}</TableBody></Table>
+      </CardContent></Card>
+      {user.role === "admin" && view === "daily" && total > 0 ? <Card className="border-red-200"><CardHeader><CardTitle className="text-red-700">ล้างรอบเช็คชื่อห้อง {classroom?.name}</CardTitle></CardHeader><CardContent><form action={resetClassAttendance} className="flex flex-col gap-3 sm:flex-row"><input type="hidden" name="classroomId" value={classroomId}/><input type="hidden" name="date" value={date}/><Input name="reason" required placeholder="เหตุผลที่ต้องล้างข้อมูลทั้งหมด"/><SubmitButton pendingText="กำลังล้าง" variant="destructive">ล้างการเช็คชื่อ</SubmitButton></form><p className="mt-2 text-sm text-muted-foreground">หลังล้างแล้ว ครูสามารถเช็คชื่อห้องนี้ใหม่ได้</p></CardContent></Card>:null}
+      <p className="flex items-center gap-2 text-sm text-muted-foreground"><CalendarRange className="h-4 w-4" />รายเดือนคำนวณจากรอบเช็คชื่อที่ถูกยืนยันในเดือนที่เลือก</p>
+      </section>
+    </div>
+  );
+}
