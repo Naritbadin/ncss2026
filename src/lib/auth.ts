@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { cache } from "react";
 import type { RowDataPacket } from "mysql2";
 
 import { db } from "@/lib/db";
@@ -88,7 +89,7 @@ function decodeSession(value?: string) {
   };
 }
 
-async function getUserById(userId: number) {
+const getUserById = cache(async (userId: number) => {
   const [rows] = await db.execute<UserRow[]>(
     `SELECT id, username, prefix, firstname, lastname, role, session_version
      FROM users
@@ -99,7 +100,7 @@ async function getUserById(userId: number) {
   );
 
   return rows[0] ?? null;
-}
+});
 
 export async function getCurrentUser() {
   const cookieStore = await cookies();

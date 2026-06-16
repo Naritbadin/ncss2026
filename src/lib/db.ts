@@ -39,7 +39,7 @@ declare global {
   var mysqlPool: mysql.Pool | undefined;
 }
 
-export const db =
+const pool =
   globalThis.mysqlPool ??
   mysql.createPool({
     uri: parsedUrl.toString(),
@@ -60,4 +60,6 @@ export const db =
         : undefined,
   });
 
-globalThis.mysqlPool = db;
+globalThis.mysqlPool = pool;
+
+export const db = pool;

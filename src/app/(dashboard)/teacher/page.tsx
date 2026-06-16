@@ -13,9 +13,11 @@ type History = RowDataPacket & { attendance_date:string;time_in:string|null;time
 
 export default async function TeacherPage() {
   const user = await requireRole(["admin","teacher"]); const now=bangkokNow();
-  const [history]=await db.execute<History[]>(`SELECT DATE_FORMAT(attendance_date,'%Y-%m-%d') attendance_date,time_in,time_out,status,is_verified FROM teacher_attendance WHERE teacher_id=:id ORDER BY attendance_date DESC LIMIT 10`,{id:user.id});
+  const [[history],[calendarDays]]=await Promise.all([
+    db.execute<History[]>(`SELECT DATE_FORMAT(attendance_date,'%Y-%m-%d') attendance_date,time_in,time_out,status,is_verified FROM teacher_attendance WHERE teacher_id=:id ORDER BY attendance_date DESC LIMIT 10`,{id:user.id}),
+    db.execute<RowDataPacket[]>(`SELECT day_type,title FROM school_calendar WHERE calendar_date=:date LIMIT 1`,{date:now.date}),
+  ]);
   const today=history.find(item=>item.attendance_date===now.date);
-  const [calendarDays]=await db.execute<RowDataPacket[]>(`SELECT day_type,title FROM school_calendar WHERE calendar_date=:date LIMIT 1`,{date:now.date});
   const calendarDay=calendarDays[0];
   const holiday=calendarDay?.day_type==="holiday"?calendarDay:!calendarDay&&isWeekend(now.date)?{title:"วันหยุดสุดสัปดาห์"}:null;
   return <div className="space-y-6"><section><p className="text-sm font-medium text-[#39766b]">การมาปฏิบัติงาน</p><h2 className="mt-1 text-2xl font-semibold">บันทึกเวลาปฏิบัติงาน</h2><p className="mt-1 text-muted-foreground">{formatThaiDate(now.date)}</p></section>
