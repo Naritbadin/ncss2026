@@ -1,6 +1,6 @@
 import Link from "next/link";
 import Image from "next/image";
-import { BarChart3, BriefcaseBusiness, CalendarDays, ClipboardCheck, KeyRound, LayoutDashboard, Settings, ShieldCheck, UsersRound } from "lucide-react";
+import { BarChart3, BriefcaseBusiness, CalendarDays, ClipboardCheck, Database, KeyRound, LayoutDashboard, Settings, ShieldCheck, UsersRound } from "lucide-react";
 
 import { logoutAction } from "@/actions/auth";
 import { SubmitButton } from "@/components/ui/submit-button";
@@ -51,6 +51,11 @@ const navItems = [
     href: "/admin/settings",
     label: "ตั้งค่าระบบ",
     icon: Settings,
+  },
+  {
+    href: "/admin/master-data",
+    label: "ข้อมูลหลัก",
+    icon: Database,
   },
 ];
 
