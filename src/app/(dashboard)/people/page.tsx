@@ -148,9 +148,7 @@ export default async function PeoplePage({ searchParams }: Props) {
             {people.length ? (
               <div className="divide-y">
                 {people.map((student) => {
-                  const href = user.role === "admin"
-                    ? `/reports/attendance/students/${student.id}?classroomId=${student.classroom_id}`
-                    : `/people/students/${student.id}`;
+                  const href = `/people/students/${student.id}`;
                   return (
                     <Link className="group flex min-h-20 items-center gap-3 px-4 py-2.5 transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none sm:px-6" href={href} key={student.id}>
                       <span className="w-9 shrink-0 text-center text-sm font-medium tabular-nums">{student.student_number ?? "-"}</span>
