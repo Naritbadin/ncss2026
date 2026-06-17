@@ -199,3 +199,168 @@ export async function updateTeacherProfileAdmin(formData: FormData) {
   } catch (error) { await connection.rollback(); throw error; } finally { connection.release(); }
   revalidatePath("/admin/people"); revalidatePath("/reports/staff"); revalidatePath(`/reports/staff/people/${userId}`);
 }
+
+export async function updateStaffProfileDetailsAdmin(formData: FormData) {
+  const admin = await requireRole(["admin"]);
+  const userId = Number(formData.get("userId"));
+  const teacherId = nullableNumber(formData.get("teacherId"));
+  const username = text(formData.get("username"));
+  const role = text(formData.get("role"));
+  const employeeCode = nullableText(formData.get("employeeCode"));
+  const citizenId = nullableText(formData.get("citizenId"));
+  const prefixId = nullableNumber(formData.get("prefixId"));
+  const prefix = nullableText(formData.get("prefix"));
+  const firstname = text(formData.get("firstname"));
+  const lastname = text(formData.get("lastname"));
+  const positionId = nullableNumber(formData.get("positionId"));
+  const positionName = nullableText(formData.get("positionName"));
+  const primaryDepartmentId = nullableNumber(formData.get("primaryDepartmentId"));
+  const employmentType = nullableText(formData.get("employmentType"));
+  const employmentStatus = text(formData.get("employmentStatus"));
+  const hireDate = nullableDate(formData.get("hireDate"));
+  const retireDate = nullableDate(formData.get("retireDate"));
+  const teacherLicenseNo = nullableText(formData.get("teacherLicenseNo"));
+  const phoneNumber = nullableText(formData.get("phoneNumber"));
+  const email = nullableText(formData.get("email"));
+  const lineId = nullableText(formData.get("lineId"));
+  const reason = text(formData.get("reason"));
+
+  const roles = ["admin", "teacher", "executive"];
+  const statuses = ["ปฏิบัติงาน", "ย้ายออก", "ลาออก", "เกษียณ", "สิ้นสุดสัญญา"];
+  const employmentTypes = ["civil_servant", "government_employee", "permanent_employee", "temporary_employee", "contractor", "other"];
+
+  if (!userId || !username || !firstname || !lastname || !reason) {
+    throw new Error("INVALID_STAFF_PROFILE_DETAILS");
+  }
+  if (!roles.includes(role)) throw new Error("INVALID_STAFF_ROLE");
+  if (!statuses.includes(employmentStatus)) throw new Error("INVALID_STAFF_STATUS");
+  if (employmentType && !employmentTypes.includes(employmentType)) throw new Error("INVALID_EMPLOYMENT_TYPE");
+
+  const newValues = {
+    citizenId,
+    email,
+    employeeCode,
+    employmentStatus,
+    employmentType,
+    firstname,
+    hireDate,
+    lastname,
+    lineId,
+    phoneNumber,
+    positionId,
+    positionName,
+    prefix,
+    prefixId,
+    primaryDepartmentId,
+    retireDate,
+    role,
+    teacherLicenseNo,
+    username,
+  };
+
+  const connection = await db.getConnection();
+  try {
+    await connection.beginTransaction();
+    const [rows] = await connection.execute<RowDataPacket[]>(
+      `SELECT u.username,u.prefix,u.firstname,u.lastname,u.role,
+              t.id AS teacher_id,t.employee_code,t.citizen_id,t.prefix_id,t.position_id,
+              t.position_name,t.primary_department_id,t.employment_type,t.employment_status,
+              DATE_FORMAT(t.hire_date,'%Y-%m-%d') hire_date,
+              DATE_FORMAT(t.retire_date,'%Y-%m-%d') retire_date,
+              t.teacher_license_no,t.phone_number,t.email,t.line_id
+       FROM users u
+       LEFT JOIN teachers t ON t.user_id=u.id
+       WHERE u.id=:userId AND u.deleted_at IS NULL
+       FOR UPDATE`,
+      { userId },
+    );
+    if (!rows[0]) throw new Error("STAFF_NOT_FOUND");
+
+    await connection.execute(
+      `UPDATE users
+       SET username=:username,prefix=:prefix,firstname=:firstname,lastname=:lastname,role=:role
+       WHERE id=:userId`,
+      { firstname, lastname, prefix, role, userId, username },
+    );
+
+    if (teacherId || rows[0].teacher_id) {
+      await connection.execute(
+        `UPDATE teachers
+         SET employee_code=:employeeCode,citizen_id=:citizenId,prefix_id=:prefixId,prefix=:prefix,
+             firstname=:firstname,lastname=:lastname,position_id=:positionId,position_name=:positionName,
+             primary_department_id=:primaryDepartmentId,employment_type=:employmentType,
+             employment_status=:employmentStatus,hire_date=:hireDate,retire_date=:retireDate,
+             teacher_license_no=:teacherLicenseNo,phone_number=:phoneNumber,email=:email,line_id=:lineId
+         WHERE user_id=:userId`,
+        {
+          citizenId,
+          email,
+          employeeCode,
+          employmentStatus,
+          employmentType,
+          firstname,
+          hireDate,
+          lastname,
+          lineId,
+          phoneNumber,
+          positionId,
+          positionName,
+          prefix,
+          prefixId,
+          primaryDepartmentId,
+          retireDate,
+          teacherLicenseNo,
+          userId,
+        },
+      );
+    } else {
+      await connection.execute(
+        `INSERT INTO teachers
+          (user_id,employee_code,citizen_id,prefix_id,prefix,firstname,lastname,position_id,position_name,
+           primary_department_id,employment_type,employment_status,hire_date,retire_date,teacher_license_no,
+           phone_number,email,line_id)
+         VALUES
+          (:userId,:employeeCode,:citizenId,:prefixId,:prefix,:firstname,:lastname,:positionId,:positionName,
+           :primaryDepartmentId,:employmentType,:employmentStatus,:hireDate,:retireDate,:teacherLicenseNo,
+           :phoneNumber,:email,:lineId)`,
+        {
+          citizenId,
+          email,
+          employeeCode,
+          employmentStatus,
+          employmentType,
+          firstname,
+          hireDate,
+          lastname,
+          lineId,
+          phoneNumber,
+          positionId,
+          positionName,
+          prefix,
+          prefixId,
+          primaryDepartmentId,
+          retireDate,
+          teacherLicenseNo,
+          userId,
+        },
+      );
+    }
+
+    await connection.execute(
+      `INSERT INTO audit_logs(actor_user_id,action,entity_table,entity_id,old_values,new_values,reason)
+       VALUES(:adminId,'edit_staff_profile_details','teachers',:userId,:oldValues,:newValues,:reason)`,
+      { adminId: admin.id, userId, oldValues: JSON.stringify(rows[0]), newValues: JSON.stringify(newValues), reason },
+    );
+    await connection.commit();
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
+
+  revalidatePath("/people");
+  revalidatePath(`/people/staff/${userId}`);
+  revalidatePath("/reports/staff");
+  revalidatePath(`/reports/staff/people/${userId}`);
+}

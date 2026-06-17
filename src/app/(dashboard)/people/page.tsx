@@ -28,7 +28,8 @@ export default async function PeoplePage({ searchParams }: Props) {
   const search = `%${q}%`;
   const [classrooms] = type === "students"
     ? await db.execute<Classroom[]>(
-        `SELECT c.id,c.name FROM classrooms c
+        `SELECT c.id,c.name
+         FROM classrooms c
          INNER JOIN academic_years ay ON ay.id=c.academic_year_id AND ay.is_active=TRUE
          ORDER BY c.class_level,c.room`,
       )
@@ -38,10 +39,14 @@ export default async function PeoplePage({ searchParams }: Props) {
   const classroomId = selectedClassroom?.id ?? 0;
   const [people] = type === "staff"
     ? await db.execute<Person[]>(
-        `SELECT u.id,CONCAT(u.prefix,u.firstname,' ',u.lastname) fullname,
-         COALESCE(t.employee_code,u.username) code,COALESCE(t.position_name,'บุคลากร') detail
-         FROM users u LEFT JOIN teachers t ON t.user_id=u.id
-         WHERE u.role IN ('teacher','admin') AND u.deleted_at IS NULL
+        `SELECT u.id,CONCAT(COALESCE(u.prefix,''),u.firstname,' ',u.lastname) fullname,
+                COALESCE(t.employee_code,u.username) code,
+                CONCAT(COALESCE(sp.name_th,t.position_name,'บุคลากร'),IF(sd.name_th IS NULL,'',CONCAT(' · ',sd.name_th))) detail
+         FROM users u
+         LEFT JOIN teachers t ON t.user_id=u.id
+         LEFT JOIN staff_positions sp ON sp.id=t.position_id
+         LEFT JOIN staff_departments sd ON sd.id=t.primary_department_id
+         WHERE u.role IN ('teacher','admin','executive') AND u.deleted_at IS NULL
            AND (:q='' OR CONCAT(u.firstname,' ',u.lastname) LIKE :search
              OR u.username LIKE :search OR t.employee_code LIKE :search)
          ORDER BY u.firstname,u.lastname`,
@@ -49,8 +54,9 @@ export default async function PeoplePage({ searchParams }: Props) {
       )
     : await db.execute<Person[]>(
         `SELECT s.id,CONCAT(s.prefix,s.firstname,' ',s.lastname) fullname,s.student_code code,
-         c.name detail,c.id classroom_id,se.student_number
-         FROM students s INNER JOIN student_enrollments se ON se.student_id=s.id
+                c.name detail,c.id classroom_id,se.student_number
+         FROM students s
+         INNER JOIN student_enrollments se ON se.student_id=s.id
          INNER JOIN academic_years ay ON ay.id=se.academic_year_id AND ay.is_active=TRUE
          INNER JOIN classrooms c ON c.id=se.classroom_id
          WHERE s.deleted_at IS NULL AND c.id=:classroomId
@@ -66,7 +72,7 @@ export default async function PeoplePage({ searchParams }: Props) {
         <h2 className="mt-1 text-2xl font-semibold">ข้อมูลรายบุคคล</h2>
         <p className="mt-1 text-muted-foreground">
           {user.role === "admin"
-            ? "ค้นหา ดูสถิติ และจัดการข้อมูลนักเรียนหรือบุคลากร"
+            ? "ค้นหา ดู และจัดการข้อมูลพื้นฐานของนักเรียนหรือบุคลากร"
             : "ค้นหาและดูข้อมูลพื้นฐานของนักเรียนหรือบุคลากร"}
         </p>
       </section>
@@ -108,27 +114,25 @@ export default async function PeoplePage({ searchParams }: Props) {
         <Card>
           <CardHeader className="border-b">
             <div className="flex items-center justify-between gap-4">
-              <div><CardTitle>รายชื่อบุคลากร</CardTitle><p className="mt-1 text-sm text-muted-foreground">เลือกชื่อเพื่อดูข้อมูลรายบุคคล</p></div>
+              <div>
+                <CardTitle>รายชื่อบุคลากร</CardTitle>
+                <p className="mt-1 text-sm text-muted-foreground">เลือกชื่อเพื่อดูแฟ้มบุคลากร</p>
+              </div>
               <span className="shrink-0 text-sm font-medium tabular-nums">{people.length} คน</span>
             </div>
           </CardHeader>
           <CardContent className="p-0 sm:p-0">
             {people.length ? (
               <div className="divide-y">
-                {people.map((person, index) => {
-                  const href = user.role === "admin"
-                    ? `/reports/staff/people/${person.id}`
-                    : `/people/staff/${person.id}`;
-                  return (
-                    <Link className="group flex min-h-20 items-center gap-3 px-4 py-3 transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none sm:px-6" href={href} key={person.id}>
-                      <span className="w-8 shrink-0 text-center text-sm tabular-nums text-muted-foreground">{index + 1}</span>
-                      <ProfilePhoto code={person.code} name={person.fullname} personType="staff" size="list" />
-                      <span className="min-w-0 flex-1"><span className="block truncate font-medium">{person.fullname}</span><span className="block truncate text-sm text-muted-foreground">{person.detail}</span></span>
-                      <span className="hidden text-sm text-muted-foreground sm:block">{person.code}</span>
-                      <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
-                    </Link>
-                  );
-                })}
+                {people.map((person, index) => (
+                  <Link className="group flex min-h-20 items-center gap-3 px-4 py-3 transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none sm:px-6" href={`/people/staff/${person.id}`} key={person.id}>
+                    <span className="w-8 shrink-0 text-center text-sm tabular-nums text-muted-foreground">{index + 1}</span>
+                    <ProfilePhoto code={person.code} name={person.fullname} personType="staff" size="list" />
+                    <span className="min-w-0 flex-1"><span className="block truncate font-medium">{person.fullname}</span><span className="block truncate text-sm text-muted-foreground">{person.detail}</span></span>
+                    <span className="hidden text-sm text-muted-foreground sm:block">{person.code}</span>
+                    <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+                  </Link>
+                ))}
               </div>
             ) : <EmptyState />}
           </CardContent>
@@ -147,18 +151,15 @@ export default async function PeoplePage({ searchParams }: Props) {
           <CardContent className="p-0 sm:p-0">
             {people.length ? (
               <div className="divide-y">
-                {people.map((student) => {
-                  const href = `/people/students/${student.id}`;
-                  return (
-                    <Link className="group flex min-h-20 items-center gap-3 px-4 py-2.5 transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none sm:px-6" href={href} key={student.id}>
-                      <span className="w-9 shrink-0 text-center text-sm font-medium tabular-nums">{student.student_number ?? "-"}</span>
-                      <ProfilePhoto code={student.code} name={student.fullname} personType="students" size="list" />
-                      <span className="min-w-0 flex-1"><span className="block truncate font-medium">{student.fullname}</span><span className="block text-sm text-muted-foreground sm:hidden">{student.code}</span></span>
-                      <span className="hidden text-sm text-muted-foreground sm:block">รหัส {student.code}</span>
-                      <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
-                    </Link>
-                  );
-                })}
+                {people.map((student) => (
+                  <Link className="group flex min-h-20 items-center gap-3 px-4 py-2.5 transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none sm:px-6" href={`/people/students/${student.id}`} key={student.id}>
+                    <span className="w-9 shrink-0 text-center text-sm font-medium tabular-nums">{student.student_number ?? "-"}</span>
+                    <ProfilePhoto code={student.code} name={student.fullname} personType="students" size="list" />
+                    <span className="min-w-0 flex-1"><span className="block truncate font-medium">{student.fullname}</span><span className="block text-sm text-muted-foreground sm:hidden">{student.code}</span></span>
+                    <span className="hidden text-sm text-muted-foreground sm:block">รหัส {student.code}</span>
+                    <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+                  </Link>
+                ))}
               </div>
             ) : <EmptyState />}
           </CardContent>

@@ -10,7 +10,8 @@
     "db:migrate:auth": "node database/scripts/apply-auth-security.mjs",
     "db:migrate:attendance": "node database/scripts/apply-attendance-completion.mjs",
     "db:migrate:calendar": "node database/scripts/apply-school-calendar.mjs",
-    "db:migrate:master-data": "node database/scripts/apply-master-data-catalog.mjs"
+    "db:migrate:master-data": "node database/scripts/apply-master-data-catalog.mjs",
+    "db:migrate:staff-lifecycle": "node database/scripts/apply-staff-lifecycle.mjs"
   },
   "dependencies": {
     "@radix-ui/react-slot": "^1.2.5",
