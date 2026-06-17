@@ -47,6 +47,7 @@ export default async function PeoplePage({ searchParams }: Props) {
          LEFT JOIN staff_positions sp ON sp.id=t.position_id
          LEFT JOIN staff_departments sd ON sd.id=t.primary_department_id
          WHERE u.role IN ('teacher','admin','executive') AND u.deleted_at IS NULL
+           AND COALESCE(t.employment_status,'ปฏิบัติงาน')='ปฏิบัติงาน'
            AND (:q='' OR CONCAT(u.firstname,' ',u.lastname) LIKE :search
              OR u.username LIKE :search OR t.employee_code LIKE :search)
          ORDER BY u.firstname,u.lastname`,
@@ -60,6 +61,8 @@ export default async function PeoplePage({ searchParams }: Props) {
          INNER JOIN academic_years ay ON ay.id=se.academic_year_id AND ay.is_active=TRUE
          INNER JOIN classrooms c ON c.id=se.classroom_id
          WHERE s.deleted_at IS NULL AND c.id=:classroomId
+           AND se.status='กำลังศึกษา'
+           AND (s.current_status_code='studying' OR (s.current_status_code IS NULL AND s.status='กำลังศึกษา'))
            AND (:q='' OR CONCAT(s.firstname,' ',s.lastname) LIKE :search OR s.student_code LIKE :search)
          ORDER BY se.student_number,s.firstname`,
         { classroomId, q, search },

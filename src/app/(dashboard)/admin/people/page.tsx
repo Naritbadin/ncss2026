@@ -1,5 +1,415 @@
-import { redirect } from "next/navigation";
+import Link from "next/link";
+import type { RowDataPacket } from "mysql2";
+import { ChevronRight, GraduationCap, Search, UserRound } from "lucide-react";
 
-export default function LegacyPeoplePage() {
-  redirect("/people");
+import { ProfilePhoto } from "@/components/profile-photo";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { requireRole } from "@/lib/auth";
+import { db } from "@/lib/db";
+
+type Props = {
+  searchParams?: Promise<{
+    academicYearId?: string;
+    classroomId?: string;
+    departmentId?: string;
+    positionId?: string;
+    q?: string;
+    role?: string;
+    staffStatus?: string;
+    studentStatus?: string;
+    type?: string;
+  }>;
+};
+type AcademicYear = RowDataPacket & { id: number; name: string; is_active: 0 | 1 };
+type Classroom = RowDataPacket & { id: number; name: string; academic_year_id: number };
+type StudentStatus = RowDataPacket & { code: string; name_th: string };
+type Department = RowDataPacket & { id: number; name_th: string };
+type Position = RowDataPacket & { id: number; name_th: string };
+type StudentRow = RowDataPacket & {
+  id: number;
+  fullname: string;
+  student_code: string;
+  citizen_id: string | null;
+  status_label: string;
+  classroom_name: string | null;
+  academic_year_name: string | null;
+  student_number: number | null;
+};
+type StaffRow = RowDataPacket & {
+  id: number;
+  fullname: string;
+  username: string;
+  role: "admin" | "teacher" | "executive";
+  employee_code: string;
+  employment_status: string;
+  position_name: string;
+  department_name: string | null;
+};
+
+const staffStatuses = ["ปฏิบัติงาน", "ย้ายออก", "ลาออก", "เกษียณ", "สิ้นสุดสัญญา"];
+const roleLabels: Record<string, string> = {
+  admin: "ผู้ดูแลระบบ",
+  executive: "ผู้บริหาร",
+  teacher: "ครู",
+};
+
+function numberParam(value?: string) {
+  const number = Number(value);
+  return Number.isInteger(number) && number > 0 ? number : null;
+}
+
+function textParam(value?: string) {
+  return String(value ?? "").trim();
+}
+
+function studentStatusCondition(status: string) {
+  if (!status) return "";
+  if (status === "studying") {
+    return "(s.current_status_code='studying' OR (s.current_status_code IS NULL AND s.status='กำลังศึกษา'))";
+  }
+  if (status === "graduated") {
+    return "(s.current_status_code='graduated' OR (s.current_status_code IS NULL AND s.status='จบการศึกษา'))";
+  }
+  return "s.current_status_code=:studentStatus";
+}
+
+async function getLookups() {
+  const [academicYears] = await db.execute<AcademicYear[]>(
+    `SELECT id,name,is_active FROM academic_years ORDER BY buddhist_year DESC`,
+  );
+  const [classrooms] = await db.execute<Classroom[]>(
+    `SELECT id,name,academic_year_id FROM classrooms ORDER BY academic_year_id DESC,class_level,room`,
+  );
+  const [studentStatuses] = await db.execute<StudentStatus[]>(
+    `SELECT code,name_th FROM ref_student_statuses WHERE is_active=TRUE ORDER BY sort_order,name_th`,
+  );
+  const [departments] = await db.execute<Department[]>(
+    `SELECT id,name_th FROM staff_departments WHERE is_active=TRUE ORDER BY sort_order,name_th`,
+  );
+  const [positions] = await db.execute<Position[]>(
+    `SELECT id,name_th FROM staff_positions WHERE is_active=TRUE ORDER BY sort_order,name_th`,
+  );
+  return { academicYears, classrooms, departments, positions, studentStatuses };
+}
+
+async function getStudents(params: Awaited<Props["searchParams"]>) {
+  const academicYearId = numberParam(params?.academicYearId);
+  const classroomId = numberParam(params?.classroomId);
+  const studentStatus = textParam(params?.studentStatus);
+  const q = textParam(params?.q);
+  const search = `%${q}%`;
+  const joinEnrollment = academicYearId
+    ? `LEFT JOIN student_enrollments se ON se.student_id=s.id AND se.academic_year_id=:academicYearId`
+    : `LEFT JOIN (
+         SELECT se1.*
+         FROM student_enrollments se1
+         INNER JOIN (
+           SELECT student_id,MAX(academic_year_id) academic_year_id
+           FROM student_enrollments
+           GROUP BY student_id
+         ) latest ON latest.student_id=se1.student_id AND latest.academic_year_id=se1.academic_year_id
+       ) se ON se.student_id=s.id`;
+  const conditions = [
+    "s.deleted_at IS NULL",
+    classroomId ? "se.classroom_id=:classroomId" : "",
+    studentStatusCondition(studentStatus),
+    q ? `(
+      s.student_code LIKE :search OR s.citizen_id LIKE :search
+      OR CONCAT(s.firstname,' ',s.lastname) LIKE :search
+      OR CONCAT(s.prefix,s.firstname,' ',s.lastname) LIKE :search
+    )` : "",
+  ].filter(Boolean).join(" AND ");
+
+  const [students] = await db.execute<StudentRow[]>(
+    `SELECT s.id,CONCAT(s.prefix,s.firstname,' ',s.lastname) fullname,s.student_code,s.citizen_id,
+            COALESCE(rss.name_th,s.status,'-') status_label,
+            c.name classroom_name,ay.name academic_year_name,se.student_number
+     FROM students s
+     ${joinEnrollment}
+     LEFT JOIN classrooms c ON c.id=se.classroom_id
+     LEFT JOIN academic_years ay ON ay.id=se.academic_year_id
+     LEFT JOIN ref_student_statuses rss ON rss.code=s.current_status_code
+     WHERE ${conditions}
+     ORDER BY ay.buddhist_year DESC,c.class_level,c.room,se.student_number,s.firstname
+     LIMIT 500`,
+    { academicYearId, classroomId, search, studentStatus },
+  );
+
+  return students;
+}
+
+async function getStaff(params: Awaited<Props["searchParams"]>) {
+  const departmentId = numberParam(params?.departmentId);
+  const positionId = numberParam(params?.positionId);
+  const role = textParam(params?.role);
+  const staffStatus = textParam(params?.staffStatus);
+  const q = textParam(params?.q);
+  const search = `%${q}%`;
+  const conditions = [
+    "u.deleted_at IS NULL",
+    "u.role IN ('teacher','admin','executive')",
+    role ? "u.role=:role" : "",
+    staffStatus ? "COALESCE(t.employment_status,'ปฏิบัติงาน')=:staffStatus" : "",
+    departmentId ? "t.primary_department_id=:departmentId" : "",
+    positionId ? "t.position_id=:positionId" : "",
+    q ? `(
+      u.username LIKE :search OR t.employee_code LIKE :search OR t.citizen_id LIKE :search
+      OR CONCAT(u.firstname,' ',u.lastname) LIKE :search
+      OR CONCAT(COALESCE(u.prefix,''),u.firstname,' ',u.lastname) LIKE :search
+    )` : "",
+  ].filter(Boolean).join(" AND ");
+
+  const [staff] = await db.execute<StaffRow[]>(
+    `SELECT u.id,CONCAT(COALESCE(u.prefix,''),u.firstname,' ',u.lastname) fullname,
+            u.username,u.role,COALESCE(t.employee_code,u.username) employee_code,
+            COALESCE(t.employment_status,'ปฏิบัติงาน') employment_status,
+            COALESCE(sp.name_th,t.position_name,'บุคลากร') position_name,
+            sd.name_th department_name
+     FROM users u
+     LEFT JOIN teachers t ON t.user_id=u.id
+     LEFT JOIN staff_positions sp ON sp.id=t.position_id
+     LEFT JOIN staff_departments sd ON sd.id=t.primary_department_id
+     WHERE ${conditions}
+     ORDER BY FIELD(COALESCE(t.employment_status,'ปฏิบัติงาน'),'ปฏิบัติงาน','ย้ายออก','ลาออก','เกษียณ','สิ้นสุดสัญญา'),
+              u.firstname,u.lastname
+     LIMIT 500`,
+    { departmentId, positionId, role, search, staffStatus },
+  );
+
+  return staff;
+}
+
+export default async function AdminPeoplePage({ searchParams }: Props) {
+  await requireRole(["admin"]);
+  const params = await searchParams;
+  const type = params?.type === "staff" ? "staff" : "students";
+  const q = textParam(params?.q);
+  const { academicYears, classrooms, departments, positions, studentStatuses } = await getLookups();
+  const selectedAcademicYearId = numberParam(params?.academicYearId);
+  const classroomsForFilter = selectedAcademicYearId
+    ? classrooms.filter((classroom) => classroom.academic_year_id === selectedAcademicYearId)
+    : classrooms;
+  const rows = type === "students" ? await getStudents(params) : await getStaff(params);
+
+  return (
+    <div className="space-y-6">
+      <section>
+        <p className="text-sm font-medium text-[#39766b]">ระบบผู้ดูแล</p>
+        <h2 className="mt-1 text-2xl font-semibold">ทะเบียนกลาง</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          ค้นหา กรอง และจัดการข้อมูลนักเรียนหรือบุคลากรทุกสถานะ รวมถึงข้อมูลย้อนหลัง
+        </p>
+      </section>
+
+      <div className="inline-flex rounded-md border bg-white p-1">
+        <Button asChild size="sm" variant={type === "students" ? "default" : "ghost"}>
+          <Link href="/admin/people?type=students"><GraduationCap className="h-4 w-4" />นักเรียน</Link>
+        </Button>
+        <Button asChild size="sm" variant={type === "staff" ? "default" : "ghost"}>
+          <Link href="/admin/people?type=staff"><UserRound className="h-4 w-4" />บุคลากร</Link>
+        </Button>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2"><Search className="h-5 w-5" />เครื่องมือค้นหาและกรองข้อมูล</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <form className="grid gap-3 lg:grid-cols-6">
+            <input name="type" type="hidden" value={type} />
+            <label className="space-y-1.5 text-sm font-medium lg:col-span-2">
+              <span>คำค้นหา</span>
+              <Input defaultValue={q} name="q" placeholder="ชื่อ รหัส เลขบัตร หรือ username" />
+            </label>
+
+            {type === "students" ? (
+              <>
+                <label className="space-y-1.5 text-sm font-medium">
+                  <span>ปีการศึกษา</span>
+                  <Select defaultValue={params?.academicYearId ?? ""} name="academicYearId">
+                    <option value="">ทุกปี / ล่าสุด</option>
+                    {academicYears.map((year) => <option key={year.id} value={year.id}>{year.name}{year.is_active ? " (ปัจจุบัน)" : ""}</option>)}
+                  </Select>
+                </label>
+                <label className="space-y-1.5 text-sm font-medium">
+                  <span>ห้องเรียน</span>
+                  <Select defaultValue={params?.classroomId ?? ""} name="classroomId">
+                    <option value="">ทุกห้อง</option>
+                    {classroomsForFilter.map((classroom) => <option key={classroom.id} value={classroom.id}>{classroom.name}</option>)}
+                  </Select>
+                </label>
+                <label className="space-y-1.5 text-sm font-medium">
+                  <span>สถานะนักเรียน</span>
+                  <Select defaultValue={params?.studentStatus ?? ""} name="studentStatus">
+                    <option value="">ทุกสถานะ</option>
+                    {studentStatuses.map((status) => <option key={status.code} value={status.code}>{status.name_th}</option>)}
+                  </Select>
+                </label>
+              </>
+            ) : (
+              <>
+                <label className="space-y-1.5 text-sm font-medium">
+                  <span>สถานะบุคลากร</span>
+                  <Select defaultValue={params?.staffStatus ?? ""} name="staffStatus">
+                    <option value="">ทุกสถานะ</option>
+                    {staffStatuses.map((status) => <option key={status} value={status}>{status}</option>)}
+                  </Select>
+                </label>
+                <label className="space-y-1.5 text-sm font-medium">
+                  <span>บทบาทระบบ</span>
+                  <Select defaultValue={params?.role ?? ""} name="role">
+                    <option value="">ทุกบทบาท</option>
+                    <option value="teacher">ครู</option>
+                    <option value="admin">ผู้ดูแลระบบ</option>
+                    <option value="executive">ผู้บริหาร</option>
+                  </Select>
+                </label>
+                <label className="space-y-1.5 text-sm font-medium">
+                  <span>ตำแหน่ง</span>
+                  <Select defaultValue={params?.positionId ?? ""} name="positionId">
+                    <option value="">ทุกตำแหน่ง</option>
+                    {positions.map((position) => <option key={position.id} value={position.id}>{position.name_th}</option>)}
+                  </Select>
+                </label>
+                <label className="space-y-1.5 text-sm font-medium">
+                  <span>หน่วยงาน</span>
+                  <Select defaultValue={params?.departmentId ?? ""} name="departmentId">
+                    <option value="">ทุกหน่วยงาน</option>
+                    {departments.map((department) => <option key={department.id} value={department.id}>{department.name_th}</option>)}
+                  </Select>
+                </label>
+              </>
+            )}
+
+            <div className="flex items-end gap-2">
+              <Button className="flex-1" type="submit" variant="outline"><Search className="h-4 w-4" />ค้นหา</Button>
+              <Button asChild variant="ghost">
+                <Link href={`/admin/people?type=${type}`}>ล้าง</Link>
+              </Button>
+            </div>
+          </form>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader className="border-b">
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <CardTitle>{type === "students" ? "ทะเบียนนักเรียน" : "ทะเบียนบุคลากร"}</CardTitle>
+              <p className="mt-1 text-sm text-muted-foreground">แสดงสูงสุด 500 รายการต่อครั้ง</p>
+            </div>
+            <span className="shrink-0 text-sm font-medium tabular-nums">{rows.length} รายการ</span>
+          </div>
+        </CardHeader>
+        <CardContent className="p-0 sm:p-0">
+          {type === "students" ? <StudentTable rows={rows as StudentRow[]} /> : <StaffTable rows={rows as StaffRow[]} />}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+function StatusBadge({ children }: { children: React.ReactNode }) {
+  return <span className="inline-flex rounded-full bg-[#edf6f4] px-2 py-1 text-xs font-medium text-[#2e766b]">{children}</span>;
+}
+
+function StudentTable({ rows }: { rows: StudentRow[] }) {
+  if (!rows.length) return <EmptyState />;
+  return (
+    <Table className="min-w-[980px]">
+      <TableHeader>
+        <TableRow>
+          <TableHead>นักเรียน</TableHead>
+          <TableHead>เลขบัตร</TableHead>
+          <TableHead>ปี/ห้อง</TableHead>
+          <TableHead>สถานะ</TableHead>
+          <TableHead className="w-24">เปิด</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {rows.map((student) => (
+          <TableRow key={student.id}>
+            <TableCell>
+              <div className="flex items-center gap-3">
+                <ProfilePhoto code={student.student_code} name={student.fullname} personType="students" size="list" />
+                <div>
+                  <p className="font-medium">{student.fullname}</p>
+                  <p className="text-xs text-muted-foreground">รหัส {student.student_code}</p>
+                </div>
+              </div>
+            </TableCell>
+            <TableCell>{student.citizen_id ?? "-"}</TableCell>
+            <TableCell>{student.academic_year_name ?? "-"} · {student.classroom_name ?? "-"} · เลขที่ {student.student_number ?? "-"}</TableCell>
+            <TableCell><StatusBadge>{student.status_label}</StatusBadge></TableCell>
+            <TableCell>
+              <Button asChild size="sm" variant="outline">
+                <Link href={`/people/students/${student.id}`}>เปิด<ChevronRight className="h-4 w-4" /></Link>
+              </Button>
+            </TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
+  );
+}
+
+function StaffTable({ rows }: { rows: StaffRow[] }) {
+  if (!rows.length) return <EmptyState />;
+  return (
+    <Table className="min-w-[980px]">
+      <TableHeader>
+        <TableRow>
+          <TableHead>บุคลากร</TableHead>
+          <TableHead>บทบาท</TableHead>
+          <TableHead>ตำแหน่ง/หน่วยงาน</TableHead>
+          <TableHead>สถานะ</TableHead>
+          <TableHead className="w-24">เปิด</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {rows.map((person) => (
+          <TableRow key={person.id}>
+            <TableCell>
+              <div className="flex items-center gap-3">
+                <ProfilePhoto code={person.employee_code} name={person.fullname} personType="staff" size="list" />
+                <div>
+                  <p className="font-medium">{person.fullname}</p>
+                  <p className="text-xs text-muted-foreground">{person.employee_code} · {person.username}</p>
+                </div>
+              </div>
+            </TableCell>
+            <TableCell>{roleLabels[person.role] ?? person.role}</TableCell>
+            <TableCell>{person.position_name} · {person.department_name ?? "-"}</TableCell>
+            <TableCell><StatusBadge>{person.employment_status}</StatusBadge></TableCell>
+            <TableCell>
+              <Button asChild size="sm" variant="outline">
+                <Link href={`/people/staff/${person.id}`}>เปิด<ChevronRight className="h-4 w-4" /></Link>
+              </Button>
+            </TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
+  );
+}
+
+function EmptyState() {
+  return (
+    <div className="flex min-h-32 flex-col items-center justify-center gap-2 p-6 text-center">
+      <Search className="h-6 w-6 text-muted-foreground" />
+      <p className="font-medium">ไม่พบข้อมูล</p>
+      <p className="text-sm text-muted-foreground">ลองปรับตัวกรองหรือคำค้นหาอีกครั้ง</p>
+    </div>
+  );
 }

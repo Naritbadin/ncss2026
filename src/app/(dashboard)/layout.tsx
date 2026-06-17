@@ -1,6 +1,17 @@
-import Link from "next/link";
 import Image from "next/image";
-import { BarChart3, BriefcaseBusiness, CalendarDays, ClipboardCheck, Database, KeyRound, LayoutDashboard, Settings, ShieldCheck, UsersRound } from "lucide-react";
+import Link from "next/link";
+import {
+  BarChart3,
+  BriefcaseBusiness,
+  CalendarDays,
+  ClipboardCheck,
+  Database,
+  KeyRound,
+  LayoutDashboard,
+  Settings,
+  ShieldCheck,
+  UsersRound,
+} from "lucide-react";
 
 import { logoutAction } from "@/actions/auth";
 import { SubmitButton } from "@/components/ui/submit-button";
@@ -34,7 +45,7 @@ const navItems = [
   },
   {
     href: "/people",
-    label: "ข้อมูลรายบุคคล",
+    label: "ข้อมูลปัจจุบัน",
     icon: UsersRound,
   },
   {
@@ -51,6 +62,11 @@ const navItems = [
     href: "/admin/settings",
     label: "ตั้งค่าระบบ",
     icon: Settings,
+  },
+  {
+    href: "/admin/people",
+    label: "ทะเบียนกลาง",
+    icon: UsersRound,
   },
   {
     href: "/admin/master-data",
@@ -145,8 +161,8 @@ export default async function DashboardLayout({
                 : mobileNavItems.length === 4
                   ? "grid-cols-4"
                   : mobileNavItems.length === 3
-                  ? "grid-cols-3"
-                  : "grid-cols-2"
+                    ? "grid-cols-3"
+                    : "grid-cols-2"
             }`}
           >
             {mobileNavItems.map((item) => {
