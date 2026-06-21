@@ -108,9 +108,9 @@ export default async function CalendarPage({ searchParams }: Props) {
           <h2 className="mt-1 text-2xl font-semibold">{monthLabel}</h2>
           <p className="mt-1 text-muted-foreground">กิจกรรม งาน วันเรียน และวันหยุดของโรงเรียน</p>
         </div>
-        <form className="flex gap-2">
+        <form className="grid gap-2 sm:grid-cols-[1fr_auto]">
           <Input aria-label="เลือกเดือน" defaultValue={month} max="2026-12" min="2026-01" name="month" type="month" />
-          <SubmitButton pendingText="กำลังเปิด" variant="outline">เปิดเดือน</SubmitButton>
+          <SubmitButton className="w-full sm:w-auto" pendingText="กำลังเปิด" variant="outline">เปิดเดือน</SubmitButton>
         </form>
       </section>
 
@@ -137,7 +137,7 @@ export default async function CalendarPage({ searchParams }: Props) {
               <label className="space-y-1.5 text-sm font-medium"><span>สถานที่</span><Input name="location" /></label>
               <label className="space-y-1.5 text-sm font-medium"><span>ประเภท</span><Select name="eventType"><option value="activity">กิจกรรม</option><option value="work">งาน</option><option value="meeting">ประชุม</option><option value="other">อื่น ๆ</option></Select></label>
               <label className="space-y-1.5 text-sm font-medium sm:col-span-2"><span>รายละเอียดโดยย่อ</span><textarea className="min-h-24 w-full rounded-md border bg-white p-3 text-sm outline-none focus:ring-2 focus:ring-ring/35" name="description" /></label>
-              <SubmitButton className="sm:w-fit" pendingText="กำลังบันทึก">บันทึกกิจกรรม</SubmitButton>
+              <SubmitButton className="w-full sm:w-fit" pendingText="กำลังบันทึก">บันทึกกิจกรรม</SubmitButton>
             </form>
           </CardContent>
         </Card>
@@ -173,9 +173,9 @@ export default async function CalendarPage({ searchParams }: Props) {
           <CardContent>
             <div className="space-y-2">
               {days.map((day) => (
-                <div className="flex items-center justify-between rounded-md border p-3" key={day.calendar_date}>
+                <div className="flex flex-col gap-3 rounded-md border p-3 sm:flex-row sm:items-center sm:justify-between" key={day.calendar_date}>
                   <div><p className="font-medium">{day.calendar_date} · {day.day_type === "holiday" ? "วันหยุด" : "วันเรียน"}</p><p className="text-sm text-muted-foreground">{day.title ?? "-"}</p></div>
-                  <form action={deleteSchoolCalendarDay}><input name="date" type="hidden" value={day.calendar_date} /><SubmitButton aria-label="ลบวันจากปฏิทิน" pendingText="..." size="icon" variant="destructive"><Trash2 className="h-4 w-4" /></SubmitButton></form>
+                  <form action={deleteSchoolCalendarDay} className="self-start sm:self-auto"><input name="date" type="hidden" value={day.calendar_date} /><SubmitButton aria-label="ลบวันจากปฏิทิน" pendingText="..." size="icon" variant="destructive"><Trash2 className="h-4 w-4" /></SubmitButton></form>
                 </div>
               ))}
             </div>

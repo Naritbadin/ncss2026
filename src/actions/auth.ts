@@ -81,7 +81,7 @@ export async function loginAction(formData: FormData) {
 
   await clearLoginFailures(identifierHash);
   await setSession(user.id, user.session_version);
-  redirect(user.role === "executive" ? "/reports/attendance" : "/teacher");
+  redirect(user.role === "executive" ? "/executive" : "/teacher");
 }
 
 export async function changePasswordAction(formData: FormData) {

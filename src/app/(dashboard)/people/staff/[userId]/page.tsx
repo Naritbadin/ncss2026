@@ -6,13 +6,13 @@ import {
   Building2,
   CalendarDays,
   Hash,
-  IdCard,
   Mail,
   Phone,
+  School,
   UserRound,
 } from "lucide-react";
 
-import { updateStaffProfileDetailsAdmin } from "@/actions/people";
+import { updateAdvisorAssignmentAdmin, updateStaffProfileDetailsAdmin } from "@/actions/people";
 import { ProfilePhoto } from "@/components/profile-photo";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -51,12 +51,8 @@ type Staff = RowDataPacket & {
 type Prefix = RowDataPacket & { id: number; name_th: string };
 type Position = RowDataPacket & { id: number; name_th: string };
 type Department = RowDataPacket & { id: number; name_th: string };
-
-const roleLabels: Record<Staff["role"], string> = {
-  admin: "ผู้ดูแลระบบ",
-  executive: "ผู้บริหาร",
-  teacher: "ครู",
-};
+type Classroom = RowDataPacket & { id: number; name: string };
+type AdvisorAssignment = RowDataPacket & { classroom_id: number | null; classroom_name: string | null };
 
 const employmentTypeLabels: Record<string, string> = {
   civil_servant: "ข้าราชการครู",
@@ -104,6 +100,22 @@ export default async function StaffBasicProfilePage({ params }: Props) {
   const [departments] = await db.execute<Department[]>(
     `SELECT id,name_th FROM staff_departments WHERE is_active=TRUE ORDER BY sort_order,name_th`,
   );
+  const [classrooms] = await db.execute<Classroom[]>(
+    `SELECT c.id,c.name
+     FROM classrooms c
+     INNER JOIN academic_years ay ON ay.id=c.academic_year_id AND ay.is_active=TRUE
+     ORDER BY c.class_level,c.room`,
+  );
+  const [advisorAssignments] = await db.execute<AdvisorAssignment[]>(
+    `SELECT ca.classroom_id,c.name classroom_name
+     FROM classroom_advisors ca
+     INNER JOIN classrooms c ON c.id=ca.classroom_id
+     INNER JOIN academic_years ay ON ay.id=c.academic_year_id AND ay.is_active=TRUE
+     WHERE ca.teacher_user_id=:id AND ca.is_primary=TRUE
+     LIMIT 1`,
+    { id },
+  );
+  const advisorAssignment = advisorAssignments[0];
 
   const fullname = `${person.prefix ?? ""}${person.firstname} ${person.lastname}`;
   const employeeCode = person.employee_code ?? person.username;
@@ -129,17 +141,16 @@ export default async function StaffBasicProfilePage({ params }: Props) {
             </p>
             <dl className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
               <Info icon={Hash} label="รหัสบุคลากร" value={employeeCode} />
-              <Info icon={UserRound} label="บัญชีผู้ใช้" value={`${person.username} · ${roleLabels[person.role]}`} />
               <Info icon={BriefcaseBusiness} label="สถานะ" value={person.employment_status ?? "ปฏิบัติงาน"} />
               <Info icon={Building2} label="หน่วยงานหลัก" value={person.department_name ?? "-"} />
               <Info icon={BadgeCheck} label="ประเภทการจ้าง" value={employmentType} />
-              <Info icon={IdCard} label="เลขประจำตัวประชาชน" value={person.citizen_id ?? "-"} />
               <Info icon={CalendarDays} label="วันที่เริ่มงาน" value={person.hire_date ? formatThaiDate(person.hire_date) : "-"} />
               <Info icon={CalendarDays} label="วันที่เกษียณ/สิ้นสุด" value={person.retire_date ? formatThaiDate(person.retire_date) : "-"} />
               <Info icon={BadgeCheck} label="เลขใบประกอบวิชาชีพ" value={person.teacher_license_no ?? "-"} />
               <Info icon={Phone} label="เบอร์โทร" value={person.phone_number ?? "-"} />
               <Info icon={Mail} label="อีเมล" value={person.email ?? "-"} />
               <Info icon={UserRound} label="LINE ID" value={person.line_id ?? "-"} />
+              <Info icon={School} label="ห้องที่ปรึกษา" value={advisorAssignment?.classroom_name ?? "ไม่มีห้องที่ปรึกษา"} />
             </dl>
           </div>
         </CardContent>
@@ -173,13 +184,10 @@ export default async function StaffBasicProfilePage({ params }: Props) {
                   <Input defaultValue={person.citizen_id ?? ""} maxLength={13} name="citizenId" />
                 </Field>
                 <Field label="คำนำหน้าจากข้อมูลหลัก">
-                  <Select defaultValue={person.prefix_id ? String(person.prefix_id) : ""} name="prefixId">
+                  <Select defaultValue={person.prefix_id ? String(person.prefix_id) : ""} name="prefixId" required>
                     <option value="">เลือกจากข้อมูลหลัก</option>
                     {prefixes.map((prefix) => <option key={prefix.id} value={prefix.id}>{prefix.name_th}</option>)}
                   </Select>
-                </Field>
-                <Field label="คำนำหน้าเดิม/กำหนดเอง">
-                  <Input defaultValue={person.prefix ?? ""} name="prefix" />
                 </Field>
                 <Field label="ชื่อ">
                   <Input defaultValue={person.firstname} name="firstname" required />
@@ -191,13 +199,10 @@ export default async function StaffBasicProfilePage({ params }: Props) {
 
               <div className="grid gap-3 md:grid-cols-4">
                 <Field label="ตำแหน่งจากข้อมูลหลัก">
-                  <Select defaultValue={person.position_id ? String(person.position_id) : ""} name="positionId">
+                  <Select defaultValue={person.position_id ? String(person.position_id) : ""} name="positionId" required>
                     <option value="">เลือกตำแหน่ง</option>
                     {positions.map((position) => <option key={position.id} value={position.id}>{position.name_th}</option>)}
                   </Select>
-                </Field>
-                <Field label="ตำแหน่งเดิม/กำหนดเอง">
-                  <Input defaultValue={person.position_name ?? ""} name="positionName" />
                 </Field>
                 <Field label="หน่วยงานหลัก">
                   <Select defaultValue={person.primary_department_id ? String(person.primary_department_id) : ""} name="primaryDepartmentId">
@@ -244,6 +249,31 @@ export default async function StaffBasicProfilePage({ params }: Props) {
 
               <div>
                 <SubmitButton pendingText="กำลังบันทึก">บันทึกข้อมูลบุคลากร</SubmitButton>
+              </div>
+            </form>
+          </CardContent>
+        </Card>
+      ) : null}
+
+      {viewer.role === "admin" ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>จัดการห้องที่ปรึกษา</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <form action={updateAdvisorAssignmentAdmin} className="grid gap-3 md:grid-cols-[1fr_1fr_auto]">
+              <input name="teacherUserId" type="hidden" value={person.id} />
+              <Field label="ห้องที่ปรึกษาปีปัจจุบัน">
+                <Select defaultValue={advisorAssignment?.classroom_id ? String(advisorAssignment.classroom_id) : ""} name="classroomId">
+                  <option value="">ไม่มีห้องที่ปรึกษา</option>
+                  {classrooms.map((classroom) => <option key={classroom.id} value={classroom.id}>{classroom.name}</option>)}
+                </Select>
+              </Field>
+              <Field label="เหตุผลที่แก้ไข">
+                <Input name="reason" placeholder="เช่น เปลี่ยนครูที่ปรึกษาประจำปี" required />
+              </Field>
+              <div className="flex items-end">
+                <SubmitButton pendingText="กำลังบันทึก">บันทึกห้องที่ปรึกษา</SubmitButton>
               </div>
             </form>
           </CardContent>

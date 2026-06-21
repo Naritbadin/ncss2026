@@ -102,6 +102,18 @@ const getUserById = cache(async (userId: number) => {
   return rows[0] ?? null;
 });
 
+const getTeacherEmploymentStatus = cache(async (userId: number) => {
+  const [rows] = await db.execute<RowDataPacket[]>(
+    `SELECT employment_status
+     FROM teachers
+     WHERE user_id=:userId
+     LIMIT 1`,
+    { userId },
+  );
+
+  return rows[0]?.employment_status ? String(rows[0].employment_status) : null;
+});
+
 export async function getCurrentUser() {
   const cookieStore = await cookies();
   const session = decodeSession(cookieStore.get(SESSION_COOKIE)?.value);
@@ -157,6 +169,13 @@ export async function requireRole(roles: CurrentUser["role"][]) {
 
   if (!roles.includes(user.role)) {
     redirect(user.role === "executive" ? "/reports/attendance" : "/teacher");
+  }
+
+  if (user.role === "teacher") {
+    const employmentStatus = await getTeacherEmploymentStatus(user.id);
+    if (employmentStatus && employmentStatus !== "ปฏิบัติงาน") {
+      redirect("/inactive");
+    }
   }
 
   return user;

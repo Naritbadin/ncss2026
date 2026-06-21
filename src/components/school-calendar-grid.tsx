@@ -55,7 +55,8 @@ export function SchoolCalendarGrid({ cells, days, events }: Props) {
 
   return (
     <>
-      <div className="grid grid-cols-7 border-l border-t">
+      <div className="overflow-x-auto rounded-md">
+      <div className="grid min-w-[720px] grid-cols-7 border-l border-t md:min-w-0">
         {weekDays.map((day) => (
           <div className="border-b border-r bg-muted px-2 py-2 text-center text-xs font-medium text-muted-foreground" key={day}>{day}</div>
         ))}
@@ -92,6 +93,7 @@ export function SchoolCalendarGrid({ cells, days, events }: Props) {
             </div>
           );
         })}
+      </div>
       </div>
 
       {selected ? (

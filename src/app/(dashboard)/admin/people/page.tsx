@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
+import { StatusBadge } from "@/components/ui/status-badge";
 import {
   Table,
   TableBody,
@@ -182,6 +183,10 @@ async function getStaff(params: Awaited<Props["searchParams"]>) {
      LEFT JOIN staff_departments sd ON sd.id=t.primary_department_id
      WHERE ${conditions}
      ORDER BY FIELD(COALESCE(t.employment_status,'ปฏิบัติงาน'),'ปฏิบัติงาน','ย้ายออก','ลาออก','เกษียณ','สิ้นสุดสัญญา'),
+              COALESCE(sp.sort_order,999),
+              FIELD(COALESCE(sp.position_group,'other'),'executive','teacher','support','temporary','other'),
+              COALESCE(sd.sort_order,999),
+              sd.name_th,
               u.firstname,u.lastname
      LIMIT 500`,
     { departmentId, positionId, role, search, staffStatus },
@@ -320,87 +325,146 @@ export default async function AdminPeoplePage({ searchParams }: Props) {
   );
 }
 
-function StatusBadge({ children }: { children: React.ReactNode }) {
-  return <span className="inline-flex rounded-full bg-[#edf6f4] px-2 py-1 text-xs font-medium text-[#2e766b]">{children}</span>;
-}
-
 function StudentTable({ rows }: { rows: StudentRow[] }) {
   if (!rows.length) return <EmptyState />;
   return (
-    <Table className="min-w-[980px]">
-      <TableHeader>
-        <TableRow>
-          <TableHead>นักเรียน</TableHead>
-          <TableHead>เลขบัตร</TableHead>
-          <TableHead>ปี/ห้อง</TableHead>
-          <TableHead>สถานะ</TableHead>
-          <TableHead className="w-24">เปิด</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {rows.map((student) => (
-          <TableRow key={student.id}>
-            <TableCell>
-              <div className="flex items-center gap-3">
-                <ProfilePhoto code={student.student_code} name={student.fullname} personType="students" size="list" />
-                <div>
-                  <p className="font-medium">{student.fullname}</p>
-                  <p className="text-xs text-muted-foreground">รหัส {student.student_code}</p>
-                </div>
-              </div>
-            </TableCell>
-            <TableCell>{student.citizen_id ?? "-"}</TableCell>
-            <TableCell>{student.academic_year_name ?? "-"} · {student.classroom_name ?? "-"} · เลขที่ {student.student_number ?? "-"}</TableCell>
-            <TableCell><StatusBadge>{student.status_label}</StatusBadge></TableCell>
-            <TableCell>
-              <Button asChild size="sm" variant="outline">
-                <Link href={`/people/students/${student.id}`}>เปิด<ChevronRight className="h-4 w-4" /></Link>
-              </Button>
-            </TableCell>
-          </TableRow>
-        ))}
-      </TableBody>
-    </Table>
+    <>
+      <StudentMobileList rows={rows} />
+      <div className="hidden md:block">
+        <Table className="min-w-[980px]">
+          <TableHeader>
+            <TableRow>
+              <TableHead>นักเรียน</TableHead>
+              <TableHead>เลขบัตร</TableHead>
+              <TableHead>ปี/ห้อง</TableHead>
+              <TableHead>สถานะ</TableHead>
+              <TableHead className="w-24">เปิด</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {rows.map((student) => (
+              <TableRow key={student.id}>
+                <TableCell>
+                  <div className="flex items-center gap-3">
+                    <ProfilePhoto code={student.student_code} name={student.fullname} personType="students" size="list" />
+                    <div>
+                      <p className="font-medium">{student.fullname}</p>
+                      <p className="text-xs text-muted-foreground">รหัส {student.student_code}</p>
+                    </div>
+                  </div>
+                </TableCell>
+                <TableCell>{student.citizen_id ?? "-"}</TableCell>
+                <TableCell>{student.academic_year_name ?? "-"} · {student.classroom_name ?? "-"} · เลขที่ {student.student_number ?? "-"}</TableCell>
+                <TableCell><StatusBadge status={student.status_label} /></TableCell>
+                <TableCell>
+                  <Button asChild size="sm" variant="outline">
+                    <Link href={`/people/students/${student.id}`}>เปิด<ChevronRight className="h-4 w-4" /></Link>
+                  </Button>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+    </>
   );
 }
 
 function StaffTable({ rows }: { rows: StaffRow[] }) {
   if (!rows.length) return <EmptyState />;
   return (
-    <Table className="min-w-[980px]">
-      <TableHeader>
-        <TableRow>
-          <TableHead>บุคลากร</TableHead>
-          <TableHead>บทบาท</TableHead>
-          <TableHead>ตำแหน่ง/หน่วยงาน</TableHead>
-          <TableHead>สถานะ</TableHead>
-          <TableHead className="w-24">เปิด</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {rows.map((person) => (
-          <TableRow key={person.id}>
-            <TableCell>
-              <div className="flex items-center gap-3">
-                <ProfilePhoto code={person.employee_code} name={person.fullname} personType="staff" size="list" />
-                <div>
-                  <p className="font-medium">{person.fullname}</p>
-                  <p className="text-xs text-muted-foreground">{person.employee_code} · {person.username}</p>
-                </div>
-              </div>
-            </TableCell>
-            <TableCell>{roleLabels[person.role] ?? person.role}</TableCell>
-            <TableCell>{person.position_name} · {person.department_name ?? "-"}</TableCell>
-            <TableCell><StatusBadge>{person.employment_status}</StatusBadge></TableCell>
-            <TableCell>
-              <Button asChild size="sm" variant="outline">
-                <Link href={`/people/staff/${person.id}`}>เปิด<ChevronRight className="h-4 w-4" /></Link>
-              </Button>
-            </TableCell>
-          </TableRow>
-        ))}
-      </TableBody>
-    </Table>
+    <>
+      <StaffMobileList rows={rows} />
+      <div className="hidden md:block">
+        <Table className="min-w-[980px]">
+          <TableHeader>
+            <TableRow>
+              <TableHead>บุคลากร</TableHead>
+              <TableHead>บทบาท</TableHead>
+              <TableHead>ตำแหน่ง/หน่วยงาน</TableHead>
+              <TableHead>สถานะ</TableHead>
+              <TableHead className="w-24">เปิด</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {rows.map((person) => (
+              <TableRow key={person.id}>
+                <TableCell>
+                  <div className="flex items-center gap-3">
+                    <ProfilePhoto code={person.employee_code} name={person.fullname} personType="staff" size="list" />
+                    <div>
+                      <p className="font-medium">{person.fullname}</p>
+                      <p className="text-xs text-muted-foreground">{person.employee_code} · {person.username}</p>
+                    </div>
+                  </div>
+                </TableCell>
+                <TableCell>{roleLabels[person.role] ?? person.role}</TableCell>
+                <TableCell>{person.position_name} · {person.department_name ?? "-"}</TableCell>
+                <TableCell><StatusBadge status={person.employment_status} /></TableCell>
+                <TableCell>
+                  <Button asChild size="sm" variant="outline">
+                    <Link href={`/people/staff/${person.id}`}>เปิด<ChevronRight className="h-4 w-4" /></Link>
+                  </Button>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+    </>
+  );
+}
+
+function StudentMobileList({ rows }: { rows: StudentRow[] }) {
+  return (
+    <div className="divide-y md:hidden">
+      {rows.map((student) => (
+        <Link
+          className="flex items-center gap-3 p-4 transition-colors hover:bg-muted"
+          href={`/people/students/${student.id}`}
+          key={student.id}
+        >
+          <ProfilePhoto code={student.student_code} name={student.fullname} personType="students" size="list" />
+          <div className="min-w-0 flex-1">
+            <p className="truncate font-medium">{student.fullname}</p>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              {student.classroom_name ?? "ยังไม่มีห้อง"} · เลขที่ {student.student_number ?? "-"} · รหัส {student.student_code}
+            </p>
+            <div className="mt-2">
+              <StatusBadge status={student.status_label} />
+            </div>
+          </div>
+          <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
+        </Link>
+      ))}
+    </div>
+  );
+}
+
+function StaffMobileList({ rows }: { rows: StaffRow[] }) {
+  return (
+    <div className="divide-y md:hidden">
+      {rows.map((person) => (
+        <Link
+          className="flex items-center gap-3 p-4 transition-colors hover:bg-muted"
+          href={`/people/staff/${person.id}`}
+          key={person.id}
+        >
+          <ProfilePhoto code={person.employee_code} name={person.fullname} personType="staff" size="list" />
+          <div className="min-w-0 flex-1">
+            <p className="truncate font-medium">{person.fullname}</p>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              {person.employee_code} · {person.position_name} · {person.department_name ?? "-"}
+            </p>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <StatusBadge status={person.employment_status} />
+              <span className="text-xs text-muted-foreground">{roleLabels[person.role] ?? person.role}</span>
+            </div>
+          </div>
+          <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
+        </Link>
+      ))}
+    </div>
   );
 }
 

@@ -11,7 +11,7 @@ import {
   UserRound,
 } from "lucide-react";
 
-import { updateStudentProfileDetailsAdmin } from "@/actions/people";
+import { updateStudentEnrollmentAdmin, updateStudentProfileDetailsAdmin } from "@/actions/people";
 import { ProfilePhoto } from "@/components/profile-photo";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -45,13 +45,15 @@ type Student = RowDataPacket & {
   exit_reason: string | null;
   primary_phone_number: string | null;
   line_id: string | null;
-  classroom_name: string;
+  classroom_name: string | null;
+  classroom_id: number | null;
   student_number: number | null;
 };
 type Prefix = RowDataPacket & { id: number; name_th: string };
 type Status = RowDataPacket & { code: string; name_th: string };
 type BloodType = RowDataPacket & { code: string };
 type AcademicYear = RowDataPacket & { id: number; name: string };
+type Classroom = RowDataPacket & { id: number; name: string };
 
 export default async function StudentBasicProfilePage({ params }: Props) {
   const viewer = await requireRole(["admin", "teacher"]);
@@ -65,11 +67,11 @@ export default async function StudentBasicProfilePage({ params }: Props) {
             s.admission_academic_year_id,s.previous_school_name,
             DATE_FORMAT(s.graduation_date,'%Y-%m-%d') graduation_date,
             s.exit_reason,s.primary_phone_number,s.line_id,
-            c.name classroom_name,se.student_number
+            c.id classroom_id,c.name classroom_name,se.student_number
      FROM students s
-     INNER JOIN student_enrollments se ON se.student_id=s.id
-     INNER JOIN academic_years ay ON ay.id=se.academic_year_id AND ay.is_active=TRUE
-     INNER JOIN classrooms c ON c.id=se.classroom_id
+     LEFT JOIN academic_years active_ay ON active_ay.is_active=TRUE
+     LEFT JOIN student_enrollments se ON se.student_id=s.id AND se.academic_year_id=active_ay.id
+     LEFT JOIN classrooms c ON c.id=se.classroom_id
      WHERE s.id=:id AND s.deleted_at IS NULL
      LIMIT 1`,
     { id },
@@ -92,6 +94,12 @@ export default async function StudentBasicProfilePage({ params }: Props) {
   );
   const [academicYears] = await db.execute<AcademicYear[]>(
     `SELECT id,name FROM academic_years ORDER BY buddhist_year DESC`,
+  );
+  const [classrooms] = await db.execute<Classroom[]>(
+    `SELECT c.id,c.name
+     FROM classrooms c
+     INNER JOIN academic_years ay ON ay.id=c.academic_year_id AND ay.is_active=TRUE
+     ORDER BY c.class_level,c.room`,
   );
 
   const fullname = `${student.prefix}${student.firstname} ${student.lastname}`;
@@ -116,7 +124,7 @@ export default async function StudentBasicProfilePage({ params }: Props) {
           <ProfilePhoto code={student.student_code} name={fullname} personType="students" size="lg" fit="contain" />
           <div className="min-w-0 flex-1">
             <h3 className="text-xl font-semibold">{fullname}</h3>
-            <p className="mt-1 text-muted-foreground">ห้อง {student.classroom_name} · เลขที่ {student.student_number ?? "-"}</p>
+            <p className="mt-1 text-muted-foreground">ห้อง {student.classroom_name ?? "-"} · เลขที่ {student.student_number ?? "-"}</p>
             <dl className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
               <Info icon={Hash} label="รหัสนักเรียน" value={student.student_code} />
               <Info icon={IdCard} label="เลขประจำตัวประชาชน" value={student.citizen_id ?? "-"} />
@@ -150,15 +158,12 @@ export default async function StudentBasicProfilePage({ params }: Props) {
                   <Input defaultValue={student.citizen_id ?? ""} maxLength={13} name="citizenId" />
                 </Field>
                 <Field label="คำนำหน้า">
-                  <Select defaultValue={student.prefix_id ? String(student.prefix_id) : ""} name="prefixId">
+                  <Select defaultValue={student.prefix_id ? String(student.prefix_id) : ""} name="prefixId" required>
                     <option value="">เลือกจากข้อมูลหลัก</option>
                     {prefixes.map((prefix) => (
                       <option key={prefix.id} value={prefix.id}>{prefix.name_th}</option>
                     ))}
                   </Select>
-                </Field>
-                <Field label="คำนำหน้าเดิม/กำหนดเอง">
-                  <Input defaultValue={student.prefix} name="prefix" required />
                 </Field>
                 <Field label="ชื่อ">
                   <Input defaultValue={student.firstname} name="firstname" required />
@@ -237,6 +242,37 @@ export default async function StudentBasicProfilePage({ params }: Props) {
                 <SubmitButton pendingText="กำลังบันทึก">บันทึกข้อมูลนักเรียน</SubmitButton>
               </div>
             </form>
+          </CardContent>
+        </Card>
+      ) : null}
+
+      {viewer.role === "admin" ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>จัดการห้องเรียนและเลขที่ปีปัจจุบัน</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <form action={updateStudentEnrollmentAdmin} className="grid gap-3 md:grid-cols-[1fr_160px_1fr_auto]">
+              <input name="studentId" type="hidden" value={student.id} />
+              <Field label="ระดับชั้น/ห้อง">
+                <Select defaultValue={student.classroom_id ? String(student.classroom_id) : ""} name="classroomId">
+                  <option value="">ไม่มีระดับชั้น/ห้อง</option>
+                  {classrooms.map((classroom) => <option key={classroom.id} value={classroom.id}>{classroom.name}</option>)}
+                </Select>
+              </Field>
+              <Field label="เลขที่">
+                <Input defaultValue={student.student_number ?? ""} min={1} name="studentNumber" type="number" />
+              </Field>
+              <Field label="เหตุผลที่แก้ไข">
+                <Input name="reason" placeholder="เช่น ย้ายห้อง เปลี่ยนเลขที่ หรือพักการเรียน" required />
+              </Field>
+              <div className="flex items-end">
+                <SubmitButton pendingText="กำลังบันทึก">บันทึกห้อง/เลขที่</SubmitButton>
+              </div>
+            </form>
+            <p className="mt-3 text-sm text-muted-foreground">
+              หากนักเรียนไม่ได้อยู่ในสถานะกำลังศึกษา ให้เลือกไม่มีระดับชั้น/ห้อง เพื่อไม่ให้แสดงในรายชื่อห้องปัจจุบัน
+            </p>
           </CardContent>
         </Card>
       ) : null}

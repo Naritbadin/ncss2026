@@ -1,0 +1,116 @@
+import type { RowDataPacket } from "mysql2";
+
+import { PrintButton } from "@/components/print-button";
+import { Card, CardContent } from "@/components/ui/card";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { requireRole } from "@/lib/auth";
+import { db } from "@/lib/db";
+import { bangkokNow, formatThaiDate } from "@/lib/school-time";
+
+type Props = { searchParams?: Promise<{ classroomId?: string; date?: string; month?: string; view?: string }> };
+type Row = RowDataPacket & {
+  classroom_name: string;
+  student_number: number | null;
+  student_code: string;
+  fullname: string;
+  status: string | null;
+  present_count: number;
+  late_count: number;
+  leave_count: number;
+  absent_count: number;
+  total_count: number;
+};
+
+function validDate(value?: string) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value ?? "") ? String(value) : bangkokNow().date;
+}
+
+function validMonth(value?: string) {
+  return /^\d{4}-\d{2}$/.test(value ?? "") ? String(value) : bangkokNow().date.slice(0, 7);
+}
+
+export default async function StudentAttendancePrintPage({ searchParams }: Props) {
+  const user = await requireRole(["admin", "teacher", "executive"]);
+  const params = await searchParams;
+  const view = params?.view === "monthly" ? "monthly" : "daily";
+  const date = validDate(params?.date);
+  const month = validMonth(params?.month);
+  const classroomId = Number(params?.classroomId);
+  const classroomFilter = Number.isInteger(classroomId) && classroomId > 0 ? "AND se.classroom_id=:classroomId" : "";
+  const teacherFilter = user.role === "teacher"
+    ? `INNER JOIN classroom_advisors ca ON ca.classroom_id=se.classroom_id AND ca.teacher_user_id=:userId`
+    : "";
+  const [rows] = await db.execute<Row[]>(
+    view === "daily"
+      ? `SELECT c.name classroom_name,se.student_number,s.student_code,CONCAT(s.prefix,s.firstname,' ',s.lastname) fullname,
+                sar.status,0 present_count,0 late_count,0 leave_count,0 absent_count,0 total_count
+         FROM student_enrollments se
+         ${teacherFilter}
+         INNER JOIN students s ON s.id=se.student_id
+         INNER JOIN classrooms c ON c.id=se.classroom_id
+         INNER JOIN academic_years ay ON ay.id=se.academic_year_id AND ay.is_active=TRUE
+         LEFT JOIN student_attendance_sessions sas ON sas.classroom_id=se.classroom_id AND sas.attendance_date=:date
+         LEFT JOIN student_attendance_records sar ON sar.session_id=sas.id AND sar.student_id=s.id
+         WHERE se.status='กำลังศึกษา' ${classroomFilter}
+         ORDER BY c.class_level,c.room,se.student_number`
+      : `SELECT c.name classroom_name,se.student_number,s.student_code,CONCAT(s.prefix,s.firstname,' ',s.lastname) fullname,
+                NULL status,SUM(sar.status='มาเรียน') present_count,SUM(sar.status='สาย') late_count,
+                SUM(sar.status IN ('ลาป่วย','ลากิจ')) leave_count,SUM(sar.status='ขาด') absent_count,COUNT(sar.id) total_count
+         FROM student_enrollments se
+         ${teacherFilter}
+         INNER JOIN students s ON s.id=se.student_id
+         INNER JOIN classrooms c ON c.id=se.classroom_id
+         INNER JOIN academic_years ay ON ay.id=se.academic_year_id AND ay.is_active=TRUE
+         LEFT JOIN student_attendance_sessions sas ON sas.classroom_id=se.classroom_id AND DATE_FORMAT(sas.attendance_date,'%Y-%m')=:month
+         LEFT JOIN student_attendance_records sar ON sar.session_id=sas.id AND sar.student_id=s.id
+         WHERE se.status='กำลังศึกษา' ${classroomFilter}
+         GROUP BY c.name,c.class_level,c.room,se.student_number,s.student_code,s.prefix,s.firstname,s.lastname
+         ORDER BY c.class_level,c.room,se.student_number`,
+    { classroomId, date, month, userId: user.id },
+  );
+
+  return (
+    <div className="space-y-4 bg-white text-black print:p-0">
+      <style>{`@media print{.no-print{display:none!important} body{background:white!important} table{font-size:12px}}`}</style>
+      <div className="no-print"><PrintButton /></div>
+      <Card className="border bg-white shadow-none">
+        <CardContent className="space-y-4 p-6">
+          <header className="text-center">
+            <p className="text-sm">โรงเรียนนาจานศึกษา</p>
+            <h1 className="text-xl font-semibold">รายงานการมาเรียนนักเรียน</h1>
+            <p className="text-sm">{view === "daily" ? formatThaiDate(date) : `เดือน ${month}`}</p>
+          </header>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>ห้อง</TableHead>
+                <TableHead>เลขที่</TableHead>
+                <TableHead>รหัส</TableHead>
+                <TableHead>ชื่อ-สกุล</TableHead>
+                {view === "daily" ? <TableHead>สถานะ</TableHead> : <><TableHead>มา</TableHead><TableHead>สาย</TableHead><TableHead>ลา</TableHead><TableHead>ขาด</TableHead><TableHead>รวม</TableHead></>}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {rows.map((row) => (
+                <TableRow key={`${row.classroom_name}-${row.student_code}`}>
+                  <TableCell>{row.classroom_name}</TableCell>
+                  <TableCell>{row.student_number ?? "-"}</TableCell>
+                  <TableCell>{row.student_code}</TableCell>
+                  <TableCell>{row.fullname}</TableCell>
+                  {view === "daily" ? <TableCell>{row.status ?? "ยังไม่ยืนยัน"}</TableCell> : <><TableCell>{row.present_count}</TableCell><TableCell>{row.late_count}</TableCell><TableCell>{row.leave_count}</TableCell><TableCell>{row.absent_count}</TableCell><TableCell>{row.total_count}</TableCell></>}
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

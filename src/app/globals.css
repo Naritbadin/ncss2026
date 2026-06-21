@@ -54,6 +54,7 @@ body {
   background: var(--background);
   color: var(--foreground);
   min-height: 100dvh;
+  text-rendering: optimizeLegibility;
 }
 
 * {
@@ -64,6 +65,17 @@ button,
 select,
 input {
   font: inherit;
+}
+
+button,
+a,
+select {
+  touch-action: manipulation;
+}
+
+:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--ring) 70%, transparent);
+  outline-offset: 2px;
 }
 
 ::selection {
@@ -87,5 +99,33 @@ input {
 
   .interactive-lift:hover {
     transform: translateY(-0.5px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media print {
+  aside,
+  header,
+  nav {
+    display: none !important;
+  }
+
+  main {
+    max-width: none !important;
+    padding: 0 !important;
+  }
+
+  body {
+    background: #ffffff !important;
   }
 }

@@ -20,9 +20,29 @@ function nullableNumber(value: FormDataEntryValue | null) {
   return Number.isInteger(number) && number > 0 ? number : null;
 }
 
+function requiredNumber(value: FormDataEntryValue | null) {
+  const number = nullableNumber(value);
+  if (!number) throw new Error("REQUIRED_NUMBER");
+  return number;
+}
+
 function nullableDate(value: FormDataEntryValue | null) {
   const result = text(value);
   return /^\d{4}-\d{2}-\d{2}$/.test(result) ? result : null;
+}
+
+async function lookupName(
+  connection: Awaited<ReturnType<typeof db.getConnection>>,
+  table: "ref_prefixes" | "staff_positions",
+  id: number,
+) {
+  const [rows] = await connection.execute<RowDataPacket[]>(
+    `SELECT name_th FROM ${table} WHERE id=:id AND is_active=TRUE LIMIT 1`,
+    { id },
+  );
+  const name = rows[0]?.name_th ? String(rows[0].name_th) : "";
+  if (!name) throw new Error("MASTER_DATA_NOT_FOUND");
+  return name;
 }
 
 function legacyStudentStatus(statusCode: string | null) {
@@ -57,8 +77,7 @@ export async function updateStudentProfileDetailsAdmin(formData: FormData) {
   const id = Number(formData.get("studentId"));
   const studentCode = text(formData.get("studentCode"));
   const citizenId = nullableText(formData.get("citizenId"));
-  const prefixId = nullableNumber(formData.get("prefixId"));
-  const prefix = text(formData.get("prefix"));
+  const prefixId = requiredNumber(formData.get("prefixId"));
   const firstname = text(formData.get("firstname"));
   const lastname = text(formData.get("lastname"));
   const prefixEn = nullableText(formData.get("prefixEn"));
@@ -77,39 +96,40 @@ export async function updateStudentProfileDetailsAdmin(formData: FormData) {
   const lineId = nullableText(formData.get("lineId"));
   const reason = text(formData.get("reason"));
 
-  if (!id || !studentCode || !prefix || !firstname || !lastname || !reason) {
+  if (!id || !studentCode || !firstname || !lastname || !reason) {
     throw new Error("INVALID_STUDENT_PROFILE_DETAILS");
   }
   if (gender && !["M", "F"].includes(gender)) throw new Error("INVALID_STUDENT_GENDER");
 
   const status = legacyStudentStatus(currentStatusCode);
-  const newValues = {
-    admissionAcademicYearId,
-    admissionDate,
-    birthDate,
-    bloodType,
-    citizenId,
-    currentStatusCode,
-    exitReason,
-    firstname,
-    firstnameEn,
-    gender,
-    graduationDate,
-    lastname,
-    lastnameEn,
-    lineId,
-    prefix,
-    prefixEn,
-    prefixId,
-    previousSchoolName,
-    primaryPhoneNumber,
-    status,
-    studentCode,
-  };
 
   const connection = await db.getConnection();
   try {
     await connection.beginTransaction();
+    const prefix = await lookupName(connection, "ref_prefixes", prefixId);
+    const newValues = {
+      admissionAcademicYearId,
+      admissionDate,
+      birthDate,
+      bloodType,
+      citizenId,
+      currentStatusCode,
+      exitReason,
+      firstname,
+      firstnameEn,
+      gender,
+      graduationDate,
+      lastname,
+      lastnameEn,
+      lineId,
+      prefix,
+      prefixEn,
+      prefixId,
+      previousSchoolName,
+      primaryPhoneNumber,
+      status,
+      studentCode,
+    };
     const [rows] = await connection.execute<RowDataPacket[]>(
       `SELECT student_code,citizen_id,prefix,firstname,lastname,prefix_en,firstname_en,lastname_en,
               gender,DATE_FORMAT(birth_date,'%Y-%m-%d') birth_date,blood_type,status,prefix_id,
@@ -158,6 +178,15 @@ export async function updateStudentProfileDetailsAdmin(formData: FormData) {
         studentCode,
       },
     );
+    if (currentStatusCode !== "studying") {
+      await connection.execute(
+        `DELETE se FROM student_enrollments se
+         INNER JOIN academic_years ay ON ay.id=se.academic_year_id AND ay.is_active=TRUE
+         WHERE se.student_id=:id`,
+        { id },
+      );
+      await connection.execute(`UPDATE students SET class_level='',room=0 WHERE id=:id`, { id });
+    }
     await connection.execute(
       `INSERT INTO audit_logs(actor_user_id,action,entity_table,entity_id,old_values,new_values,reason)
        VALUES(:adminId,'edit_student_profile_details','students',:id,:oldValues,:newValues,:reason)`,
@@ -172,6 +201,7 @@ export async function updateStudentProfileDetailsAdmin(formData: FormData) {
   }
 
   revalidatePath("/people");
+  revalidatePath("/admin/people");
   revalidatePath(`/people/students/${id}`);
   revalidatePath("/reports/attendance");
   revalidatePath(`/reports/attendance/students/${id}`);
@@ -200,6 +230,77 @@ export async function updateTeacherProfileAdmin(formData: FormData) {
   revalidatePath("/admin/people"); revalidatePath("/reports/staff"); revalidatePath(`/reports/staff/people/${userId}`);
 }
 
+export async function updateOwnStaffProfile(formData: FormData) {
+  const user = await requireRole(["admin", "teacher", "executive"]);
+  const prefixId = requiredNumber(formData.get("prefixId"));
+  const firstname = text(formData.get("firstname"));
+  const lastname = text(formData.get("lastname"));
+  const citizenId = nullableText(formData.get("citizenId"));
+  const teacherLicenseNo = nullableText(formData.get("teacherLicenseNo"));
+  const phoneNumber = nullableText(formData.get("phoneNumber"));
+  const email = nullableText(formData.get("email"));
+  const lineId = nullableText(formData.get("lineId"));
+
+  if (!firstname || !lastname) throw new Error("INVALID_OWN_PROFILE");
+
+  const connection = await db.getConnection();
+  try {
+    await connection.beginTransaction();
+    const prefix = await lookupName(connection, "ref_prefixes", prefixId);
+    const [rows] = await connection.execute<RowDataPacket[]>(
+      `SELECT u.prefix,u.firstname,u.lastname,
+              t.id teacher_id,t.citizen_id,t.prefix_id,t.teacher_license_no,t.phone_number,t.email,t.line_id
+       FROM users u
+       LEFT JOIN teachers t ON t.user_id=u.id
+       WHERE u.id=:userId AND u.deleted_at IS NULL
+       FOR UPDATE`,
+      { userId: user.id },
+    );
+    if (!rows[0]) throw new Error("USER_NOT_FOUND");
+
+    await connection.execute(
+      `UPDATE users SET prefix=:prefix,firstname=:firstname,lastname=:lastname WHERE id=:userId`,
+      { firstname, lastname, prefix, userId: user.id },
+    );
+
+    if (rows[0].teacher_id) {
+      await connection.execute(
+        `UPDATE teachers
+         SET citizen_id=:citizenId,prefix_id=:prefixId,prefix=:prefix,firstname=:firstname,lastname=:lastname,
+             teacher_license_no=:teacherLicenseNo,phone_number=:phoneNumber,email=:email,line_id=:lineId
+         WHERE user_id=:userId`,
+        { citizenId, email, firstname, lastname, lineId, phoneNumber, prefix, prefixId, teacherLicenseNo, userId: user.id },
+      );
+    } else {
+      await connection.execute(
+        `INSERT INTO teachers(user_id,citizen_id,prefix_id,prefix,firstname,lastname,teacher_license_no,phone_number,email,line_id)
+         VALUES(:userId,:citizenId,:prefixId,:prefix,:firstname,:lastname,:teacherLicenseNo,:phoneNumber,:email,:lineId)`,
+        { citizenId, email, firstname, lastname, lineId, phoneNumber, prefix, prefixId, teacherLicenseNo, userId: user.id },
+      );
+    }
+
+    await connection.execute(
+      `INSERT INTO audit_logs(actor_user_id,action,entity_table,entity_id,old_values,new_values,reason)
+       VALUES(:userId,'edit_own_staff_profile','teachers',:userId,:oldValues,:newValues,'self-service')`,
+      {
+        userId: user.id,
+        oldValues: JSON.stringify(rows[0]),
+        newValues: JSON.stringify({ citizenId, email, firstname, lastname, lineId, phoneNumber, prefix, prefixId, teacherLicenseNo }),
+      },
+    );
+    await connection.commit();
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
+
+  revalidatePath("/account/profile");
+  revalidatePath("/people");
+  revalidatePath(`/people/staff/${user.id}`);
+}
+
 export async function updateStaffProfileDetailsAdmin(formData: FormData) {
   const admin = await requireRole(["admin"]);
   const userId = Number(formData.get("userId"));
@@ -208,12 +309,10 @@ export async function updateStaffProfileDetailsAdmin(formData: FormData) {
   const role = text(formData.get("role"));
   const employeeCode = nullableText(formData.get("employeeCode"));
   const citizenId = nullableText(formData.get("citizenId"));
-  const prefixId = nullableNumber(formData.get("prefixId"));
-  const prefix = nullableText(formData.get("prefix"));
+  const prefixId = requiredNumber(formData.get("prefixId"));
   const firstname = text(formData.get("firstname"));
   const lastname = text(formData.get("lastname"));
-  const positionId = nullableNumber(formData.get("positionId"));
-  const positionName = nullableText(formData.get("positionName"));
+  const positionId = requiredNumber(formData.get("positionId"));
   const primaryDepartmentId = nullableNumber(formData.get("primaryDepartmentId"));
   const employmentType = nullableText(formData.get("employmentType"));
   const employmentStatus = text(formData.get("employmentStatus"));
@@ -236,31 +335,32 @@ export async function updateStaffProfileDetailsAdmin(formData: FormData) {
   if (!statuses.includes(employmentStatus)) throw new Error("INVALID_STAFF_STATUS");
   if (employmentType && !employmentTypes.includes(employmentType)) throw new Error("INVALID_EMPLOYMENT_TYPE");
 
-  const newValues = {
-    citizenId,
-    email,
-    employeeCode,
-    employmentStatus,
-    employmentType,
-    firstname,
-    hireDate,
-    lastname,
-    lineId,
-    phoneNumber,
-    positionId,
-    positionName,
-    prefix,
-    prefixId,
-    primaryDepartmentId,
-    retireDate,
-    role,
-    teacherLicenseNo,
-    username,
-  };
-
   const connection = await db.getConnection();
   try {
     await connection.beginTransaction();
+    const prefix = await lookupName(connection, "ref_prefixes", prefixId);
+    const positionName = await lookupName(connection, "staff_positions", positionId);
+    const newValues = {
+      citizenId,
+      email,
+      employeeCode,
+      employmentStatus,
+      employmentType,
+      firstname,
+      hireDate,
+      lastname,
+      lineId,
+      phoneNumber,
+      positionId,
+      positionName,
+      prefix,
+      prefixId,
+      primaryDepartmentId,
+      retireDate,
+      role,
+      teacherLicenseNo,
+      username,
+    };
     const [rows] = await connection.execute<RowDataPacket[]>(
       `SELECT u.username,u.prefix,u.firstname,u.lastname,u.role,
               t.id AS teacher_id,t.employee_code,t.citizen_id,t.prefix_id,t.position_id,
@@ -363,4 +463,196 @@ export async function updateStaffProfileDetailsAdmin(formData: FormData) {
   revalidatePath(`/people/staff/${userId}`);
   revalidatePath("/reports/staff");
   revalidatePath(`/reports/staff/people/${userId}`);
+}
+
+export async function updateAdvisorAssignmentAdmin(formData: FormData) {
+  const admin = await requireRole(["admin"]);
+  const teacherUserId = Number(formData.get("teacherUserId"));
+  const classroomId = nullableNumber(formData.get("classroomId"));
+  const reason = text(formData.get("reason"));
+
+  if (!teacherUserId || !reason) throw new Error("INVALID_ADVISOR_ASSIGNMENT");
+
+  const connection = await db.getConnection();
+  try {
+    await connection.beginTransaction();
+    const [activeYears] = await connection.execute<RowDataPacket[]>(
+      `SELECT id FROM academic_years WHERE is_active=TRUE LIMIT 1`,
+    );
+    const activeYearId = Number(activeYears[0]?.id);
+    if (!activeYearId) throw new Error("ACTIVE_YEAR_REQUIRED");
+
+    const [teachers] = await connection.execute<RowDataPacket[]>(
+      `SELECT u.id,u.firstname,u.lastname,COALESCE(t.employment_status,'ปฏิบัติงาน') employment_status
+       FROM users u
+       LEFT JOIN teachers t ON t.user_id=u.id
+       WHERE u.id=:teacherUserId AND u.role IN ('teacher','admin','executive') AND u.deleted_at IS NULL
+       FOR UPDATE`,
+      { teacherUserId },
+    );
+    if (!teachers[0]) throw new Error("STAFF_NOT_FOUND");
+
+    if (classroomId) {
+      const [classrooms] = await connection.execute<RowDataPacket[]>(
+        `SELECT id FROM classrooms WHERE id=:classroomId AND academic_year_id=:activeYearId LIMIT 1`,
+        { activeYearId, classroomId },
+      );
+      if (!classrooms[0]) throw new Error("CLASSROOM_NOT_FOUND");
+    }
+
+    const [oldAssignments] = await connection.execute<RowDataPacket[]>(
+      `SELECT ca.classroom_id,c.name classroom_name
+       FROM classroom_advisors ca
+       INNER JOIN classrooms c ON c.id=ca.classroom_id
+       WHERE ca.teacher_user_id=:teacherUserId AND c.academic_year_id=:activeYearId`,
+      { activeYearId, teacherUserId },
+    );
+
+    await connection.execute(
+      `DELETE ca FROM classroom_advisors ca
+       INNER JOIN classrooms c ON c.id=ca.classroom_id
+       WHERE ca.teacher_user_id=:teacherUserId AND c.academic_year_id=:activeYearId`,
+      { activeYearId, teacherUserId },
+    );
+
+    if (classroomId) {
+      await connection.execute(
+        `DELETE FROM classroom_advisors WHERE classroom_id=:classroomId AND is_primary=TRUE`,
+        { classroomId },
+      );
+      await connection.execute(
+        `INSERT INTO classroom_advisors(classroom_id,teacher_user_id,is_primary)
+         VALUES(:classroomId,:teacherUserId,TRUE)`,
+        { classroomId, teacherUserId },
+      );
+    }
+
+    await connection.execute(
+      `INSERT INTO audit_logs(actor_user_id,action,entity_table,entity_id,old_values,new_values,reason)
+       VALUES(:adminId,'update_advisor_assignment','classroom_advisors',:teacherUserId,:oldValues,:newValues,:reason)`,
+      {
+        adminId: admin.id,
+        teacherUserId,
+        oldValues: JSON.stringify(oldAssignments),
+        newValues: JSON.stringify({ activeYearId, classroomId }),
+        reason,
+      },
+    );
+    await connection.commit();
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
+
+  revalidatePath("/people");
+  revalidatePath(`/people/staff/${teacherUserId}`);
+  revalidatePath("/admin/people");
+  revalidatePath("/homeroom");
+  revalidatePath("/reports/attendance");
+}
+
+export async function updateStudentEnrollmentAdmin(formData: FormData) {
+  const admin = await requireRole(["admin"]);
+  const studentId = Number(formData.get("studentId"));
+  const classroomId = nullableNumber(formData.get("classroomId"));
+  const studentNumber = nullableNumber(formData.get("studentNumber"));
+  const reason = text(formData.get("reason"));
+
+  if (!studentId || !reason) throw new Error("INVALID_STUDENT_ENROLLMENT");
+  if (classroomId && !studentNumber) throw new Error("STUDENT_NUMBER_REQUIRED");
+  if (!classroomId && studentNumber) throw new Error("CLASSROOM_REQUIRED_FOR_STUDENT_NUMBER");
+
+  const connection = await db.getConnection();
+  try {
+    await connection.beginTransaction();
+    const [activeYears] = await connection.execute<RowDataPacket[]>(
+      `SELECT id FROM academic_years WHERE is_active=TRUE LIMIT 1`,
+    );
+    const activeYearId = Number(activeYears[0]?.id);
+    if (!activeYearId) throw new Error("ACTIVE_YEAR_REQUIRED");
+
+    const [students] = await connection.execute<RowDataPacket[]>(
+      `SELECT id,current_status_code,status FROM students WHERE id=:studentId AND deleted_at IS NULL FOR UPDATE`,
+      { studentId },
+    );
+    if (!students[0]) throw new Error("STUDENT_NOT_FOUND");
+
+    const isStudying = students[0].current_status_code === "studying"
+      || (!students[0].current_status_code && students[0].status === "กำลังศึกษา");
+    if (!isStudying && (classroomId || studentNumber)) throw new Error("INACTIVE_STUDENT_CLASSROOM_DENIED");
+
+    const [oldRows] = await connection.execute<RowDataPacket[]>(
+      `SELECT se.classroom_id,se.student_number,se.status,c.class_level,c.room
+       FROM student_enrollments se
+       LEFT JOIN classrooms c ON c.id=se.classroom_id
+       WHERE se.student_id=:studentId AND se.academic_year_id=:activeYearId
+       FOR UPDATE`,
+      { activeYearId, studentId },
+    );
+
+    if (!classroomId) {
+      await connection.execute(
+        `DELETE FROM student_enrollments WHERE student_id=:studentId AND academic_year_id=:activeYearId`,
+        { activeYearId, studentId },
+      );
+      await connection.execute(
+        `UPDATE students SET class_level='',room=0 WHERE id=:studentId`,
+        { studentId },
+      );
+    } else {
+      const [classrooms] = await connection.execute<RowDataPacket[]>(
+        `SELECT id,class_level,room FROM classrooms WHERE id=:classroomId AND academic_year_id=:activeYearId LIMIT 1`,
+        { activeYearId, classroomId },
+      );
+      const classroom = classrooms[0];
+      if (!classroom) throw new Error("CLASSROOM_NOT_FOUND");
+
+      const [duplicates] = await connection.execute<RowDataPacket[]>(
+        `SELECT student_id FROM student_enrollments
+         WHERE classroom_id=:classroomId AND student_number=:studentNumber AND student_id<>:studentId
+         LIMIT 1`,
+        { classroomId, studentId, studentNumber },
+      );
+      if (duplicates[0]) throw new Error("DUPLICATE_STUDENT_NUMBER");
+
+      await connection.execute(
+        `INSERT INTO student_enrollments(academic_year_id,student_id,classroom_id,student_number,status,enrolled_at)
+         VALUES(:activeYearId,:studentId,:classroomId,:studentNumber,'กำลังศึกษา',CURDATE())
+         ON DUPLICATE KEY UPDATE classroom_id=VALUES(classroom_id),
+           student_number=VALUES(student_number),status=VALUES(status)`,
+        { activeYearId, classroomId, studentId, studentNumber },
+      );
+      await connection.execute(
+        `UPDATE students SET class_level=:classLevel,room=:room WHERE id=:studentId`,
+        { classLevel: classroom.class_level, room: classroom.room, studentId },
+      );
+    }
+
+    await connection.execute(
+      `INSERT INTO audit_logs(actor_user_id,action,entity_table,entity_id,old_values,new_values,reason)
+       VALUES(:adminId,'update_student_enrollment','student_enrollments',:studentId,:oldValues,:newValues,:reason)`,
+      {
+        adminId: admin.id,
+        studentId,
+        oldValues: JSON.stringify(oldRows[0] ?? null),
+        newValues: JSON.stringify({ activeYearId, classroomId, studentNumber }),
+        reason,
+      },
+    );
+    await connection.commit();
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
+
+  revalidatePath("/people");
+  revalidatePath(`/people/students/${studentId}`);
+  revalidatePath("/admin/people");
+  revalidatePath("/homeroom");
+  revalidatePath("/reports/attendance");
+  revalidatePath(`/reports/attendance/students/${studentId}`);
 }

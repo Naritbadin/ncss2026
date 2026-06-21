@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 
 export function Table({ className, ...props }: React.ComponentProps<"table">) {
   return (
-    <div className="w-full overflow-x-auto">
+    <div className="w-full overflow-x-auto rounded-md">
       <table className={cn("w-full caption-bottom text-sm", className)} {...props} />
     </div>
   );
@@ -16,7 +16,7 @@ export function TableHeader({
 }: React.ComponentProps<"thead">) {
   return (
     <thead
-      className={cn("bg-[#f6f8f8] text-card-foreground [&_tr]:border-b", className)}
+      className={cn("sticky top-0 z-10 bg-[#f6f8f8] text-card-foreground [&_tr]:border-b", className)}
       {...props}
     />
   );
@@ -32,7 +32,7 @@ export function TableBody({
 export function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
   return (
     <tr
-      className={cn("border-b transition-colors hover:bg-[#f8faf9]", className)}
+      className={cn("border-b transition-colors hover:bg-[#f8faf9] focus-within:bg-[#f8faf9]", className)}
       {...props}
     />
   );
@@ -42,7 +42,7 @@ export function TableHead({ className, ...props }: React.ComponentProps<"th">) {
   return (
     <th
       className={cn(
-        "h-11 px-4 text-left align-middle font-medium text-muted-foreground",
+        "h-11 whitespace-nowrap px-4 text-left align-middle font-medium text-muted-foreground",
         className,
       )}
       {...props}

@@ -1,0 +1,93 @@
+import type { RowDataPacket } from "mysql2";
+
+import { requireRole } from "@/lib/auth";
+import { db } from "@/lib/db";
+import { bangkokNow } from "@/lib/school-time";
+
+type Row = RowDataPacket & {
+  classroom_name: string;
+  student_number: number | null;
+  student_code: string;
+  fullname: string;
+  status: string | null;
+  present_count: number;
+  late_count: number;
+  leave_count: number;
+  absent_count: number;
+  total_count: number;
+};
+
+function csvCell(value: unknown) {
+  const text = String(value ?? "");
+  return `"${text.replaceAll('"', '""')}"`;
+}
+
+function validDate(value: string | null) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value ?? "") ? String(value) : bangkokNow().date;
+}
+
+function validMonth(value: string | null) {
+  return /^\d{4}-\d{2}$/.test(value ?? "") ? String(value) : bangkokNow().date.slice(0, 7);
+}
+
+export async function GET(request: Request) {
+  const user = await requireRole(["admin", "teacher", "executive"]);
+  const url = new URL(request.url);
+  const view = url.searchParams.get("view") === "monthly" ? "monthly" : "daily";
+  const date = validDate(url.searchParams.get("date"));
+  const month = validMonth(url.searchParams.get("month"));
+  const classroomId = Number(url.searchParams.get("classroomId"));
+  const classroomFilter = Number.isInteger(classroomId) && classroomId > 0 ? "AND se.classroom_id=:classroomId" : "";
+  const teacherFilter = user.role === "teacher"
+    ? `INNER JOIN classroom_advisors ca ON ca.classroom_id=se.classroom_id AND ca.teacher_user_id=:userId`
+    : "";
+
+  const [rows] = await db.execute<Row[]>(
+    view === "daily"
+      ? `SELECT c.name classroom_name,se.student_number,s.student_code,CONCAT(s.prefix,s.firstname,' ',s.lastname) fullname,
+                sar.status,0 present_count,0 late_count,0 leave_count,0 absent_count,0 total_count
+         FROM student_enrollments se
+         ${teacherFilter}
+         INNER JOIN students s ON s.id=se.student_id
+         INNER JOIN classrooms c ON c.id=se.classroom_id
+         INNER JOIN academic_years ay ON ay.id=se.academic_year_id AND ay.is_active=TRUE
+         LEFT JOIN student_attendance_sessions sas ON sas.classroom_id=se.classroom_id AND sas.attendance_date=:date
+         LEFT JOIN student_attendance_records sar ON sar.session_id=sas.id AND sar.student_id=s.id
+         WHERE se.status='กำลังศึกษา' ${classroomFilter}
+         ORDER BY c.class_level,c.room,se.student_number`
+      : `SELECT c.name classroom_name,se.student_number,s.student_code,CONCAT(s.prefix,s.firstname,' ',s.lastname) fullname,
+                NULL status,
+                SUM(sar.status='มาเรียน') present_count,
+                SUM(sar.status='สาย') late_count,
+                SUM(sar.status IN ('ลาป่วย','ลากิจ')) leave_count,
+                SUM(sar.status='ขาด') absent_count,
+                COUNT(sar.id) total_count
+         FROM student_enrollments se
+         ${teacherFilter}
+         INNER JOIN students s ON s.id=se.student_id
+         INNER JOIN classrooms c ON c.id=se.classroom_id
+         INNER JOIN academic_years ay ON ay.id=se.academic_year_id AND ay.is_active=TRUE
+         LEFT JOIN student_attendance_sessions sas ON sas.classroom_id=se.classroom_id AND DATE_FORMAT(sas.attendance_date,'%Y-%m')=:month
+         LEFT JOIN student_attendance_records sar ON sar.session_id=sas.id AND sar.student_id=s.id
+         WHERE se.status='กำลังศึกษา' ${classroomFilter}
+         GROUP BY c.name,c.class_level,c.room,se.student_number,s.student_code,s.prefix,s.firstname,s.lastname
+         ORDER BY c.class_level,c.room,se.student_number`,
+    { classroomId, date, month, userId: user.id },
+  );
+
+  const header = view === "daily"
+    ? ["classroom", "student_number", "student_code", "fullname", "status"]
+    : ["classroom", "student_number", "student_code", "fullname", "present", "late", "leave", "absent", "total"];
+  const body = rows.map((row) => (
+    view === "daily"
+      ? [row.classroom_name, row.student_number, row.student_code, row.fullname, row.status ?? "ยังไม่ยืนยัน"]
+      : [row.classroom_name, row.student_number, row.student_code, row.fullname, row.present_count, row.late_count, row.leave_count, row.absent_count, row.total_count]
+  ).map(csvCell).join(","));
+  const csv = `\uFEFF${[header.join(","), ...body].join("\r\n")}`;
+  return new Response(csv, {
+    headers: {
+      "Content-Disposition": `attachment; filename=student-attendance-${view === "daily" ? date : month}.csv`,
+      "Content-Type": "text/csv; charset=utf-8",
+    },
+  });
+}

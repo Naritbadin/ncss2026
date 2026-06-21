@@ -10,14 +10,14 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { requireUser } from "@/lib/auth";
+import { requireRole } from "@/lib/auth";
 
 type PasswordPageProps = {
   searchParams?: Promise<{ error?: string; success?: string }>;
 };
 
 export default async function PasswordPage({ searchParams }: PasswordPageProps) {
-  await requireUser();
+  await requireRole(["admin", "teacher", "executive"]);
   const params = await searchParams;
   const errorMessage =
     params?.error === "current"

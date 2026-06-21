@@ -50,7 +50,11 @@ export default async function PeoplePage({ searchParams }: Props) {
            AND COALESCE(t.employment_status,'ปฏิบัติงาน')='ปฏิบัติงาน'
            AND (:q='' OR CONCAT(u.firstname,' ',u.lastname) LIKE :search
              OR u.username LIKE :search OR t.employee_code LIKE :search)
-         ORDER BY u.firstname,u.lastname`,
+         ORDER BY COALESCE(sp.sort_order,999),
+                  FIELD(COALESCE(sp.position_group,'other'),'executive','teacher','support','temporary','other'),
+                  COALESCE(sd.sort_order,999),
+                  sd.name_th,
+                  u.firstname,u.lastname`,
         { q, search },
       )
     : await db.execute<Person[]>(
@@ -106,11 +110,11 @@ export default async function PeoplePage({ searchParams }: Props) {
         </form>
       ) : null}
 
-      <form className="flex max-w-xl gap-2">
+      <form className="grid max-w-xl gap-2 sm:grid-cols-[1fr_auto]">
         <input name="type" type="hidden" value={type} />
         {type === "students" ? <input name="classroomId" type="hidden" value={classroomId} /> : null}
         <Input aria-label="ค้นหาชื่อหรือรหัส" defaultValue={q} name="q" placeholder="ค้นหาชื่อหรือรหัส" />
-        <Button type="submit" variant="outline"><Search className="h-4 w-4" />ค้นหา</Button>
+        <Button className="w-full sm:w-auto" type="submit" variant="outline"><Search className="h-4 w-4" />ค้นหา</Button>
       </form>
 
       {type === "staff" ? (

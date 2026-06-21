@@ -1,77 +1,110 @@
 import Image from "next/image";
 import Link from "next/link";
-import {
-  BarChart3,
-  BriefcaseBusiness,
-  CalendarDays,
-  ClipboardCheck,
-  Database,
-  KeyRound,
-  LayoutDashboard,
-  Settings,
-  ShieldCheck,
-  UsersRound,
-} from "lucide-react";
+import type { RowDataPacket } from "mysql2";
+import { KeyRound, UserRound } from "lucide-react";
 
 import { logoutAction } from "@/actions/auth";
+import { DashboardNavLink, DashboardRouteHeader, type IconName } from "@/components/dashboard-shell-client";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { requireUser } from "@/lib/auth";
+import { db } from "@/lib/db";
 
-const navItems = [
+const navItems: Array<{ group: string; href: string; label: string; icon: IconName }> = [
   {
+    group: "งานประจำวัน",
     href: "/teacher",
     label: "หน้าแรก",
-    icon: LayoutDashboard,
+    icon: "layout",
   },
   {
+    group: "งานประจำวัน",
     href: "/homeroom",
     label: "เช็คชื่อโฮมรูม",
-    icon: ClipboardCheck,
+    icon: "clipboard-check",
   },
   {
+    group: "งานประจำวัน",
     href: "/admin",
     label: "ระบบธุรการ",
-    icon: ShieldCheck,
+    icon: "shield",
   },
   {
+    group: "Dashboard",
+    href: "/executive",
+    label: "Dashboard ผู้บริหาร",
+    icon: "bar-chart",
+  },
+  {
+    group: "รายงาน",
     href: "/reports/attendance",
     label: "การมาเรียน",
-    icon: BarChart3,
+    icon: "bar-chart",
   },
   {
+    group: "รายงาน",
     href: "/reports/staff",
     label: "รายงานบุคลากร",
-    icon: BriefcaseBusiness,
+    icon: "briefcase",
   },
   {
+    group: "ข้อมูล",
     href: "/people",
     label: "ข้อมูลปัจจุบัน",
-    icon: UsersRound,
+    icon: "users",
   },
   {
+    group: "งานประจำวัน",
     href: "/calendar",
     label: "ปฏิทินโรงเรียน",
-    icon: CalendarDays,
+    icon: "calendar",
   },
   {
-    href: "/account/password",
-    label: "เปลี่ยนรหัสผ่าน",
-    icon: KeyRound,
-  },
-  {
+    group: "ระบบ",
     href: "/admin/settings",
     label: "ตั้งค่าระบบ",
-    icon: Settings,
+    icon: "settings",
   },
   {
+    group: "ทะเบียน",
     href: "/admin/people",
     label: "ทะเบียนกลาง",
-    icon: UsersRound,
+    icon: "users",
   },
   {
+    group: "ทะเบียน",
+    href: "/admin/academic-year",
+    label: "ปีการศึกษา",
+    icon: "graduation",
+  },
+  {
+    group: "ทะเบียน",
+    href: "/admin/lifecycle",
+    label: "งานทะเบียนประจำปี",
+    icon: "user-plus",
+  },
+  {
+    group: "ระบบ",
+    href: "/admin/data-health",
+    label: "ตรวจสุขภาพข้อมูล",
+    icon: "database-zap",
+  },
+  {
+    group: "ทะเบียน",
+    href: "/admin/import-export",
+    label: "Import/Export",
+    icon: "upload",
+  },
+  {
+    group: "ระบบ",
+    href: "/admin/audit",
+    label: "Audit Log",
+    icon: "clipboard-list",
+  },
+  {
+    group: "ระบบ",
     href: "/admin/master-data",
     label: "ข้อมูลหลัก",
-    icon: Database,
+    icon: "database",
   },
 ];
 
@@ -81,9 +114,21 @@ export default async function DashboardLayout({
   children: React.ReactNode;
 }>) {
   const user = await requireUser();
+  const [statusRows] = user.role === "teacher"
+    ? await db.execute<RowDataPacket[]>(
+        `SELECT employment_status FROM teachers WHERE user_id=:userId LIMIT 1`,
+        { userId: user.id },
+      )
+    : [[] as RowDataPacket[], []];
+  const inactiveTeacher = user.role === "teacher"
+    && Boolean(statusRows[0]?.employment_status)
+    && statusRows[0].employment_status !== "ปฏิบัติงาน";
   const visibleNavItems = navItems.filter((item) => {
+    if (inactiveTeacher) {
+      return false;
+    }
     if (user.role === "executive") {
-      return item.href.startsWith("/reports/") || item.href === "/calendar" || item.href === "/account/password";
+      return item.href === "/executive" || item.href.startsWith("/reports/") || item.href === "/calendar";
     }
     if (user.role === "teacher") {
       return !item.href.startsWith("/admin");
@@ -94,8 +139,12 @@ export default async function DashboardLayout({
     ? ["/teacher", "/homeroom", "/admin", "/reports/attendance", "/calendar"]
     : user.role === "teacher"
       ? ["/teacher", "/homeroom", "/people", "/calendar"]
-      : ["/reports/attendance", "/reports/staff", "/calendar"];
+      : ["/executive", "/reports/attendance", "/reports/staff", "/calendar"];
   const mobileNavItems = visibleNavItems.filter((item) => mobileHrefs.includes(item.href));
+  const navGroups = Array.from(new Set(visibleNavItems.map((item) => item.group))).map((group) => ({
+    group,
+    items: visibleNavItems.filter((item) => item.group === group),
+  }));
 
   return (
     <div className="min-h-dvh bg-background">
@@ -115,31 +164,42 @@ export default async function DashboardLayout({
             <p className="text-xs text-muted-foreground">นาจานศึกษา</p>
           </div>
         </div>
-        <nav className="space-y-1 p-3">
-          {visibleNavItems.map((item) => {
-            const Icon = item.icon;
-
-            return (
-              <Link
-                className="flex min-h-11 items-center gap-3 rounded-md px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
-                href={item.href}
-                key={item.href}
-              >
-                <Icon className="h-5 w-5" aria-hidden="true" />
-                {item.label}
-              </Link>
-            );
-          })}
+        <nav className="space-y-4 overflow-y-auto p-3">
+          {navGroups.map((group) => (
+            <div className="space-y-1" key={group.group}>
+              <p className="px-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{group.group}</p>
+              {group.items.map((item) => (
+                <DashboardNavLink href={item.href} icon={item.icon} key={item.href} label={item.label} />
+              ))}
+            </div>
+          ))}
         </nav>
       </aside>
       <div className="lg:pl-60">
         <header className="sticky top-0 z-20 border-b bg-white/95 text-card-foreground backdrop-blur-sm">
           <div className="mx-auto flex min-h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-            <div className="min-w-0">
-              <p className="text-sm text-muted-foreground">ระบบภายในโรงเรียน</p>
-              <h1 className="truncate font-semibold">บันทึกเวลาและเช็คชื่อรายวัน</h1>
-            </div>
+            <DashboardRouteHeader />
             <div className="flex items-center gap-2">
+              {!inactiveTeacher ? (
+                <div className="flex items-center gap-1">
+                  <Link
+                    className="inline-flex h-9 items-center gap-2 rounded-md border border-input bg-white px-2 text-sm font-medium shadow-sm transition-colors hover:bg-muted sm:px-3"
+                    href="/account/profile"
+                    title="โปรไฟล์ของฉัน"
+                  >
+                    <UserRound className="h-4 w-4" aria-hidden="true" />
+                    <span className="hidden md:inline">โปรไฟล์ของฉัน</span>
+                  </Link>
+                  <Link
+                    className="inline-flex h-9 items-center gap-2 rounded-md border border-input bg-white px-2 text-sm font-medium shadow-sm transition-colors hover:bg-muted sm:px-3"
+                    href="/account/password"
+                    title="รหัสผ่าน"
+                  >
+                    <KeyRound className="h-4 w-4" aria-hidden="true" />
+                    <span className="hidden md:inline">รหัสผ่าน</span>
+                  </Link>
+                </div>
+              ) : null}
               <div className="hidden px-2 text-right text-sm sm:block">
                 <p className="font-medium">
                   {user.prefix}
@@ -165,20 +225,9 @@ export default async function DashboardLayout({
                     : "grid-cols-2"
             }`}
           >
-            {mobileNavItems.map((item) => {
-              const Icon = item.icon;
-
-              return (
-                <Link
-                  className="flex min-h-14 flex-col items-center justify-center gap-1 border-r text-xs font-medium text-muted-foreground transition-colors last:border-r-0 hover:bg-muted"
-                  href={item.href}
-                  key={item.href}
-                >
-                  <Icon className="h-5 w-5" aria-hidden="true" />
-                  {item.label}
-                </Link>
-              );
-            })}
+            {mobileNavItems.map((item) => (
+              <DashboardNavLink href={item.href} icon={item.icon} key={item.href} label={item.label} mobile />
+            ))}
           </nav>
         </header>
         <main className="mx-auto w-full max-w-7xl px-4 py-6 text-card-foreground sm:px-6 sm:py-8 lg:px-8">{children}</main>

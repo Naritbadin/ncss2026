@@ -150,6 +150,169 @@ function AcademicYearSelect({
   );
 }
 
+function MobileEditCard({
+  children,
+  description,
+  meta,
+  status,
+  title,
+}: {
+  children: React.ReactNode;
+  description?: React.ReactNode;
+  meta?: React.ReactNode;
+  status?: React.ReactNode;
+  title: React.ReactNode;
+}) {
+  return (
+    <article className="rounded-md border bg-white p-4">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="font-medium">{title}</p>
+          {description ? <div className="mt-1 text-sm text-muted-foreground">{description}</div> : null}
+          {meta ? <div className="mt-1 text-xs text-muted-foreground">{meta}</div> : null}
+        </div>
+        {status ? <div className="shrink-0">{status}</div> : null}
+      </div>
+      <details className="mt-3 rounded-md bg-muted/40 p-3">
+        <summary className="cursor-pointer text-sm font-medium text-muted-foreground">แก้ไขข้อมูล</summary>
+        <div className="mt-3">{children}</div>
+      </details>
+    </article>
+  );
+}
+
+function AcademicYearMobileList({ years }: { years: AcademicYear[] }) {
+  return (
+    <div className="space-y-3 md:hidden">
+      {years.map((year) => (
+        <MobileEditCard
+          description={`${year.starts_on} ถึง ${year.ends_on}`}
+          key={year.id}
+          status={<StatusBadge active={Boolean(year.is_active)} />}
+          title={year.name}
+        >
+          <form action={saveAcademicYear} className="grid gap-2">
+            <input name="id" type="hidden" value={year.id} />
+            <Input name="buddhistYear" defaultValue={year.buddhist_year} required type="number" />
+            <Input name="name" defaultValue={year.name} required />
+            <Input name="startsOn" defaultValue={year.starts_on} required type="date" />
+            <Input name="endsOn" defaultValue={year.ends_on} required type="date" />
+            <ActiveCheckbox defaultChecked={Boolean(year.is_active)} id={`year-active-mobile-${year.id}`} />
+            <SubmitButton pendingText="กำลังบันทึก" variant="outline">บันทึก</SubmitButton>
+          </form>
+        </MobileEditCard>
+      ))}
+    </div>
+  );
+}
+
+function TermMobileList({ academicYears, terms }: { academicYears: AcademicYear[]; terms: Term[] }) {
+  return (
+    <div className="space-y-3 md:hidden">
+      {terms.map((term) => (
+        <MobileEditCard
+          description={`${term.starts_on} ถึง ${term.ends_on}`}
+          key={term.id}
+          status={<StatusBadge active={Boolean(term.is_active)} />}
+          title={`${term.academic_year_name} เทอม ${term.term_no}`}
+        >
+          <form action={saveTerm} className="grid gap-2">
+            <input name="id" type="hidden" value={term.id} />
+            <AcademicYearSelect academicYears={academicYears} defaultValue={term.academic_year_id} />
+            <Select name="termNo" defaultValue={term.term_no} required>
+              <option value="1">1</option>
+              <option value="2">2</option>
+              <option value="3">3</option>
+            </Select>
+            <Input name="startsOn" defaultValue={term.starts_on} required type="date" />
+            <Input name="endsOn" defaultValue={term.ends_on} required type="date" />
+            <ActiveCheckbox defaultChecked={Boolean(term.is_active)} id={`term-active-mobile-${term.id}`} />
+            <SubmitButton pendingText="กำลังบันทึก" variant="outline">บันทึก</SubmitButton>
+          </form>
+        </MobileEditCard>
+      ))}
+    </div>
+  );
+}
+
+function ClassroomMobileList({ academicYears, classrooms }: { academicYears: AcademicYear[]; classrooms: Classroom[] }) {
+  return (
+    <div className="space-y-3 md:hidden">
+      {classrooms.map((classroom) => (
+        <MobileEditCard
+          description={classroom.academic_year_name}
+          key={classroom.id}
+          title={classroom.name}
+        >
+          <form action={saveClassroom} className="grid gap-2">
+            <input name="id" type="hidden" value={classroom.id} />
+            <AcademicYearSelect academicYears={academicYears} defaultValue={classroom.academic_year_id} />
+            <Select name="classLevel" defaultValue={classroom.class_level} required>
+              {classLevels.map((level) => <option key={level} value={level}>{level}</option>)}
+            </Select>
+            <Input name="room" defaultValue={classroom.room} required type="number" />
+            <Input name="name" defaultValue={classroom.name} required />
+            <SubmitButton pendingText="กำลังบันทึก" variant="outline">บันทึก</SubmitButton>
+          </form>
+        </MobileEditCard>
+      ))}
+    </div>
+  );
+}
+
+function DepartmentMobileList({ departments }: { departments: StaffDepartment[] }) {
+  return (
+    <div className="space-y-3 md:hidden">
+      {departments.map((department) => (
+        <MobileEditCard
+          description={department.description ?? "ไม่มีคำอธิบาย"}
+          key={department.id}
+          meta={`รหัส ${department.code || "-"} · ลำดับ ${department.sort_order}`}
+          status={<StatusBadge active={Boolean(department.is_active)} />}
+          title={department.name_th}
+        >
+          <form action={saveStaffDepartment} className="grid gap-2">
+            <input name="id" type="hidden" value={department.id} />
+            <Input name="code" defaultValue={department.code ?? ""} placeholder="รหัส" />
+            <Input name="nameTh" defaultValue={department.name_th} required />
+            <Input name="sortOrder" defaultValue={department.sort_order} type="number" />
+            <ActiveCheckbox defaultChecked={Boolean(department.is_active)} id={`dept-active-mobile-${department.id}`} />
+            <Input name="description" defaultValue={department.description ?? ""} />
+            <SubmitButton pendingText="กำลังบันทึก" variant="outline">บันทึก</SubmitButton>
+          </form>
+        </MobileEditCard>
+      ))}
+    </div>
+  );
+}
+
+function PositionMobileList({ positions }: { positions: StaffPosition[] }) {
+  return (
+    <div className="space-y-3 md:hidden">
+      {positions.map((position) => (
+        <MobileEditCard
+          key={position.id}
+          meta={`รหัส ${position.code || "-"} · ลำดับ ${position.sort_order}`}
+          status={<StatusBadge active={Boolean(position.is_active)} />}
+          title={position.name_th}
+        >
+          <form action={saveStaffPosition} className="grid gap-2">
+            <input name="id" type="hidden" value={position.id} />
+            <Input name="code" defaultValue={position.code ?? ""} />
+            <Input name="nameTh" defaultValue={position.name_th} required />
+            <Select name="positionGroup" defaultValue={position.position_group} required>
+              {positionGroups.map((group) => <option key={group.value} value={group.value}>{group.label}</option>)}
+            </Select>
+            <Input name="sortOrder" defaultValue={position.sort_order} type="number" />
+            <ActiveCheckbox defaultChecked={Boolean(position.is_active)} id={`position-active-mobile-${position.id}`} />
+            <SubmitButton pendingText="กำลังบันทึก" variant="outline">บันทึก</SubmitButton>
+          </form>
+        </MobileEditCard>
+      ))}
+    </div>
+  );
+}
+
 async function getMasterData() {
   const [departments] = await db.execute<StaffDepartment[]>(
     `SELECT id,code,name_th,description,sort_order,is_active
@@ -228,6 +391,8 @@ export default async function MasterDataPage() {
             </div>
           </form>
 
+          <AcademicYearMobileList years={academicYears} />
+          <div className="hidden md:block">
           <Table>
             <TableHeader>
               <TableRow>
@@ -258,6 +423,7 @@ export default async function MasterDataPage() {
               ))}
             </TableBody>
           </Table>
+          </div>
 
           <form action={saveTerm} className="grid gap-3 rounded-md border bg-white p-4 sm:grid-cols-2 lg:grid-cols-6">
             <div className="space-y-1 lg:col-span-2">
@@ -286,6 +452,8 @@ export default async function MasterDataPage() {
             </div>
           </form>
 
+          <TermMobileList academicYears={academicYears} terms={terms} />
+          <div className="hidden md:block">
           <Table>
             <TableHeader>
               <TableRow>
@@ -322,6 +490,7 @@ export default async function MasterDataPage() {
               ))}
             </TableBody>
           </Table>
+          </div>
         </CardContent>
       </Card>
 
@@ -355,6 +524,8 @@ export default async function MasterDataPage() {
             </div>
           </form>
 
+          <ClassroomMobileList academicYears={academicYears} classrooms={classrooms} />
+          <div className="hidden md:block">
           <Table>
             <TableHeader>
               <TableRow>
@@ -384,6 +555,7 @@ export default async function MasterDataPage() {
               ))}
             </TableBody>
           </Table>
+          </div>
         </CardContent>
       </Card>
 
@@ -405,6 +577,8 @@ export default async function MasterDataPage() {
               <Input className="md:col-span-5" name="description" placeholder="คำอธิบาย" />
             </form>
 
+            <DepartmentMobileList departments={departments} />
+            <div className="hidden md:block">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -436,6 +610,7 @@ export default async function MasterDataPage() {
                 ))}
               </TableBody>
             </Table>
+            </div>
           </CardContent>
         </Card>
 
@@ -458,6 +633,8 @@ export default async function MasterDataPage() {
               </div>
             </form>
 
+            <PositionMobileList positions={positions} />
+            <div className="hidden md:block">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -491,6 +668,7 @@ export default async function MasterDataPage() {
                 ))}
               </TableBody>
             </Table>
+            </div>
           </CardContent>
         </Card>
       </div>
