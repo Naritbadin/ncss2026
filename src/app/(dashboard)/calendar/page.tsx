@@ -104,7 +104,7 @@ export default async function CalendarPage({ searchParams }: Props) {
     <div className="space-y-6">
       <section className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-sm font-medium text-[#39766b]">ปฏิทินโรงเรียน</p>
+          <p className="text-sm font-medium text-brand">ปฏิทินโรงเรียน</p>
           <h2 className="mt-1 text-2xl font-semibold">{monthLabel}</h2>
           <p className="mt-1 text-muted-foreground">กิจกรรม งาน วันเรียน และวันหยุดของโรงเรียน</p>
         </div>

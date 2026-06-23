@@ -1,6 +1,7 @@
 import type { RowDataPacket } from "mysql2";
 
 import { requireRole } from "@/lib/auth";
+import { toCsv } from "@/lib/csv";
 import { db } from "@/lib/db";
 
 type StudentExportRow = RowDataPacket & {
@@ -13,11 +14,6 @@ type StudentExportRow = RowDataPacket & {
   student_number: number | null;
   status_name: string | null;
 };
-
-function csvCell(value: unknown) {
-  const text = String(value ?? "");
-  return `"${text.replaceAll('"', '""')}"`;
-}
 
 export async function GET() {
   await requireRole(["admin"]);
@@ -33,7 +29,7 @@ export async function GET() {
      ORDER BY c.class_level,c.room,se.student_number,s.student_code`,
   );
   const header = ["student_code", "citizen_id", "prefix", "firstname", "lastname", "classroom_name", "student_number", "status"];
-  const body = rows.map((row) => [
+  const csv = toCsv(header, rows.map((row) => [
     row.student_code,
     row.citizen_id,
     row.prefix,
@@ -42,8 +38,7 @@ export async function GET() {
     row.classroom_name,
     row.student_number,
     row.status_name,
-  ].map(csvCell).join(","));
-  const csv = `\uFEFF${[header.join(","), ...body].join("\r\n")}`;
+  ]));
   return new Response(csv, {
     headers: {
       "Content-Disposition": "attachment; filename=students-current.csv",

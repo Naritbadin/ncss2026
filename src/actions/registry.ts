@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import type { ResultSetHeader, RowDataPacket } from "mysql2";
 
 import { requireRole } from "@/lib/auth";
+import { parseCsv, readCsvFormData } from "@/lib/csv";
 import { db } from "@/lib/db";
 import { hashPassword } from "@/lib/password";
 
@@ -361,26 +362,29 @@ export async function updateStaffLifecycleAction(formData: FormData) {
 
 export async function importStudentsCsvAction(formData: FormData) {
   const admin = await requireRole(["admin"]);
-  const csv = text(formData.get("csv"));
+  const csv = (await readCsvFormData(formData)).trim();
   const reason = text(formData.get("reason"));
   if (!csv || !reason) throw new Error("INVALID_IMPORT");
 
-  const rows = csv.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
-  const dataRows = rows[0]?.toLowerCase().includes("student_code") ? rows.slice(1) : rows;
-  if (!dataRows.length) throw new Error("EMPTY_IMPORT");
+  const rows = parseCsv(csv);
+  if (!rows.length) throw new Error("EMPTY_IMPORT");
 
   const connection = await db.getConnection();
   let imported = 0;
   try {
     await connection.beginTransaction();
     const yearId = await activeYearId(connection);
-    for (const line of dataRows) {
-      const [studentCode, prefix, firstname, lastname, classroomName, studentNumberText, citizenId = ""] = line
-        .split(",")
-        .map((value) => value.trim());
+    for (const [index, row] of rows.entries()) {
+      const studentCode = row.student_code;
+      const prefix = row.prefix;
+      const firstname = row.firstname;
+      const lastname = row.lastname;
+      const classroomName = row.classroom_name;
+      const studentNumberText = row.student_number;
+      const citizenId = row.citizen_id;
       const studentNumber = Number(studentNumberText);
       if (!studentCode || !prefix || !firstname || !lastname || !classroomName || !Number.isInteger(studentNumber)) {
-        throw new Error("INVALID_IMPORT_ROW");
+        throw new Error(`INVALID_IMPORT_ROW_${index + 2}`);
       }
       const [classrooms] = await connection.execute<RowDataPacket[]>(
         `SELECT id,class_level,room FROM classrooms WHERE academic_year_id=:yearId AND name=:classroomName LIMIT 1`,
@@ -442,4 +446,154 @@ export async function importStudentsCsvAction(formData: FormData) {
   revalidatePath("/admin/people");
   revalidatePath("/people");
   revalidatePath("/homeroom");
+}
+
+async function getOrCreateStaffPosition(
+  connection: Awaited<ReturnType<typeof db.getConnection>>,
+  name: string,
+  role: string,
+) {
+  await connection.execute(
+    `INSERT IGNORE INTO staff_positions(name_th,position_group,sort_order)
+     VALUES(:name,:positionGroup,100)`,
+    { name, positionGroup: role === "executive" ? "executive" : "teacher" },
+  );
+  const [rows] = await connection.execute<RowDataPacket[]>(
+    `SELECT id,name_th FROM staff_positions WHERE name_th=:name LIMIT 1`,
+    { name },
+  );
+  if (!rows[0]) throw new Error("POSITION_NOT_FOUND");
+  return { id: Number(rows[0].id), name: String(rows[0].name_th) };
+}
+
+async function getOrCreateStaffDepartment(
+  connection: Awaited<ReturnType<typeof db.getConnection>>,
+  name: string,
+) {
+  if (!name) return null;
+  await connection.execute(
+    `INSERT IGNORE INTO staff_departments(name_th,sort_order) VALUES(:name,100)`,
+    { name },
+  );
+  const [rows] = await connection.execute<RowDataPacket[]>(
+    `SELECT id FROM staff_departments WHERE name_th=:name LIMIT 1`,
+    { name },
+  );
+  return rows[0] ? Number(rows[0].id) : null;
+}
+
+export async function importStaffCsvAction(formData: FormData) {
+  const admin = await requireRole(["admin"]);
+  const csv = (await readCsvFormData(formData)).trim();
+  const reason = text(formData.get("reason"));
+  if (!csv || !reason) throw new Error("INVALID_IMPORT");
+
+  const rows = parseCsv(csv);
+  if (!rows.length) throw new Error("EMPTY_IMPORT");
+
+  const connection = await db.getConnection();
+  let imported = 0;
+  let updated = 0;
+
+  try {
+    await connection.beginTransaction();
+    for (const [index, row] of rows.entries()) {
+      const employeeCode = row.employee_code || row.username;
+      const username = row.username;
+      const password = row.password || "";
+      const role = row.role || "teacher";
+      const prefix = row.prefix;
+      const firstname = row.firstname;
+      const lastname = row.lastname;
+      const positionName = row.position_name || "ครู";
+      const departmentName = row.department_name;
+      const employmentType = row.employment_type || "civil_servant";
+      const phoneNumber = row.phone_number || null;
+      const email = row.email || null;
+
+      if (!employeeCode || !username || !prefix || !firstname || !lastname || !["admin", "teacher", "executive"].includes(role)) {
+        throw new Error(`INVALID_STAFF_IMPORT_ROW_${index + 2}`);
+      }
+      if (password && password.length < 8) throw new Error(`PASSWORD_TOO_SHORT_ROW_${index + 2}`);
+
+      const [existingRows] = await connection.execute<RowDataPacket[]>(
+        `SELECT u.id user_id,t.id teacher_id
+         FROM users u
+         LEFT JOIN teachers t ON t.user_id=u.id
+         WHERE u.username=:username OR t.employee_code=:employeeCode
+         FOR UPDATE`,
+        { employeeCode, username },
+      );
+      const userIds = new Set(existingRows.map((item) => Number(item.user_id)).filter(Boolean));
+      if (userIds.size > 1) throw new Error(`DUPLICATE_STAFF_IDENTIFIER_ROW_${index + 2}`);
+
+      let userId = Number(existingRows[0]?.user_id);
+      const position = await getOrCreateStaffPosition(connection, positionName, role);
+      const departmentId = await getOrCreateStaffDepartment(connection, departmentName);
+
+      if (!userId) {
+        if (password.length < 8) throw new Error(`PASSWORD_REQUIRED_ROW_${index + 2}`);
+        const [result] = await connection.execute<ResultSetHeader>(
+          `INSERT INTO users(username,password_hash,prefix,firstname,lastname,role)
+           VALUES(:username,:passwordHash,:prefix,:firstname,:lastname,:role)`,
+          { firstname, lastname, passwordHash: hashPassword(password), prefix, role, username },
+        );
+        userId = Number(result.insertId);
+        imported += 1;
+      } else {
+        await connection.execute(
+          password
+            ? `UPDATE users SET username=:username,password_hash=:passwordHash,prefix=:prefix,firstname=:firstname,lastname=:lastname,role=:role,session_version=session_version+1 WHERE id=:userId`
+            : `UPDATE users SET username=:username,prefix=:prefix,firstname=:firstname,lastname=:lastname,role=:role WHERE id=:userId`,
+          password
+            ? { firstname, lastname, passwordHash: hashPassword(password), prefix, role, userId, username }
+            : { firstname, lastname, prefix, role, userId, username },
+        );
+        updated += 1;
+      }
+
+      await connection.execute(
+        `INSERT INTO teachers
+          (user_id,employee_code,prefix,firstname,lastname,position_id,position_name,
+           primary_department_id,employment_type,employment_status,phone_number,email)
+         VALUES
+          (:userId,:employeeCode,:prefix,:firstname,:lastname,:positionId,:positionName,
+           :departmentId,:employmentType,'ปฏิบัติงาน',:phoneNumber,:email)
+         ON DUPLICATE KEY UPDATE
+           employee_code=VALUES(employee_code),prefix=VALUES(prefix),firstname=VALUES(firstname),lastname=VALUES(lastname),
+           position_id=VALUES(position_id),position_name=VALUES(position_name),primary_department_id=VALUES(primary_department_id),
+           employment_type=VALUES(employment_type),phone_number=VALUES(phone_number),email=VALUES(email),deleted_at=NULL`,
+        {
+          departmentId,
+          email,
+          employeeCode,
+          employmentType,
+          firstname,
+          lastname,
+          phoneNumber,
+          positionId: position.id,
+          positionName: position.name,
+          prefix,
+          userId,
+        },
+      );
+    }
+
+    await connection.execute(
+      `INSERT INTO audit_logs(actor_user_id,action,entity_table,new_values,reason)
+       VALUES(:adminId,'import_staff_csv','users',:newValues,:reason)`,
+      { adminId: admin.id, newValues: JSON.stringify({ imported, updated }), reason },
+    );
+    await connection.commit();
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
+
+  revalidatePath("/admin/import-export");
+  revalidatePath("/admin/people");
+  revalidatePath("/people");
+  revalidatePath("/reports/staff");
 }

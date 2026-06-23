@@ -1,4 +1,5 @@
 import type { RowDataPacket } from "mysql2";
+import { notFound } from "next/navigation";
 import type { LucideIcon } from "lucide-react";
 import {
   BadgeCheck,
@@ -12,7 +13,8 @@ import {
   UserRound,
 } from "lucide-react";
 
-import { updateAdvisorAssignmentAdmin, updateStaffProfileDetailsAdmin } from "@/actions/people";
+import { updateAdvisorAssignmentAdminAction, updateStaffProfileDetailsAdminAction } from "@/actions/people";
+import { ActionStateForm } from "@/components/action-state-form";
 import { ProfilePhoto } from "@/components/profile-photo";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -87,7 +89,7 @@ export default async function StaffBasicProfilePage({ params }: Props) {
     { id },
   );
   const person = rows[0];
-  if (!person) return <p>ไม่พบข้อมูลบุคลากร</p>;
+  if (!person) notFound();
 
   const [prefixes] = await db.execute<Prefix[]>(
     `SELECT id,name_th FROM ref_prefixes
@@ -124,7 +126,7 @@ export default async function StaffBasicProfilePage({ params }: Props) {
   return (
     <div className="space-y-6">
       <section>
-        <p className="text-sm font-medium text-[#39766b]">ข้อมูลบุคลากร</p>
+        <p className="text-sm font-medium text-brand">ข้อมูลบุคลากร</p>
         <h2 className="mt-1 text-2xl font-semibold">แฟ้มบุคลากร</h2>
         <p className="mt-1 text-sm text-muted-foreground">
           ใช้เก็บข้อมูลระยะยาวของครู เจ้าหน้าที่ และผู้บริหาร รองรับการย้ายออก เกษียณ และการเปลี่ยนตำแหน่ง
@@ -162,7 +164,7 @@ export default async function StaffBasicProfilePage({ params }: Props) {
             <CardTitle>แก้ไขข้อมูลบุคลากร</CardTitle>
           </CardHeader>
           <CardContent>
-            <form action={updateStaffProfileDetailsAdmin} className="grid gap-4">
+            <ActionStateForm action={updateStaffProfileDetailsAdminAction} className="grid gap-4">
               <input name="userId" type="hidden" value={person.id} />
               <input name="teacherId" type="hidden" value={person.teacher_id ?? ""} />
 
@@ -250,7 +252,7 @@ export default async function StaffBasicProfilePage({ params }: Props) {
               <div>
                 <SubmitButton pendingText="กำลังบันทึก">บันทึกข้อมูลบุคลากร</SubmitButton>
               </div>
-            </form>
+            </ActionStateForm>
           </CardContent>
         </Card>
       ) : null}
@@ -261,7 +263,7 @@ export default async function StaffBasicProfilePage({ params }: Props) {
             <CardTitle>จัดการห้องที่ปรึกษา</CardTitle>
           </CardHeader>
           <CardContent>
-            <form action={updateAdvisorAssignmentAdmin} className="grid gap-3 md:grid-cols-[1fr_1fr_auto]">
+            <ActionStateForm action={updateAdvisorAssignmentAdminAction} className="grid gap-3 md:grid-cols-[1fr_1fr_auto]" feedbackClassName="md:col-span-3">
               <input name="teacherUserId" type="hidden" value={person.id} />
               <Field label="ห้องที่ปรึกษาปีปัจจุบัน">
                 <Select defaultValue={advisorAssignment?.classroom_id ? String(advisorAssignment.classroom_id) : ""} name="classroomId">
@@ -275,7 +277,7 @@ export default async function StaffBasicProfilePage({ params }: Props) {
               <div className="flex items-end">
                 <SubmitButton pendingText="กำลังบันทึก">บันทึกห้องที่ปรึกษา</SubmitButton>
               </div>
-            </form>
+            </ActionStateForm>
           </CardContent>
         </Card>
       ) : null}

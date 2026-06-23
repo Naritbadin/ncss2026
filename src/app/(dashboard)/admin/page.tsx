@@ -1,8 +1,9 @@
 import type { RowDataPacket } from "mysql2";
-import { CheckCircle2, ShieldCheck } from "lucide-react";
+import { CalendarDays, CheckCircle2, ClipboardCheck, ExternalLink, ShieldCheck, UserRoundCheck, UsersRound } from "lucide-react";
 import Link from "next/link";
 
 import { verifyTeacherAttendanceFromForm } from "@/actions/attendance";
+import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -10,6 +11,9 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { SubmitButton } from "@/components/ui/submit-button";
 import {
   Table,
   TableBody,
@@ -18,162 +22,354 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { SubmitButton } from "@/components/ui/submit-button";
-import { Button } from "@/components/ui/button";
 import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { cn } from "@/lib/utils";
+import { bangkokNow, formatThaiDate } from "@/lib/school-time";
 
 export const dynamic = "force-dynamic";
 
 type TeacherAttendanceRow = RowDataPacket & {
-  user_id: number;
   attendance_id: number | null;
-  prefix: string | null;
   firstname: string;
-  lastname: string;
-  time_in: string | null;
-  status: string | null;
   is_verified: number | null;
+  lastname: string;
+  prefix: string | null;
+  status: string | null;
+  time_in: string | null;
+  time_out: string | null;
+  user_id: number;
+  username: string;
 };
 
-async function getTeachers() {
-  try {
-    const [rows] = await db.execute<TeacherAttendanceRow[]>(
+type RoomTask = RowDataPacket & {
+  classroom_id: number;
+  name: string;
+  student_count: number;
+  submitted_at: string | null;
+};
+
+type CalendarTask = RowDataPacket & {
+  title: string;
+  start_time: string | null;
+  event_type: string;
+};
+
+async function getAdminDashboard() {
+  const today = bangkokNow().date;
+  const [[roomStats], [staffStats], [rooms], [teachers], [events]] = await Promise.all([
+    db.execute<RowDataPacket[]>(
+      `SELECT
+         COUNT(DISTINCT c.id) total_rooms,
+         COUNT(DISTINCT sas.id) submitted_rooms,
+         COUNT(DISTINCT c.id) - COUNT(DISTINCT sas.id) missing_rooms
+       FROM classrooms c
+       INNER JOIN academic_years ay ON ay.id=c.academic_year_id AND ay.is_active=TRUE
+       LEFT JOIN student_attendance_sessions sas ON sas.classroom_id=c.id AND sas.attendance_date=:today`,
+      { today },
+    ),
+    db.execute<RowDataPacket[]>(
+      `SELECT
+         COUNT(DISTINCT u.id) active_staff,
+         COUNT(DISTINCT ta.id) checked_in,
+         COUNT(DISTINCT CASE WHEN ta.id IS NULL THEN u.id END) missing_checkin,
+         COUNT(DISTINCT CASE WHEN ta.id IS NOT NULL AND COALESCE(ta.is_verified,FALSE)=FALSE THEN ta.id END) unverified,
+         COUNT(DISTINCT CASE WHEN ta.status='สาย' THEN ta.id END) late_staff
+       FROM users u
+       LEFT JOIN teachers t ON t.user_id=u.id
+       LEFT JOIN teacher_attendance ta ON ta.teacher_id=u.id AND ta.attendance_date=:today
+       WHERE u.deleted_at IS NULL
+         AND u.role IN ('admin','teacher','executive')
+         AND COALESCE(t.employment_status,'ปฏิบัติงาน')='ปฏิบัติงาน'`,
+      { today },
+    ),
+    db.execute<RoomTask[]>(
+      `SELECT c.id classroom_id,c.name,COUNT(se.student_id) student_count,sas.submitted_at
+       FROM classrooms c
+       INNER JOIN academic_years ay ON ay.id=c.academic_year_id AND ay.is_active=TRUE
+       LEFT JOIN student_enrollments se ON se.classroom_id=c.id AND se.status='กำลังศึกษา'
+       LEFT JOIN student_attendance_sessions sas ON sas.classroom_id=c.id AND sas.attendance_date=:today
+       GROUP BY c.id,c.name,sas.submitted_at
+       HAVING sas.submitted_at IS NULL
+       ORDER BY c.class_level,c.room
+       LIMIT 8`,
+      { today },
+    ),
+    db.execute<TeacherAttendanceRow[]>(
       `SELECT
         u.id AS user_id,
+        u.username,
         ta.id AS attendance_id,
         u.prefix,
         u.firstname,
         u.lastname,
         ta.time_in,
+        ta.time_out,
         COALESCE(ta.status, 'ยังไม่ลงเวลา') AS status,
         COALESCE(ta.is_verified, FALSE) AS is_verified
        FROM users u
-       LEFT JOIN teacher_attendance ta
-        ON ta.teacher_id = u.id
-        AND ta.attendance_date = CURRENT_DATE()
-       WHERE u.role IN ('teacher', 'admin')
-       ORDER BY u.firstname, u.lastname
-       LIMIT 27`,
-    );
+       LEFT JOIN teachers t ON t.user_id=u.id
+       LEFT JOIN staff_positions sp ON sp.name_th=t.position_name
+       LEFT JOIN teacher_attendance ta ON ta.teacher_id = u.id AND ta.attendance_date = :today
+       WHERE u.deleted_at IS NULL
+         AND u.role IN ('teacher', 'admin', 'executive')
+         AND COALESCE(t.employment_status,'ปฏิบัติงาน')='ปฏิบัติงาน'
+       ORDER BY
+         CASE COALESCE(sp.position_group,'teacher')
+           WHEN 'executive' THEN 1
+           WHEN 'teacher' THEN 2
+           WHEN 'support' THEN 3
+           WHEN 'temporary' THEN 4
+           ELSE 5
+         END,
+         COALESCE(sp.sort_order,100),
+         u.firstname,u.lastname`,
+      { today },
+    ),
+    db.execute<CalendarTask[]>(
+      `SELECT title,start_time,event_type
+       FROM school_calendar_events
+       WHERE event_date<=:today AND COALESCE(end_date,event_date)>=:today
+       ORDER BY start_time,title
+       LIMIT 6`,
+      { today },
+    ),
+  ]);
 
-    return rows;
-  } catch {
-    return [];
-  }
+  return {
+    events,
+    roomStats: roomStats[0] ?? {},
+    rooms,
+    staffStats: staffStats[0] ?? {},
+    teachers,
+    today,
+  };
 }
 
-function statusClass(status: string | null) {
-  if (status === "มาปฏิบัติงาน") {
-    return "bg-emerald-50 text-emerald-700";
-  }
-
-  if (status === "สาย") {
-    return "bg-amber-50 text-amber-700";
-  }
-
-  if (status === "ยังไม่ลงเวลา" || status === "ขาด") {
-    return "bg-red-50 text-red-700";
-  }
-
-  return "bg-sky-50 text-sky-700";
+function TaskMetric({
+  href,
+  icon: Icon,
+  label,
+  tone = "ok",
+  value,
+}: {
+  href: string;
+  icon: React.ElementType;
+  label: string;
+  tone?: "ok" | "warning" | "danger";
+  value: number;
+}) {
+  return (
+    <Card>
+      <CardContent className="flex items-center justify-between gap-4 pt-5 sm:pt-6">
+        <div>
+          <p className="text-2xl font-semibold tabular-nums">{value}</p>
+          <p className="text-sm text-muted-foreground">{label}</p>
+        </div>
+        <div className={
+          tone === "danger"
+            ? "rounded-full bg-red-50 p-3 text-red-700"
+            : tone === "warning"
+              ? "rounded-full bg-amber-50 p-3 text-amber-700"
+              : "rounded-full bg-brand-soft p-3 text-brand"
+        }>
+          <Icon className="h-6 w-6" />
+        </div>
+      </CardContent>
+      <div className="border-t px-5 py-3 sm:px-6">
+        <Link className="inline-flex items-center gap-1 text-sm font-medium text-brand hover:underline" href={href}>
+          เปิดรายละเอียด
+          <ExternalLink className="h-3.5 w-3.5" />
+        </Link>
+      </div>
+    </Card>
+  );
 }
 
 export default async function AdminPage() {
   await requireRole(["admin"]);
-  const teachers = await getTeachers();
+  const { events, roomStats, rooms, staffStats, teachers, today } = await getAdminDashboard();
+  const missingRooms = Number(roomStats.missing_rooms ?? 0);
+  const missingCheckin = Number(staffStats.missing_checkin ?? 0);
+  const unverified = Number(staffStats.unverified ?? 0);
 
   return (
     <div className="space-y-6">
       <section className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-sm font-medium text-[#39766b]">ธุรการ</p>
-          <h2 className="mt-1 text-2xl font-semibold tracking-normal">
-            ธุรการตรวจสอบเวลาปฏิบัติงานครู
-          </h2>
+          <p className="text-sm font-medium text-brand">ธุรการ</p>
+          <h2 className="mt-1 text-2xl font-semibold tracking-normal">ศูนย์งานประจำวัน</h2>
           <p className="mt-1 text-muted-foreground">
-            แสดงรายชื่อครูและบุคลากร {teachers.length} คน พร้อมสถานะของวันนี้
+            {formatThaiDate(today)} · ตรวจงานที่ต้องตามวันนี้ก่อนส่งรายงานผู้บริหาร
           </p>
         </div>
-        <Button asChild variant="outline">
-          <Link href="/admin/passwords">รีเซ็ตรหัสผ่านครู</Link>
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button asChild variant="outline"><Link href="/admin/data-health">ตรวจสุขภาพข้อมูล</Link></Button>
+          <Button asChild variant="outline"><Link href="/admin/passwords">รีเซ็ตรหัสผ่านครู</Link></Button>
+        </div>
       </section>
 
-      <Card>
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <TaskMetric
+          href="/reports/attendance"
+          icon={ClipboardCheck}
+          label="ห้องที่ยังไม่เช็คชื่อ"
+          tone={missingRooms ? "danger" : "ok"}
+          value={missingRooms}
+        />
+        <TaskMetric
+          href="/reports/staff"
+          icon={UsersRound}
+          label="บุคลากรยังไม่ลงเวลา"
+          tone={missingCheckin ? "warning" : "ok"}
+          value={missingCheckin}
+        />
+        <TaskMetric
+          href="#staff-verification"
+          icon={ShieldCheck}
+          label="รายการรอตรวจสอบ"
+          tone={unverified ? "warning" : "ok"}
+          value={unverified}
+        />
+        <TaskMetric
+          href="/calendar"
+          icon={CalendarDays}
+          label="กิจกรรมวันนี้"
+          value={events.length}
+        />
+      </div>
+
+      <div className="grid gap-4 xl:grid-cols-[1.2fr_0.8fr]">
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <ClipboardCheck className="h-5 w-5" />
+              ห้องที่ยังไม่เช็คชื่อ
+            </CardTitle>
+            <CardDescription>แสดงสูงสุด 8 ห้องแรกที่ยังไม่ส่งข้อมูลวันนี้</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {rooms.length ? (
+              <div className="grid gap-3 sm:grid-cols-2">
+                {rooms.map((room) => (
+                  <Link
+                    className="rounded-md border bg-white p-4 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    href={`/homeroom?classroomId=${room.classroom_id}&date=${today}`}
+                    key={room.classroom_id}
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <p className="font-semibold">{room.name}</p>
+                      <StatusBadge status="ยังไม่ยืนยัน" />
+                    </div>
+                    <p className="mt-1 text-sm text-muted-foreground">นักเรียน {Number(room.student_count)} คน</p>
+                  </Link>
+                ))}
+              </div>
+            ) : (
+              <EmptyState
+                icon={CheckCircle2}
+                title="ทุกห้องส่งข้อมูลแล้ว"
+                description="วันนี้ไม่มีห้องที่ค้างการเช็คชื่อ"
+              />
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <CalendarDays className="h-5 w-5" />
+              กิจกรรมวันนี้
+            </CardTitle>
+            <CardDescription>ข้อมูลจากปฏิทินโรงเรียน</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {events.length ? (
+              <div className="space-y-3">
+                {events.map((event, index) => (
+                  <div className="rounded-md border bg-white p-3" key={`${event.title}-${index}`}>
+                    <p className="font-medium">{event.title}</p>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      {event.start_time ?? "ทั้งวัน"} · {event.event_type}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <EmptyState
+                icon={CalendarDays}
+                title="ยังไม่มีกิจกรรมวันนี้"
+                description="เพิ่มกิจกรรมได้จากเมนูปฏิทินโรงเรียน"
+                action={<Button asChild variant="outline"><Link href="/calendar">เปิดปฏิทิน</Link></Button>}
+              />
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      <Card id="staff-verification">
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-lg">
-            <ShieldCheck className="h-5 w-5" aria-hidden="true" />
-            รายการลงเวลาวันนี้
+            <UserRoundCheck className="h-5 w-5" aria-hidden="true" />
+            ตรวจสอบเวลาปฏิบัติงานวันนี้
           </CardTitle>
           <CardDescription>
             ธุรการกดยืนยันหลังตรวจสอบข้อมูลการลงเวลาของแต่ละคน
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <Table className="min-w-[680px]">
-            <TableHeader>
-              <TableRow>
-                <TableHead>ครู/บุคลากร</TableHead>
-                <TableHead>เวลาเข้า</TableHead>
-                <TableHead>สถานะ</TableHead>
-                <TableHead className="text-right">การตรวจสอบ</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {teachers.length === 0 ? (
+          <div className="overflow-x-auto rounded-md border">
+            <Table className="min-w-[760px]">
+              <TableHeader>
                 <TableRow>
-                  <TableCell className="text-muted-foreground" colSpan={4}>
-                    ยังไม่มีข้อมูลครูหรือบุคลากรในระบบ
-                  </TableCell>
+                  <TableHead>ครู/บุคลากร</TableHead>
+                  <TableHead>เวลาเข้า</TableHead>
+                  <TableHead>เวลาออก</TableHead>
+                  <TableHead>สถานะ</TableHead>
+                  <TableHead className="text-right">การตรวจสอบ</TableHead>
                 </TableRow>
-              ) : (
-                teachers.map((teacher) => (
-                  <TableRow key={teacher.user_id}>
-                    <TableCell>
-                      {teacher.prefix}
-                      {teacher.firstname} {teacher.lastname}
-                    </TableCell>
-                    <TableCell>{teacher.time_in ?? "-"}</TableCell>
-                    <TableCell>
-                      <span
-                        className={cn(
-                          "inline-flex rounded-md px-2 py-1 text-xs font-medium",
-                          statusClass(teacher.status),
-                        )}
-                      >
-                        {teacher.status}
-                      </span>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      {teacher.is_verified ? (
-                        <span className="inline-flex items-center gap-2 text-sm font-medium text-emerald-700">
-                          <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                          ตรวจสอบแล้ว
-                        </span>
-                      ) : (
-                        <form action={verifyTeacherAttendanceFromForm}>
-                          <input
-                            name="attendanceId"
-                            type="hidden"
-                            value={teacher.attendance_id ?? ""}
-                          />
-                          <SubmitButton
-                            disabled={!teacher.attendance_id}
-                            pendingText="กำลังตรวจสอบ"
-                            size="sm"
-                          >
-                            ตรวจสอบแล้ว
-                          </SubmitButton>
-                        </form>
-                      )}
+              </TableHeader>
+              <TableBody>
+                {teachers.length === 0 ? (
+                  <TableRow>
+                    <TableCell className="text-muted-foreground" colSpan={5}>
+                      ยังไม่มีข้อมูลครูหรือบุคลากรในระบบ
                     </TableCell>
                   </TableRow>
-                ))
-              )}
-            </TableBody>
-          </Table>
+                ) : (
+                  teachers.map((teacher) => (
+                    <TableRow key={teacher.user_id}>
+                      <TableCell>
+                        <p className="font-medium">
+                          {teacher.prefix}{teacher.firstname} {teacher.lastname}
+                        </p>
+                        <p className="text-xs text-muted-foreground">{teacher.username}</p>
+                      </TableCell>
+                      <TableCell>{teacher.time_in ?? "-"}</TableCell>
+                      <TableCell>{teacher.time_out ?? "-"}</TableCell>
+                      <TableCell><StatusBadge status={teacher.status} /></TableCell>
+                      <TableCell className="text-right">
+                        {teacher.is_verified ? (
+                          <span className="inline-flex items-center gap-2 text-sm font-medium text-emerald-700">
+                            <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                            ตรวจสอบแล้ว
+                          </span>
+                        ) : teacher.attendance_id ? (
+                          <form action={verifyTeacherAttendanceFromForm}>
+                            <input name="attendanceId" type="hidden" value={teacher.attendance_id} />
+                            <SubmitButton pendingText="กำลังตรวจสอบ" size="sm">
+                              ตรวจสอบแล้ว
+                            </SubmitButton>
+                          </form>
+                        ) : (
+                          <StatusBadge status="ยังไม่ลงเวลา" />
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </div>
         </CardContent>
       </Card>
     </div>

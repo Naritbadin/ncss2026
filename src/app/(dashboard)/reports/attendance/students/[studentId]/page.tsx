@@ -1,11 +1,12 @@
 import type { RowDataPacket } from "mysql2";
+import { notFound } from "next/navigation";
 
-import { updateStudentAttendanceRecordAdmin } from "@/actions/attendance";
-import { updateStudentProfileAdmin } from "@/actions/people";
+import { updateStudentProfileAdminAction } from "@/actions/people";
+import { ActionStateForm } from "@/components/action-state-form";
+import { StudentAttendanceEditActionForm } from "@/components/admin-attendance-forms";
 import { ProfilePhoto } from "@/components/profile-photo";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Select } from "@/components/ui/select";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -49,19 +50,13 @@ function HistoryMobileList({ history, isAdmin }: { history: History[]; isAdmin: 
           {isAdmin ? (
             <details className="mt-3 rounded-md border bg-white p-3">
               <summary className="cursor-pointer text-sm font-medium text-muted-foreground">แก้ไขรายการนี้</summary>
-              <form action={updateStudentAttendanceRecordAdmin} className="mt-3 grid gap-2">
-                <input name="recordId" type="hidden" value={item.id} />
-                <Select defaultValue={item.status} name="status">
-                  <option>มาเรียน</option>
-                  <option>สาย</option>
-                  <option>ลาป่วย</option>
-                  <option>ลากิจ</option>
-                  <option>ขาด</option>
-                </Select>
-                <Input defaultValue={item.note ?? ""} name="note" placeholder="หมายเหตุ" />
-                <Input name="reason" placeholder="เหตุผลที่แก้ไข" required />
-                <SubmitButton className="w-full" pendingText="กำลังบันทึก" size="sm">บันทึก</SubmitButton>
-              </form>
+              <StudentAttendanceEditActionForm
+                className="mt-3"
+                note={item.note}
+                recordId={item.id}
+                stacked
+                status={item.status}
+              />
             </details>
           ) : null}
         </div>
@@ -99,7 +94,7 @@ export default async function StudentAttendancePage({ params, searchParams }: Pr
        LIMIT 1`,
       { classroomId, userId: user.id },
     );
-    if (!access.length) return <p>ไม่มีสิทธิ์ดูข้อมูลนี้</p>;
+    if (!access.length) notFound();
   }
 
   const [students] = await db.execute<RowDataPacket[]>(
@@ -112,7 +107,7 @@ export default async function StudentAttendancePage({ params, searchParams }: Pr
     { classroomId, id },
   );
   const student = students[0];
-  if (!student) return <p>ไม่พบข้อมูลนักเรียนในห้องที่เลือก</p>;
+  if (!student) notFound();
 
   const [history] = await db.execute<History[]>(
     `SELECT sar.id,DATE_FORMAT(sas.attendance_date,'%Y-%m-%d') attendance_date,sar.status,sar.note
@@ -135,7 +130,7 @@ export default async function StudentAttendancePage({ params, searchParams }: Pr
       <section className="flex flex-col gap-4 sm:flex-row sm:items-center">
         <ProfilePhoto code={student.student_code} name={`${student.prefix}${student.firstname} ${student.lastname}`} personType="students" size="lg" fit="contain" />
         <div>
-          <p className="text-sm font-medium text-[#39766b]">ประวัตินักเรียนรายบุคคล</p>
+          <p className="text-sm font-medium text-brand">ประวัตินักเรียนรายบุคคล</p>
           <h2 className="mt-1 text-2xl font-semibold">{student.prefix}{student.firstname} {student.lastname}</h2>
           <p className="text-muted-foreground">เลขประจำตัว {student.student_code} · ห้อง {student.classroom_name}</p>
         </div>
@@ -168,7 +163,7 @@ export default async function StudentAttendancePage({ params, searchParams }: Pr
         <Card>
           <CardHeader><CardTitle>แก้ไขข้อมูลนักเรียน</CardTitle></CardHeader>
           <CardContent>
-            <form action={updateStudentProfileAdmin} className="grid gap-3 sm:grid-cols-4">
+            <ActionStateForm action={updateStudentProfileAdminAction} className="grid gap-3 sm:grid-cols-4" feedbackClassName="sm:col-span-4">
               <input name="studentId" type="hidden" value={id} />
               <Input defaultValue={student.student_code} name="studentCode" placeholder="เลขประจำตัว" required />
               <Input defaultValue={student.prefix} name="prefix" placeholder="คำนำหน้า" required />
@@ -176,7 +171,7 @@ export default async function StudentAttendancePage({ params, searchParams }: Pr
               <Input defaultValue={student.lastname} name="lastname" placeholder="นามสกุล" required />
               <Input className="sm:col-span-3" name="reason" placeholder="เหตุผลที่แก้ไข" required />
               <SubmitButton className="w-full sm:w-auto" pendingText="กำลังบันทึก">บันทึกข้อมูล</SubmitButton>
-            </form>
+            </ActionStateForm>
           </CardContent>
         </Card>
       ) : null}
@@ -203,19 +198,11 @@ export default async function StudentAttendancePage({ params, searchParams }: Pr
                     <TableCell>{item.note ?? "-"}</TableCell>
                     {isAdmin ? (
                       <TableCell>
-                        <form action={updateStudentAttendanceRecordAdmin} className="grid min-w-[480px] grid-cols-[130px_1fr_1fr_auto] gap-2">
-                          <input name="recordId" type="hidden" value={item.id} />
-                          <Select defaultValue={item.status} name="status">
-                            <option>มาเรียน</option>
-                            <option>สาย</option>
-                            <option>ลาป่วย</option>
-                            <option>ลากิจ</option>
-                            <option>ขาด</option>
-                          </Select>
-                          <Input defaultValue={item.note ?? ""} name="note" placeholder="หมายเหตุ" />
-                          <Input name="reason" placeholder="เหตุผลที่แก้ไข" required />
-                          <SubmitButton pendingText="..." size="sm">บันทึก</SubmitButton>
-                        </form>
+                        <StudentAttendanceEditActionForm
+                          note={item.note}
+                          recordId={item.id}
+                          status={item.status}
+                        />
                       </TableCell>
                     ) : null}
                   </TableRow>

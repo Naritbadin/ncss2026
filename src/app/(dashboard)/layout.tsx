@@ -148,7 +148,7 @@ export default async function DashboardLayout({
 
   return (
     <div className="min-h-dvh bg-background">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 border-r bg-white text-card-foreground lg:block">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r bg-white text-card-foreground lg:flex">
         <div className="flex h-16 items-center gap-3 border-b px-5">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border bg-white p-1.5">
             <Image
@@ -164,10 +164,10 @@ export default async function DashboardLayout({
             <p className="text-xs text-muted-foreground">นาจานศึกษา</p>
           </div>
         </div>
-        <nav className="space-y-4 overflow-y-auto p-3">
+        <nav className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-3 pb-6">
           {navGroups.map((group) => (
             <div className="space-y-1" key={group.group}>
-              <p className="px-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{group.group}</p>
+              <p className="px-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{group.group}</p>
               {group.items.map((item) => (
                 <DashboardNavLink href={item.href} icon={item.icon} key={item.href} label={item.label} />
               ))}

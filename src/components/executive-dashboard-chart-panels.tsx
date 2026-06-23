@@ -1,0 +1,97 @@
+"use client";
+
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  Line,
+  LineChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+
+import type { ExecutiveRoomChartItem, ExecutiveTrendChartItem } from "@/components/executive-dashboard-charts";
+
+const roomColors = {
+  good: "#39766b",
+  issue: "#c24141",
+  warning: "#b7791f",
+};
+
+function percent(value: number, total: number) {
+  return total ? Math.round((value / total) * 100) : 0;
+}
+
+export function ExecutiveRoomChartPanel({ data }: { data: ExecutiveRoomChartItem[] }) {
+  if (!data.length) {
+    return (
+      <div className="flex min-h-48 items-center justify-center rounded-md border bg-muted/40 p-6 text-center text-sm text-muted-foreground">
+        ยังไม่มีข้อมูลห้องเรียนสำหรับแสดงกราฟ
+      </div>
+    );
+  }
+
+  const chartData = data.map((item) => ({
+    ...item,
+    issueRate: percent(item.absent + item.late + item.unrecorded, item.total),
+  }));
+
+  return (
+    <div className="h-72 w-full">
+      <ResponsiveContainer height="100%" width="100%">
+        <BarChart data={chartData} layout="vertical" margin={{ bottom: 4, left: 8, right: 18, top: 4 }}>
+          <CartesianGrid horizontal={false} stroke="#dde4e3" />
+          <XAxis allowDecimals={false} tick={{ fill: "#64716e", fontSize: 12 }} type="number" />
+          <YAxis dataKey="name" tick={{ fill: "#17211f", fontSize: 12 }} type="category" width={54} />
+          <Tooltip
+            contentStyle={{ borderColor: "#d4dddb", borderRadius: 8, boxShadow: "none" }}
+            formatter={(value, name) => {
+              const labels: Record<string, string> = {
+                issueRate: "ต้องติดตาม",
+              };
+              return [`${value}%`, labels[String(name)] ?? String(name)];
+            }}
+            labelFormatter={(label) => `ห้อง ${label}`}
+          />
+          <Bar dataKey="issueRate" name="ต้องติดตาม" radius={[0, 4, 4, 0]}>
+            {chartData.map((item) => (
+              <Cell
+                fill={item.absent > 0 || item.unrecorded > 0 ? roomColors.issue : item.late > 0 ? roomColors.warning : roomColors.good}
+                key={item.name}
+              />
+            ))}
+          </Bar>
+        </BarChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
+export function ExecutiveTrendChartPanel({ data }: { data: ExecutiveTrendChartItem[] }) {
+  if (!data.length) {
+    return (
+      <div className="flex min-h-48 items-center justify-center rounded-md border bg-muted/40 p-6 text-center text-sm text-muted-foreground">
+        ยังไม่มีข้อมูลแนวโน้มในเดือนนี้
+      </div>
+    );
+  }
+
+  return (
+    <div className="h-64 w-full">
+      <ResponsiveContainer height="100%" width="100%">
+        <LineChart data={data} margin={{ bottom: 4, left: -18, right: 10, top: 8 }}>
+          <CartesianGrid stroke="#dde4e3" strokeDasharray="3 3" />
+          <XAxis dataKey="date" tick={{ fill: "#64716e", fontSize: 12 }} />
+          <YAxis allowDecimals={false} tick={{ fill: "#64716e", fontSize: 12 }} />
+          <Tooltip contentStyle={{ borderColor: "#d4dddb", borderRadius: 8, boxShadow: "none" }} />
+          <Line dataKey="present" dot={false} name="มาเรียน" stroke="#39766b" strokeWidth={2} type="monotone" />
+          <Line dataKey="late" dot={false} name="สาย" stroke="#b7791f" strokeWidth={2} type="monotone" />
+          <Line dataKey="absent" dot={false} name="ขาด" stroke="#c24141" strokeWidth={2} type="monotone" />
+        </LineChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}

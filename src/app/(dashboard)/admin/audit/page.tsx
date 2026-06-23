@@ -150,7 +150,7 @@ export default async function AuditPage({ searchParams }: Props) {
   return (
     <div className="space-y-6">
       <section>
-        <p className="text-sm font-medium text-[#39766b]">ความปลอดภัยและตรวจสอบย้อนหลัง</p>
+        <p className="text-sm font-medium text-brand">ความปลอดภัยและตรวจสอบย้อนหลัง</p>
         <h2 className="mt-1 text-2xl font-semibold">Audit Log</h2>
         <p className="mt-1 text-sm text-muted-foreground">ดูประวัติการเพิ่ม แก้ไข ลบ reset และ import ข้อมูล พร้อมเหตุผลที่ผู้ดูแลบันทึกไว้</p>
       </section>

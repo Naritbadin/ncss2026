@@ -14,8 +14,38 @@ type StudentAttendanceInput = {
   classroomId?: number;
   teacherId?: number;
 };
+export type ActionResult = {
+  message: string;
+  ok: boolean;
+};
 type ActiveTermRow = RowDataPacket & { academic_year_id: number; term_id: number };
 type LastInsertIdRow = RowDataPacket & { sessionId: number };
+
+function actionErrorMessage(error: unknown) {
+  const message = error instanceof Error ? error.message : String(error);
+  const messages: Record<string, string> = {
+    ACTIVE_TERM_REQUIRED: "ยังไม่ได้กำหนดภาคเรียนที่ใช้งานอยู่ กรุณาตรวจสอบปีการศึกษาและภาคเรียน",
+    ATTENDANCE_LOCKED: "เลยเวลาที่ครูสามารถแก้ไขการเช็คชื่อได้แล้ว กรุณาแจ้งผู้ดูแลระบบ",
+    CLASSROOM_DENIED: "คุณไม่มีสิทธิ์เช็คชื่อห้องนี้ กรุณาตรวจสอบห้องที่ปรึกษา",
+    EDIT_REASON_REQUIRED: "การแก้ไขข้อมูลที่บันทึกแล้วต้องระบุเหตุผลสำหรับ Audit Log",
+    SCHOOL_HOLIDAY: "วันที่เลือกเป็นวันหยุดของโรงเรียน จึงไม่สามารถบันทึกข้อมูลได้",
+    STUDENT_DENIED: "รายชื่อนักเรียนไม่ตรงกับห้องเรียนที่เลือก กรุณาเปิดหน้าใหม่แล้วลองอีกครั้ง",
+    TODAY_ONLY: "ครูสามารถเช็คชื่อได้เฉพาะวันที่ปัจจุบันเท่านั้น",
+  };
+
+  return messages[message] ?? "บันทึกไม่สำเร็จ กรุณาตรวจสอบข้อมูลแล้วลองอีกครั้ง";
+}
+
+function adminAttendanceErrorMessage(error: unknown) {
+  const message = error instanceof Error ? error.message : String(error);
+  const messages: Record<string, string> = {
+    ATTENDANCE_RECORD_NOT_FOUND: "ไม่พบรายการเช็คชื่อที่ต้องการแก้ไข",
+    INVALID_ADMIN_EDIT: "ข้อมูลเวลา/สถานะไม่ถูกต้อง หรือยังไม่ได้กรอกเหตุผล",
+    INVALID_STUDENT_ATTENDANCE_EDIT: "ข้อมูลการมาเรียนไม่ถูกต้อง หรือยังไม่ได้กรอกเหตุผล",
+  };
+
+  return messages[message] ?? "บันทึกไม่สำเร็จ กรุณาตรวจสอบข้อมูลแล้วลองอีกครั้ง";
+}
 
 async function setting(key: string, fallback: string) {
   const [rows] = await db.execute<RowDataPacket[]>(
@@ -54,6 +84,20 @@ export async function checkInTeacherFromForm() {
   await checkInTeacher(user.id);
 }
 
+export async function checkInTeacherAction(
+  previousState: ActionResult,
+  formData: FormData,
+): Promise<ActionResult> {
+  void previousState;
+  void formData;
+  try {
+    await checkInTeacherFromForm();
+    return { ok: true, message: "บันทึกเวลาเข้าทำงานเรียบร้อยแล้ว" };
+  } catch (error) {
+    return { ok: false, message: actionErrorMessage(error) };
+  }
+}
+
 export async function checkOutTeacherFromForm() {
   const user = await requireRole(["admin", "teacher"]);
   const now = bangkokNow();
@@ -64,6 +108,20 @@ export async function checkOutTeacherFromForm() {
     { time: now.time, teacherId: user.id, date: now.date },
   );
   revalidatePath("/teacher");
+}
+
+export async function checkOutTeacherAction(
+  previousState: ActionResult,
+  formData: FormData,
+): Promise<ActionResult> {
+  void previousState;
+  void formData;
+  try {
+    await checkOutTeacherFromForm();
+    return { ok: true, message: "บันทึกเวลากลับเรียบร้อยแล้ว" };
+  } catch {
+    return { ok: false, message: "บันทึกเวลากลับไม่สำเร็จ กรุณาตรวจสอบว่ามีเวลาเข้าแล้วหรือไม่" };
+  }
 }
 
 export async function saveHomeroomAttendance(input: StudentAttendanceInput[] | FormData) {
@@ -178,6 +236,25 @@ export async function saveHomeroomAttendance(input: StudentAttendanceInput[] | F
   revalidatePath("/reports/attendance");
 }
 
+export async function saveHomeroomAttendanceAction(
+  previousState: ActionResult,
+  formData: FormData,
+): Promise<ActionResult> {
+  void previousState;
+  try {
+    await saveHomeroomAttendance(formData);
+    return {
+      ok: true,
+      message: "บันทึกการเช็คชื่อเรียบร้อยแล้ว",
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      message: actionErrorMessage(error),
+    };
+  }
+}
+
 export async function verifyTeacherAttendanceFromForm(formData: FormData) {
   const user = await requireRole(["admin"]);
   const attendanceId = Number(formData.get("attendanceId"));
@@ -229,6 +306,19 @@ export async function updateTeacherAttendanceAdmin(formData: FormData) {
   revalidatePath("/reports/staff"); revalidatePath(`/reports/staff/people/${teacherId}`); revalidatePath("/admin");
 }
 
+export async function updateTeacherAttendanceAdminAction(
+  previousState: ActionResult,
+  formData: FormData,
+): Promise<ActionResult> {
+  void previousState;
+  try {
+    await updateTeacherAttendanceAdmin(formData);
+    return { ok: true, message: "บันทึกข้อมูลเวลาปฏิบัติงานเรียบร้อยแล้ว" };
+  } catch (error) {
+    return { ok: false, message: adminAttendanceErrorMessage(error) };
+  }
+}
+
 export async function updateStudentAttendanceRecordAdmin(formData: FormData) {
   const admin = await requireRole(["admin"]);
   const recordId = Number(formData.get("recordId"));
@@ -251,4 +341,17 @@ export async function updateStudentAttendanceRecordAdmin(formData: FormData) {
   } catch (error) { await connection.rollback(); throw error; } finally { connection.release(); }
   revalidatePath("/reports/attendance");
   revalidatePath(`/reports/attendance/students/${studentId}`);
+}
+
+export async function updateStudentAttendanceRecordAdminAction(
+  previousState: ActionResult,
+  formData: FormData,
+): Promise<ActionResult> {
+  void previousState;
+  try {
+    await updateStudentAttendanceRecordAdmin(formData);
+    return { ok: true, message: "บันทึกการแก้ไขประวัติการมาเรียนเรียบร้อยแล้ว" };
+  } catch (error) {
+    return { ok: false, message: adminAttendanceErrorMessage(error) };
+  }
 }

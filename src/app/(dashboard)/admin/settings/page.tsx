@@ -77,7 +77,7 @@ export default async function SettingsPage() {
   return (
     <div className="space-y-6">
       <section>
-        <p className="text-sm font-medium text-[#39766b]">ผู้ดูแลระบบ</p>
+        <p className="text-sm font-medium text-brand">ผู้ดูแลระบบ</p>
         <h2 className="mt-1 text-2xl font-semibold">ตั้งค่าระบบ</h2>
         <p className="mt-1 text-sm text-muted-foreground">
           กำหนดเวลาตัดรอบ วันหยุด วันเรียนชดเชย และบัญชีผู้บริหารที่ใช้ดูรายงาน

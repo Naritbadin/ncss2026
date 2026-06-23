@@ -1,10 +1,27 @@
 import { LockKeyhole } from "lucide-react";
+import type { RowDataPacket } from "mysql2";
+import { redirect } from "next/navigation";
 
 import { Card, CardContent } from "@/components/ui/card";
 import { requireUser } from "@/lib/auth";
+import { db } from "@/lib/db";
 
 export default async function InactivePage() {
-  await requireUser();
+  const user = await requireUser();
+
+  if (user.role !== "teacher") {
+    redirect(user.role === "executive" ? "/executive" : "/admin");
+  }
+
+  const [rows] = await db.execute<RowDataPacket[]>(
+    `SELECT employment_status FROM teachers WHERE user_id=:userId LIMIT 1`,
+    { userId: user.id },
+  );
+  const employmentStatus = rows[0]?.employment_status ? String(rows[0].employment_status) : null;
+
+  if (!employmentStatus || employmentStatus === "ปฏิบัติงาน") {
+    redirect("/teacher");
+  }
 
   return (
     <div className="mx-auto max-w-2xl">

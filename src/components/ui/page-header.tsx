@@ -16,7 +16,7 @@ export function PageHeader({
   return (
     <section className={cn("flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between", className)}>
       <div className="min-w-0">
-        {eyebrow ? <p className="text-sm font-medium text-[#39766b]">{eyebrow}</p> : null}
+        {eyebrow ? <p className="text-sm font-medium text-brand">{eyebrow}</p> : null}
         <h2 className="mt-1 text-2xl font-semibold tracking-normal">{title}</h2>
         {description ? <div className="mt-1 text-sm text-muted-foreground">{description}</div> : null}
       </div>

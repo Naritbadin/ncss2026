@@ -70,12 +70,12 @@ export function SchoolCalendarGrid({ cells, days, events }: Props) {
                 <span className="text-sm font-medium">{Number(date.slice(-2))}</span>
                 {day?.holiday ? <span className="text-[10px] text-red-700">หยุด</span> : day?.schoolDay ? <span className="text-[10px] text-emerald-700">วันเรียน</span> : null}
               </div>
-              {day?.title ? <p className="mt-1 line-clamp-2 text-[11px] text-muted-foreground">{day.title}</p> : null}
+              {day?.title ? <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{day.title}</p> : null}
               <div className="mt-1 space-y-1">
                 {dayEvents.slice(0, 3).map((event) => (
                   <div className="group/event relative" key={event.id}>
                     <button
-                      className="block min-h-7 w-full cursor-pointer truncate rounded bg-[#e8f4f1] px-1.5 py-1 text-left text-[11px] text-[#245b52] outline-none transition-colors hover:bg-[#d7ebe6] focus-visible:ring-2 focus-visible:ring-ring"
+                      className="block min-h-9 w-full cursor-pointer truncate rounded bg-brand-soft px-2 py-1.5 text-left text-xs text-brand-foreground outline-none transition-colors hover:bg-brand-soft-hover focus-visible:ring-2 focus-visible:ring-ring"
                       onClick={() => setSelected(event)}
                       type="button"
                     >
@@ -88,7 +88,7 @@ export function SchoolCalendarGrid({ cells, days, events }: Props) {
                     </div>
                   </div>
                 ))}
-                {dayEvents.length > 3 ? <button className="text-[11px] text-muted-foreground underline" onClick={() => setSelected(dayEvents[3])} type="button">อีก {dayEvents.length - 3} รายการ</button> : null}
+                {dayEvents.length > 3 ? <button className="min-h-8 text-xs text-muted-foreground underline" onClick={() => setSelected(dayEvents[3])} type="button">อีก {dayEvents.length - 3} รายการ</button> : null}
               </div>
             </div>
           );
@@ -102,7 +102,7 @@ export function SchoolCalendarGrid({ cells, days, events }: Props) {
           <div className="relative z-10 w-full max-w-md rounded-lg border bg-white p-5 shadow-xl">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <p className="text-xs font-medium text-[#39766b]">รายละเอียดกิจกรรม</p>
+                <p className="text-xs font-medium text-brand">รายละเอียดกิจกรรม</p>
                 <h3 className="mt-1 text-lg font-semibold">{selected.title}</h3>
               </div>
               <Button aria-label="ปิด" onClick={() => setSelected(null)} size="icon" type="button" variant="ghost"><X className="h-5 w-5" /></Button>

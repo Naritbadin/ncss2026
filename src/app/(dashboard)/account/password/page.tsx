@@ -31,7 +31,7 @@ export default async function PasswordPage({ searchParams }: PasswordPageProps) 
   return (
     <div className="max-w-2xl space-y-6">
       <section>
-        <p className="text-sm font-medium text-[#39766b]">บัญชีผู้ใช้</p>
+        <p className="text-sm font-medium text-brand">บัญชีผู้ใช้</p>
         <h2 className="mt-1 text-2xl font-semibold">เปลี่ยนรหัสผ่าน</h2>
         <p className="mt-1 text-muted-foreground">
           เปลี่ยนรหัสผ่านสำหรับบัญชีที่กำลังเข้าสู่ระบบ

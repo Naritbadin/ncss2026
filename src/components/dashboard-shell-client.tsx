@@ -104,7 +104,7 @@ export function DashboardRouteHeader() {
       <div className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground sm:text-sm">
         <span className="truncate">ระบบภายในโรงเรียน</span>
         <ChevronRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-        <span className="truncate font-medium text-[#39766b]">{route.section}</span>
+        <span className="truncate font-medium text-brand">{route.section}</span>
       </div>
       <h1 className="truncate font-semibold">{route.title}</h1>
     </div>
@@ -121,7 +121,7 @@ export function DashboardNavLink({ href, icon: Icon, label, mobile = false }: Na
       <Link
         aria-current={active ? "page" : undefined}
         className={cn(
-          "flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 border-r px-1 text-center text-[11px] font-medium transition-colors last:border-r-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40",
+          "flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 border-r px-1 text-center text-xs font-medium transition-colors last:border-r-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40",
           active
             ? "bg-accent text-accent-foreground"
             : "text-muted-foreground hover:bg-muted hover:text-card-foreground",
@@ -140,7 +140,7 @@ export function DashboardNavLink({ href, icon: Icon, label, mobile = false }: Na
       className={cn(
         "flex min-h-11 items-center gap-3 rounded-md px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40",
         active
-          ? "bg-accent text-accent-foreground shadow-sm ring-1 ring-inset ring-[#d7ebe6]"
+          ? "bg-accent text-accent-foreground shadow-sm ring-1 ring-inset ring-brand-soft-hover"
           : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
       )}
       href={href}

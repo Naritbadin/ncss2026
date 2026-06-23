@@ -1,4 +1,5 @@
 import type { RowDataPacket } from "mysql2";
+import { notFound } from "next/navigation";
 import type { LucideIcon } from "lucide-react";
 import {
   CalendarDays,
@@ -11,7 +12,8 @@ import {
   UserRound,
 } from "lucide-react";
 
-import { updateStudentEnrollmentAdmin, updateStudentProfileDetailsAdmin } from "@/actions/people";
+import { updateStudentEnrollmentAdminAction, updateStudentProfileDetailsAdminAction } from "@/actions/people";
+import { ActionStateForm } from "@/components/action-state-form";
 import { ProfilePhoto } from "@/components/profile-photo";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -77,7 +79,7 @@ export default async function StudentBasicProfilePage({ params }: Props) {
     { id },
   );
   const student = rows[0];
-  if (!student) return <p>ไม่พบข้อมูลนักเรียน</p>;
+  if (!student) notFound();
 
   const [prefixes] = await db.execute<Prefix[]>(
     `SELECT id,name_th FROM ref_prefixes
@@ -112,7 +114,7 @@ export default async function StudentBasicProfilePage({ params }: Props) {
   return (
     <div className="space-y-6">
       <section>
-        <p className="text-sm font-medium text-[#39766b]">ข้อมูลนักเรียน</p>
+        <p className="text-sm font-medium text-brand">ข้อมูลนักเรียน</p>
         <h2 className="mt-1 text-2xl font-semibold">ข้อมูลพื้นฐานส่วนบุคคล</h2>
         <p className="mt-1 text-sm text-muted-foreground">
           ครูดูได้เฉพาะข้อมูลพื้นฐาน ส่วนผู้ดูแลระบบสามารถแก้ไขข้อมูลประวัติหลักได้
@@ -147,7 +149,7 @@ export default async function StudentBasicProfilePage({ params }: Props) {
             <CardTitle>แก้ไขข้อมูลนักเรียน</CardTitle>
           </CardHeader>
           <CardContent>
-            <form action={updateStudentProfileDetailsAdmin} className="grid gap-4">
+            <ActionStateForm action={updateStudentProfileDetailsAdminAction} className="grid gap-4">
               <input name="studentId" type="hidden" value={student.id} />
 
               <div className="grid gap-3 md:grid-cols-4">
@@ -241,7 +243,7 @@ export default async function StudentBasicProfilePage({ params }: Props) {
               <div>
                 <SubmitButton pendingText="กำลังบันทึก">บันทึกข้อมูลนักเรียน</SubmitButton>
               </div>
-            </form>
+            </ActionStateForm>
           </CardContent>
         </Card>
       ) : null}
@@ -252,7 +254,7 @@ export default async function StudentBasicProfilePage({ params }: Props) {
             <CardTitle>จัดการห้องเรียนและเลขที่ปีปัจจุบัน</CardTitle>
           </CardHeader>
           <CardContent>
-            <form action={updateStudentEnrollmentAdmin} className="grid gap-3 md:grid-cols-[1fr_160px_1fr_auto]">
+            <ActionStateForm action={updateStudentEnrollmentAdminAction} className="grid gap-3 md:grid-cols-[1fr_160px_1fr_auto]" feedbackClassName="md:col-span-4">
               <input name="studentId" type="hidden" value={student.id} />
               <Field label="ระดับชั้น/ห้อง">
                 <Select defaultValue={student.classroom_id ? String(student.classroom_id) : ""} name="classroomId">
@@ -269,7 +271,7 @@ export default async function StudentBasicProfilePage({ params }: Props) {
               <div className="flex items-end">
                 <SubmitButton pendingText="กำลังบันทึก">บันทึกห้อง/เลขที่</SubmitButton>
               </div>
-            </form>
+            </ActionStateForm>
             <p className="mt-3 text-sm text-muted-foreground">
               หากนักเรียนไม่ได้อยู่ในสถานะกำลังศึกษา ให้เลือกไม่มีระดับชั้น/ห้อง เพื่อไม่ให้แสดงในรายชื่อห้องปัจจุบัน
             </p>

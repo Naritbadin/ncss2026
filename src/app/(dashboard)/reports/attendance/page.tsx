@@ -1,12 +1,11 @@
 import Link from "next/link";
 import type { RowDataPacket } from "mysql2";
 import { CalendarRange, Users } from "lucide-react";
-import { resetClassAttendance } from "@/actions/attendance-reset";
 
-import { AttendanceOverviewChart } from "@/components/attendance-overview-chart";
+import { ClassAttendanceResetActionForm } from "@/components/admin-attendance-forms";
+import { AttendanceOverviewChartLoader } from "@/components/attendance-overview-chart-loader";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { ConfirmSubmitButton } from "@/components/ui/confirm-submit-button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -25,7 +24,7 @@ type PersonRow = RowDataPacket & {
   id: number; student_number: number | null; student_code: string; fullname: string;
   status: string | null; present_count: number; late_count: number; leave_count: number; absent_count: number; total_count: number;
 };
-type Props = { searchParams?: Promise<{ classroomId?: string; date?: string; month?: string; view?: string }> };
+type Props = { searchParams?: Promise<{ classroomId?: string; date?: string; mode?: string; month?: string; view?: string }> };
 
 function AttendancePersonMobileList({
   classroomId,
@@ -87,6 +86,7 @@ export default async function AttendanceReportPage({ searchParams }: Props) {
   const params = await searchParams;
   const today = bangkokNow().date;
   const view = params?.view === "monthly" ? "monthly" : "daily";
+  const manageMode = user.role === "admin" && params?.mode === "manage";
   const date = /^\d{4}-\d{2}-\d{2}$/.test(params?.date ?? "") ? String(params?.date) : today;
   const month = /^\d{4}-\d{2}$/.test(params?.month ?? "") ? String(params?.month) : today.slice(0, 7);
   const [classrooms] = await db.execute<ClassroomRow[]>(
@@ -172,19 +172,30 @@ export default async function AttendanceReportPage({ searchParams }: Props) {
 
   return (
     <div className="space-y-6">
-      <section><p className="text-sm font-medium text-[#39766b]">ห้องที่ปรึกษา</p><h2 className="mt-1 text-2xl font-semibold">สรุปการมาเรียน</h2><p className="mt-1 text-muted-foreground">ห้อง {classroom?.name ?? "-"} · {view === "daily" ? formatThaiDate(date) : `เดือน ${month}`}</p></section>
-      {overviewChart.length ? <Card><CardHeader><CardTitle>ภาพรวมทุกห้อง</CardTitle><p className="text-sm text-muted-foreground">เลื่อนเมาส์เพื่อดูตัวเลข หรือคลิกแท่งกราฟเพื่อเปิดรายละเอียดรายห้อง</p></CardHeader><CardContent><AttendanceOverviewChart data={overviewChart} date={date} /></CardContent></Card>:null}
+      <section><p className="text-sm font-medium text-brand">ห้องที่ปรึกษา</p><h2 className="mt-1 text-2xl font-semibold">สรุปการมาเรียน</h2><p className="mt-1 text-muted-foreground">ห้อง {classroom?.name ?? "-"} · {view === "daily" ? formatThaiDate(date) : `เดือน ${month}`}</p></section>
+      {overviewChart.length ? <Card><CardHeader><CardTitle>ภาพรวมทุกห้อง</CardTitle><p className="text-sm text-muted-foreground">เลื่อนเมาส์เพื่อดูตัวเลข หรือคลิกแท่งกราฟเพื่อเปิดรายละเอียดรายห้อง</p></CardHeader><CardContent><AttendanceOverviewChartLoader data={overviewChart} date={date} /></CardContent></Card>:null}
       <section className="scroll-mt-24 space-y-4" id="room-detail">
-      <div className="rounded-lg border bg-white px-4 py-3 ring-1 ring-inset ring-[#d7ebe6]">
+      <div className="rounded-lg border bg-white px-4 py-3 ring-1 ring-inset ring-brand-soft-hover">
         <p className="text-sm text-muted-foreground">รายละเอียดห้องที่เลือก</p>
         <div className="mt-1 flex flex-wrap items-end justify-between gap-3">
           <p className="text-lg font-semibold">{classroom?.name ?? "-"}</p>
           <p className="text-sm text-muted-foreground">{view === "daily" ? formatThaiDate(date) : `เดือน ${month}`}</p>
         </div>
       </div>
-      <div className="grid grid-cols-2 gap-2 sm:flex"><Button asChild variant={view === "daily" ? "default" : "outline"}><Link href={`?view=daily&classroomId=${classroomId}&date=${date}#room-detail`}>รายวัน</Link></Button><Button asChild variant={view === "monthly" ? "default" : "outline"}><Link href={`?view=monthly&classroomId=${classroomId}&month=${month}#room-detail`}>รายเดือน</Link></Button></div>
+      <div className="grid gap-2 sm:flex sm:flex-wrap">
+        <Button asChild variant={view === "daily" ? "default" : "outline"}><Link href={`?view=daily&classroomId=${classroomId}&date=${date}${manageMode ? "&mode=manage" : ""}#room-detail`}>รายวัน</Link></Button>
+        <Button asChild variant={view === "monthly" ? "default" : "outline"}><Link href={`?view=monthly&classroomId=${classroomId}&month=${month}${manageMode ? "&mode=manage" : ""}#room-detail`}>รายเดือน</Link></Button>
+        {user.role === "admin" ? (
+          <Button asChild variant={manageMode ? "destructive" : "outline"}>
+            <Link href={manageMode ? `?view=${view}&classroomId=${classroomId}&date=${date}&month=${month}#room-detail` : `?view=${view}&classroomId=${classroomId}&date=${date}&month=${month}&mode=manage#room-detail`}>
+              {manageMode ? "ออกจากโหมดจัดการ" : "โหมดจัดการข้อมูล"}
+            </Link>
+          </Button>
+        ) : null}
+      </div>
       <form className="grid gap-3 rounded-lg border bg-white p-4 sm:grid-cols-[1fr_180px_auto]">
         <input type="hidden" name="view" value={view} />
+        {manageMode ? <input type="hidden" name="mode" value="manage" /> : null}
         <Select name="classroomId" defaultValue={String(classroomId)}>{classrooms.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</Select>
         <Input name={view === "daily" ? "date" : "month"} type={view === "daily" ? "date" : "month"} defaultValue={view === "daily" ? date : month} />
         <SubmitButton className="w-full" pendingText="กำลังเปิดรายงาน" variant="outline">เปิดรายงาน</SubmitButton>
@@ -200,24 +211,19 @@ export default async function AttendanceReportPage({ searchParams }: Props) {
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         {[['ทั้งหมด',total],['มาเรียน',counts['มาเรียน']??0],['สาย',counts['สาย']??0],['ลา',(counts['ลาป่วย']??0)+(counts['ลากิจ']??0)],['ขาด',counts['ขาด']??0]].map(([label,value]) => <Card key={String(label)}><CardContent className="p-4 sm:p-4"><p className="text-sm text-muted-foreground">{label}</p><p className="mt-1 text-2xl font-semibold tabular-nums">{value}</p></CardContent></Card>)}
       </div>
-      <Card><CardHeader className="gap-3 sm:flex-row sm:items-center sm:justify-between"><CardTitle className="flex items-center gap-2"><Users className="h-5 w-5" />รายบุคคล</CardTitle>{user.role === "admin" && view === "daily" ? <Button asChild className="w-full sm:w-auto" variant="outline"><Link href={`/homeroom?classroomId=${classroomId}&date=${date}`}>แก้ไขข้อมูล</Link></Button> : null}</CardHeader><CardContent>
+      <Card><CardHeader className="gap-3 sm:flex-row sm:items-center sm:justify-between"><CardTitle className="flex items-center gap-2"><Users className="h-5 w-5" />รายบุคคล</CardTitle>{manageMode && view === "daily" ? <Button asChild className="w-full sm:w-auto" variant="outline"><Link href={`/homeroom?classroomId=${classroomId}&date=${date}`}>แก้ไขข้อมูล</Link></Button> : null}</CardHeader><CardContent>
         <AttendancePersonMobileList classroomId={classroomId} month={month} people={people} view={view} />
         <div className="hidden overflow-x-auto rounded-md border md:block">
           <Table><TableHeader><TableRow><TableHead>เลขที่</TableHead><TableHead>ชื่อ-สกุล</TableHead>{view === "daily" ? <TableHead>สถานะ</TableHead> : <><TableHead>มา</TableHead><TableHead>สาย</TableHead><TableHead>ลา</TableHead><TableHead>ขาด</TableHead><TableHead>อัตรามาเรียน</TableHead></>}</TableRow></TableHeader><TableBody>{people.map((person) => <TableRow key={person.id}><TableCell>{person.student_number ?? "-"}</TableCell><TableCell><Link className="font-medium hover:underline" href={`/reports/attendance/students/${person.id}?classroomId=${classroomId}&month=${month}`}>{person.fullname}</Link></TableCell>{view === "daily" ? <TableCell><StatusBadge status={person.status ?? "ยังไม่ยืนยัน"} /></TableCell> : <><TableCell>{person.present_count}</TableCell><TableCell>{person.late_count}</TableCell><TableCell>{person.leave_count}</TableCell><TableCell>{person.absent_count}</TableCell><TableCell>{person.total_count ? `${Math.round(((Number(person.present_count)+Number(person.late_count))/Number(person.total_count))*100)}%` : "-"}</TableCell></>}</TableRow>)}</TableBody></Table>
         </div>
       </CardContent></Card>
-      {user.role === "admin" && view === "daily" && total > 0 ? (
+      {manageMode && view === "daily" && total > 0 ? (
         <details className="rounded-lg border bg-white p-4">
           <summary className="cursor-pointer text-sm font-medium text-muted-foreground">
             เครื่องมือผู้ดูแล: ล้างรอบเช็คชื่อห้อง {classroom?.name}
           </summary>
           <div className="mt-4 rounded-lg border border-red-200 bg-red-50/40 p-4">
-            <form action={resetClassAttendance} className="flex flex-col gap-3 sm:flex-row">
-              <input type="hidden" name="classroomId" value={classroomId}/>
-              <input type="hidden" name="date" value={date}/>
-              <Input name="reason" required placeholder="เหตุผลที่ต้องล้างข้อมูลทั้งหมด"/>
-              <ConfirmSubmitButton confirmMessage="ยืนยันล้างข้อมูลการเช็คชื่อห้องนี้ใช่ไหม? ระบบจะลบข้อมูลจริงและบันทึก audit log" pendingText="กำลังล้าง" variant="destructive">ล้างการเช็คชื่อ</ConfirmSubmitButton>
-            </form>
+            <ClassAttendanceResetActionForm classroomId={classroomId} date={date} />
             <p className="mt-2 text-sm text-muted-foreground">หลังล้างแล้ว ครูสามารถเช็คชื่อห้องนี้ใหม่ได้</p>
           </div>
         </details>

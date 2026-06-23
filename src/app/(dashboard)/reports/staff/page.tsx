@@ -1,13 +1,10 @@
 import Link from "next/link";
 import type { RowDataPacket } from "mysql2";
 
-import { updateTeacherAttendanceAdmin } from "@/actions/attendance";
-import { resetTeacherAttendance } from "@/actions/attendance-reset";
+import { StaffAttendanceEditActionForm, StaffAttendanceResetActionForm } from "@/components/admin-attendance-forms";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { ConfirmSubmitButton } from "@/components/ui/confirm-submit-button";
 import { Input } from "@/components/ui/input";
-import { Select } from "@/components/ui/select";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -37,13 +34,14 @@ type MonthlyRow = RowDataPacket & {
   absent_count: number;
 };
 
-type Props = { searchParams?: Promise<{ date?: string; month?: string; view?: string }> };
+type Props = { searchParams?: Promise<{ date?: string; mode?: string; month?: string; view?: string }> };
 
 export default async function StaffReport({ searchParams }: Props) {
   const user = await requireRole(["admin", "teacher", "executive"]);
   const params = await searchParams;
   const today = bangkokNow().date;
   const view = params?.view === "monthly" ? "monthly" : "daily";
+  const manageMode = user.role === "admin" && params?.mode === "manage";
   const date = /^\d{4}-\d{2}-\d{2}$/.test(params?.date ?? "") ? String(params?.date) : today;
   const month = /^\d{4}-\d{2}$/.test(params?.month ?? "") ? String(params?.month) : today.slice(0, 7);
   const baseWhere = user.role === "teacher"
@@ -79,7 +77,7 @@ export default async function StaffReport({ searchParams }: Props) {
   return (
     <div className="space-y-6">
       <section>
-        <p className="text-sm font-medium text-[#39766b]">รายงานบุคลากร</p>
+        <p className="text-sm font-medium text-brand">รายงานบุคลากร</p>
         <h2 className="mt-1 text-2xl font-semibold">การมาปฏิบัติงาน</h2>
         <p className="mt-1 text-muted-foreground">
           {view === "daily" ? formatThaiDate(date) : `เดือน ${month}`}
@@ -88,15 +86,23 @@ export default async function StaffReport({ searchParams }: Props) {
 
       <div className="grid grid-cols-2 gap-2 sm:flex">
         <Button asChild className="w-full sm:w-auto" variant={view === "daily" ? "default" : "outline"}>
-          <Link href={`?view=daily&date=${date}`}>รายวัน</Link>
+          <Link href={`?view=daily&date=${date}${manageMode ? "&mode=manage" : ""}`}>รายวัน</Link>
         </Button>
         <Button asChild className="w-full sm:w-auto" variant={view === "monthly" ? "default" : "outline"}>
-          <Link href={`?view=monthly&month=${month}`}>รายเดือน</Link>
+          <Link href={`?view=monthly&month=${month}${manageMode ? "&mode=manage" : ""}`}>รายเดือน</Link>
         </Button>
+        {user.role === "admin" ? (
+          <Button asChild className="w-full sm:w-auto sm:ml-auto" variant={manageMode ? "destructive" : "outline"}>
+            <Link href={manageMode ? `?view=${view}&date=${date}&month=${month}` : `?view=${view}&date=${date}&month=${month}&mode=manage`}>
+              {manageMode ? "ออกจากโหมดจัดการ" : "โหมดจัดการข้อมูล"}
+            </Link>
+          </Button>
+        ) : null}
       </div>
 
       <form className="grid max-w-sm gap-2 sm:grid-cols-[1fr_auto]">
         <input type="hidden" name="view" value={view} />
+        {manageMode ? <input type="hidden" name="mode" value="manage" /> : null}
         <Input
           name={view === "daily" ? "date" : "month"}
           type={view === "daily" ? "date" : "month"}
@@ -134,7 +140,7 @@ export default async function StaffReport({ searchParams }: Props) {
           <Card>
             <CardHeader><CardTitle>รายชื่อบุคลากร</CardTitle></CardHeader>
             <CardContent>
-              <StaffDailyMobileList date={date} isAdmin={user.role === "admin"} rows={daily} />
+              <StaffDailyMobileList canManage={manageMode} date={date} rows={daily} />
               <div className="hidden md:block">
                 <Table className="min-w-[860px]">
                   <TableHeader>
@@ -144,7 +150,7 @@ export default async function StaffReport({ searchParams }: Props) {
                       <TableHead>ออก</TableHead>
                       <TableHead>สถานะ</TableHead>
                       <TableHead>ตรวจสอบ</TableHead>
-                      {user.role === "admin" ? <TableHead className="w-[430px]">จัดการ</TableHead> : null}
+                      {manageMode ? <TableHead className="w-[430px]">จัดการ</TableHead> : null}
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -155,7 +161,7 @@ export default async function StaffReport({ searchParams }: Props) {
                         <TableCell>{row.time_out ?? "-"}</TableCell>
                         <TableCell><StatusBadge status={row.status} /></TableCell>
                         <TableCell><StatusBadge status={row.is_verified ? "ตรวจสอบแล้ว" : "รอตรวจสอบ"} /></TableCell>
-                        {user.role === "admin" ? (
+                        {manageMode ? (
                           <TableCell className="space-y-2">
                             <StaffAttendanceEditForm date={date} row={row} />
                             {row.attendance_id ? <StaffAttendanceResetForm attendanceId={row.attendance_id} /> : null}
@@ -192,12 +198,12 @@ export default async function StaffReport({ searchParams }: Props) {
 }
 
 function StaffDailyMobileList({
+  canManage,
   date,
-  isAdmin,
   rows,
 }: {
+  canManage: boolean;
   date: string;
-  isAdmin: boolean;
   rows: DailyRow[];
 }) {
   return (
@@ -218,7 +224,7 @@ function StaffDailyMobileList({
           <div className="flex flex-wrap gap-2">
             <StatusBadge status={row.is_verified ? "ตรวจสอบแล้ว" : "รอตรวจสอบ"} />
           </div>
-          {isAdmin ? (
+          {canManage ? (
             <details className="rounded-md border bg-muted/30 p-3">
               <summary className="cursor-pointer text-sm font-medium text-muted-foreground">แก้ไขเวลาหรือสถานะ</summary>
               <div className="mt-3 space-y-3">
@@ -275,22 +281,15 @@ function StaffAttendanceEditForm({
   stacked?: boolean;
 }) {
   return (
-    <form
-      action={updateTeacherAttendanceAdmin}
-      className={stacked ? "grid gap-2" : "grid min-w-[520px] grid-cols-[110px_110px_150px_1fr_auto] gap-2"}
-    >
-      <input type="hidden" name="attendanceId" value={row.attendance_id ?? ""} />
-      <input type="hidden" name="teacherId" value={row.user_id} />
-      <input type="hidden" name="attendanceDate" value={date} />
-      <Input aria-label="เวลาเข้า" defaultValue={row.time_in?.slice(0, 5) ?? ""} name="timeIn" type="time" />
-      <Input aria-label="เวลาออก" defaultValue={row.time_out?.slice(0, 5) ?? ""} name="timeOut" type="time" />
-      <Select name="status" defaultValue={row.status === "ยังไม่ลงเวลา" ? "ขาด" : row.status}>
-        <option>มาปฏิบัติงาน</option><option>สาย</option><option>ลากิจ</option>
-        <option>ลาป่วย</option><option>ไปราชการ</option><option>ขาด</option>
-      </Select>
-      <Input name="reason" required placeholder="เหตุผลที่แก้ไข" />
-      <SubmitButton pendingText="..." size="sm">บันทึก</SubmitButton>
-    </form>
+    <StaffAttendanceEditActionForm
+      attendanceDate={date}
+      attendanceId={row.attendance_id}
+      stacked={stacked}
+      status={row.status}
+      teacherId={row.user_id}
+      timeIn={row.time_in}
+      timeOut={row.time_out}
+    />
   );
 }
 
@@ -302,10 +301,6 @@ function StaffAttendanceResetForm({
   stacked?: boolean;
 }) {
   return (
-    <form action={resetTeacherAttendance} className={stacked ? "grid gap-2" : "grid grid-cols-[1fr_auto] gap-2"}>
-      <input type="hidden" name="attendanceId" value={attendanceId} />
-      <Input name="reason" required placeholder="เหตุผลที่ต้องล้างรายการ" />
-      <ConfirmSubmitButton confirmMessage="ยืนยันล้างรายการลงเวลาของบุคลากรคนนี้ใช่ไหม? ระบบจะลบข้อมูลจริงและบันทึก audit log" pendingText="กำลังล้าง" size="sm" variant="destructive">ล้างรายการ</ConfirmSubmitButton>
-    </form>
+    <StaffAttendanceResetActionForm attendanceId={attendanceId} stacked={stacked} />
   );
 }

@@ -1,8 +1,10 @@
 import type { RowDataPacket } from "mysql2";
+import { notFound } from "next/navigation";
 import type { LucideIcon } from "lucide-react";
 import { BadgeCheck, Mail, Phone, UserRound } from "lucide-react";
 
-import { updateOwnStaffProfile } from "@/actions/people";
+import { updateOwnStaffProfileAction } from "@/actions/people";
+import { ActionStateForm } from "@/components/action-state-form";
 import { ProfilePhoto } from "@/components/profile-photo";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -45,7 +47,7 @@ export default async function AccountProfilePage() {
     { userId: user.id },
   );
   const profile = rows[0];
-  if (!profile) return <p>ไม่พบข้อมูลผู้ใช้</p>;
+  if (!profile) notFound();
 
   const [prefixes] = await db.execute<Prefix[]>(
     `SELECT id,name_th FROM ref_prefixes
@@ -58,7 +60,7 @@ export default async function AccountProfilePage() {
   return (
     <div className="max-w-5xl space-y-6">
       <section>
-        <p className="text-sm font-medium text-[#39766b]">บัญชีของฉัน</p>
+        <p className="text-sm font-medium text-brand">บัญชีของฉัน</p>
         <h2 className="mt-1 text-2xl font-semibold">โปรไฟล์ของฉัน</h2>
         <p className="mt-1 text-sm text-muted-foreground">
           แก้ไขข้อมูลติดต่อและข้อมูลส่วนตัวพื้นฐานของบัญชีที่กำลังเข้าสู่ระบบ
@@ -88,7 +90,7 @@ export default async function AccountProfilePage() {
           <CardTitle>แก้ไขข้อมูลส่วนตัว</CardTitle>
         </CardHeader>
         <CardContent>
-          <form action={updateOwnStaffProfile} className="grid gap-4">
+          <ActionStateForm action={updateOwnStaffProfileAction} className="grid gap-4">
             <div className="grid gap-3 md:grid-cols-3">
               <Field label="คำนำหน้าจากข้อมูลหลัก">
                 <Select defaultValue={profile.prefix_id ? String(profile.prefix_id) : ""} name="prefixId" required>
@@ -121,7 +123,7 @@ export default async function AccountProfilePage() {
             <div>
               <SubmitButton pendingText="กำลังบันทึก">บันทึกโปรไฟล์</SubmitButton>
             </div>
-          </form>
+          </ActionStateForm>
         </CardContent>
       </Card>
     </div>

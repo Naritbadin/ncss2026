@@ -1,11 +1,12 @@
 import type { RowDataPacket } from "mysql2";
+import { notFound } from "next/navigation";
 
-import { updateTeacherAttendanceAdmin } from "@/actions/attendance";
-import { updateTeacherProfileAdmin } from "@/actions/people";
+import { updateTeacherProfileAdminAction } from "@/actions/people";
+import { ActionStateForm } from "@/components/action-state-form";
+import { StaffAttendanceEditActionForm } from "@/components/admin-attendance-forms";
 import { ProfilePhoto } from "@/components/profile-photo";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Select } from "@/components/ui/select";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { requireRole } from "@/lib/auth";
@@ -61,25 +62,16 @@ function StaffHistoryMobileList({
           {isAdmin ? (
             <details className="mt-3 rounded-md border bg-white p-3">
               <summary className="cursor-pointer text-sm font-medium text-muted-foreground">แก้ไขรายการนี้</summary>
-              <form action={updateTeacherAttendanceAdmin} className="mt-3 grid gap-2">
-                <input name="attendanceId" type="hidden" value={item.id} />
-                <input name="teacherId" type="hidden" value={teacherId} />
-                <input name="attendanceDate" type="hidden" value={item.attendance_date} />
-                <div className="grid grid-cols-2 gap-2">
-                  <Input defaultValue={item.time_in?.slice(0, 5) ?? ""} name="timeIn" type="time" />
-                  <Input defaultValue={item.time_out?.slice(0, 5) ?? ""} name="timeOut" type="time" />
-                </div>
-                <Select defaultValue={item.status} name="status">
-                  <option>มาปฏิบัติงาน</option>
-                  <option>สาย</option>
-                  <option>ลากิจ</option>
-                  <option>ลาป่วย</option>
-                  <option>ไปราชการ</option>
-                  <option>ขาด</option>
-                </Select>
-                <Input name="reason" placeholder="เหตุผล" required />
-                <SubmitButton className="w-full" pendingText="กำลังบันทึก" size="sm">บันทึก</SubmitButton>
-              </form>
+              <StaffAttendanceEditActionForm
+                attendanceDate={item.attendance_date}
+                attendanceId={item.id}
+                className="mt-3"
+                stacked
+                status={item.status}
+                teacherId={teacherId}
+                timeIn={item.time_in}
+                timeOut={item.time_out}
+              />
             </details>
           ) : null}
         </div>
@@ -94,7 +86,7 @@ export default async function StaffPersonPage({ params, searchParams }: Props) {
   const query = await searchParams;
   const id = Number(userId);
 
-  if (viewer.role === "teacher" && viewer.id !== id) return <p>ไม่มีสิทธิ์ดูข้อมูลนี้</p>;
+  if (viewer.role === "teacher" && viewer.id !== id) notFound();
 
   const month = /^\d{4}-\d{2}$/.test(query?.month ?? "") ? String(query?.month) : bangkokNow().date.slice(0, 7);
   const [people] = await db.execute<RowDataPacket[]>(
@@ -109,7 +101,7 @@ export default async function StaffPersonPage({ params, searchParams }: Props) {
     { id },
   );
   const person = people[0];
-  if (!person) return <p>ไม่พบข้อมูลบุคลากร</p>;
+  if (!person) notFound();
 
   const [history] = await db.execute<History[]>(
     `SELECT id,DATE_FORMAT(attendance_date,'%Y-%m-%d') attendance_date,time_in,time_out,status,admin_note
@@ -127,7 +119,7 @@ export default async function StaffPersonPage({ params, searchParams }: Props) {
       <section className="flex flex-col gap-4 sm:flex-row sm:items-center">
         <ProfilePhoto code={person.employee_code} name={`${person.prefix ?? ""}${person.firstname} ${person.lastname}`} personType="staff" size="lg" fit="contain" />
         <div>
-          <p className="text-sm font-medium text-[#39766b]">ประวัติบุคลากรรายบุคคล</p>
+          <p className="text-sm font-medium text-brand">ประวัติบุคลากรรายบุคคล</p>
           <h2 className="mt-1 text-2xl font-semibold">{person.prefix}{person.firstname} {person.lastname}</h2>
           <p className="text-muted-foreground">{person.position_name} · {person.employee_code}</p>
         </div>
@@ -159,7 +151,7 @@ export default async function StaffPersonPage({ params, searchParams }: Props) {
         <Card>
           <CardHeader><CardTitle>แก้ไขข้อมูลบุคลากร</CardTitle></CardHeader>
           <CardContent>
-            <form action={updateTeacherProfileAdmin} className="grid gap-3 sm:grid-cols-3">
+            <ActionStateForm action={updateTeacherProfileAdminAction} className="grid gap-3 sm:grid-cols-3" feedbackClassName="sm:col-span-3">
               <input name="userId" type="hidden" value={id} />
               <Input defaultValue={person.prefix ?? ""} name="prefix" placeholder="คำนำหน้า" />
               <Input defaultValue={person.firstname} name="firstname" placeholder="ชื่อ" required />
@@ -168,7 +160,7 @@ export default async function StaffPersonPage({ params, searchParams }: Props) {
               <Input defaultValue={person.phone_number ?? ""} name="phoneNumber" placeholder="เบอร์โทร" />
               <Input name="reason" placeholder="เหตุผลที่แก้ไข" required />
               <SubmitButton className="w-full sm:w-fit" pendingText="กำลังบันทึก">บันทึกข้อมูล</SubmitButton>
-            </form>
+            </ActionStateForm>
           </CardContent>
         </Card>
       ) : null}
@@ -199,23 +191,14 @@ export default async function StaffPersonPage({ params, searchParams }: Props) {
                     <TableCell>{item.admin_note ?? "-"}</TableCell>
                     {isAdmin ? (
                       <TableCell>
-                        <form action={updateTeacherAttendanceAdmin} className="grid min-w-[560px] grid-cols-[105px_105px_145px_1fr_auto] gap-2">
-                          <input name="attendanceId" type="hidden" value={item.id} />
-                          <input name="teacherId" type="hidden" value={id} />
-                          <input name="attendanceDate" type="hidden" value={item.attendance_date} />
-                          <Input defaultValue={item.time_in?.slice(0, 5) ?? ""} name="timeIn" type="time" />
-                          <Input defaultValue={item.time_out?.slice(0, 5) ?? ""} name="timeOut" type="time" />
-                          <Select defaultValue={item.status} name="status">
-                            <option>มาปฏิบัติงาน</option>
-                            <option>สาย</option>
-                            <option>ลากิจ</option>
-                            <option>ลาป่วย</option>
-                            <option>ไปราชการ</option>
-                            <option>ขาด</option>
-                          </Select>
-                          <Input name="reason" placeholder="เหตุผล" required />
-                          <SubmitButton pendingText="..." size="sm">บันทึก</SubmitButton>
-                        </form>
+                        <StaffAttendanceEditActionForm
+                          attendanceDate={item.attendance_date}
+                          attendanceId={item.id}
+                          status={item.status}
+                          teacherId={id}
+                          timeIn={item.time_in}
+                          timeOut={item.time_out}
+                        />
                       </TableCell>
                     ) : null}
                   </TableRow>

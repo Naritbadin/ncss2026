@@ -11,7 +11,9 @@
     "db:migrate:attendance": "node database/scripts/apply-attendance-completion.mjs",
     "db:migrate:calendar": "node database/scripts/apply-school-calendar.mjs",
     "db:migrate:master-data": "node database/scripts/apply-master-data-catalog.mjs",
-    "db:migrate:staff-lifecycle": "node database/scripts/apply-staff-lifecycle.mjs"
+    "db:migrate:staff-lifecycle": "node database/scripts/apply-staff-lifecycle.mjs",
+    "db:migrate:long-term-sis": "node database/scripts/apply-long-term-sis-modules.mjs",
+    "db:migrate:performance": "node database/scripts/apply-performance-indexes.mjs"
   },
   "dependencies": {
     "@radix-ui/react-slot": "^1.2.5",

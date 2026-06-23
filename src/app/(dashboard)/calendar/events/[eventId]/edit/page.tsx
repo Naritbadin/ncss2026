@@ -1,4 +1,5 @@
 import type { RowDataPacket } from "mysql2";
+import { notFound } from "next/navigation";
 
 import { updateCalendarEvent } from "@/actions/calendar";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -19,11 +20,11 @@ export default async function EditEvent({ params }: Props) {
     { id: Number(eventId) },
   );
   const event = rows[0];
-  if (!event || (user.role !== "admin" && Number(event.created_by_user_id) !== user.id)) return <p>ไม่มีสิทธิ์แก้ไขกิจกรรมนี้</p>;
+  if (!event || (user.role !== "admin" && Number(event.created_by_user_id) !== user.id)) notFound();
 
   return (
     <div className="max-w-2xl space-y-6">
-      <section><p className="text-sm font-medium text-[#39766b]">ปฏิทินโรงเรียน</p><h2 className="mt-1 text-2xl font-semibold">แก้ไขกิจกรรม</h2></section>
+      <section><p className="text-sm font-medium text-brand">ปฏิทินโรงเรียน</p><h2 className="mt-1 text-2xl font-semibold">แก้ไขกิจกรรม</h2></section>
       <Card>
         <CardHeader><CardTitle>{event.title}</CardTitle></CardHeader>
         <CardContent>

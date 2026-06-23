@@ -23,6 +23,14 @@
   --radius: 0.5rem;
   --surface: #ffffff;
   --surface-strong: #f8faf9;
+  --brand: #39766b;
+  --brand-foreground: #174b43;
+  --brand-soft: #e8f4f1;
+  --brand-soft-hover: #d7ebe6;
+  --brand-border: #b9d9d2;
+  --brand-border-strong: #9fc9c0;
+  --table-header: #f6f8f8;
+  --table-row-hover: #f8faf9;
 }
 
 @theme inline {
@@ -47,6 +55,14 @@
   --color-ring: var(--ring);
   --color-surface: var(--surface);
   --color-surface-strong: var(--surface-strong);
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-brand-soft: var(--brand-soft);
+  --color-brand-soft-hover: var(--brand-soft-hover);
+  --color-brand-border: var(--brand-border);
+  --color-brand-border-strong: var(--brand-border-strong);
+  --color-table-header: var(--table-header);
+  --color-table-row-hover: var(--table-row-hover);
   --font-sans: var(--font-kanit);
 }
 
@@ -79,7 +95,7 @@ select {
 }
 
 ::selection {
-  background: #c9e5df;
+  background: var(--brand-soft-hover);
 }
 
 .glass-surface {

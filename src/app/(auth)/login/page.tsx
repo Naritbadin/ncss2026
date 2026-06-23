@@ -65,7 +65,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
               width={80}
             />
           </div>
-          <div className="flex items-center gap-2 text-xs font-medium uppercase text-[#39766b]">
+          <div className="flex items-center gap-2 text-xs font-medium uppercase text-brand">
             <School className="h-4 w-4" aria-hidden="true" />
             NCSS 2026
           </div>

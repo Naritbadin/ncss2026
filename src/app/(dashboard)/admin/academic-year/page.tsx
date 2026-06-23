@@ -226,7 +226,7 @@ export default async function AcademicYearWorkflowPage() {
   return (
     <div className="space-y-6">
       <section>
-        <p className="text-sm font-medium text-[#39766b]">งานประจำปี</p>
+        <p className="text-sm font-medium text-brand">งานประจำปี</p>
         <h2 className="mt-1 text-2xl font-semibold">Academic Year Workflow</h2>
         <p className="mt-1 text-sm text-muted-foreground">
           เตรียมปีการศึกษาใหม่ เลื่อนชั้นนักเรียน และสลับปีใช้งานโดยไม่ทับประวัติปีเดิม
@@ -236,7 +236,7 @@ export default async function AcademicYearWorkflowPage() {
       <div className="grid gap-4 md:grid-cols-3">
         <Card>
           <CardContent className="flex items-center gap-4 pt-5 sm:pt-6">
-            <CalendarDays className="h-9 w-9 text-[#39766b]" />
+            <CalendarDays className="h-9 w-9 text-brand" />
             <div>
               <p className="text-sm text-muted-foreground">ปีที่ใช้งานอยู่</p>
               <p className="text-xl font-semibold">{activeYear?.name ?? "-"}</p>
@@ -246,7 +246,7 @@ export default async function AcademicYearWorkflowPage() {
         </Card>
         <Card>
           <CardContent className="flex items-center gap-4 pt-5 sm:pt-6">
-            <School className="h-9 w-9 text-[#39766b]" />
+            <School className="h-9 w-9 text-brand" />
             <div>
               <p className="text-sm text-muted-foreground">ปีถัดไป</p>
               <p className="text-xl font-semibold">{preparedYear?.name ?? `รอเตรียมปี ${nextBuddhistYear || "-"}`}</p>
@@ -256,7 +256,7 @@ export default async function AcademicYearWorkflowPage() {
         </Card>
         <Card>
           <CardContent className="flex items-center gap-4 pt-5 sm:pt-6">
-            <GraduationCap className="h-9 w-9 text-[#39766b]" />
+            <GraduationCap className="h-9 w-9 text-brand" />
             <div>
               <p className="text-sm text-muted-foreground">คาดการณ์</p>
               <p className="text-xl font-semibold">{promoteCount} เลื่อนชั้น · {graduateCount} จบ</p>
@@ -302,7 +302,7 @@ export default async function AcademicYearWorkflowPage() {
                 <Input defaultValue={endsOn} name="term2EndsOn" required type="date" />
               </Field>
               <label className="flex min-h-11 items-center gap-2 text-sm font-medium md:col-span-2">
-                <input className="h-4 w-4 rounded border-input accent-[#82b9ae]" defaultChecked name="copyAdvisors" type="checkbox" />
+                <input className="h-4 w-4 rounded border-input accent-brand" defaultChecked name="copyAdvisors" type="checkbox" />
                 คัดลอกครูที่ปรึกษาจากปีเดิม
               </label>
               <div className="flex items-end md:col-span-2">

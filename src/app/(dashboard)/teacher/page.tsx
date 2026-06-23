@@ -1,14 +1,13 @@
 import Link from "next/link";
 import type { RowDataPacket } from "mysql2";
-import { BarChart3, CalendarDays, ClipboardCheck, Clock3, LogOut, UsersRound } from "lucide-react";
+import { BarChart3, CalendarDays, ClipboardCheck, Clock3, UsersRound } from "lucide-react";
 
-import { checkInTeacherFromForm, checkOutTeacherFromForm } from "@/actions/attendance";
+import { TeacherCheckInForm, TeacherCheckOutForm } from "@/components/teacher-time-form";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatusBadge } from "@/components/ui/status-badge";
-import { SubmitButton } from "@/components/ui/submit-button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -69,24 +68,14 @@ export default async function TeacherPage() {
           <CardHeader><CardTitle>เวลาเข้า</CardTitle></CardHeader>
           <CardContent>
             <p className="mb-4 text-3xl font-semibold tabular-nums">{today?.time_in ?? "--:--"}</p>
-            <form action={checkInTeacherFromForm}>
-              <SubmitButton disabled={Boolean(today?.time_in) || Boolean(holiday)} pendingText="กำลังบันทึก">
-                <Clock3 className="h-5 w-5" />
-                บันทึกเวลามาทำงาน
-              </SubmitButton>
-            </form>
+            <TeacherCheckInForm disabled={Boolean(today?.time_in) || Boolean(holiday)} />
           </CardContent>
         </Card>
         <Card>
           <CardHeader><CardTitle>เวลาออก</CardTitle></CardHeader>
           <CardContent>
             <p className="mb-4 text-3xl font-semibold tabular-nums">{today?.time_out ?? "--:--"}</p>
-            <form action={checkOutTeacherFromForm}>
-              <SubmitButton disabled={!today?.time_in || Boolean(today?.time_out)} pendingText="กำลังบันทึก" variant="outline">
-                <LogOut className="h-5 w-5" />
-                บันทึกเวลากลับ
-              </SubmitButton>
-            </form>
+            <TeacherCheckOutForm disabled={!today?.time_in || Boolean(today?.time_out)} />
           </CardContent>
         </Card>
       </div>

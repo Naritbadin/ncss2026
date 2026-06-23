@@ -6,6 +6,7 @@ import { ProfilePhoto } from "@/components/profile-photo";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
 import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
 
@@ -35,7 +36,7 @@ export default async function PeoplePage({ searchParams }: Props) {
       )
     : [[] as Classroom[], []];
   const requestedClassroomId = Number(params?.classroomId);
-  const selectedClassroom = classrooms.find((item) => item.id === requestedClassroomId) ?? classrooms[0];
+  const selectedClassroom = classrooms.find((item) => item.id === requestedClassroomId) ?? null;
   const classroomId = selectedClassroom?.id ?? 0;
   const [people] = type === "staff"
     ? await db.execute<Person[]>(
@@ -64,18 +65,21 @@ export default async function PeoplePage({ searchParams }: Props) {
          INNER JOIN student_enrollments se ON se.student_id=s.id
          INNER JOIN academic_years ay ON ay.id=se.academic_year_id AND ay.is_active=TRUE
          INNER JOIN classrooms c ON c.id=se.classroom_id
-         WHERE s.deleted_at IS NULL AND c.id=:classroomId
+         WHERE s.deleted_at IS NULL
+           AND (:classroomId=0 OR c.id=:classroomId)
            AND se.status='กำลังศึกษา'
            AND (s.current_status_code='studying' OR (s.current_status_code IS NULL AND s.status='กำลังศึกษา'))
-           AND (:q='' OR CONCAT(s.firstname,' ',s.lastname) LIKE :search OR s.student_code LIKE :search)
-         ORDER BY se.student_number,s.firstname`,
+           AND (:q='' OR CONCAT(s.firstname,' ',s.lastname) LIKE :search
+             OR CONCAT(s.prefix,s.firstname,' ',s.lastname) LIKE :search
+             OR s.student_code LIKE :search)
+         ORDER BY c.class_level,c.room,se.student_number,s.firstname`,
         { classroomId, q, search },
       );
 
   return (
     <div className="space-y-6">
       <section>
-        <p className="text-sm font-medium text-[#39766b]">ข้อมูลโรงเรียน</p>
+        <p className="text-sm font-medium text-brand">ข้อมูลโรงเรียน</p>
         <h2 className="mt-1 text-2xl font-semibold">ข้อมูลรายบุคคล</h2>
         <p className="mt-1 text-muted-foreground">
           {user.role === "admin"
@@ -93,28 +97,29 @@ export default async function PeoplePage({ searchParams }: Props) {
         </Button>
       </div>
 
-      {type === "students" ? (
-        <form className="grid gap-2 rounded-md border bg-white p-4 sm:max-w-xl sm:grid-cols-[1fr_auto]">
-          <input name="type" type="hidden" value="students" />
-          <label className="space-y-1.5 text-sm font-medium">
-            <span>เลือกห้องเรียน</span>
-            <select
-              className="flex h-11 w-full rounded-md border border-input bg-white px-3 text-sm outline-none focus:ring-2 focus:ring-ring/35"
-              defaultValue={String(classroomId)}
-              name="classroomId"
-            >
-              {classrooms.map((classroom) => <option key={classroom.id} value={classroom.id}>ห้อง {classroom.name}</option>)}
-            </select>
-          </label>
-          <Button className="self-end" type="submit" variant="outline">เปิดห้อง</Button>
-        </form>
-      ) : null}
-
-      <form className="grid max-w-xl gap-2 sm:grid-cols-[1fr_auto]">
+      <form className={`grid gap-2 rounded-md border bg-white p-4 ${type === "students" ? "max-w-3xl sm:grid-cols-[1fr_220px_auto]" : "max-w-xl sm:grid-cols-[1fr_auto]"}`}>
         <input name="type" type="hidden" value={type} />
-        {type === "students" ? <input name="classroomId" type="hidden" value={classroomId} /> : null}
-        <Input aria-label="ค้นหาชื่อหรือรหัส" defaultValue={q} name="q" placeholder="ค้นหาชื่อหรือรหัส" />
-        <Button className="w-full sm:w-auto" type="submit" variant="outline"><Search className="h-4 w-4" />ค้นหา</Button>
+        <label className="space-y-1.5 text-sm font-medium">
+          <span>{type === "students" ? "ค้นหานักเรียนทั้งโรงเรียน" : "ค้นหาบุคลากร"}</span>
+          <Input
+            aria-label="ค้นหาชื่อหรือรหัส"
+            defaultValue={q}
+            name="q"
+            placeholder={type === "students" ? "ชื่อ นามสกุล หรือรหัสนักเรียน" : "ชื่อ รหัสบุคลากร หรือ username"}
+          />
+        </label>
+        {type === "students" ? (
+          <label className="space-y-1.5 text-sm font-medium">
+            <span>กรองตามห้อง</span>
+            <Select defaultValue={classroomId ? String(classroomId) : ""} name="classroomId">
+              <option value="">ทุกห้อง</option>
+              {classrooms.map((classroom) => <option key={classroom.id} value={classroom.id}>ห้อง {classroom.name}</option>)}
+            </Select>
+          </label>
+        ) : null}
+        <div className="flex items-end">
+          <Button className="w-full sm:w-auto" type="submit" variant="outline"><Search className="h-4 w-4" />ค้นหา</Button>
+        </div>
       </form>
 
       {type === "staff" ? (
@@ -149,8 +154,17 @@ export default async function PeoplePage({ searchParams }: Props) {
           <CardHeader className="border-b py-4 sm:py-4">
             <div className="flex items-center justify-between gap-4">
               <div>
-                <CardTitle className="flex items-center gap-2"><UsersRound className="h-5 w-5 text-[#39766b]" />ห้อง {selectedClassroom?.name ?? "-"}</CardTitle>
-                <p className="mt-1 text-sm text-muted-foreground">เลือกนักเรียนเพื่อดูข้อมูลรายบุคคล</p>
+                <CardTitle className="flex items-center gap-2">
+                  <UsersRound className="h-5 w-5 text-brand" />
+                  {selectedClassroom ? `ห้อง ${selectedClassroom.name}` : "นักเรียนทั้งหมด"}
+                </CardTitle>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {q
+                    ? "ผลการค้นหาจากนักเรียนทุกห้องในปีการศึกษาปัจจุบัน"
+                    : selectedClassroom
+                      ? "เลือกนักเรียนเพื่อดูข้อมูลรายบุคคลในห้องนี้"
+                      : "เลือกนักเรียนเพื่อดูข้อมูลรายบุคคลจากทุกห้อง"}
+                </p>
               </div>
               <span className="shrink-0 text-sm text-muted-foreground tabular-nums">{people.length} คน</span>
             </div>
@@ -162,7 +176,7 @@ export default async function PeoplePage({ searchParams }: Props) {
                   <Link className="group flex min-h-20 items-center gap-3 px-4 py-2.5 transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none sm:px-6" href={`/people/students/${student.id}`} key={student.id}>
                     <span className="w-9 shrink-0 text-center text-sm font-medium tabular-nums">{student.student_number ?? "-"}</span>
                     <ProfilePhoto code={student.code} name={student.fullname} personType="students" size="list" />
-                    <span className="min-w-0 flex-1"><span className="block truncate font-medium">{student.fullname}</span><span className="block text-sm text-muted-foreground sm:hidden">{student.code}</span></span>
+                    <span className="min-w-0 flex-1"><span className="block truncate font-medium">{student.fullname}</span><span className="block text-sm text-muted-foreground sm:hidden">{student.detail} · {student.code}</span></span>
                     <span className="hidden text-sm text-muted-foreground sm:block">รหัส {student.code}</span>
                     <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
                   </Link>

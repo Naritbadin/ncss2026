@@ -69,7 +69,7 @@ export default async function LifecyclePage() {
   return (
     <div className="space-y-6">
       <section>
-        <p className="text-sm font-medium text-[#39766b]">งานทะเบียนประจำปี</p>
+        <p className="text-sm font-medium text-brand">งานทะเบียนประจำปี</p>
         <h2 className="mt-1 text-2xl font-semibold">รับเข้า ย้ายเข้า และจัดการสถานะ</h2>
         <p className="mt-1 text-sm text-muted-foreground">
           ใช้สำหรับเปิดปีการศึกษาใหม่ รับนักเรียนใหม่ เพิ่มบุคลากร และปรับสถานะคนที่ย้ายออก ลาออก พักการเรียน หรือเกษียณ

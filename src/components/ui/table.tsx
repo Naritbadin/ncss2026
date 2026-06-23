@@ -16,7 +16,7 @@ export function TableHeader({
 }: React.ComponentProps<"thead">) {
   return (
     <thead
-      className={cn("sticky top-0 z-10 bg-[#f6f8f8] text-card-foreground [&_tr]:border-b", className)}
+      className={cn("sticky top-0 z-10 bg-table-header text-card-foreground [&_tr]:border-b", className)}
       {...props}
     />
   );
@@ -32,7 +32,7 @@ export function TableBody({
 export function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
   return (
     <tr
-      className={cn("border-b transition-colors hover:bg-[#f8faf9] focus-within:bg-[#f8faf9]", className)}
+      className={cn("border-b transition-colors hover:bg-table-row-hover focus-within:bg-table-row-hover", className)}
       {...props}
     />
   );

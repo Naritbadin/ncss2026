@@ -48,7 +48,7 @@ export default async function AdminPasswordsPage({
   return (
     <div className="max-w-2xl space-y-6">
       <section>
-        <p className="text-sm font-medium text-[#39766b]">ผู้ดูแลระบบ</p>
+        <p className="text-sm font-medium text-brand">ผู้ดูแลระบบ</p>
         <h2 className="mt-1 text-2xl font-semibold">รีเซ็ตรหัสผ่านครู</h2>
         <p className="mt-1 text-muted-foreground">
           เมื่อรีเซ็ตแล้ว ระบบจะยกเลิก session เดิมของครูทันที

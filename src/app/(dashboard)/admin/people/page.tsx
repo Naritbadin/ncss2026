@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { RowDataPacket } from "mysql2";
-import { ChevronRight, GraduationCap, Search, UserRound } from "lucide-react";
+import { ChevronLeft, ChevronRight, GraduationCap, Search, UserRound } from "lucide-react";
 
 import { ProfilePhoto } from "@/components/profile-photo";
 import { Button } from "@/components/ui/button";
@@ -24,6 +24,8 @@ type Props = {
     academicYearId?: string;
     classroomId?: string;
     departmentId?: string;
+    page?: string;
+    pageSize?: string;
     positionId?: string;
     q?: string;
     role?: string;
@@ -57,6 +59,8 @@ type StaffRow = RowDataPacket & {
   position_name: string;
   department_name: string | null;
 };
+type CountRow = RowDataPacket & { total: number };
+type PagedResult<T> = { rows: T[]; total: number };
 
 const staffStatuses = ["ปฏิบัติงาน", "ย้ายออก", "ลาออก", "เกษียณ", "สิ้นสุดสัญญา"];
 const roleLabels: Record<string, string> = {
@@ -68,6 +72,42 @@ const roleLabels: Record<string, string> = {
 function numberParam(value?: string) {
   const number = Number(value);
   return Number.isInteger(number) && number > 0 ? number : null;
+}
+
+function pageParam(value?: string) {
+  const number = Number(value);
+  return Number.isInteger(number) && number > 0 ? number : 1;
+}
+
+function pageSizeParam(value?: string) {
+  const number = Number(value);
+  return [25, 50, 100].includes(number) ? number : 25;
+}
+
+function peopleHref(params: Awaited<Props["searchParams"]>, updates: Record<string, string | number | null | undefined>) {
+  const search = new URLSearchParams();
+  const keys = [
+    "type",
+    "q",
+    "academicYearId",
+    "classroomId",
+    "studentStatus",
+    "staffStatus",
+    "role",
+    "positionId",
+    "departmentId",
+    "pageSize",
+    "page",
+  ] as const;
+
+  for (const key of keys) {
+    const value = updates[key] ?? params?.[key];
+    if (value !== null && value !== undefined && String(value) !== "") {
+      search.set(key, String(value));
+    }
+  }
+
+  return `/admin/people?${search.toString()}`;
 }
 
 function textParam(value?: string) {
@@ -104,12 +144,13 @@ async function getLookups() {
   return { academicYears, classrooms, departments, positions, studentStatuses };
 }
 
-async function getStudents(params: Awaited<Props["searchParams"]>) {
+async function getStudents(params: Awaited<Props["searchParams"]>, page: number, pageSize: number): Promise<PagedResult<StudentRow>> {
   const academicYearId = numberParam(params?.academicYearId);
   const classroomId = numberParam(params?.classroomId);
   const studentStatus = textParam(params?.studentStatus);
   const q = textParam(params?.q);
   const search = `%${q}%`;
+  const offset = (page - 1) * pageSize;
   const joinEnrollment = academicYearId
     ? `LEFT JOIN student_enrollments se ON se.student_id=s.id AND se.academic_year_id=:academicYearId`
     : `LEFT JOIN (
@@ -132,6 +173,15 @@ async function getStudents(params: Awaited<Props["searchParams"]>) {
     )` : "",
   ].filter(Boolean).join(" AND ");
 
+  const queryParams = { academicYearId, classroomId, search, studentStatus };
+  const [countRows] = await db.execute<CountRow[]>(
+    `SELECT COUNT(DISTINCT s.id) total
+     FROM students s
+     ${joinEnrollment}
+     LEFT JOIN ref_student_statuses rss ON rss.code=s.current_status_code
+     WHERE ${conditions}`,
+    queryParams,
+  );
   const [students] = await db.execute<StudentRow[]>(
     `SELECT s.id,CONCAT(s.prefix,s.firstname,' ',s.lastname) fullname,s.student_code,s.citizen_id,
             COALESCE(rss.name_th,s.status,'-') status_label,
@@ -143,20 +193,21 @@ async function getStudents(params: Awaited<Props["searchParams"]>) {
      LEFT JOIN ref_student_statuses rss ON rss.code=s.current_status_code
      WHERE ${conditions}
      ORDER BY ay.buddhist_year DESC,c.class_level,c.room,se.student_number,s.firstname
-     LIMIT 500`,
-    { academicYearId, classroomId, search, studentStatus },
+     LIMIT ${pageSize} OFFSET ${offset}`,
+    queryParams,
   );
 
-  return students;
+  return { rows: students, total: Number(countRows[0]?.total ?? 0) };
 }
 
-async function getStaff(params: Awaited<Props["searchParams"]>) {
+async function getStaff(params: Awaited<Props["searchParams"]>, page: number, pageSize: number): Promise<PagedResult<StaffRow>> {
   const departmentId = numberParam(params?.departmentId);
   const positionId = numberParam(params?.positionId);
   const role = textParam(params?.role);
   const staffStatus = textParam(params?.staffStatus);
   const q = textParam(params?.q);
   const search = `%${q}%`;
+  const offset = (page - 1) * pageSize;
   const conditions = [
     "u.deleted_at IS NULL",
     "u.role IN ('teacher','admin','executive')",
@@ -171,6 +222,16 @@ async function getStaff(params: Awaited<Props["searchParams"]>) {
     )` : "",
   ].filter(Boolean).join(" AND ");
 
+  const queryParams = { departmentId, positionId, role, search, staffStatus };
+  const [countRows] = await db.execute<CountRow[]>(
+    `SELECT COUNT(DISTINCT u.id) total
+     FROM users u
+     LEFT JOIN teachers t ON t.user_id=u.id
+     LEFT JOIN staff_positions sp ON sp.id=t.position_id
+     LEFT JOIN staff_departments sd ON sd.id=t.primary_department_id
+     WHERE ${conditions}`,
+    queryParams,
+  );
   const [staff] = await db.execute<StaffRow[]>(
     `SELECT u.id,CONCAT(COALESCE(u.prefix,''),u.firstname,' ',u.lastname) fullname,
             u.username,u.role,COALESCE(t.employee_code,u.username) employee_code,
@@ -188,11 +249,11 @@ async function getStaff(params: Awaited<Props["searchParams"]>) {
               COALESCE(sd.sort_order,999),
               sd.name_th,
               u.firstname,u.lastname
-     LIMIT 500`,
-    { departmentId, positionId, role, search, staffStatus },
+     LIMIT ${pageSize} OFFSET ${offset}`,
+    queryParams,
   );
 
-  return staff;
+  return { rows: staff, total: Number(countRows[0]?.total ?? 0) };
 }
 
 export default async function AdminPeoplePage({ searchParams }: Props) {
@@ -200,17 +261,24 @@ export default async function AdminPeoplePage({ searchParams }: Props) {
   const params = await searchParams;
   const type = params?.type === "staff" ? "staff" : "students";
   const q = textParam(params?.q);
+  const page = pageParam(params?.page);
+  const pageSize = pageSizeParam(params?.pageSize);
   const { academicYears, classrooms, departments, positions, studentStatuses } = await getLookups();
   const selectedAcademicYearId = numberParam(params?.academicYearId);
   const classroomsForFilter = selectedAcademicYearId
     ? classrooms.filter((classroom) => classroom.academic_year_id === selectedAcademicYearId)
     : classrooms;
-  const rows = type === "students" ? await getStudents(params) : await getStaff(params);
+  const result = type === "students" ? await getStudents(params, page, pageSize) : await getStaff(params, page, pageSize);
+  const rows = result.rows;
+  const totalPages = Math.max(1, Math.ceil(result.total / pageSize));
+  const currentPage = Math.min(page, totalPages);
+  const rangeStart = result.total === 0 ? 0 : (currentPage - 1) * pageSize + 1;
+  const rangeEnd = Math.min(currentPage * pageSize, result.total);
 
   return (
     <div className="space-y-6">
       <section>
-        <p className="text-sm font-medium text-[#39766b]">ระบบผู้ดูแล</p>
+        <p className="text-sm font-medium text-brand">ระบบผู้ดูแล</p>
         <h2 className="mt-1 text-2xl font-semibold">ทะเบียนกลาง</h2>
         <p className="mt-1 text-sm text-muted-foreground">
           ค้นหา กรอง และจัดการข้อมูลนักเรียนหรือบุคลากรทุกสถานะ รวมถึงข้อมูลย้อนหลัง
@@ -233,6 +301,7 @@ export default async function AdminPeoplePage({ searchParams }: Props) {
         <CardContent>
           <form className="grid gap-3 lg:grid-cols-6">
             <input name="type" type="hidden" value={type} />
+            <input name="page" type="hidden" value="1" />
             <label className="space-y-1.5 text-sm font-medium lg:col-span-2">
               <span>คำค้นหา</span>
               <Input defaultValue={q} name="q" placeholder="ชื่อ รหัส เลขบัตร หรือ username" />
@@ -297,6 +366,15 @@ export default async function AdminPeoplePage({ searchParams }: Props) {
               </>
             )}
 
+            <label className="space-y-1.5 text-sm font-medium">
+              <span>จำนวนต่อหน้า</span>
+              <Select defaultValue={String(pageSize)} name="pageSize">
+                <option value="25">25 รายการ</option>
+                <option value="50">50 รายการ</option>
+                <option value="100">100 รายการ</option>
+              </Select>
+            </label>
+
             <div className="flex items-end gap-2">
               <Button className="flex-1" type="submit" variant="outline"><Search className="h-4 w-4" />ค้นหา</Button>
               <Button asChild variant="ghost">
@@ -312,15 +390,65 @@ export default async function AdminPeoplePage({ searchParams }: Props) {
           <div className="flex items-center justify-between gap-4">
             <div>
               <CardTitle>{type === "students" ? "ทะเบียนนักเรียน" : "ทะเบียนบุคลากร"}</CardTitle>
-              <p className="mt-1 text-sm text-muted-foreground">แสดงสูงสุด 500 รายการต่อครั้ง</p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                แสดง {rangeStart.toLocaleString("th-TH")}-{rangeEnd.toLocaleString("th-TH")} จากทั้งหมด {result.total.toLocaleString("th-TH")} รายการ
+              </p>
             </div>
-            <span className="shrink-0 text-sm font-medium tabular-nums">{rows.length} รายการ</span>
+            <span className="shrink-0 text-sm font-medium tabular-nums">
+              หน้า {currentPage.toLocaleString("th-TH")} / {totalPages.toLocaleString("th-TH")}
+            </span>
           </div>
         </CardHeader>
         <CardContent className="p-0 sm:p-0">
           {type === "students" ? <StudentTable rows={rows as StudentRow[]} /> : <StaffTable rows={rows as StaffRow[]} />}
         </CardContent>
+        <PaginationBar currentPage={currentPage} params={params} totalPages={totalPages} />
       </Card>
+    </div>
+  );
+}
+
+function PaginationBar({
+  currentPage,
+  params,
+  totalPages,
+}: {
+  currentPage: number;
+  params: Awaited<Props["searchParams"]>;
+  totalPages: number;
+}) {
+  if (totalPages <= 1) return null;
+
+  const previousPage = Math.max(1, currentPage - 1);
+  const nextPage = Math.min(totalPages, currentPage + 1);
+  const canPrevious = currentPage > 1;
+  const canNext = currentPage < totalPages;
+
+  return (
+    <div className="flex flex-col gap-3 border-t p-4 sm:flex-row sm:items-center sm:justify-between">
+      <p className="text-sm text-muted-foreground">
+        ใช้ตัวกรองเดิมขณะเปลี่ยนหน้า เพื่อไม่ให้บริบทการค้นหาหาย
+      </p>
+      <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
+        <Button asChild={canPrevious} className="w-full sm:w-auto" disabled={!canPrevious} size="sm" variant="outline">
+          {canPrevious ? (
+            <Link href={peopleHref(params, { page: previousPage })}>
+              <ChevronLeft className="h-4 w-4" />ก่อนหน้า
+            </Link>
+          ) : (
+            <span><ChevronLeft className="h-4 w-4" />ก่อนหน้า</span>
+          )}
+        </Button>
+        <Button asChild={canNext} className="w-full sm:w-auto" disabled={!canNext} size="sm" variant="outline">
+          {canNext ? (
+            <Link href={peopleHref(params, { page: nextPage })}>
+              ถัดไป<ChevronRight className="h-4 w-4" />
+            </Link>
+          ) : (
+            <span>ถัดไป<ChevronRight className="h-4 w-4" /></span>
+          )}
+        </Button>
+      </div>
     </div>
   );
 }
