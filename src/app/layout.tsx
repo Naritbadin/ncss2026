@@ -12,6 +12,10 @@ const kanit = Kanit({
 export const metadata: Metadata = {
   title: "NCSS 2026",
   description: "ระบบบันทึกเวลาปฏิบัติงานและเช็คชื่อนักเรียน โรงเรียนนาจานศึกษา",
+  icons: {
+    icon: "/icon.png",
+    apple: "/apple-icon.png",
+  },
 };
 
 export default function RootLayout({
