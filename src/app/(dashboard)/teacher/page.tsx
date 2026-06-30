@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { RowDataPacket } from "mysql2";
-import { BarChart3, CalendarDays, ClipboardCheck, Clock3, UsersRound } from "lucide-react";
+import { AlertCircle, BarChart3, CalendarDays, CheckCircle2, ClipboardCheck, Clock3, LogOut, UsersRound } from "lucide-react";
 
 import { TeacherCheckInForm, TeacherCheckOutForm } from "@/components/teacher-time-form";
 import { Button } from "@/components/ui/button";
@@ -23,10 +23,16 @@ type History = RowDataPacket & {
   time_out: string | null;
 };
 
+type HomeroomTask = RowDataPacket & {
+  classroom_id: number;
+  classroom_name: string;
+  submitted_at: string | null;
+};
+
 export default async function TeacherPage() {
   const user = await requireRole(["admin", "teacher"]);
   const now = bangkokNow();
-  const [[history], [calendarDays]] = await Promise.all([
+  const [[history], [calendarDays], [homeroomTasks]] = await Promise.all([
     db.execute<History[]>(
       `SELECT DATE_FORMAT(attendance_date,'%Y-%m-%d') attendance_date,time_in,time_out,status,is_verified
        FROM teacher_attendance
@@ -39,6 +45,18 @@ export default async function TeacherPage() {
       `SELECT day_type,title FROM school_calendar WHERE calendar_date=:date LIMIT 1`,
       { date: now.date },
     ),
+    user.role === "teacher"
+      ? db.execute<HomeroomTask[]>(
+          `SELECT c.id classroom_id,c.name classroom_name,sas.submitted_at
+           FROM classrooms c
+           INNER JOIN classroom_advisors ca ON ca.classroom_id=c.id
+           INNER JOIN academic_years ay ON ay.id=c.academic_year_id AND ay.is_active=TRUE
+           LEFT JOIN student_attendance_sessions sas ON sas.classroom_id=c.id AND sas.attendance_date=:date
+           WHERE ca.teacher_user_id=:userId
+           ORDER BY c.class_level,c.room`,
+          { date: now.date, userId: user.id },
+        )
+      : Promise.resolve([[] as HomeroomTask[], []]),
   ]);
   const today = history.find((item) => item.attendance_date === now.date);
   const calendarDay = calendarDays[0];
@@ -47,33 +65,99 @@ export default async function TeacherPage() {
     : !calendarDay && isWeekend(now.date)
       ? { title: "วันหยุดสุดสัปดาห์" }
       : null;
+  const hasHomeroom = homeroomTasks.length > 0;
+  const homeroomDone = hasHomeroom && homeroomTasks.every((task) => Boolean(task.submitted_at));
+  const checkInDone = Boolean(today?.time_in);
+  const checkOutDone = Boolean(today?.time_out);
+  const completedTasks = [checkInDone || Boolean(holiday), !hasHomeroom || homeroomDone || Boolean(holiday), checkOutDone || Boolean(holiday)].filter(Boolean).length;
+  const nextAction = holiday
+    ? { href: "/calendar", label: "เปิดปฏิทินโรงเรียน" }
+    : !checkInDone
+      ? null
+      : hasHomeroom && !homeroomDone
+        ? { href: `/homeroom?classroomId=${homeroomTasks[0]?.classroom_id ?? ""}`, label: "ไปเช็คชื่อนักเรียน" }
+        : !checkOutDone
+          ? null
+          : { href: "/reports/attendance", label: "ดูสรุปห้องที่ปรึกษา" };
 
   return (
     <div className="space-y-6">
       <PageHeader
         actions={<Button asChild variant="outline"><Link href="/calendar"><CalendarDays className="h-4 w-4" />ปฏิทินโรงเรียน</Link></Button>}
         description={formatThaiDate(now.date)}
-        eyebrow="งานประจำวัน"
-        title="หน้าแรก"
+        eyebrow="งานของฉัน"
+        title="งานวันนี้"
       />
 
       {holiday ? (
-        <div className="rounded-lg border bg-white p-4 text-sm text-muted-foreground">
-          วันนี้เป็นวันหยุด: {holiday.title ?? "วันหยุดของโรงเรียน"}
+        <div className="rounded-lg border bg-white p-4 text-sm">
+          <p className="font-medium">วันนี้เป็นวันหยุด</p>
+          <p className="mt-1 text-muted-foreground">{holiday.title ?? "วันหยุดของโรงเรียน"}</p>
         </div>
       ) : null}
 
-      <div className="grid gap-4 md:grid-cols-2">
+      <Card className="border-brand-border bg-brand-soft">
+        <CardHeader className="gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <CardTitle>เริ่มใช้งานวันนี้</CardTitle>
+            <p className="mt-1 text-sm text-muted-foreground">
+              ทำตามลำดับนี้ได้เลย เสร็จแล้ว {completedTasks}/3 รายการ ระบบจะแสดงงานที่ควรทำต่อไว้ด้านบนเสมอ
+            </p>
+          </div>
+          {nextAction ? (
+            <Button asChild className="w-full sm:w-auto">
+              <Link href={nextAction.href}>{nextAction.label}</Link>
+            </Button>
+          ) : null}
+        </CardHeader>
+      </Card>
+
+      <div className="grid gap-4 lg:grid-cols-3">
         <Card>
-          <CardHeader><CardTitle>เวลาเข้า</CardTitle></CardHeader>
+          <CardHeader>
+            <TaskHeading done={checkInDone || Boolean(holiday)} icon={Clock3} title="1. ลงเวลามาทำงาน" />
+          </CardHeader>
           <CardContent>
+            <p className="mb-2 text-sm text-muted-foreground">เวลาเข้าวันนี้</p>
             <p className="mb-4 text-3xl font-semibold tabular-nums">{today?.time_in ?? "--:--"}</p>
             <TeacherCheckInForm disabled={Boolean(today?.time_in) || Boolean(holiday)} />
           </CardContent>
         </Card>
         <Card>
-          <CardHeader><CardTitle>เวลาออก</CardTitle></CardHeader>
+          <CardHeader>
+            <TaskHeading done={!hasHomeroom || homeroomDone || Boolean(holiday)} icon={ClipboardCheck} title="2. เช็คชื่อนักเรียน" />
+          </CardHeader>
           <CardContent>
+            {hasHomeroom ? (
+              <div className="space-y-3">
+                {homeroomTasks.map((task) => (
+                  <div className="flex items-center justify-between gap-3 rounded-md border bg-white px-3 py-2" key={task.classroom_id}>
+                    <div>
+                      <p className="font-medium">ห้อง {task.classroom_name}</p>
+                      <p className="text-sm text-muted-foreground">{task.submitted_at ? "บันทึกแล้ว" : "ยังไม่เช็คชื่อวันนี้"}</p>
+                    </div>
+                    <StatusBadge status={task.submitted_at ? "ยืนยันแล้ว" : "ยังไม่ยืนยัน"} />
+                  </div>
+                ))}
+                <Button asChild className="w-full" disabled={Boolean(holiday)} variant={homeroomDone ? "outline" : "default"}>
+                  <Link href={`/homeroom?classroomId=${homeroomTasks[0]?.classroom_id ?? ""}`}>
+                    {homeroomDone ? "เปิดดูการเช็คชื่อ" : "ไปเช็คชื่อนักเรียน"}
+                  </Link>
+                </Button>
+              </div>
+            ) : (
+              <div className="rounded-md border bg-muted/40 p-4 text-sm text-muted-foreground">
+                คุณยังไม่ได้รับมอบหมายเป็นครูที่ปรึกษาห้องใดในปีการศึกษาปัจจุบัน
+              </div>
+            )}
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <TaskHeading done={checkOutDone || Boolean(holiday)} icon={LogOut} title="3. ลงเวลากลับ" />
+          </CardHeader>
+          <CardContent>
+            <p className="mb-2 text-sm text-muted-foreground">เวลาออกวันนี้</p>
             <p className="mb-4 text-3xl font-semibold tabular-nums">{today?.time_out ?? "--:--"}</p>
             <TeacherCheckOutForm disabled={!today?.time_in || Boolean(today?.time_out)} />
           </CardContent>
@@ -81,44 +165,93 @@ export default async function TeacherPage() {
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <QuickAction href="/homeroom" icon={ClipboardCheck} label="เช็คชื่อวันนี้" />
-        <QuickAction href="/reports/attendance" icon={BarChart3} label="รายงานห้องที่ปรึกษา" />
-        <QuickAction href="/people" icon={UsersRound} label="ข้อมูลรายบุคคล" />
-        <QuickAction href="/reports/staff" icon={Clock3} label="ประวัติลงเวลา" />
+        <QuickAction href="/reports/attendance" icon={BarChart3} label="สรุปห้องที่ปรึกษา" />
+        <QuickAction href="/people?type=students" icon={UsersRound} label="ค้นหานักเรียน" />
+        <QuickAction href="/people?type=staff" icon={UsersRound} label="ค้นหาบุคลากร" />
+        <QuickAction href="/reports/staff" icon={Clock3} label="ประวัติลงเวลาของฉัน" />
       </div>
 
       <Card>
         <CardHeader><CardTitle>ประวัติ 10 วันล่าสุด</CardTitle></CardHeader>
         <CardContent>
           {history.length ? (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>วันที่</TableHead>
-                  <TableHead>เข้า</TableHead>
-                  <TableHead>ออก</TableHead>
-                  <TableHead>สถานะ</TableHead>
-                  <TableHead>ตรวจสอบ</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {history.map((item) => (
-                  <TableRow key={item.attendance_date}>
-                    <TableCell>{formatThaiDate(item.attendance_date)}</TableCell>
-                    <TableCell>{item.time_in ?? "-"}</TableCell>
-                    <TableCell>{item.time_out ?? "-"}</TableCell>
-                    <TableCell><StatusBadge status={item.status} /></TableCell>
-                    <TableCell><StatusBadge status={item.is_verified ? "ตรวจสอบแล้ว" : "รอตรวจสอบ"} /></TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+            <>
+              <TeacherHistoryMobileList history={history} />
+              <div className="hidden md:block">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>วันที่</TableHead>
+                      <TableHead>เข้า</TableHead>
+                      <TableHead>ออก</TableHead>
+                      <TableHead>สถานะ</TableHead>
+                      <TableHead>ตรวจสอบ</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {history.map((item) => (
+                      <TableRow key={item.attendance_date}>
+                        <TableCell>{formatThaiDate(item.attendance_date)}</TableCell>
+                        <TableCell>{item.time_in ?? "-"}</TableCell>
+                        <TableCell>{item.time_out ?? "-"}</TableCell>
+                        <TableCell><StatusBadge status={item.status} /></TableCell>
+                        <TableCell><StatusBadge status={item.is_verified ? "ตรวจสอบแล้ว" : "รอตรวจสอบ"} /></TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            </>
           ) : (
             <EmptyState title="ยังไม่มีประวัติการลงเวลา" description="เมื่อเริ่มบันทึกเวลา ระบบจะแสดงประวัติ 10 วันล่าสุดในส่วนนี้" />
           )}
         </CardContent>
       </Card>
     </div>
+  );
+}
+
+function TeacherHistoryMobileList({ history }: { history: History[] }) {
+  return (
+    <div className="divide-y md:hidden">
+      {history.map((item) => (
+        <article className="py-4" key={item.attendance_date}>
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="font-medium">{formatThaiDate(item.attendance_date)}</p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                เข้า {item.time_in ?? "-"} · ออก {item.time_out ?? "-"}
+              </p>
+            </div>
+            <StatusBadge status={item.status} />
+          </div>
+          <div className="mt-3">
+            <StatusBadge status={item.is_verified ? "ตรวจสอบแล้ว" : "รอตรวจสอบ"} />
+          </div>
+        </article>
+      ))}
+    </div>
+  );
+}
+
+function TaskHeading({
+  done,
+  icon: Icon,
+  title,
+}: {
+  done: boolean;
+  icon: React.ElementType;
+  title: string;
+}) {
+  return (
+    <CardTitle className="flex items-center gap-2">
+      <Icon className="h-5 w-5" />
+      <span>{title}</span>
+      <span className={`ml-auto inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-medium ${done ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>
+        {done ? <CheckCircle2 className="h-3.5 w-3.5" /> : <AlertCircle className="h-3.5 w-3.5" />}
+        {done ? "เสร็จแล้ว" : "ยังต้องทำ"}
+      </span>
+    </CardTitle>
   );
 }
 

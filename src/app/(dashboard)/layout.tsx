@@ -9,102 +9,148 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 
-const navItems: Array<{ group: string; href: string; label: string; icon: IconName }> = [
+type UserRole = "admin" | "executive" | "teacher";
+type NavItem = {
+  group: string;
+  href: string;
+  icon: IconName;
+  label: string;
+  roles: UserRole[];
+};
+
+const navItems: NavItem[] = [
   {
-    group: "งานประจำวัน",
+    group: "งานของฉัน",
     href: "/teacher",
-    label: "หน้าแรก",
+    label: "งานวันนี้",
     icon: "layout",
+    roles: ["admin", "teacher"],
   },
   {
-    group: "งานประจำวัน",
+    group: "งานของฉัน",
     href: "/homeroom",
-    label: "เช็คชื่อโฮมรูม",
+    label: "เช็คชื่อนักเรียน",
     icon: "clipboard-check",
+    roles: ["admin", "teacher"],
   },
   {
-    group: "งานประจำวัน",
+    group: "งานธุรการวันนี้",
     href: "/admin",
-    label: "ระบบธุรการ",
+    label: "ตรวจงานวันนี้",
     icon: "shield",
+    roles: ["admin"],
   },
   {
-    group: "Dashboard",
+    group: "ภาพรวมผู้บริหาร",
     href: "/executive",
-    label: "Dashboard ผู้บริหาร",
+    label: "ภาพรวมโรงเรียน",
     icon: "bar-chart",
+    roles: ["admin", "executive"],
   },
   {
     group: "รายงาน",
     href: "/reports/attendance",
-    label: "การมาเรียน",
+    label: "รายงานการมาเรียน",
     icon: "bar-chart",
+    roles: ["admin", "executive"],
   },
   {
     group: "รายงาน",
     href: "/reports/staff",
     label: "รายงานบุคลากร",
     icon: "briefcase",
+    roles: ["admin", "executive"],
+  },
+  {
+    group: "งานของฉัน",
+    href: "/reports/attendance",
+    label: "สรุปห้องที่ปรึกษา",
+    icon: "bar-chart",
+    roles: ["teacher"],
+  },
+  {
+    group: "งานของฉัน",
+    href: "/reports/staff",
+    label: "ประวัติลงเวลาของฉัน",
+    icon: "briefcase",
+    roles: ["teacher"],
   },
   {
     group: "ข้อมูล",
     href: "/people",
-    label: "ข้อมูลปัจจุบัน",
+    label: "ค้นหาข้อมูลพื้นฐาน",
     icon: "users",
+    roles: ["admin", "executive", "teacher"],
   },
   {
-    group: "งานประจำวัน",
+    group: "ข้อมูล",
     href: "/calendar",
     label: "ปฏิทินโรงเรียน",
     icon: "calendar",
+    roles: ["admin", "executive", "teacher"],
+  },
+  {
+    group: "ช่วยเหลือ",
+    href: "/help",
+    label: "เริ่มใช้งาน",
+    icon: "help",
+    roles: ["admin", "executive", "teacher"],
   },
   {
     group: "ระบบ",
     href: "/admin/settings",
     label: "ตั้งค่าระบบ",
     icon: "settings",
+    roles: ["admin"],
   },
   {
-    group: "ทะเบียน",
+    group: "จัดการข้อมูล",
     href: "/admin/people",
-    label: "ทะเบียนกลาง",
+    label: "จัดการข้อมูลรายบุคคล",
     icon: "users",
+    roles: ["admin"],
   },
   {
-    group: "ทะเบียน",
+    group: "จัดการข้อมูล",
     href: "/admin/academic-year",
-    label: "ปีการศึกษา",
+    label: "ปีการศึกษาและเลื่อนชั้น",
     icon: "graduation",
+    roles: ["admin"],
   },
   {
-    group: "ทะเบียน",
+    group: "จัดการข้อมูล",
     href: "/admin/lifecycle",
-    label: "งานทะเบียนประจำปี",
+    label: "รับเข้า/ย้ายออก/จบ",
     icon: "user-plus",
+    roles: ["admin"],
   },
   {
     group: "ระบบ",
     href: "/admin/data-health",
-    label: "ตรวจสุขภาพข้อมูล",
+    label: "ตรวจความพร้อมข้อมูล",
     icon: "database-zap",
+    roles: ["admin"],
   },
   {
-    group: "ทะเบียน",
+    group: "จัดการข้อมูล",
     href: "/admin/import-export",
-    label: "Import/Export",
+    label: "นำเข้า/ส่งออกข้อมูล",
     icon: "upload",
+    roles: ["admin"],
   },
   {
     group: "ระบบ",
     href: "/admin/audit",
-    label: "Audit Log",
+    label: "ประวัติการแก้ไข",
     icon: "clipboard-list",
+    roles: ["admin"],
   },
   {
     group: "ระบบ",
     href: "/admin/master-data",
     label: "ข้อมูลหลัก",
     icon: "database",
+    roles: ["admin"],
   },
 ];
 
@@ -123,22 +169,13 @@ export default async function DashboardLayout({
   const inactiveTeacher = user.role === "teacher"
     && Boolean(statusRows[0]?.employment_status)
     && statusRows[0].employment_status !== "ปฏิบัติงาน";
-  const visibleNavItems = navItems.filter((item) => {
-    if (inactiveTeacher) {
-      return false;
-    }
-    if (user.role === "executive") {
-      return item.href === "/executive" || item.href.startsWith("/reports/") || item.href === "/calendar";
-    }
-    if (user.role === "teacher") {
-      return !item.href.startsWith("/admin");
-    }
-    return true;
-  });
+  const visibleNavItems = inactiveTeacher
+    ? []
+    : navItems.filter((item) => item.roles.includes(user.role as UserRole));
   const mobileHrefs = user.role === "admin"
     ? ["/teacher", "/homeroom", "/admin", "/reports/attendance", "/calendar"]
     : user.role === "teacher"
-      ? ["/teacher", "/homeroom", "/people", "/calendar"]
+      ? ["/teacher", "/homeroom", "/reports/attendance", "/calendar"]
       : ["/executive", "/reports/attendance", "/reports/staff", "/calendar"];
   const mobileNavItems = visibleNavItems.filter((item) => mobileHrefs.includes(item.href));
   const navGroups = Array.from(new Set(visibleNavItems.map((item) => item.group))).map((group) => ({
@@ -148,9 +185,9 @@ export default async function DashboardLayout({
 
   return (
     <div className="min-h-dvh bg-background">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r bg-white text-card-foreground lg:flex">
-        <div className="flex h-16 items-center gap-3 border-b px-5">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border bg-white p-1.5">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-brand-border/70 bg-surface text-card-foreground lg:flex">
+        <div className="flex h-16 items-center gap-3 border-b border-brand-border/60 px-5">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-brand-border bg-brand-soft p-1.5">
             <Image
               alt="ตราโรงเรียนนาจานศึกษา"
               className="h-full w-full object-contain"
@@ -176,14 +213,14 @@ export default async function DashboardLayout({
         </nav>
       </aside>
       <div className="lg:pl-60">
-        <header className="sticky top-0 z-20 border-b bg-white/95 text-card-foreground backdrop-blur-sm">
+        <header className="sticky top-0 z-20 border-b border-brand-border/70 bg-surface/95 text-card-foreground backdrop-blur-sm">
           <div className="mx-auto flex min-h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
             <DashboardRouteHeader />
             <div className="flex items-center gap-2">
               {!inactiveTeacher ? (
                 <div className="flex items-center gap-1">
                   <Link
-                    className="inline-flex h-9 items-center gap-2 rounded-md border border-input bg-white px-2 text-sm font-medium shadow-sm transition-colors hover:bg-muted sm:px-3"
+                    className="inline-flex h-9 items-center gap-2 rounded-md border border-input bg-card px-2 text-sm font-medium shadow-sm transition-colors hover:border-brand-border-strong hover:bg-brand-soft sm:px-3"
                     href="/account/profile"
                     title="โปรไฟล์ของฉัน"
                   >
@@ -191,7 +228,7 @@ export default async function DashboardLayout({
                     <span className="hidden md:inline">โปรไฟล์ของฉัน</span>
                   </Link>
                   <Link
-                    className="inline-flex h-9 items-center gap-2 rounded-md border border-input bg-white px-2 text-sm font-medium shadow-sm transition-colors hover:bg-muted sm:px-3"
+                    className="inline-flex h-9 items-center gap-2 rounded-md border border-input bg-card px-2 text-sm font-medium shadow-sm transition-colors hover:border-brand-border-strong hover:bg-brand-soft sm:px-3"
                     href="/account/password"
                     title="รหัสผ่าน"
                   >
@@ -215,7 +252,7 @@ export default async function DashboardLayout({
             </div>
           </div>
           <nav
-            className={`grid border-t bg-white lg:hidden ${
+            className={`grid border-t border-brand-border/70 bg-surface lg:hidden ${
               mobileNavItems.length === 5
                 ? "grid-cols-5"
                 : mobileNavItems.length === 4

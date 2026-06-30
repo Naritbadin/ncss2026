@@ -1,36 +1,36 @@
 @import "tailwindcss";
 
 :root {
-  --background: #f5f7f8;
-  --foreground: #17211f;
+  --background: #f6f7f8;
+  --foreground: #241514;
   --card: #ffffff;
-  --card-foreground: #17211f;
+  --card-foreground: #241514;
   --popover: #ffffff;
-  --popover-foreground: #17211f;
-  --primary: #dcefeb;
-  --primary-foreground: #174b43;
-  --secondary: #eef2f3;
-  --secondary-foreground: #344340;
-  --muted: #f1f4f4;
-  --muted-foreground: #64716e;
-  --accent: #e8f4f1;
-  --accent-foreground: #245b52;
-  --destructive: #c24141;
+  --popover-foreground: #241514;
+  --primary: #9b0f06;
+  --primary-foreground: #fff7ec;
+  --secondary: #f2f3f4;
+  --secondary-foreground: #3f211d;
+  --muted: #f1f3f4;
+  --muted-foreground: #61666b;
+  --accent: #f5e6d0;
+  --accent-foreground: #5e0006;
+  --destructive: #9b0f06;
   --destructive-foreground: #ffffff;
-  --border: #dde4e3;
-  --input: #d4dddb;
-  --ring: #82b9ae;
+  --border: #dfe3e6;
+  --input: #cfd5d9;
+  --ring: #d53e0f;
   --radius: 0.5rem;
   --surface: #ffffff;
-  --surface-strong: #f8faf9;
-  --brand: #39766b;
-  --brand-foreground: #174b43;
-  --brand-soft: #e8f4f1;
-  --brand-soft-hover: #d7ebe6;
-  --brand-border: #b9d9d2;
-  --brand-border-strong: #9fc9c0;
-  --table-header: #f6f8f8;
-  --table-row-hover: #f8faf9;
+  --surface-strong: #f8f9fa;
+  --brand: #d53e0f;
+  --brand-foreground: #5e0006;
+  --brand-soft: #f8ead8;
+  --brand-soft-hover: #f1d6b5;
+  --brand-border: #e7bd8d;
+  --brand-border-strong: #d53e0f;
+  --table-header: #f5f6f7;
+  --table-row-hover: #fbf6ef;
 }
 
 @theme inline {
@@ -101,20 +101,25 @@ select {
 .glass-surface {
   border: 1px solid var(--border);
   background: var(--card);
-  box-shadow: 0 1px 2px rgba(23, 33, 31, 0.04);
+  box-shadow: 0 1px 2px rgba(36, 21, 20, 0.05);
 }
 
 @media (prefers-reduced-motion: no-preference) {
   .interactive-lift {
     transition:
-      transform 160ms ease,
-      box-shadow 160ms ease,
+      transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1),
       border-color 180ms ease,
-      background-color 180ms ease;
+      background-color 180ms ease,
+      color 180ms ease;
   }
 
   .interactive-lift:hover {
     transform: translateY(-0.5px);
+  }
+
+  .interactive-lift:active {
+    transform: translateY(0);
   }
 }
 

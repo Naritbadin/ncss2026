@@ -16,9 +16,9 @@ import {
 import type { ExecutiveRoomChartItem, ExecutiveTrendChartItem } from "@/components/executive-dashboard-charts";
 
 const roomColors = {
-  good: "#39766b",
-  issue: "#c24141",
-  warning: "#b7791f",
+  good: "#2f855a",
+  issue: "#9b0f06",
+  warning: "#d53e0f",
 };
 
 function percent(value: number, total: number) {
@@ -43,11 +43,11 @@ export function ExecutiveRoomChartPanel({ data }: { data: ExecutiveRoomChartItem
     <div className="h-72 w-full">
       <ResponsiveContainer height="100%" width="100%">
         <BarChart data={chartData} layout="vertical" margin={{ bottom: 4, left: 8, right: 18, top: 4 }}>
-          <CartesianGrid horizontal={false} stroke="#dde4e3" />
-          <XAxis allowDecimals={false} tick={{ fill: "#64716e", fontSize: 12 }} type="number" />
-          <YAxis dataKey="name" tick={{ fill: "#17211f", fontSize: 12 }} type="category" width={54} />
+          <CartesianGrid horizontal={false} stroke="#ead6bb" />
+          <XAxis allowDecimals={false} tick={{ fill: "#61666b", fontSize: 12 }} type="number" />
+          <YAxis dataKey="name" tick={{ fill: "#241514", fontSize: 12 }} type="category" width={54} />
           <Tooltip
-            contentStyle={{ borderColor: "#d4dddb", borderRadius: 8, boxShadow: "none" }}
+            contentStyle={{ borderColor: "#cfd5d9", borderRadius: 8, boxShadow: "none" }}
             formatter={(value, name) => {
               const labels: Record<string, string> = {
                 issueRate: "ต้องติดตาม",
@@ -83,13 +83,13 @@ export function ExecutiveTrendChartPanel({ data }: { data: ExecutiveTrendChartIt
     <div className="h-64 w-full">
       <ResponsiveContainer height="100%" width="100%">
         <LineChart data={data} margin={{ bottom: 4, left: -18, right: 10, top: 8 }}>
-          <CartesianGrid stroke="#dde4e3" strokeDasharray="3 3" />
-          <XAxis dataKey="date" tick={{ fill: "#64716e", fontSize: 12 }} />
-          <YAxis allowDecimals={false} tick={{ fill: "#64716e", fontSize: 12 }} />
-          <Tooltip contentStyle={{ borderColor: "#d4dddb", borderRadius: 8, boxShadow: "none" }} />
-          <Line dataKey="present" dot={false} name="มาเรียน" stroke="#39766b" strokeWidth={2} type="monotone" />
-          <Line dataKey="late" dot={false} name="สาย" stroke="#b7791f" strokeWidth={2} type="monotone" />
-          <Line dataKey="absent" dot={false} name="ขาด" stroke="#c24141" strokeWidth={2} type="monotone" />
+          <CartesianGrid stroke="#ead6bb" strokeDasharray="3 3" />
+          <XAxis dataKey="date" tick={{ fill: "#61666b", fontSize: 12 }} />
+          <YAxis allowDecimals={false} tick={{ fill: "#61666b", fontSize: 12 }} />
+          <Tooltip contentStyle={{ borderColor: "#cfd5d9", borderRadius: 8, boxShadow: "none" }} />
+          <Line dataKey="present" dot={false} name="มาเรียน" stroke="#2f855a" strokeWidth={2} type="monotone" />
+          <Line dataKey="late" dot={false} name="สาย" stroke="#d53e0f" strokeWidth={2} type="monotone" />
+          <Line dataKey="absent" dot={false} name="ขาด" stroke="#9b0f06" strokeWidth={2} type="monotone" />
         </LineChart>
       </ResponsiveContainer>
     </div>

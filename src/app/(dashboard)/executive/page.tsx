@@ -228,7 +228,7 @@ export default async function ExecutiveDashboardPage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               {attentionCount === 0 ? <CheckCircle2 className="h-5 w-5 text-brand" /> : <AlertTriangle className="h-5 w-5 text-amber-700" />}
-              สถานะวันนี้: {dayHealth}
+              เริ่มใช้งานวันนี้: {dayHealth}
             </CardTitle>
             <CardDescription>สรุปเฉพาะเรื่องที่ผู้บริหารควรเห็นก่อนเปิดรายงานละเอียด</CardDescription>
           </CardHeader>

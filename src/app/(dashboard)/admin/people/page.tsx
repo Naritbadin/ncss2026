@@ -1,6 +1,8 @@
 import Link from "next/link";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import type { RowDataPacket } from "mysql2";
-import { ChevronLeft, ChevronRight, GraduationCap, Search, UserRound } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, DatabaseZap, FileSpreadsheet, GraduationCap, Search, ShieldCheck, UserRound, UsersRound, type LucideIcon } from "lucide-react";
 
 import { ProfilePhoto } from "@/components/profile-photo";
 import { Button } from "@/components/ui/button";
@@ -68,6 +70,7 @@ const roleLabels: Record<string, string> = {
   executive: "ผู้บริหาร",
   teacher: "ครู",
 };
+const photoExtensions = ["jpg", "png", "webp"];
 
 function numberParam(value?: string) {
   const number = Number(value);
@@ -112,6 +115,26 @@ function peopleHref(params: Awaited<Props["searchParams"]>, updates: Record<stri
 
 function textParam(value?: string) {
   return String(value ?? "").trim();
+}
+
+function hasProfilePhoto(personType: "staff" | "students", code: string) {
+  return photoExtensions.some((extension) => existsSync(join(process.cwd(), "public", "profile-images", personType, `${code}.${extension}`)));
+}
+
+function studentDataIssues(student: StudentRow) {
+  const issues = [];
+  if (!hasProfilePhoto("students", student.student_code)) issues.push("ขาดรูป");
+  if (!student.classroom_name) issues.push("ขาดห้อง");
+  if (!student.student_number) issues.push("ขาดเลขที่");
+  return issues;
+}
+
+function staffDataIssues(person: StaffRow) {
+  const issues = [];
+  if (!hasProfilePhoto("staff", person.employee_code)) issues.push("ขาดรูป");
+  if (!person.position_name || person.position_name === "บุคลากร") issues.push("ขาดตำแหน่ง");
+  if (!person.department_name) issues.push("ขาดหน่วยงาน");
+  return issues;
 }
 
 function studentStatusCondition(status: string) {
@@ -277,13 +300,49 @@ export default async function AdminPeoplePage({ searchParams }: Props) {
 
   return (
     <div className="space-y-6">
-      <section>
-        <p className="text-sm font-medium text-brand">ระบบผู้ดูแล</p>
-        <h2 className="mt-1 text-2xl font-semibold">ทะเบียนกลาง</h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          ค้นหา กรอง และจัดการข้อมูลนักเรียนหรือบุคลากรทุกสถานะ รวมถึงข้อมูลย้อนหลัง
-        </p>
+      <section className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+        <div>
+          <p className="text-sm font-medium text-brand">ระบบผู้ดูแล</p>
+          <h2 className="mt-1 text-2xl font-semibold">ทะเบียนกลาง</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            ค้นหา กรอง และจัดการข้อมูลนักเรียนหรือบุคลากรทุกสถานะ รวมถึงข้อมูลย้อนหลัง
+          </p>
+        </div>
+        <div className="grid gap-2 sm:flex sm:items-center">
+          <Button asChild variant="outline">
+            <Link href="/people">
+              <UsersRound className="h-4 w-4" />
+              ข้อมูลปัจจุบัน
+            </Link>
+          </Button>
+          <Button asChild variant="outline">
+            <Link href="/admin/import-export">
+              <FileSpreadsheet className="h-4 w-4" />
+              Import/Export
+            </Link>
+          </Button>
+        </div>
       </section>
+
+      <Card className="border-brand-border bg-brand-soft">
+        <CardContent className="grid gap-3 p-4 md:grid-cols-3">
+          <RegistryGuide
+            icon={ShieldCheck}
+            title="ใช้เมื่อต้องจัดการข้อมูล"
+            description="หน้านี้รวมข้อมูลทุกสถานะ เช่น กำลังศึกษา ย้ายออก จบการศึกษา ปฏิบัติงาน หรือเกษียณ"
+          />
+          <RegistryGuide
+            icon={Search}
+            title="กรองก่อนแก้ไข"
+            description="เลือกปี ห้อง สถานะ หรือหน่วยงานก่อนเปิดรายการ เพื่อลดโอกาสแก้ไขผิดคน"
+          />
+          <RegistryGuide
+            icon={DatabaseZap}
+            title="ข้อมูลปัจจุบันแยกต่างหาก"
+            description="ถ้าต้องการดูเฉพาะคนที่ยังอยู่ในระบบปัจจุบัน ให้ใช้ปุ่มข้อมูลปัจจุบันด้านบน"
+          />
+        </CardContent>
+      </Card>
 
       <div className="inline-flex rounded-md border bg-white p-1">
         <Button asChild size="sm" variant={type === "students" ? "default" : "ghost"}>
@@ -294,15 +353,19 @@ export default async function AdminPeoplePage({ searchParams }: Props) {
         </Button>
       </div>
 
+      {type === "students" ? (
+        <StatusChipBar params={params} statuses={studentStatuses} />
+      ) : null}
+
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2"><Search className="h-5 w-5" />เครื่องมือค้นหาและกรองข้อมูล</CardTitle>
+          <CardTitle className="flex items-center gap-2"><Search className="h-5 w-5" />ตัวกรองสำหรับค้นหาข้อมูลทั้งหมด</CardTitle>
         </CardHeader>
         <CardContent>
-          <form className="grid gap-3 lg:grid-cols-6">
+          <form className="grid gap-3 sm:grid-cols-2 xl:grid-cols-6">
             <input name="type" type="hidden" value={type} />
             <input name="page" type="hidden" value="1" />
-            <label className="space-y-1.5 text-sm font-medium lg:col-span-2">
+            <label className="space-y-1.5 text-sm font-medium sm:col-span-2 xl:col-span-2">
               <span>คำค้นหา</span>
               <Input defaultValue={q} name="q" placeholder="ชื่อ รหัส เลขบัตร หรือ username" />
             </label>
@@ -375,7 +438,7 @@ export default async function AdminPeoplePage({ searchParams }: Props) {
               </Select>
             </label>
 
-            <div className="flex items-end gap-2">
+            <div className="flex items-end gap-2 sm:col-span-2 xl:col-span-1">
               <Button className="flex-1" type="submit" variant="outline"><Search className="h-4 w-4" />ค้นหา</Button>
               <Button asChild variant="ghost">
                 <Link href={`/admin/people?type=${type}`}>ล้าง</Link>
@@ -385,11 +448,18 @@ export default async function AdminPeoplePage({ searchParams }: Props) {
         </CardContent>
       </Card>
 
+      <ActiveFilterSummary
+        pageSize={pageSize}
+        q={q}
+        total={result.total}
+        type={type}
+      />
+
       <Card>
         <CardHeader className="border-b">
           <div className="flex items-center justify-between gap-4">
             <div>
-              <CardTitle>{type === "students" ? "ทะเบียนนักเรียน" : "ทะเบียนบุคลากร"}</CardTitle>
+              <CardTitle>{type === "students" ? "ผลการค้นหา: นักเรียน" : "ผลการค้นหา: บุคลากร"}</CardTitle>
               <p className="mt-1 text-sm text-muted-foreground">
                 แสดง {rangeStart.toLocaleString("th-TH")}-{rangeEnd.toLocaleString("th-TH")} จากทั้งหมด {result.total.toLocaleString("th-TH")} รายการ
               </p>
@@ -404,6 +474,61 @@ export default async function AdminPeoplePage({ searchParams }: Props) {
         </CardContent>
         <PaginationBar currentPage={currentPage} params={params} totalPages={totalPages} />
       </Card>
+    </div>
+  );
+}
+
+function RegistryGuide({
+  description,
+  icon: Icon,
+  title,
+}: {
+  description: string;
+  icon: LucideIcon;
+  title: string;
+}) {
+  return (
+    <div className="flex gap-3 rounded-md border border-brand-border bg-white/70 p-3">
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-white text-brand shadow-sm">
+        <Icon className="h-4 w-4" />
+      </span>
+      <div>
+        <p className="text-sm font-semibold">{title}</p>
+        <p className="mt-1 text-sm text-muted-foreground">{description}</p>
+      </div>
+    </div>
+  );
+}
+
+function ActiveFilterSummary({
+  pageSize,
+  q,
+  total,
+  type,
+}: {
+  pageSize: number;
+  q: string;
+  total: number;
+  type: "students" | "staff";
+}) {
+  const chips = [
+    type === "students" ? "ทะเบียนนักเรียน" : "ทะเบียนบุคลากร",
+    q ? `ค้นหา: ${q}` : "ยังไม่ใส่คำค้นหา",
+    `แสดงหน้าละ ${pageSize.toLocaleString("th-TH")} รายการ`,
+  ];
+
+  return (
+    <div className="flex flex-col gap-3 rounded-md border bg-white p-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-wrap gap-2">
+        {chips.map((chip) => (
+          <span className="rounded-full border bg-muted px-3 py-1 text-xs font-medium" key={chip}>
+            {chip}
+          </span>
+        ))}
+      </div>
+      <p className="text-sm text-muted-foreground">
+        พบทั้งหมด <span className="font-semibold text-foreground">{total.toLocaleString("th-TH")}</span> รายการ
+      </p>
     </div>
   );
 }
@@ -453,6 +578,48 @@ function PaginationBar({
   );
 }
 
+function DataQualityBadge({ issues }: { issues: string[] }) {
+  if (!issues.length) {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-1 text-xs font-medium text-emerald-700 ring-1 ring-emerald-100">
+        <CheckCircle2 className="h-3.5 w-3.5" />
+        ข้อมูลครบ
+      </span>
+    );
+  }
+
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-1 text-xs font-medium text-amber-800 ring-1 ring-amber-100">
+      <AlertTriangle className="h-3.5 w-3.5" />
+      {issues.join(" / ")}
+    </span>
+  );
+}
+
+function StatusChipBar({
+  params,
+  statuses,
+}: {
+  params: Awaited<Props["searchParams"]>;
+  statuses: StudentStatus[];
+}) {
+  const selected = params?.studentStatus ?? "";
+  const visibleStatuses = statuses.filter((status) => ["studying", "transferred", "graduated", "suspended"].includes(status.code));
+
+  return (
+    <div className="flex flex-wrap gap-2 rounded-md border bg-white p-3">
+      <Button asChild size="sm" variant={!selected ? "default" : "outline"}>
+        <Link href={peopleHref(params, { page: 1, studentStatus: null })}>ทุกสถานะ</Link>
+      </Button>
+      {visibleStatuses.map((status) => (
+        <Button asChild key={status.code} size="sm" variant={selected === status.code ? "default" : "outline"}>
+          <Link href={peopleHref(params, { page: 1, studentStatus: status.code })}>{status.name_th}</Link>
+        </Button>
+      ))}
+    </div>
+  );
+}
+
 function StudentTable({ rows }: { rows: StudentRow[] }) {
   if (!rows.length) return <EmptyState />;
   return (
@@ -466,7 +633,8 @@ function StudentTable({ rows }: { rows: StudentRow[] }) {
               <TableHead>เลขบัตร</TableHead>
               <TableHead>ปี/ห้อง</TableHead>
               <TableHead>สถานะ</TableHead>
-              <TableHead className="w-24">เปิด</TableHead>
+              <TableHead>สถานะข้อมูล</TableHead>
+              <TableHead className="w-[220px]">ทำรายการ</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -484,10 +652,19 @@ function StudentTable({ rows }: { rows: StudentRow[] }) {
                 <TableCell>{student.citizen_id ?? "-"}</TableCell>
                 <TableCell>{student.academic_year_name ?? "-"} · {student.classroom_name ?? "-"} · เลขที่ {student.student_number ?? "-"}</TableCell>
                 <TableCell><StatusBadge status={student.status_label} /></TableCell>
+                <TableCell><DataQualityBadge issues={studentDataIssues(student)} /></TableCell>
                 <TableCell>
-                  <Button asChild size="sm" variant="outline">
-                    <Link href={`/people/students/${student.id}`}>เปิด<ChevronRight className="h-4 w-4" /></Link>
-                  </Button>
+                  <div className="flex flex-wrap gap-2">
+                    <Button asChild size="sm" variant="outline">
+                      <Link href={`/people/students/${student.id}`}>เปิดข้อมูล</Link>
+                    </Button>
+                    <Button asChild size="sm" variant="outline">
+                      <Link href={`/people/students/${student.id}#student-profile-form`}>แก้ไข</Link>
+                    </Button>
+                    <Button asChild size="sm" variant="outline">
+                      <Link href={`/people/students/${student.id}#student-classroom-form`}>ย้ายห้อง</Link>
+                    </Button>
+                  </div>
                 </TableCell>
               </TableRow>
             ))}
@@ -511,7 +688,8 @@ function StaffTable({ rows }: { rows: StaffRow[] }) {
               <TableHead>บทบาท</TableHead>
               <TableHead>ตำแหน่ง/หน่วยงาน</TableHead>
               <TableHead>สถานะ</TableHead>
-              <TableHead className="w-24">เปิด</TableHead>
+              <TableHead>สถานะข้อมูล</TableHead>
+              <TableHead className="w-[190px]">ทำรายการ</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -529,10 +707,16 @@ function StaffTable({ rows }: { rows: StaffRow[] }) {
                 <TableCell>{roleLabels[person.role] ?? person.role}</TableCell>
                 <TableCell>{person.position_name} · {person.department_name ?? "-"}</TableCell>
                 <TableCell><StatusBadge status={person.employment_status} /></TableCell>
+                <TableCell><DataQualityBadge issues={staffDataIssues(person)} /></TableCell>
                 <TableCell>
-                  <Button asChild size="sm" variant="outline">
-                    <Link href={`/people/staff/${person.id}`}>เปิด<ChevronRight className="h-4 w-4" /></Link>
-                  </Button>
+                  <div className="flex flex-wrap gap-2">
+                    <Button asChild size="sm" variant="outline">
+                      <Link href={`/people/staff/${person.id}`}>เปิดข้อมูล</Link>
+                    </Button>
+                    <Button asChild size="sm" variant="outline">
+                      <Link href={`/people/staff/${person.id}#staff-profile-form`}>แก้ไข</Link>
+                    </Button>
+                  </div>
                 </TableCell>
               </TableRow>
             ))}
@@ -545,11 +729,10 @@ function StaffTable({ rows }: { rows: StaffRow[] }) {
 
 function StudentMobileList({ rows }: { rows: StudentRow[] }) {
   return (
-    <div className="divide-y md:hidden">
+    <div className="grid gap-3 p-4 md:hidden">
       {rows.map((student) => (
-        <Link
-          className="flex items-center gap-3 p-4 transition-colors hover:bg-muted"
-          href={`/people/students/${student.id}`}
+        <article
+          className="flex items-start gap-3 rounded-md border bg-white p-4"
           key={student.id}
         >
           <ProfilePhoto code={student.student_code} name={student.fullname} personType="students" size="list" />
@@ -561,9 +744,22 @@ function StudentMobileList({ rows }: { rows: StudentRow[] }) {
             <div className="mt-2">
               <StatusBadge status={student.status_label} />
             </div>
+            <div className="mt-2">
+              <DataQualityBadge issues={studentDataIssues(student)} />
+            </div>
+            <div className="mt-3 grid grid-cols-1 gap-2 min-[420px]:grid-cols-3">
+              <Button asChild size="sm" variant="outline">
+                <Link href={`/people/students/${student.id}`}>เปิดข้อมูล</Link>
+              </Button>
+              <Button asChild size="sm" variant="outline">
+                <Link href={`/people/students/${student.id}#student-profile-form`}>แก้ไขข้อมูล</Link>
+              </Button>
+              <Button asChild size="sm" variant="outline">
+                <Link href={`/people/students/${student.id}#student-classroom-form`}>ย้ายห้อง</Link>
+              </Button>
+            </div>
           </div>
-          <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
-        </Link>
+        </article>
       ))}
     </div>
   );
@@ -571,11 +767,10 @@ function StudentMobileList({ rows }: { rows: StudentRow[] }) {
 
 function StaffMobileList({ rows }: { rows: StaffRow[] }) {
   return (
-    <div className="divide-y md:hidden">
+    <div className="grid gap-3 p-4 md:hidden">
       {rows.map((person) => (
-        <Link
-          className="flex items-center gap-3 p-4 transition-colors hover:bg-muted"
-          href={`/people/staff/${person.id}`}
+        <article
+          className="flex items-start gap-3 rounded-md border bg-white p-4"
           key={person.id}
         >
           <ProfilePhoto code={person.employee_code} name={person.fullname} personType="staff" size="list" />
@@ -587,10 +782,18 @@ function StaffMobileList({ rows }: { rows: StaffRow[] }) {
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <StatusBadge status={person.employment_status} />
               <span className="text-xs text-muted-foreground">{roleLabels[person.role] ?? person.role}</span>
+              <DataQualityBadge issues={staffDataIssues(person)} />
+            </div>
+            <div className="mt-3 grid grid-cols-1 gap-2 min-[420px]:grid-cols-2">
+              <Button asChild size="sm" variant="outline">
+                <Link href={`/people/staff/${person.id}`}>เปิดข้อมูล</Link>
+              </Button>
+              <Button asChild size="sm" variant="outline">
+                <Link href={`/people/staff/${person.id}#staff-profile-form`}>แก้ไขข้อมูล</Link>
+              </Button>
             </div>
           </div>
-          <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
-        </Link>
+        </article>
       ))}
     </div>
   );

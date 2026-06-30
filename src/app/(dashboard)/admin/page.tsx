@@ -1,5 +1,5 @@
 import type { RowDataPacket } from "mysql2";
-import { CalendarDays, CheckCircle2, ClipboardCheck, ExternalLink, ShieldCheck, UserRoundCheck, UsersRound } from "lucide-react";
+import { AlertCircle, CalendarDays, CheckCircle2, ClipboardCheck, ExternalLink, ShieldCheck, UserRoundCheck, UsersRound } from "lucide-react";
 import Link from "next/link";
 
 import { verifyTeacherAttendanceFromForm } from "@/actions/attendance";
@@ -185,21 +185,59 @@ function TaskMetric({
   );
 }
 
+function TodayAction({
+  description,
+  done,
+  href,
+  label,
+  title,
+}: {
+  description: string;
+  done: boolean;
+  href: string;
+  label: string;
+  title: string;
+}) {
+  return (
+    <div className="flex flex-col gap-3 rounded-lg border bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex items-start gap-3">
+        <span className={`mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${done ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>
+          {done ? <CheckCircle2 className="h-5 w-5" /> : <AlertCircle className="h-5 w-5" />}
+        </span>
+        <div>
+          <p className="font-semibold">{title}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{description}</p>
+        </div>
+      </div>
+      <Button asChild className="w-full sm:w-auto" variant={done ? "outline" : "default"}>
+        <Link href={href}>{label}</Link>
+      </Button>
+    </div>
+  );
+}
+
 export default async function AdminPage() {
   await requireRole(["admin"]);
   const { events, roomStats, rooms, staffStats, teachers, today } = await getAdminDashboard();
   const missingRooms = Number(roomStats.missing_rooms ?? 0);
   const missingCheckin = Number(staffStats.missing_checkin ?? 0);
   const unverified = Number(staffStats.unverified ?? 0);
+  const priorityAction = missingRooms
+    ? "ติดตามห้องที่ยังไม่เช็คชื่อ"
+    : missingCheckin
+      ? "ตรวจบุคลากรที่ยังไม่ลงเวลา"
+      : unverified
+        ? "ยืนยันรายการลงเวลาที่รอตรวจสอบ"
+        : "งานตรวจวันนี้เรียบร้อย";
 
   return (
     <div className="space-y-6">
       <section className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-sm font-medium text-brand">ธุรการ</p>
-          <h2 className="mt-1 text-2xl font-semibold tracking-normal">ศูนย์งานประจำวัน</h2>
+          <p className="text-sm font-medium text-brand">งานธุรการวันนี้</p>
+          <h2 className="mt-1 text-2xl font-semibold tracking-normal">ตรวจงานวันนี้</h2>
           <p className="mt-1 text-muted-foreground">
-            {formatThaiDate(today)} · ตรวจงานที่ต้องตามวันนี้ก่อนส่งรายงานผู้บริหาร
+            {formatThaiDate(today)} · งานต่อไปที่ควรทำ: {priorityAction}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -207,6 +245,36 @@ export default async function AdminPage() {
           <Button asChild variant="outline"><Link href="/admin/passwords">รีเซ็ตรหัสผ่านครู</Link></Button>
         </div>
       </section>
+
+      <Card className="border-brand-border bg-brand-soft">
+        <CardHeader>
+          <CardTitle>เริ่มใช้งานวันนี้</CardTitle>
+          <CardDescription>ทำตามลำดับนี้: ตรวจห้องที่ยังไม่เช็คชื่อ ตรวจเวลาบุคลากร แล้วค่อยเปิดรายงานสรุปส่งผู้บริหาร</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <TodayAction
+            done={missingRooms === 0}
+            href="/reports/attendance"
+            label={missingRooms ? "ดูห้องที่ยังไม่เช็ค" : "เปิดรายงานการมาเรียน"}
+            title="1. ตรวจการเช็คชื่อนักเรียน"
+            description={missingRooms ? `ยังมี ${missingRooms} ห้องที่ยังไม่ส่งข้อมูลวันนี้` : "ทุกห้องส่งข้อมูลการมาเรียนวันนี้แล้ว"}
+          />
+          <TodayAction
+            done={missingCheckin === 0}
+            href="/reports/staff"
+            label={missingCheckin ? "ดูบุคลากรที่ยังไม่ลงเวลา" : "เปิดรายงานบุคลากร"}
+            title="2. ตรวจการลงเวลาบุคลากร"
+            description={missingCheckin ? `ยังมี ${missingCheckin} คนที่ยังไม่ลงเวลาวันนี้` : "บุคลากรที่ปฏิบัติงานลงเวลาครบแล้ว"}
+          />
+          <TodayAction
+            done={unverified === 0}
+            href="#staff-verification"
+            label={unverified ? "ไปยืนยันรายการ" : "ดูรายการตรวจสอบ"}
+            title="3. ยืนยันรายการลงเวลาที่รอตรวจ"
+            description={unverified ? `มี ${unverified} รายการที่รอธุรการตรวจสอบ` : "ไม่มีรายการลงเวลาที่รอการตรวจสอบ"}
+          />
+        </CardContent>
+      </Card>
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         <TaskMetric

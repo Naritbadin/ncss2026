@@ -1,7 +1,6 @@
 "use client";
 
 import Image from "next/image";
-import { useState } from "react";
 
 type Props = {
   code: string;
@@ -11,7 +10,6 @@ type Props = {
   fit?: "cover" | "contain";
 };
 
-const extensions = ["jpg", "png", "webp"];
 const frameClasses = {
   sm: "h-12 w-12 rounded-md",
   list: "h-20 w-16 rounded-lg",
@@ -29,13 +27,9 @@ const zoomClasses = {
 };
 
 export function ProfilePhoto({ code, name, personType, size = "sm", fit = "cover" }: Props) {
-  const [attempt, setAttempt] = useState(0);
-  const isFallback = attempt >= extensions.length;
-  const imageClassName = isFallback
-    ? "object-contain p-2"
-    : fit === "contain"
-      ? "object-contain"
-      : `object-cover object-top ${zoomClasses[size]}`;
+  const imageClassName = fit === "contain"
+    ? "object-contain"
+    : `object-cover object-top ${zoomClasses[size]}`;
 
   return (
     <span
@@ -45,14 +39,10 @@ export function ProfilePhoto({ code, name, personType, size = "sm", fit = "cover
         alt={`รูปภาพ ${name}`}
         className={imageClassName}
         fill
-        onError={() => setAttempt((value) => value + 1)}
+        unoptimized
         quality={72}
         sizes={imageSizes[size]}
-        src={
-          isFallback
-            ? "/profile-images/default-profile.svg"
-            : `/profile-images/${personType}/${code}.${extensions[attempt]}`
-        }
+        src={`/profile-images/${personType}/${code}.jpg`}
       />
     </span>
   );

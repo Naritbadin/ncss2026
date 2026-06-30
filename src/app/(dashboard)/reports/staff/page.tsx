@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { RowDataPacket } from "mysql2";
+import { BriefcaseBusiness, CalendarDays, Settings2 } from "lucide-react";
 
 import { StaffAttendanceEditActionForm, StaffAttendanceResetActionForm } from "@/components/admin-attendance-forms";
 import { Button } from "@/components/ui/button";
@@ -34,7 +35,7 @@ type MonthlyRow = RowDataPacket & {
   absent_count: number;
 };
 
-type Props = { searchParams?: Promise<{ date?: string; mode?: string; month?: string; view?: string }> };
+type Props = { searchParams?: Promise<{ date?: string; filter?: string; mode?: string; month?: string; view?: string }> };
 
 export default async function StaffReport({ searchParams }: Props) {
   const user = await requireRole(["admin", "teacher", "executive"]);
@@ -44,6 +45,9 @@ export default async function StaffReport({ searchParams }: Props) {
   const manageMode = user.role === "admin" && params?.mode === "manage";
   const date = /^\d{4}-\d{2}-\d{2}$/.test(params?.date ?? "") ? String(params?.date) : today;
   const month = /^\d{4}-\d{2}$/.test(params?.month ?? "") ? String(params?.month) : today.slice(0, 7);
+  const dailyFilter = ["all", "work", "late", "official", "missing", "verified"].includes(params?.filter ?? "")
+    ? String(params?.filter)
+    : "all";
   const baseWhere = user.role === "teacher"
     ? "u.id=:userId"
     : "u.role IN ('teacher','admin') AND u.deleted_at IS NULL";
@@ -73,35 +77,94 @@ export default async function StaffReport({ searchParams }: Props) {
     : [[] as MonthlyRow[], []];
 
   const count = (status: string) => daily.filter((row) => row.status === status).length;
+  const dailyWorkCount = count("มาปฏิบัติงาน");
+  const dailyLateCount = count("สาย");
+  const dailyOfficialCount = count("ไปราชการ");
+  const dailyMissingCount = count("ยังไม่ลงเวลา");
+  const dailyVerifiedCount = daily.filter((row) => Boolean(row.is_verified)).length;
+  const monthlyWorkTotal = monthly.reduce((sum, row) => sum + Number(row.work_count ?? 0), 0);
+  const monthlyLateTotal = monthly.reduce((sum, row) => sum + Number(row.late_count ?? 0), 0);
+  const monthlyLeaveTotal = monthly.reduce((sum, row) => sum + Number(row.leave_count ?? 0), 0);
+  const monthlyOfficialTotal = monthly.reduce((sum, row) => sum + Number(row.official_count ?? 0), 0);
+  const monthlyAbsentTotal = monthly.reduce((sum, row) => sum + Number(row.absent_count ?? 0), 0);
+  const reportDescription = view === "daily" ? formatThaiDate(date) : `เดือน ${month}`;
+  const filteredDaily = view === "daily"
+    ? daily.filter((row) => {
+        if (dailyFilter === "work") return row.status === "มาปฏิบัติงาน";
+        if (dailyFilter === "late") return row.status === "สาย";
+        if (dailyFilter === "official") return row.status === "ไปราชการ";
+        if (dailyFilter === "missing") return row.status === "ยังไม่ลงเวลา";
+        if (dailyFilter === "verified") return Boolean(row.is_verified);
+        return true;
+      })
+    : daily;
+  const dailyFilterLabel = {
+    all: "ทั้งหมด",
+    work: "มาทำงาน",
+    late: "สาย",
+    official: "ไปราชการ",
+    missing: "ยังไม่ลงเวลา",
+    verified: "ตรวจสอบแล้ว",
+  }[dailyFilter];
 
   return (
     <div className="space-y-6">
-      <section>
-        <p className="text-sm font-medium text-brand">รายงานบุคลากร</p>
-        <h2 className="mt-1 text-2xl font-semibold">การมาปฏิบัติงาน</h2>
-        <p className="mt-1 text-muted-foreground">
-          {view === "daily" ? formatThaiDate(date) : `เดือน ${month}`}
-        </p>
+      <section className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+        <div>
+          <p className="text-sm font-medium text-brand">รายงาน</p>
+          <h2 className="mt-1 text-2xl font-semibold">รายงานการมาปฏิบัติงาน</h2>
+          <p className="mt-1 text-muted-foreground">{reportDescription}</p>
+        </div>
+        <div className="grid grid-cols-2 gap-2 sm:flex">
+          <Button asChild className="w-full sm:w-auto" variant={view === "daily" ? "default" : "outline"}>
+            <Link href={`?view=daily&date=${date}&filter=${dailyFilter}${manageMode ? "&mode=manage" : ""}`}>รายวัน</Link>
+          </Button>
+          <Button asChild className="w-full sm:w-auto" variant={view === "monthly" ? "default" : "outline"}>
+            <Link href={`?view=monthly&month=${month}${manageMode ? "&mode=manage" : ""}`}>รายเดือน</Link>
+          </Button>
+        </div>
       </section>
 
-      <div className="grid grid-cols-2 gap-2 sm:flex">
-        <Button asChild className="w-full sm:w-auto" variant={view === "daily" ? "default" : "outline"}>
-          <Link href={`?view=daily&date=${date}${manageMode ? "&mode=manage" : ""}`}>รายวัน</Link>
-        </Button>
-        <Button asChild className="w-full sm:w-auto" variant={view === "monthly" ? "default" : "outline"}>
-          <Link href={`?view=monthly&month=${month}${manageMode ? "&mode=manage" : ""}`}>รายเดือน</Link>
-        </Button>
-        {user.role === "admin" ? (
-          <Button asChild className="w-full sm:w-auto sm:ml-auto" variant={manageMode ? "destructive" : "outline"}>
-            <Link href={manageMode ? `?view=${view}&date=${date}&month=${month}` : `?view=${view}&date=${date}&month=${month}&mode=manage`}>
-              {manageMode ? "ออกจากโหมดจัดการ" : "โหมดจัดการข้อมูล"}
-            </Link>
-          </Button>
-        ) : null}
-      </div>
+      <Card className="border-brand-border bg-brand-soft">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2"><BriefcaseBusiness className="h-5 w-5" />สรุปก่อนดูรายละเอียด</CardTitle>
+          <p className="text-sm text-muted-foreground">
+            {view === "daily"
+              ? `บุคลากรในรายงาน ${daily.length} คน · ตรวจสอบแล้ว ${dailyVerifiedCount} รายการ`
+              : `สรุปรวมจาก ${monthly.length} คนในเดือน ${month}`}
+          </p>
+        </CardHeader>
+        <CardContent>
+          {view === "daily" ? (
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
+              <SummaryMetric active={dailyFilter === "all"} href={staffDailyFilterHref({ date, filter: "all", manageMode })} label="ทั้งหมด" value={daily.length} />
+              <SummaryMetric active={dailyFilter === "work"} href={staffDailyFilterHref({ date, filter: "work", manageMode })} label="มาทำงาน" value={dailyWorkCount} />
+              <SummaryMetric active={dailyFilter === "late"} href={staffDailyFilterHref({ date, filter: "late", manageMode })} label="สาย" value={dailyLateCount} />
+              <SummaryMetric active={dailyFilter === "official"} href={staffDailyFilterHref({ date, filter: "official", manageMode })} label="ไปราชการ" value={dailyOfficialCount} />
+              <SummaryMetric active={dailyFilter === "missing"} href={staffDailyFilterHref({ date, filter: "missing", manageMode })} label="ยังไม่ลงเวลา" value={dailyMissingCount} />
+              <SummaryMetric active={dailyFilter === "verified"} href={staffDailyFilterHref({ date, filter: "verified", manageMode })} label="ตรวจสอบแล้ว" value={dailyVerifiedCount} />
+            </div>
+          ) : (
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+              <SummaryMetric label="มาทำงาน" value={monthlyWorkTotal} />
+              <SummaryMetric label="สาย" value={monthlyLateTotal} />
+              <SummaryMetric label="ลา" value={monthlyLeaveTotal} />
+              <SummaryMetric label="ไปราชการ" value={monthlyOfficialTotal} />
+              <SummaryMetric label="ขาด" value={monthlyAbsentTotal} />
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2"><CalendarDays className="h-5 w-5" />เลือกช่วงรายงาน</CardTitle>
+          <p className="text-sm text-muted-foreground">ค่าเริ่มต้นคือวันนี้ สำหรับ admin ให้เปิดโหมดจัดการเฉพาะเวลาต้องแก้ไขหรือล้างข้อมูล</p>
+        </CardHeader>
+        <CardContent className="space-y-3">
       <form className="grid max-w-sm gap-2 sm:grid-cols-[1fr_auto]">
         <input type="hidden" name="view" value={view} />
+        {view === "daily" ? <input type="hidden" name="filter" value={dailyFilter} /> : null}
         {manageMode ? <input type="hidden" name="mode" value="manage" /> : null}
         <Input
           name={view === "daily" ? "date" : "month"}
@@ -110,6 +173,27 @@ export default async function StaffReport({ searchParams }: Props) {
         />
         <SubmitButton className="w-full" pendingText="กำลังเปิด" variant="outline">เปิดรายงาน</SubmitButton>
       </form>
+      <div className="grid gap-2 sm:flex sm:flex-wrap">
+        {view === "daily" ? (
+          <Button asChild className="w-full sm:w-auto" variant="ghost">
+            <Link href={`?view=daily&date=${today}&filter=${dailyFilter}${manageMode ? "&mode=manage" : ""}`}>วันนี้</Link>
+          </Button>
+        ) : (
+          <Button asChild className="w-full sm:w-auto" variant="ghost">
+            <Link href={`?view=monthly&month=${today.slice(0, 7)}${manageMode ? "&mode=manage" : ""}`}>เดือนนี้</Link>
+          </Button>
+        )}
+        {user.role === "admin" ? (
+          <Button asChild className="w-full sm:w-auto sm:ml-auto" variant={manageMode ? "destructive" : "outline"}>
+            <Link href={manageMode ? `?view=${view}&date=${date}&month=${month}&filter=${dailyFilter}` : `?view=${view}&date=${date}&month=${month}&filter=${dailyFilter}&mode=manage`}>
+              <Settings2 className="h-4 w-4" />
+              {manageMode ? "ออกจากโหมดจัดการ" : "เปิดโหมดแก้ไข/ล้างข้อมูล"}
+            </Link>
+          </Button>
+        ) : null}
+      </div>
+        </CardContent>
+      </Card>
       <div className="grid gap-2 sm:flex sm:flex-wrap">
         <Button asChild className="w-full sm:w-auto" variant="outline">
           <Link href={`/reports/export/staff-attendance.csv?view=${view}&date=${date}&month=${month}`}>Export Excel</Link>
@@ -121,28 +205,17 @@ export default async function StaffReport({ searchParams }: Props) {
 
       {view === "daily" ? (
         <>
-          <div className="grid gap-3 sm:grid-cols-4">
-            {[
-              ["ทั้งหมด", daily.length],
-              ["มาทำงาน", count("มาปฏิบัติงาน")],
-              ["สาย", count("สาย")],
-              ["ยังไม่ลงเวลา", count("ยังไม่ลงเวลา")],
-            ].map(([label, value]) => (
-              <Card key={String(label)}>
-                <CardContent className="p-4 sm:p-4">
-                  <p className="text-sm text-muted-foreground">{label}</p>
-                  <p className="text-2xl font-semibold">{value}</p>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-
           <Card>
-            <CardHeader><CardTitle>รายชื่อบุคลากร</CardTitle></CardHeader>
+            <CardHeader>
+              <CardTitle>รายชื่อบุคลากร</CardTitle>
+              <p className="text-sm text-muted-foreground">
+                แสดงรายการ: {dailyFilterLabel} {dailyFilter === "all" ? "" : `(${filteredDaily.length} คน)`}
+              </p>
+            </CardHeader>
             <CardContent>
-              <StaffDailyMobileList canManage={manageMode} date={date} rows={daily} />
+              <StaffDailyMobileList canManage={manageMode} date={date} rows={filteredDaily} />
               <div className="hidden md:block">
-                <Table className="min-w-[860px]">
+                <Table className="min-w-[1080px]">
                   <TableHeader>
                     <TableRow>
                       <TableHead>บุคลากร</TableHead>
@@ -150,25 +223,33 @@ export default async function StaffReport({ searchParams }: Props) {
                       <TableHead>ออก</TableHead>
                       <TableHead>สถานะ</TableHead>
                       <TableHead>ตรวจสอบ</TableHead>
-                      {manageMode ? <TableHead className="w-[430px]">จัดการ</TableHead> : null}
+                      {manageMode ? <TableHead className="w-[600px]">จัดการ</TableHead> : null}
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {daily.map((row) => (
-                      <TableRow key={row.user_id}>
-                        <TableCell><Link className="font-medium hover:underline" href={`/reports/staff/people/${row.user_id}`}>{row.fullname}</Link></TableCell>
-                        <TableCell>{row.time_in ?? "-"}</TableCell>
-                        <TableCell>{row.time_out ?? "-"}</TableCell>
-                        <TableCell><StatusBadge status={row.status} /></TableCell>
-                        <TableCell><StatusBadge status={row.is_verified ? "ตรวจสอบแล้ว" : "รอตรวจสอบ"} /></TableCell>
-                        {manageMode ? (
-                          <TableCell className="space-y-2">
-                            <StaffAttendanceEditForm date={date} row={row} />
-                            {row.attendance_id ? <StaffAttendanceResetForm attendanceId={row.attendance_id} /> : null}
-                          </TableCell>
-                        ) : null}
+                    {filteredDaily.length ? (
+                      filteredDaily.map((row) => (
+                        <TableRow key={row.user_id}>
+                          <TableCell><Link className="font-medium hover:underline" href={`/reports/staff/people/${row.user_id}`}>{row.fullname}</Link></TableCell>
+                          <TableCell>{row.time_in ?? "-"}</TableCell>
+                          <TableCell>{row.time_out ?? "-"}</TableCell>
+                          <TableCell><StatusBadge status={row.status} /></TableCell>
+                          <TableCell><StatusBadge status={row.is_verified ? "ตรวจสอบแล้ว" : "รอตรวจสอบ"} /></TableCell>
+                          {manageMode ? (
+                            <TableCell className="space-y-2">
+                              <StaffAttendanceEditForm date={date} row={row} />
+                              {row.attendance_id ? <StaffAttendanceResetForm attendanceId={row.attendance_id} /> : null}
+                            </TableCell>
+                          ) : null}
+                        </TableRow>
+                      ))
+                    ) : (
+                      <TableRow>
+                        <TableCell className="h-24 text-center text-muted-foreground" colSpan={manageMode ? 6 : 5}>
+                          ไม่มีบุคลากรในตัวกรองนี้
+                        </TableCell>
                       </TableRow>
-                    ))}
+                    )}
                   </TableBody>
                 </Table>
               </div>
@@ -197,6 +278,54 @@ export default async function StaffReport({ searchParams }: Props) {
   );
 }
 
+function SummaryMetric({
+  active = false,
+  href,
+  label,
+  value,
+}: {
+  active?: boolean;
+  href?: string;
+  label: string;
+  value: number;
+}) {
+  const className = [
+    "block rounded-md border bg-white px-4 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+    href ? "hover:border-brand hover:bg-brand-soft" : "",
+    active ? "border-brand bg-brand-soft ring-1 ring-brand" : "",
+  ].filter(Boolean).join(" ");
+
+  const content = (
+    <>
+      <p className="text-sm text-muted-foreground">{label}</p>
+      <p className="mt-1 text-2xl font-semibold tabular-nums">{value}</p>
+      {href ? <p className="mt-1 text-xs font-medium text-brand">{active ? "กำลังแสดงรายการนี้" : "กดเพื่อกรองรายการ"}</p> : null}
+    </>
+  );
+
+  if (href) {
+    return (
+      <Link aria-current={active ? "true" : undefined} className={className} href={href}>
+        {content}
+      </Link>
+    );
+  }
+
+  return <div className={className}>{content}</div>;
+}
+
+function staffDailyFilterHref({
+  date,
+  filter,
+  manageMode,
+}: {
+  date: string;
+  filter: string;
+  manageMode: boolean;
+}) {
+  return `?view=daily&date=${date}&filter=${filter}${manageMode ? "&mode=manage" : ""}`;
+}
+
 function StaffDailyMobileList({
   canManage,
   date,
@@ -207,44 +336,51 @@ function StaffDailyMobileList({
   rows: DailyRow[];
 }) {
   return (
-    <div className="divide-y md:hidden">
-      {rows.map((row) => (
-        <article className="space-y-3 py-4" key={row.user_id}>
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <Link className="block truncate font-medium hover:underline" href={`/reports/staff/people/${row.user_id}`}>
-                {row.fullname}
-              </Link>
-              <p className="mt-1 text-sm text-muted-foreground">
-                เข้า {row.time_in ?? "-"} · ออก {row.time_out ?? "-"}
-              </p>
-            </div>
-            <StatusBadge status={row.status} />
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <StatusBadge status={row.is_verified ? "ตรวจสอบแล้ว" : "รอตรวจสอบ"} />
-          </div>
-          {canManage ? (
-            <details className="rounded-md border bg-muted/30 p-3">
-              <summary className="cursor-pointer text-sm font-medium text-muted-foreground">แก้ไขเวลาหรือสถานะ</summary>
-              <div className="mt-3 space-y-3">
-                <StaffAttendanceEditForm date={date} row={row} stacked />
-                {row.attendance_id ? <StaffAttendanceResetForm attendanceId={row.attendance_id} stacked /> : null}
+    <div className="grid gap-3 md:hidden">
+      {rows.length ? (
+        rows.map((row) => (
+          <article className="space-y-3 rounded-md border bg-white p-4" key={row.user_id}>
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <Link className="block truncate font-medium hover:underline" href={`/reports/staff/people/${row.user_id}`}>
+                  {row.fullname}
+                </Link>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  เข้า {row.time_in ?? "-"} · ออก {row.time_out ?? "-"}
+                </p>
               </div>
-            </details>
-          ) : null}
-        </article>
-      ))}
+              <StatusBadge status={row.status} />
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <StatusBadge status={row.is_verified ? "ตรวจสอบแล้ว" : "รอตรวจสอบ"} />
+            </div>
+            <Button asChild className="w-full" size="sm" variant="outline">
+              <Link href={`/reports/staff/people/${row.user_id}`}>เปิดประวัติบุคลากร</Link>
+            </Button>
+            {canManage ? (
+              <details className="rounded-md border bg-muted/30 p-3">
+                <summary className="cursor-pointer text-sm font-medium text-muted-foreground">แก้ไขเวลาหรือสถานะ</summary>
+                <div className="mt-3 space-y-3">
+                  <StaffAttendanceEditForm date={date} row={row} stacked />
+                  {row.attendance_id ? <StaffAttendanceResetForm attendanceId={row.attendance_id} stacked /> : null}
+                </div>
+              </details>
+            ) : null}
+          </article>
+        ))
+      ) : (
+        <div className="py-8 text-center text-sm text-muted-foreground">ไม่มีบุคลากรในตัวกรองนี้</div>
+      )}
     </div>
   );
 }
 
 function StaffMonthlyMobileList({ month, rows }: { month: string; rows: MonthlyRow[] }) {
   return (
-    <div className="divide-y md:hidden">
+    <div className="grid gap-3 md:hidden">
       {rows.map((row) => (
         <Link
-          className="block py-4 transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
+          className="block rounded-md border bg-white p-4 transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
           href={`/reports/staff/people/${row.user_id}?month=${month}`}
           key={row.user_id}
         >

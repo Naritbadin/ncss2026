@@ -159,7 +159,7 @@ export default async function StaffBasicProfilePage({ params }: Props) {
       </Card>
 
       {viewer.role === "admin" ? (
-        <Card>
+        <Card id="staff-profile-form">
           <CardHeader>
             <CardTitle>แก้ไขข้อมูลบุคลากร</CardTitle>
           </CardHeader>
@@ -258,7 +258,7 @@ export default async function StaffBasicProfilePage({ params }: Props) {
       ) : null}
 
       {viewer.role === "admin" ? (
-        <Card>
+        <Card id="staff-advisor-form">
           <CardHeader>
             <CardTitle>จัดการห้องที่ปรึกษา</CardTitle>
           </CardHeader>

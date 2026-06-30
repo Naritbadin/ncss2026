@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { RowDataPacket } from "mysql2";
-import { ChevronRight, GraduationCap, Search, UserRound, UsersRound } from "lucide-react";
+import { ChevronRight, GraduationCap, Search, ShieldCheck, UserRound, UsersRound } from "lucide-react";
 
 import { ProfilePhoto } from "@/components/profile-photo";
 import { Button } from "@/components/ui/button";
@@ -26,6 +26,7 @@ export default async function PeoplePage({ searchParams }: Props) {
   const params = await searchParams;
   const type = params?.type === "students" ? "students" : "staff";
   const q = String(params?.q ?? "").trim();
+  const isStudentSearch = type === "students" && q.length > 0;
   const search = `%${q}%`;
   const [classrooms] = type === "students"
     ? await db.execute<Classroom[]>(
@@ -37,7 +38,9 @@ export default async function PeoplePage({ searchParams }: Props) {
     : [[] as Classroom[], []];
   const requestedClassroomId = Number(params?.classroomId);
   const selectedClassroom = classrooms.find((item) => item.id === requestedClassroomId) ?? null;
-  const classroomId = selectedClassroom?.id ?? 0;
+  const defaultClassroom = type === "students" ? (selectedClassroom ?? classrooms[0] ?? null) : null;
+  const classroomId = defaultClassroom?.id ?? 0;
+  const queryClassroomId = isStudentSearch ? 0 : classroomId;
   const [people] = type === "staff"
     ? await db.execute<Person[]>(
         `SELECT u.id,CONCAT(COALESCE(u.prefix,''),u.firstname,' ',u.lastname) fullname,
@@ -73,19 +76,27 @@ export default async function PeoplePage({ searchParams }: Props) {
              OR CONCAT(s.prefix,s.firstname,' ',s.lastname) LIKE :search
              OR s.student_code LIKE :search)
          ORDER BY c.class_level,c.room,se.student_number,s.firstname`,
-        { classroomId, q, search },
+        { classroomId: queryClassroomId, q, search },
       );
 
   return (
     <div className="space-y-6">
-      <section>
-        <p className="text-sm font-medium text-brand">ข้อมูลโรงเรียน</p>
-        <h2 className="mt-1 text-2xl font-semibold">ข้อมูลรายบุคคล</h2>
-        <p className="mt-1 text-muted-foreground">
-          {user.role === "admin"
-            ? "ค้นหา ดู และจัดการข้อมูลพื้นฐานของนักเรียนหรือบุคลากร"
-            : "ค้นหาและดูข้อมูลพื้นฐานของนักเรียนหรือบุคลากร"}
-        </p>
+      <section className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+        <div>
+          <p className="text-sm font-medium text-brand">ข้อมูลปัจจุบัน</p>
+          <h2 className="mt-1 text-2xl font-semibold">ค้นหาข้อมูลพื้นฐานรายบุคคล</h2>
+          <p className="mt-1 text-muted-foreground">
+            แสดงเฉพาะนักเรียนที่กำลังศึกษาและบุคลากรที่ปฏิบัติงาน เพื่อใช้ติดต่อและยืนยันตัวตนในงานประจำวัน
+          </p>
+        </div>
+        {user.role === "admin" ? (
+          <Button asChild variant="outline">
+            <Link href="/admin/people">
+              <ShieldCheck className="h-4 w-4" />
+              ไปทะเบียนกลาง
+            </Link>
+          </Button>
+        ) : null}
       </section>
 
       <div className="inline-flex rounded-md border bg-white p-1">
@@ -100,7 +111,7 @@ export default async function PeoplePage({ searchParams }: Props) {
       <form className={`grid gap-2 rounded-md border bg-white p-4 ${type === "students" ? "max-w-3xl sm:grid-cols-[1fr_220px_auto]" : "max-w-xl sm:grid-cols-[1fr_auto]"}`}>
         <input name="type" type="hidden" value={type} />
         <label className="space-y-1.5 text-sm font-medium">
-          <span>{type === "students" ? "ค้นหานักเรียนทั้งโรงเรียน" : "ค้นหาบุคลากร"}</span>
+          <span>{type === "students" ? "ค้นหานักเรียนทั้งหมด" : "ค้นหาบุคลากร"}</span>
           <Input
             aria-label="ค้นหาชื่อหรือรหัส"
             defaultValue={q}
@@ -110,9 +121,8 @@ export default async function PeoplePage({ searchParams }: Props) {
         </label>
         {type === "students" ? (
           <label className="space-y-1.5 text-sm font-medium">
-            <span>กรองตามห้อง</span>
+            <span>แสดงรายห้อง</span>
             <Select defaultValue={classroomId ? String(classroomId) : ""} name="classroomId">
-              <option value="">ทุกห้อง</option>
               {classrooms.map((classroom) => <option key={classroom.id} value={classroom.id}>ห้อง {classroom.name}</option>)}
             </Select>
           </label>
@@ -120,6 +130,13 @@ export default async function PeoplePage({ searchParams }: Props) {
         <div className="flex items-end">
           <Button className="w-full sm:w-auto" type="submit" variant="outline"><Search className="h-4 w-4" />ค้นหา</Button>
         </div>
+        {type === "students" ? (
+          <p className="text-sm text-muted-foreground sm:col-span-3">
+            {isStudentSearch
+              ? "กำลังค้นหาจากนักเรียนทุกห้องในปีการศึกษาปัจจุบัน รายการด้านล่างจะแสดงห้องและเลขที่จริงของนักเรียน"
+              : "ถ้าไม่กรอกคำค้น ระบบจะแสดงรายชื่อนักเรียนเฉพาะห้องที่เลือก"}
+          </p>
+        ) : null}
       </form>
 
       {type === "staff" ? (
@@ -127,8 +144,8 @@ export default async function PeoplePage({ searchParams }: Props) {
           <CardHeader className="border-b">
             <div className="flex items-center justify-between gap-4">
               <div>
-                <CardTitle>รายชื่อบุคลากร</CardTitle>
-                <p className="mt-1 text-sm text-muted-foreground">เลือกชื่อเพื่อดูแฟ้มบุคลากร</p>
+                <CardTitle>บุคลากรปัจจุบัน</CardTitle>
+                <p className="mt-1 text-sm text-muted-foreground">เลือกชื่อเพื่อดูข้อมูลพื้นฐานสำหรับติดต่อและยืนยันตัวตน</p>
               </div>
               <span className="shrink-0 text-sm font-medium tabular-nums">{people.length} คน</span>
             </div>
@@ -156,28 +173,41 @@ export default async function PeoplePage({ searchParams }: Props) {
               <div>
                 <CardTitle className="flex items-center gap-2">
                   <UsersRound className="h-5 w-5 text-brand" />
-                  {selectedClassroom ? `ห้อง ${selectedClassroom.name}` : "นักเรียนทั้งหมด"}
+                  {isStudentSearch ? "ผลการค้นหานักเรียน" : defaultClassroom ? `ห้อง ${defaultClassroom.name}` : "นักเรียนปัจจุบัน"}
                 </CardTitle>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  {q
-                    ? "ผลการค้นหาจากนักเรียนทุกห้องในปีการศึกษาปัจจุบัน"
-                    : selectedClassroom
+                  {isStudentSearch
+                    ? `ค้นหา "${q}" จากนักเรียนทุกห้องในปีการศึกษาปัจจุบัน`
+                    : defaultClassroom
                       ? "เลือกนักเรียนเพื่อดูข้อมูลรายบุคคลในห้องนี้"
-                      : "เลือกนักเรียนเพื่อดูข้อมูลรายบุคคลจากทุกห้อง"}
+                      : "ยังไม่มีห้องเรียนในปีการศึกษาปัจจุบัน"}
                 </p>
               </div>
-              <span className="shrink-0 text-sm text-muted-foreground tabular-nums">{people.length} คน</span>
+              <div className="flex shrink-0 flex-col items-end gap-1">
+                <span className="text-sm text-muted-foreground tabular-nums">{people.length} คน</span>
+                {isStudentSearch && defaultClassroom ? (
+                  <Button asChild size="sm" variant="ghost">
+                    <Link href={`/people?type=students&classroomId=${classroomId}`}>กลับไปดูห้อง {defaultClassroom.name}</Link>
+                  </Button>
+                ) : null}
+              </div>
             </div>
           </CardHeader>
           <CardContent className="p-0 sm:p-0">
             {people.length ? (
               <div className="divide-y">
-                {people.map((student) => (
+                {people.map((student, index) => (
                   <Link className="group flex min-h-20 items-center gap-3 px-4 py-2.5 transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none sm:px-6" href={`/people/students/${student.id}`} key={student.id}>
-                    <span className="w-9 shrink-0 text-center text-sm font-medium tabular-nums">{student.student_number ?? "-"}</span>
+                    <span className="w-9 shrink-0 text-center text-sm font-medium tabular-nums">{isStudentSearch ? index + 1 : student.student_number ?? "-"}</span>
                     <ProfilePhoto code={student.code} name={student.fullname} personType="students" size="list" />
-                    <span className="min-w-0 flex-1"><span className="block truncate font-medium">{student.fullname}</span><span className="block text-sm text-muted-foreground sm:hidden">{student.detail} · {student.code}</span></span>
-                    <span className="hidden text-sm text-muted-foreground sm:block">รหัส {student.code}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-medium">{student.fullname}</span>
+                      <span className="block truncate text-sm text-muted-foreground">
+                        {isStudentSearch
+                          ? `ห้อง ${student.detail} · เลขที่ ${student.student_number ?? "-"} · รหัส ${student.code}`
+                          : `รหัส ${student.code}`}
+                      </span>
+                    </span>
                     <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
                   </Link>
                 ))}

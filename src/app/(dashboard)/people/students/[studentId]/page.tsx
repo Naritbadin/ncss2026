@@ -144,7 +144,7 @@ export default async function StudentBasicProfilePage({ params }: Props) {
       </Card>
 
       {viewer.role === "admin" ? (
-        <Card>
+        <Card id="student-profile-form">
           <CardHeader>
             <CardTitle>แก้ไขข้อมูลนักเรียน</CardTitle>
           </CardHeader>
@@ -249,7 +249,7 @@ export default async function StudentBasicProfilePage({ params }: Props) {
       ) : null}
 
       {viewer.role === "admin" ? (
-        <Card>
+        <Card id="student-classroom-form">
           <CardHeader>
             <CardTitle>จัดการห้องเรียนและเลขที่ปีปัจจุบัน</CardTitle>
           </CardHeader>

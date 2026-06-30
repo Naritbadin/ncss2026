@@ -30,11 +30,11 @@ type Props = {
 };
 
 const colors = {
-  present: "#4f9d7e",
-  late: "#e6b84f",
-  leave: "#62a8c7",
-  absent: "#d66a6a",
-  unrecorded: "#cbd5d3",
+  present: "#2f855a",
+  late: "#d53e0f",
+  leave: "#3b82a0",
+  absent: "#9b0f06",
+  unrecorded: "#eed9b9",
 };
 
 function ChartTooltip({ active, payload }: { active?: boolean; payload?: Array<{ payload: AttendanceOverviewItem }> }) {
@@ -42,10 +42,10 @@ function ChartTooltip({ active, payload }: { active?: boolean; payload?: Array<{
   if (!active || !room) return null;
 
   return (
-    <div className="min-w-52 rounded-md border bg-white p-3 text-sm shadow-lg">
+    <div className="min-w-52 rounded-md border bg-card p-3 text-sm shadow-lg">
       <div className="flex items-center justify-between gap-4">
         <p className="font-semibold">{room.name}</p>
-        <span className={room.confirmed ? "text-emerald-700" : "text-amber-700"}>
+        <span className={room.confirmed ? "text-emerald-700" : "text-orange-700"}>
           {room.confirmed ? "ยืนยันแล้ว" : "ยังไม่ยืนยัน"}
         </span>
       </div>
@@ -77,16 +77,16 @@ export function AttendanceOverviewChart({ data, date }: Props) {
             if (room) router.push(`/reports/attendance?view=daily&date=${date}&classroomId=${room.id}#room-detail`);
           }}
         >
-          <CartesianGrid horizontal={false} stroke="#e6ecea" />
-          <XAxis allowDecimals={false} tick={{ fill: "#64716e", fontSize: 12 }} type="number" />
-          <YAxis dataKey="name" tick={{ fill: "#17211f", fontSize: 13 }} type="category" width={54} />
-          <Tooltip content={<ChartTooltip />} cursor={{ fill: "#f1f4f4" }} />
+          <CartesianGrid horizontal={false} stroke="#ead6bb" />
+          <XAxis allowDecimals={false} tick={{ fill: "#61666b", fontSize: 12 }} type="number" />
+          <YAxis dataKey="name" tick={{ fill: "#241514", fontSize: 13 }} type="category" width={54} />
+          <Tooltip content={<ChartTooltip />} cursor={{ fill: "#f5e6d0" }} />
           <Legend iconType="circle" wrapperStyle={{ fontSize: 13, paddingTop: 12 }} />
-          <Bar activeBar={{ opacity: 0.82 }} dataKey="present" fill={colors.present} isAnimationActive={false} name="มาเรียน" stackId="attendance" />
-          <Bar activeBar={{ opacity: 0.82 }} dataKey="late" fill={colors.late} isAnimationActive={false} name="สาย" stackId="attendance" />
-          <Bar activeBar={{ opacity: 0.82 }} dataKey="leave" fill={colors.leave} isAnimationActive={false} name="ลา" stackId="attendance" />
-          <Bar activeBar={{ opacity: 0.82 }} dataKey="absent" fill={colors.absent} isAnimationActive={false} name="ขาด" stackId="attendance" />
-          <Bar activeBar={{ opacity: 0.82 }} dataKey="unrecorded" fill={colors.unrecorded} isAnimationActive={false} name="ยังไม่บันทึก" radius={[0, 4, 4, 0]} stackId="attendance" />
+          <Bar activeBar={{ opacity: 0.86 }} dataKey="present" fill={colors.present} isAnimationActive={false} name="มาเรียน" stackId="attendance" />
+          <Bar activeBar={{ opacity: 0.86 }} dataKey="late" fill={colors.late} isAnimationActive={false} name="สาย" stackId="attendance" />
+          <Bar activeBar={{ opacity: 0.86 }} dataKey="leave" fill={colors.leave} isAnimationActive={false} name="ลา" stackId="attendance" />
+          <Bar activeBar={{ opacity: 0.86 }} dataKey="absent" fill={colors.absent} isAnimationActive={false} name="ขาด" stackId="attendance" />
+          <Bar activeBar={{ opacity: 0.86 }} dataKey="unrecorded" fill={colors.unrecorded} isAnimationActive={false} name="ยังไม่บันทึก" radius={[0, 4, 4, 0]} stackId="attendance" />
         </BarChart>
       </ResponsiveContainer>
     </div>

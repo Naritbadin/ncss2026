@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useMemo, useState } from "react";
-import { AlertCircle, CheckCircle2, Filter, Save, Search, UsersRound } from "lucide-react";
+import { AlertCircle, CheckCircle2, ClipboardCheck, Filter, Save, Search, UsersRound } from "lucide-react";
 
 import { saveHomeroomAttendanceAction, type ActionResult } from "@/actions/attendance";
 import { Button } from "@/components/ui/button";
@@ -95,6 +95,9 @@ export function HomeroomAttendanceForm({
       ]),
     ) as Record<AttendanceStatus, number>;
   }, [studentStatuses, students]);
+  const attentionCount = counts["สาย"] + counts["ลาป่วย"] + counts["ลากิจ"] + counts["ขาด"];
+  const filteredCount = filteredStudents.length;
+  const allPresent = attentionCount === 0;
 
   function setAllVisible(status: AttendanceStatus) {
     setStudentStatuses((current) => {
@@ -107,7 +110,7 @@ export function HomeroomAttendanceForm({
   }
 
   return (
-    <form action={formAction} className="space-y-5">
+    <form action={formAction} className="space-y-5 pb-28 md:pb-0">
       <input name="classroomId" type="hidden" value={classroomId} />
       <input name="attendanceDate" type="hidden" value={attendanceDate} />
       {students.map((student) => (
@@ -120,6 +123,30 @@ export function HomeroomAttendanceForm({
       ))}
 
       <ActionFeedback state={state} />
+
+      <section className="grid gap-3 lg:grid-cols-3">
+        <StepCard
+          active
+          done={students.length > 0}
+          number="1"
+          title="ตรวจรายชื่อ"
+          description={`มีนักเรียน ${students.length} คน ค่าเริ่มต้นคือมาเรียน`}
+        />
+        <StepCard
+          active={students.length > 0}
+          done={attentionCount > 0}
+          number="2"
+          title="แก้เฉพาะคนที่ไม่มา"
+          description={allPresent ? "ถ้าทุกคนมาเรียน ไม่ต้องแก้ทีละคน" : `มี ${attentionCount} คนที่ต้องติดตาม`}
+        />
+        <StepCard
+          active={!disabled && students.length > 0}
+          done={submitted}
+          number="3"
+          title="ยืนยันการเช็คชื่อ"
+          description={submitted ? "วันนี้บันทึกแล้ว แก้ไขได้ตามเวลาที่กำหนด" : "ตรวจตัวเลขด้านล่างแล้วกดยืนยัน"}
+        />
+      </section>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         {statuses.map((status) => (
@@ -134,6 +161,7 @@ export function HomeroomAttendanceForm({
           >
             <StatusBadge status={status} />
             <p className="mt-2 text-2xl font-semibold tabular-nums">{counts[status]}</p>
+            <p className="mt-1 text-xs text-muted-foreground">{statusFilter === status ? "กำลังกรองสถานะนี้" : "คลิกเพื่อกรอง"}</p>
           </button>
         ))}
       </div>
@@ -144,12 +172,12 @@ export function HomeroomAttendanceForm({
             <div>
               <CardTitle>รายชื่อนักเรียน {students.length} คน</CardTitle>
               <CardDescription>
-                ค่าเริ่มต้นคือมาเรียน ค้นหาเฉพาะคนที่ต้องแก้ หรือกรองสถานะเพื่อเช็คซ้ำก่อนยืนยัน
+                ระบบตั้งค่าเริ่มต้นเป็นมาเรียนทั้งห้อง ครูแก้เฉพาะนักเรียนที่สาย ลา หรือขาด แล้วกดยืนยันครั้งเดียว
               </CardDescription>
             </div>
             <div className="flex flex-wrap gap-2">
               <Button disabled={disabled || filteredStudents.length === 0} onClick={() => setAllVisible("มาเรียน")} type="button" variant="outline">
-                ตั้งเป็นมาเรียน
+                ตั้งรายการที่เห็นเป็นมาเรียน
               </Button>
               <Button disabled={disabled || filteredStudents.length === 0} onClick={() => setAllVisible("ขาด")} type="button" variant="outline">
                 ตั้งรายการที่เห็นเป็นขาด
@@ -181,6 +209,19 @@ export function HomeroomAttendanceForm({
                 ))}
               </Select>
             </label>
+          </div>
+
+          <div className="flex flex-col gap-2 rounded-md border bg-muted/40 px-4 py-3 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
+            <span>
+              แสดง {filteredCount} จาก {students.length} คน
+              {statusFilter !== "all" ? ` · กรองสถานะ ${statusFilter}` : ""}
+              {query ? " · มีคำค้นหา" : ""}
+            </span>
+            {(statusFilter !== "all" || query) ? (
+              <Button onClick={() => { setQuery(""); setStatusFilter("all"); }} size="sm" type="button" variant="ghost">
+                ล้างตัวกรอง
+              </Button>
+            ) : null}
           </div>
 
           {holidayTitle ? (
@@ -241,15 +282,27 @@ export function HomeroomAttendanceForm({
                       </div>
                       <StatusBadge status={studentStatuses[student.id] ?? student.attendance_status} />
                     </div>
-                    <Select
-                      aria-label={`สถานะของ ${student.firstname}`}
-                      className="mt-3"
-                      disabled={disabled}
-                      onChange={(event) => setStudentStatuses((current) => ({ ...current, [student.id]: event.target.value as AttendanceStatus }))}
-                      value={studentStatuses[student.id] ?? student.attendance_status}
-                    >
-                      {statuses.map((status) => <option key={status}>{status}</option>)}
-                    </Select>
+                    <div className="mt-3 grid grid-cols-2 gap-2">
+                      {statuses.map((status) => {
+                        const selected = (studentStatuses[student.id] ?? student.attendance_status) === status;
+                        return (
+                          <button
+                            aria-pressed={selected}
+                            className={cn(
+                              "min-h-11 rounded-md border px-3 py-2 text-sm font-medium transition-colors",
+                              selected ? "border-brand bg-brand-soft text-brand-foreground" : "bg-white hover:bg-muted",
+                              disabled && "cursor-not-allowed opacity-60",
+                            )}
+                            disabled={disabled}
+                            key={status}
+                            onClick={() => setStudentStatuses((current) => ({ ...current, [student.id]: status }))}
+                            type="button"
+                          >
+                            {status}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </article>
                 ))}
               </div>
@@ -266,11 +319,41 @@ export function HomeroomAttendanceForm({
           {editReasonRequired ? (
             <label className="space-y-1.5 text-sm font-medium">
               <span>เหตุผลที่แก้ไข</span>
-              <Input name="editReason" required placeholder="ระบุเหตุผลสำหรับ Audit log" />
+              <textarea
+                className="min-h-24 w-full rounded-md border border-input bg-white px-3 py-2 text-base text-card-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/35 md:text-sm"
+                name="editReason"
+                placeholder="ระบุเหตุผลสำหรับ Audit log เช่น ครูแก้ไขตามใบลา หรือพบว่าบันทึกสถานะผิด"
+                required
+              />
             </label>
           ) : null}
 
+          <section className={cn(
+            "rounded-lg border p-4",
+            allPresent ? "border-emerald-200 bg-emerald-50/70" : "border-amber-200 bg-amber-50/70",
+          )}>
+            <div className="flex items-start gap-3">
+              {allPresent ? (
+                <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700" />
+              ) : (
+                <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" />
+              )}
+              <div className="min-w-0 flex-1">
+                <p className={cn("font-medium", allPresent ? "text-emerald-900" : "text-amber-900")}>
+                  {allPresent ? "พร้อมยืนยัน: ทุกคนถูกตั้งเป็นมาเรียน" : "ตรวจทานก่อนยืนยัน: มีนักเรียนที่ไม่ใช่สถานะมาเรียน"}
+                </p>
+                <p className={cn("mt-1 text-sm", allPresent ? "text-emerald-800" : "text-amber-800")}>
+                  รวม {students.length} คน · มาเรียน {counts["มาเรียน"]} · สาย {counts["สาย"]} · ลาป่วย {counts["ลาป่วย"]} · ลากิจ {counts["ลากิจ"]} · ขาด {counts["ขาด"]}
+                </p>
+              </div>
+            </div>
+          </section>
+
           <div className="sticky bottom-3 z-20 rounded-lg border bg-white p-3 shadow-sm md:static md:border-0 md:bg-transparent md:p-0 md:shadow-none">
+            <div className="mb-3 flex items-start gap-2 text-sm text-muted-foreground md:hidden">
+              <ClipboardCheck className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>ตรวจตัวเลขสรุปด้านบนก่อนกดยืนยัน</span>
+            </div>
             <SubmitButton
               className="w-full md:w-auto"
               disabled={disabled || students.length === 0}
@@ -278,11 +361,45 @@ export function HomeroomAttendanceForm({
               size="lg"
             >
               <Save className="h-5 w-5" />
-              {submitted ? "บันทึกการแก้ไข" : "ยืนยันการเช็คชื่อ"}
+              {submitted ? "บันทึกการแก้ไขเช็คชื่อวันนี้" : "บันทึกการเช็คชื่อวันนี้"}
             </SubmitButton>
           </div>
         </CardContent>
       </Card>
     </form>
+  );
+}
+
+function StepCard({
+  active,
+  description,
+  done,
+  number,
+  title,
+}: {
+  active?: boolean;
+  description: string;
+  done?: boolean;
+  number: string;
+  title: string;
+}) {
+  return (
+    <div className={cn(
+      "rounded-lg border bg-white p-4",
+      active && "border-brand-border bg-brand-soft/50",
+    )}>
+      <div className="flex items-start gap-3">
+        <span className={cn(
+          "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold",
+          done ? "bg-emerald-50 text-emerald-700" : active ? "bg-brand-soft text-brand-foreground" : "bg-muted text-muted-foreground",
+        )}>
+          {done ? <CheckCircle2 className="h-4 w-4" /> : number}
+        </span>
+        <div>
+          <p className="font-medium">{title}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{description}</p>
+        </div>
+      </div>
+    </div>
   );
 }

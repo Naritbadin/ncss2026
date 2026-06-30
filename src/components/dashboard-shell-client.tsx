@@ -7,6 +7,7 @@ import {
   BriefcaseBusiness,
   CalendarDays,
   ChevronRight,
+  CircleHelp,
   ClipboardCheck,
   ClipboardList,
   Database,
@@ -39,6 +40,7 @@ export type IconName =
   | "database"
   | "database-zap"
   | "graduation"
+  | "help"
   | "layout"
   | "settings"
   | "shield"
@@ -55,6 +57,7 @@ const icons: Record<IconName, LucideIcon> = {
   database: Database,
   "database-zap": DatabaseZap,
   graduation: GraduationCap,
+  help: CircleHelp,
   layout: LayoutDashboard,
   settings: Settings,
   shield: ShieldCheck,
@@ -64,22 +67,23 @@ const icons: Record<IconName, LucideIcon> = {
 };
 
 const routeMeta = [
-  { href: "/teacher", section: "งานประจำวัน", title: "หน้าแรกครู" },
-  { href: "/homeroom", section: "งานประจำวัน", title: "เช็คชื่อโฮมรูม" },
-  { href: "/admin/academic-year", section: "ทะเบียน", title: "ปีการศึกษา" },
-  { href: "/admin/lifecycle", section: "ทะเบียน", title: "งานทะเบียนประจำปี" },
-  { href: "/admin/import-export", section: "ทะเบียน", title: "Import/Export" },
-  { href: "/admin/people", section: "ทะเบียน", title: "ทะเบียนกลาง" },
-  { href: "/admin/data-health", section: "ระบบ", title: "ตรวจสุขภาพข้อมูล" },
+  { href: "/teacher", section: "งานของฉัน", title: "งานวันนี้" },
+  { href: "/homeroom", section: "งานของฉัน", title: "เช็คชื่อนักเรียน" },
+  { href: "/admin/academic-year", section: "จัดการข้อมูล", title: "ปีการศึกษาและเลื่อนชั้น" },
+  { href: "/admin/lifecycle", section: "จัดการข้อมูล", title: "รับเข้า/ย้ายออก/จบ" },
+  { href: "/admin/import-export", section: "จัดการข้อมูล", title: "นำเข้า/ส่งออกข้อมูล" },
+  { href: "/admin/people", section: "จัดการข้อมูล", title: "จัดการข้อมูลรายบุคคล" },
+  { href: "/admin/data-health", section: "ระบบ", title: "ตรวจความพร้อมข้อมูล" },
   { href: "/admin/master-data", section: "ระบบ", title: "ข้อมูลหลัก" },
   { href: "/admin/settings", section: "ระบบ", title: "ตั้งค่าระบบ" },
-  { href: "/admin/audit", section: "ระบบ", title: "Audit Log" },
-  { href: "/admin", section: "งานประจำวัน", title: "ระบบธุรการ" },
-  { href: "/executive", section: "Dashboard", title: "Dashboard ผู้บริหาร" },
-  { href: "/reports/attendance", section: "รายงาน", title: "การมาเรียน" },
+  { href: "/admin/audit", section: "ระบบ", title: "ประวัติการแก้ไข" },
+  { href: "/admin", section: "งานธุรการวันนี้", title: "ตรวจงานวันนี้" },
+  { href: "/executive", section: "ภาพรวมผู้บริหาร", title: "ภาพรวมโรงเรียน" },
+  { href: "/reports/attendance", section: "รายงาน", title: "รายงานการมาเรียน" },
   { href: "/reports/staff", section: "รายงาน", title: "รายงานบุคลากร" },
-  { href: "/people", section: "ข้อมูล", title: "ข้อมูลปัจจุบัน" },
-  { href: "/calendar", section: "งานประจำวัน", title: "ปฏิทินโรงเรียน" },
+  { href: "/people", section: "ข้อมูล", title: "ค้นหาข้อมูลพื้นฐาน" },
+  { href: "/calendar", section: "ข้อมูล", title: "ปฏิทินโรงเรียน" },
+  { href: "/help", section: "ช่วยเหลือ", title: "เริ่มใช้งาน" },
   { href: "/account/profile", section: "บัญชีของฉัน", title: "โปรไฟล์ของฉัน" },
   { href: "/account/password", section: "บัญชีของฉัน", title: "เปลี่ยนรหัสผ่าน" },
 ];
@@ -123,7 +127,7 @@ export function DashboardNavLink({ href, icon: Icon, label, mobile = false }: Na
         className={cn(
           "flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 border-r px-1 text-center text-xs font-medium transition-colors last:border-r-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40",
           active
-            ? "bg-accent text-accent-foreground"
+            ? "bg-brand-soft text-brand-foreground"
             : "text-muted-foreground hover:bg-muted hover:text-card-foreground",
         )}
         href={href}
@@ -140,7 +144,7 @@ export function DashboardNavLink({ href, icon: Icon, label, mobile = false }: Na
       className={cn(
         "flex min-h-11 items-center gap-3 rounded-md px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40",
         active
-          ? "bg-accent text-accent-foreground shadow-sm ring-1 ring-inset ring-brand-soft-hover"
+          ? "bg-brand-soft text-brand-foreground shadow-sm ring-1 ring-inset ring-brand-border"
           : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
       )}
       href={href}
