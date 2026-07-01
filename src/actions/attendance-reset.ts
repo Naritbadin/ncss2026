@@ -6,6 +6,7 @@ import type { RowDataPacket } from "mysql2";
 import type { ActionResult } from "@/actions/attendance";
 import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { normalizeDateInput } from "@/lib/school-time";
 
 function resetErrorMessage(error: unknown) {
   const message = error instanceof Error ? error.message : String(error);
@@ -21,9 +22,9 @@ function resetErrorMessage(error: unknown) {
 export async function resetClassAttendance(formData: FormData) {
   const admin = await requireRole(["admin"]);
   const classroomId = Number(formData.get("classroomId"));
-  const date = String(formData.get("date") ?? "");
+  const date = normalizeDateInput(String(formData.get("date") ?? ""));
   const reason = String(formData.get("reason") ?? "").trim();
-  if (!classroomId || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !reason) throw new Error("INVALID_RESET");
+  if (!classroomId || !date || !reason) throw new Error("INVALID_RESET");
 
   const connection = await db.getConnection();
   try {

@@ -1,27 +1,27 @@
 import type { RowDataPacket } from "mysql2";
 import { notFound } from "next/navigation";
-import type { LucideIcon } from "lucide-react";
 import {
   CalendarDays,
   Droplets,
-  GraduationCap,
   Hash,
+  HeartPulse,
+  Home,
   IdCard,
   Phone,
-  School,
-  UserRound,
+  UsersRound,
 } from "lucide-react";
 
 import { updateStudentEnrollmentAdminAction, updateStudentProfileDetailsAdminAction } from "@/actions/people";
 import { ActionStateForm } from "@/components/action-state-form";
+import { DetailsToggleButton } from "@/components/details-toggle-button";
 import { ProfilePhoto } from "@/components/profile-photo";
-import { SubmitButton } from "@/components/ui/submit-button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
+import { SubmitButton } from "@/components/ui/submit-button";
 import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { formatThaiDate } from "@/lib/school-time";
+import { dateInputValue, formatThaiDate } from "@/lib/school-time";
 
 type Props = { params: Promise<{ studentId: string }> };
 type Student = RowDataPacket & {
@@ -32,12 +32,19 @@ type Student = RowDataPacket & {
   prefix: string;
   firstname: string;
   lastname: string;
+  nickname: string | null;
   prefix_en: string | null;
   firstname_en: string | null;
   lastname_en: string | null;
   gender: "M" | "F" | null;
   birth_date: string | null;
   blood_type: string | null;
+  ethnicity_id: number | null;
+  ethnicity_name: string | null;
+  nationality_id: number | null;
+  nationality_name: string | null;
+  religion_id: number | null;
+  religion_name: string | null;
   status: string | null;
   current_status_code: string | null;
   admission_date: string | null;
@@ -46,16 +53,64 @@ type Student = RowDataPacket & {
   graduation_date: string | null;
   exit_reason: string | null;
   primary_phone_number: string | null;
+  email: string | null;
   line_id: string | null;
+  talent: string | null;
+  older_brother_count: number | null;
+  younger_brother_count: number | null;
+  older_sister_count: number | null;
+  younger_sister_count: number | null;
+  siblings_studying_count: number | null;
+  sibling_order: number | null;
+  family_monthly_income: string | null;
+  parents_marital_status: string | null;
   classroom_name: string | null;
   classroom_id: number | null;
+  class_level: string | null;
+  room: number | null;
   student_number: number | null;
+  weight_kg: string | null;
+  height_cm: string | null;
 };
 type Prefix = RowDataPacket & { id: number; name_th: string };
 type Status = RowDataPacket & { code: string; name_th: string };
 type BloodType = RowDataPacket & { code: string };
 type AcademicYear = RowDataPacket & { id: number; name: string };
 type Classroom = RowDataPacket & { id: number; name: string };
+type Lookup = RowDataPacket & { id: number; name_th: string };
+type Address = RowDataPacket & {
+  address_type: "ตามทะเบียนบ้าน" | "ปัจจุบัน";
+  house_registration_code: string | null;
+  house_no: string | null;
+  moo: string | null;
+  soi: string | null;
+  road: string | null;
+  subdistrict_id: number | null;
+  subdistrict_name: string | null;
+  district_id: number | null;
+  district_name: string | null;
+  province_id: number | null;
+  province_name: string | null;
+  zipcode: string | null;
+  distance_to_school_km: string | null;
+  travel_method: string | null;
+  latitude: string | null;
+  longitude: string | null;
+  phone_number: string | null;
+  travel_time_minutes: number | null;
+  travel_cost_baht: string | null;
+};
+type Parent = RowDataPacket & {
+  relationship_type: "บิดา" | "มารดา" | "ผู้ปกครอง";
+  relationship_code: string | null;
+  citizen_id: string | null;
+  prefix: string | null;
+  firstname: string;
+  lastname: string;
+  occupation: string | null;
+  monthly_income: string | null;
+  phone_number: string | null;
+};
 
 export default async function StudentBasicProfilePage({ params }: Props) {
   const viewer = await requireRole(["admin", "teacher"]);
@@ -63,17 +118,27 @@ export default async function StudentBasicProfilePage({ params }: Props) {
   const id = Number(studentId);
   const [rows] = await db.execute<Student[]>(
     `SELECT s.id,s.student_code,s.citizen_id,s.prefix_id,s.prefix,s.firstname,s.lastname,
-            s.prefix_en,s.firstname_en,s.lastname_en,s.gender,
-            DATE_FORMAT(s.birth_date,'%Y-%m-%d') birth_date,s.blood_type,s.status,
+            s.nickname,s.prefix_en,s.firstname_en,s.lastname_en,s.gender,
+            DATE_FORMAT(s.birth_date,'%Y-%m-%d') birth_date,s.blood_type,
+            s.ethnicity_id,re.name_th ethnicity_name,s.nationality_id,rn.name_th nationality_name,
+            s.religion_id,rr.name_th religion_name,s.status,
             s.current_status_code,DATE_FORMAT(s.admission_date,'%Y-%m-%d') admission_date,
             s.admission_academic_year_id,s.previous_school_name,
             DATE_FORMAT(s.graduation_date,'%Y-%m-%d') graduation_date,
-            s.exit_reason,s.primary_phone_number,s.line_id,
-            c.id classroom_id,c.name classroom_name,se.student_number
+            s.exit_reason,s.primary_phone_number,s.email,s.line_id,s.talent,
+            s.older_brother_count,s.younger_brother_count,s.older_sister_count,s.younger_sister_count,
+            s.siblings_studying_count,s.sibling_order,s.family_monthly_income,s.parents_marital_status,
+            c.id classroom_id,c.name classroom_name,c.class_level,c.room,se.student_number,
+            shr.weight_kg,shr.height_cm
      FROM students s
+     LEFT JOIN ref_ethnicities re ON re.id=s.ethnicity_id
+     LEFT JOIN ref_nationalities rn ON rn.id=s.nationality_id
+     LEFT JOIN ref_religions rr ON rr.id=s.religion_id
      LEFT JOIN academic_years active_ay ON active_ay.is_active=TRUE
      LEFT JOIN student_enrollments se ON se.student_id=s.id AND se.academic_year_id=active_ay.id
      LEFT JOIN classrooms c ON c.id=se.classroom_id
+     LEFT JOIN terms active_term ON active_term.academic_year_id=active_ay.id AND active_term.is_active=TRUE
+     LEFT JOIN student_health_records shr ON shr.student_id=s.id AND shr.term_id=active_term.id
      WHERE s.id=:id AND s.deleted_at IS NULL
      LIMIT 1`,
     { id },
@@ -81,232 +146,469 @@ export default async function StudentBasicProfilePage({ params }: Props) {
   const student = rows[0];
   if (!student) notFound();
 
-  const [prefixes] = await db.execute<Prefix[]>(
-    `SELECT id,name_th FROM ref_prefixes
-     WHERE is_active=TRUE AND person_type IN ('student','all')
-     ORDER BY sort_order,name_th`,
-  );
-  const [statuses] = await db.execute<Status[]>(
-    `SELECT code,name_th FROM ref_student_statuses
-     WHERE is_active=TRUE
-     ORDER BY sort_order,name_th`,
-  );
-  const [bloodTypes] = await db.execute<BloodType[]>(
-    `SELECT code FROM ref_blood_types WHERE is_active=TRUE ORDER BY sort_order,code`,
-  );
-  const [academicYears] = await db.execute<AcademicYear[]>(
-    `SELECT id,name FROM academic_years ORDER BY buddhist_year DESC`,
-  );
-  const [classrooms] = await db.execute<Classroom[]>(
-    `SELECT c.id,c.name
-     FROM classrooms c
-     INNER JOIN academic_years ay ON ay.id=c.academic_year_id AND ay.is_active=TRUE
-     ORDER BY c.class_level,c.room`,
-  );
+  const [
+    [prefixes],
+    [statuses],
+    [bloodTypes],
+    [academicYears],
+    [classrooms],
+    [ethnicities],
+    [nationalities],
+    [religions],
+    [provinces],
+    [districts],
+    [subdistricts],
+    [addresses],
+    [parents],
+  ] = await Promise.all([
+    db.execute<Prefix[]>(`SELECT id,name_th FROM ref_prefixes WHERE is_active=TRUE AND person_type IN ('student','all') ORDER BY sort_order,name_th`),
+    db.execute<Status[]>(`SELECT code,name_th FROM ref_student_statuses WHERE is_active=TRUE ORDER BY sort_order,name_th`),
+    db.execute<BloodType[]>(`SELECT code FROM ref_blood_types WHERE is_active=TRUE ORDER BY sort_order,code`),
+    db.execute<AcademicYear[]>(`SELECT id,name FROM academic_years ORDER BY buddhist_year DESC`),
+    db.execute<Classroom[]>(`SELECT c.id,c.name FROM classrooms c INNER JOIN academic_years ay ON ay.id=c.academic_year_id AND ay.is_active=TRUE ORDER BY c.class_level,c.room`),
+    db.execute<Lookup[]>(`SELECT id,name_th FROM ref_ethnicities ORDER BY name_th`),
+    db.execute<Lookup[]>(`SELECT id,name_th FROM ref_nationalities ORDER BY name_th`),
+    db.execute<Lookup[]>(`SELECT id,name_th FROM ref_religions ORDER BY name_th`),
+    db.execute<Lookup[]>(`SELECT id,name_th FROM ref_provinces ORDER BY name_th`),
+    db.execute<(Lookup & { province_id: number })[]>(`SELECT id,province_id,name_th FROM ref_districts ORDER BY name_th`),
+    db.execute<(Lookup & { district_id: number; zipcode: string | null })[]>(`SELECT id,district_id,name_th,zipcode FROM ref_subdistricts ORDER BY name_th`),
+    db.execute<Address[]>(
+      `SELECT sa.address_type,sa.house_registration_code,sa.house_no,sa.moo,sa.soi,sa.road,
+              sa.subdistrict_id,rs.name_th subdistrict_name,sa.district_id,rd.name_th district_name,
+              sa.province_id,rp.name_th province_name,sa.zipcode,sa.distance_to_school_km,sa.travel_method,
+              sa.latitude,sa.longitude,sa.phone_number,sa.travel_time_minutes,sa.travel_cost_baht
+       FROM student_addresses sa
+       LEFT JOIN ref_subdistricts rs ON rs.id=sa.subdistrict_id
+       LEFT JOIN ref_districts rd ON rd.id=sa.district_id
+       LEFT JOIN ref_provinces rp ON rp.id=sa.province_id
+       WHERE sa.student_id=:id
+       ORDER BY FIELD(sa.address_type,'ตามทะเบียนบ้าน','ปัจจุบัน')`,
+      { id },
+    ),
+    db.execute<Parent[]>(
+      `SELECT spm.relationship_type,spm.relationship_code,p.citizen_id,p.prefix,p.firstname,p.lastname,
+              p.occupation,p.monthly_income,p.phone_number
+       FROM student_parent_mappings spm
+       INNER JOIN parents p ON p.id=spm.parent_id
+       WHERE spm.student_id=:id
+       ORDER BY FIELD(COALESCE(spm.relationship_code,''),'father','mother','guardian'),spm.relationship_type`,
+      { id },
+    ),
+  ]);
 
   const fullname = `${student.prefix}${student.firstname} ${student.lastname}`;
   const fullnameEn = [student.prefix_en, student.firstname_en, student.lastname_en].filter(Boolean).join(" ");
-  const gender = student.gender === "M" ? "ชาย" : student.gender === "F" ? "หญิง" : "-";
   const statusName = statuses.find((status) => status.code === student.current_status_code)?.name_th
     ?? student.status
     ?? "กำลังศึกษา";
+  const registeredAddress = addresses.find((item) => item.address_type === "ตามทะเบียนบ้าน") ?? null;
+  const currentAddress = addresses.find((item) => item.address_type === "ปัจจุบัน") ?? null;
+  const father = findParent(parents, "father", "บิดา");
+  const mother = findParent(parents, "mother", "มารดา");
+  const guardian = findParent(parents, "guardian", "ผู้ปกครอง");
+  const bmi = calculateBmi(student.weight_kg, student.height_cm);
 
   return (
     <div className="space-y-6">
-      <section>
-        <p className="text-sm font-medium text-brand">ข้อมูลนักเรียน</p>
-        <h2 className="mt-1 text-2xl font-semibold">ข้อมูลพื้นฐานส่วนบุคคล</h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          ครูดูได้เฉพาะข้อมูลพื้นฐาน ส่วนผู้ดูแลระบบสามารถแก้ไขข้อมูลประวัติหลักได้
-        </p>
+      <section className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+        <div>
+          <p className="text-sm font-medium text-brand">แฟ้มนักเรียน</p>
+          <h2 className="mt-1 text-2xl font-semibold">ข้อมูลนักเรียนรายบุคคล</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            แสดงข้อมูลทะเบียน สุขภาพ ที่อยู่ ครอบครัว และข้อมูลติดต่อของนักเรียนคนนี้
+          </p>
+        </div>
+        {viewer.role === "admin" ? (
+          <DetailsToggleButton targetId="student-profile-form">แก้ไขข้อมูล</DetailsToggleButton>
+        ) : null}
       </section>
 
       <Card>
         <CardContent className="flex flex-col gap-6 pt-5 sm:flex-row sm:items-start sm:p-6">
-          <ProfilePhoto code={student.student_code} name={fullname} personType="students" size="lg" fit="contain" />
+          <ProfilePhoto code={student.student_code} name={fullname} personType="students" size="lg" fit="contain" priority />
           <div className="min-w-0 flex-1">
-            <h3 className="text-xl font-semibold">{fullname}</h3>
-            <p className="mt-1 text-muted-foreground">ห้อง {student.classroom_name ?? "-"} · เลขที่ {student.student_number ?? "-"}</p>
-            <dl className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-              <Info icon={Hash} label="รหัสนักเรียน" value={student.student_code} />
-              <Info icon={IdCard} label="เลขประจำตัวประชาชน" value={student.citizen_id ?? "-"} />
-              <Info icon={GraduationCap} label="สถานะนักเรียน" value={statusName} />
-              <Info icon={UserRound} label="เพศ" value={gender} />
-              <Info icon={CalendarDays} label="วันเกิด" value={student.birth_date ? formatThaiDate(student.birth_date) : "-"} />
-              <Info icon={Droplets} label="กรุ๊ปเลือด" value={student.blood_type ?? "-"} />
-              <Info icon={Phone} label="เบอร์โทร" value={student.primary_phone_number ?? "-"} />
-              <Info icon={UserRound} label="LINE ID" value={student.line_id ?? "-"} />
-              <Info icon={School} label="โรงเรียนเดิม" value={student.previous_school_name ?? "-"} />
-            </dl>
-            {fullnameEn ? <p className="mt-5 text-sm text-muted-foreground">ชื่อภาษาอังกฤษ: {fullnameEn}</p> : null}
+            <div className="flex flex-col gap-2 lg:flex-row lg:items-start lg:justify-between">
+              <div>
+                <h3 className="text-xl font-semibold">{fullname}</h3>
+                <p className="mt-1 text-muted-foreground">
+                  {student.classroom_name ? `ชั้น ${student.class_level ?? "-"} ห้อง ${student.room ?? "-"} (${student.classroom_name})` : "ยังไม่มีห้องเรียนปัจจุบัน"}
+                  {" · "}เลขที่ {student.student_number ?? "-"}
+                </p>
+              </div>
+              <span className="w-fit rounded-md border border-brand-border bg-brand-soft px-3 py-1 text-sm font-medium text-brand-foreground">
+                {statusName}
+              </span>
+            </div>
+            <div className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              <SummaryItem icon={Hash} label="รหัสนักเรียน" value={student.student_code} />
+              <SummaryItem icon={Phone} label="เบอร์นักเรียน" value={student.primary_phone_number ?? "-"} />
+              <SummaryItem icon={CalendarDays} label="วันเกิด" value={student.birth_date ? formatThaiDate(student.birth_date) : "-"} />
+              <SummaryItem icon={HeartPulse} label="BMI" value={bmi ?? "-"} />
+            </div>
           </div>
         </CardContent>
       </Card>
 
+      <ProfileSection icon={IdCard} title="ข้อมูลทะเบียนนักเรียน">
+        <DefinitionList
+          items={[
+            ["รหัสประจำตัวนักเรียน", student.student_code],
+            ["ชั้นปี", student.class_level ?? "-"],
+            ["ห้อง", student.room ? String(student.room) : "-"],
+            ["เลขที่", student.student_number ? String(student.student_number) : "-"],
+            ["เลขประจำตัวประชาชน", student.citizen_id ?? "-"],
+            ["ชื่อ-สกุล", fullname],
+            ["Name", fullnameEn || "-"],
+            ["ชื่อเล่น", student.nickname ?? "-"],
+            ["เพศ", student.gender === "M" ? "ชาย" : student.gender === "F" ? "หญิง" : "-"],
+            ["วดป.เกิด", student.birth_date ? formatThaiDate(student.birth_date) : "-"],
+            ["เชื้อชาติ", student.ethnicity_name ?? "-"],
+            ["สัญชาติ", student.nationality_name ?? "-"],
+            ["ศาสนา", student.religion_name ?? "-"],
+            ["โรงเรียนเดิม", student.previous_school_name ?? "-"],
+            ["ปีการศึกษาที่เข้าเรียน", academicYears.find((year) => year.id === student.admission_academic_year_id)?.name ?? "-"],
+            ["วันที่เข้าเรียน", student.admission_date ? formatThaiDate(student.admission_date) : "-"],
+            ["วันที่จบ/ย้ายออก", student.graduation_date ? formatThaiDate(student.graduation_date) : "-"],
+            ["เหตุผลการออก/ย้าย", student.exit_reason ?? "-"],
+          ]}
+        />
+      </ProfileSection>
+
+      <ProfileSection icon={Droplets} title="สุขภาพและการติดต่อ">
+        <DefinitionList
+          items={[
+            ["กลุ่มเลือด", student.blood_type ?? "-"],
+            ["น้ำหนัก", student.weight_kg ? `${student.weight_kg} กก.` : "-"],
+            ["ส่วนสูง", student.height_cm ? `${student.height_cm} ซม.` : "-"],
+            ["ดัชนีมวลกาย (BMI)", bmi ?? "-"],
+            ["เบอร์นักเรียน", student.primary_phone_number ?? "-"],
+            ["E Mail", student.email ?? "-"],
+            ["LINE ID", student.line_id ?? "-"],
+            ["ความสามารถพิเศษ", student.talent ?? "-"],
+          ]}
+        />
+      </ProfileSection>
+
+      <div className="grid gap-6 xl:grid-cols-2">
+        <AddressSection address={registeredAddress} title="ที่อยู่ตามทะเบียนบ้าน" />
+        <AddressSection address={currentAddress} title="ที่อยู่ปัจจุบัน" showTravel />
+      </div>
+
+      <ProfileSection icon={UsersRound} title="ครอบครัวและพี่น้อง">
+        <DefinitionList
+          items={[
+            ["จำนวนพี่ชาย", numberText(student.older_brother_count)],
+            ["จำนวนน้องชาย", numberText(student.younger_brother_count)],
+            ["จำนวนพี่สาว", numberText(student.older_sister_count)],
+            ["จำนวนน้องสาว", numberText(student.younger_sister_count)],
+            ["จำนวนพี่น้องที่ศึกษาอยู่", numberText(student.siblings_studying_count)],
+            ["เป็นบุตรลำดับที่", numberText(student.sibling_order)],
+            ["รายได้ครอบครัว", moneyText(student.family_monthly_income)],
+            ["สถานภาพบิดามารดา", student.parents_marital_status ?? "-"],
+          ]}
+        />
+      </ProfileSection>
+
+      <div className="grid gap-6 xl:grid-cols-3">
+        <ParentSection parent={father} title="ข้อมูลบิดา" />
+        <ParentSection parent={mother} title="ข้อมูลมารดา" />
+        <ParentSection parent={guardian} title="ข้อมูลผู้ปกครอง" showRelationship />
+      </div>
+
       {viewer.role === "admin" ? (
-        <Card id="student-profile-form">
-          <CardHeader>
-            <CardTitle>แก้ไขข้อมูลนักเรียน</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <ActionStateForm action={updateStudentProfileDetailsAdminAction} className="grid gap-4">
+        <details className="group overflow-hidden rounded-lg border bg-card [&:not([open])>div]:hidden" id="student-profile-form">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-6 py-4 transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+            <div>
+              <h3 className="font-semibold">แก้ไขแฟ้มนักเรียน</h3>
+              <p className="mt-1 text-sm text-muted-foreground">กดเมื่อต้องการเปิดฟอร์ม ข้อมูลทั้งหมดนี้จะบันทึกพร้อมเหตุผลเพื่อใช้ตรวจสอบย้อนหลัง</p>
+            </div>
+            <span className="shrink-0 rounded-md bg-brand px-4 py-2 text-sm font-medium text-brand-foreground group-open:hidden">แก้ไขข้อมูล</span>
+            <span className="hidden shrink-0 rounded-md border px-4 py-2 text-sm font-medium group-open:inline">ซ่อนฟอร์ม</span>
+          </summary>
+          <div className="border-t p-6">
+            <ActionStateForm action={updateStudentProfileDetailsAdminAction} className="grid gap-6">
               <input name="studentId" type="hidden" value={student.id} />
 
-              <div className="grid gap-3 md:grid-cols-4">
-                <Field label="รหัสนักเรียน">
-                  <Input defaultValue={student.student_code} name="studentCode" required />
-                </Field>
-                <Field label="เลขประจำตัวประชาชน">
-                  <Input defaultValue={student.citizen_id ?? ""} maxLength={13} name="citizenId" />
-                </Field>
-                <Field label="คำนำหน้า">
-                  <Select defaultValue={student.prefix_id ? String(student.prefix_id) : ""} name="prefixId" required>
-                    <option value="">เลือกจากข้อมูลหลัก</option>
-                    {prefixes.map((prefix) => (
-                      <option key={prefix.id} value={prefix.id}>{prefix.name_th}</option>
-                    ))}
-                  </Select>
-                </Field>
-                <Field label="ชื่อ">
-                  <Input defaultValue={student.firstname} name="firstname" required />
-                </Field>
-                <Field label="นามสกุล">
-                  <Input defaultValue={student.lastname} name="lastname" required />
-                </Field>
-                <Field label="เพศ">
-                  <Select defaultValue={student.gender ?? ""} name="gender">
-                    <option value="">ไม่ระบุ</option>
-                    <option value="M">ชาย</option>
-                    <option value="F">หญิง</option>
-                  </Select>
-                </Field>
-                <Field label="วันเกิด">
-                  <Input defaultValue={student.birth_date ?? ""} name="birthDate" type="date" />
-                </Field>
-                <Field label="คำนำหน้า EN">
-                  <Input defaultValue={student.prefix_en ?? ""} name="prefixEn" />
-                </Field>
-                <Field label="ชื่อ EN">
-                  <Input defaultValue={student.firstname_en ?? ""} name="firstnameEn" />
-                </Field>
-                <Field label="นามสกุล EN">
-                  <Input defaultValue={student.lastname_en ?? ""} name="lastnameEn" />
-                </Field>
-                <Field label="กรุ๊ปเลือด">
-                  <Select defaultValue={student.blood_type ?? ""} name="bloodType">
-                    <option value="">ไม่ระบุ</option>
-                    {bloodTypes.map((item) => <option key={item.code} value={item.code}>{item.code}</option>)}
-                  </Select>
-                </Field>
-              </div>
+              <FormGroup title="ข้อมูลทะเบียน">
+                <Field label="รหัสนักเรียน"><Input defaultValue={student.student_code} name="studentCode" required /></Field>
+                <Field label="เลขประจำตัวประชาชน"><Input defaultValue={student.citizen_id ?? ""} maxLength={13} name="citizenId" /></Field>
+                <Field label="คำนำหน้า"><Select defaultValue={student.prefix_id ? String(student.prefix_id) : ""} name="prefixId" required><option value="">เลือกจากข้อมูลหลัก</option>{prefixes.map((prefix) => <option key={prefix.id} value={prefix.id}>{prefix.name_th}</option>)}</Select></Field>
+                <Field label="ชื่อ"><Input defaultValue={student.firstname} name="firstname" required /></Field>
+                <Field label="นามสกุล"><Input defaultValue={student.lastname} name="lastname" required /></Field>
+                <Field label="ชื่อเล่น"><Input defaultValue={student.nickname ?? ""} name="nickname" /></Field>
+                <Field label="เพศ"><Select defaultValue={student.gender ?? ""} name="gender"><option value="">ไม่ระบุ</option><option value="M">ชาย</option><option value="F">หญิง</option></Select></Field>
+                <Field label="วันเกิด"><Input defaultValue={dateInputValue(student.birth_date)} name="birthDate" type="date" /></Field>
+                <Field label="คำนำหน้า EN"><Input defaultValue={student.prefix_en ?? ""} name="prefixEn" /></Field>
+                <Field label="ชื่อ EN"><Input defaultValue={student.firstname_en ?? ""} name="firstnameEn" /></Field>
+                <Field label="นามสกุล EN"><Input defaultValue={student.lastname_en ?? ""} name="lastnameEn" /></Field>
+                <Field label="เชื้อชาติ"><LookupSelect items={ethnicities} name="ethnicityId" value={student.ethnicity_id} /></Field>
+                <Field label="สัญชาติ"><LookupSelect items={nationalities} name="nationalityId" value={student.nationality_id} /></Field>
+                <Field label="ศาสนา"><LookupSelect items={religions} name="religionId" value={student.religion_id} /></Field>
+                <Field label="สถานะ"><Select defaultValue={student.current_status_code ?? "studying"} name="currentStatusCode">{statuses.map((status) => <option key={status.code} value={status.code}>{status.name_th}</option>)}</Select></Field>
+                <Field label="วันที่เข้าเรียน"><Input defaultValue={dateInputValue(student.admission_date)} name="admissionDate" type="date" /></Field>
+                <Field label="ปีการศึกษาที่เข้าเรียน"><Select defaultValue={student.admission_academic_year_id ? String(student.admission_academic_year_id) : ""} name="admissionAcademicYearId"><option value="">ไม่ระบุ</option>{academicYears.map((year) => <option key={year.id} value={year.id}>{year.name}</option>)}</Select></Field>
+                <Field label="โรงเรียนเดิม"><Input defaultValue={student.previous_school_name ?? ""} name="previousSchoolName" /></Field>
+                <Field label="วันที่จบ/ย้ายออก"><Input defaultValue={dateInputValue(student.graduation_date)} name="graduationDate" type="date" /></Field>
+                <Field className="md:col-span-2" label="เหตุผลการออก/ย้าย"><Input defaultValue={student.exit_reason ?? ""} name="exitReason" /></Field>
+              </FormGroup>
 
-              <div className="grid gap-3 md:grid-cols-4">
-                <Field label="สถานะ">
-                  <Select defaultValue={student.current_status_code ?? "studying"} name="currentStatusCode">
-                    {statuses.map((status) => (
-                      <option key={status.code} value={status.code}>{status.name_th}</option>
-                    ))}
-                  </Select>
-                </Field>
-                <Field label="วันที่เข้าเรียน">
-                  <Input defaultValue={student.admission_date ?? ""} name="admissionDate" type="date" />
-                </Field>
-                <Field label="ปีการศึกษาที่เข้าเรียน">
-                  <Select defaultValue={student.admission_academic_year_id ? String(student.admission_academic_year_id) : ""} name="admissionAcademicYearId">
-                    <option value="">ไม่ระบุ</option>
-                    {academicYears.map((year) => <option key={year.id} value={year.id}>{year.name}</option>)}
-                  </Select>
-                </Field>
-                <Field label="โรงเรียนเดิม">
-                  <Input defaultValue={student.previous_school_name ?? ""} name="previousSchoolName" />
-                </Field>
-                <Field label="วันที่จบ/ย้ายออก">
-                  <Input defaultValue={student.graduation_date ?? ""} name="graduationDate" type="date" />
-                </Field>
-                <Field className="md:col-span-3" label="เหตุผลการออก/ย้าย">
-                  <Input defaultValue={student.exit_reason ?? ""} name="exitReason" />
-                </Field>
-              </div>
+              <FormGroup title="สุขภาพ การติดต่อ และความสามารถ">
+                <Field label="กลุ่มเลือด"><Select defaultValue={student.blood_type ?? ""} name="bloodType"><option value="">ไม่ระบุ</option>{bloodTypes.map((item) => <option key={item.code} value={item.code}>{item.code}</option>)}</Select></Field>
+                <Field label="น้ำหนัก (กก.)"><Input defaultValue={student.weight_kg ?? ""} min={0} name="weightKg" step="0.01" type="number" /></Field>
+                <Field label="ส่วนสูง (ซม.)"><Input defaultValue={student.height_cm ?? ""} min={0} name="heightCm" step="0.01" type="number" /></Field>
+                <Field label="เบอร์นักเรียน"><Input defaultValue={student.primary_phone_number ?? ""} name="primaryPhoneNumber" /></Field>
+                <Field label="E Mail"><Input defaultValue={student.email ?? ""} name="email" type="email" /></Field>
+                <Field label="LINE ID"><Input defaultValue={student.line_id ?? ""} name="lineId" /></Field>
+                <Field className="md:col-span-2" label="ความสามารถพิเศษ"><Input defaultValue={student.talent ?? ""} name="talent" /></Field>
+              </FormGroup>
 
-              <div className="grid gap-3 md:grid-cols-3">
-                <Field label="เบอร์โทรหลัก">
-                  <Input defaultValue={student.primary_phone_number ?? ""} name="primaryPhoneNumber" />
-                </Field>
-                <Field label="LINE ID">
-                  <Input defaultValue={student.line_id ?? ""} name="lineId" />
-                </Field>
-                <Field label="เหตุผลที่แก้ไข">
-                  <Input name="reason" placeholder="เช่น แก้ไขตามเอกสารทะเบียน" required />
-                </Field>
-              </div>
+              <AddressForm address={registeredAddress} districts={districts} prefix="registered" provinces={provinces} subdistricts={subdistricts} title="ที่อยู่ตามทะเบียนบ้าน" />
+              <AddressForm address={currentAddress} districts={districts} prefix="current" provinces={provinces} subdistricts={subdistricts} title="ที่อยู่ปัจจุบันและการเดินทาง" travel />
 
-              <div>
-                <SubmitButton pendingText="กำลังบันทึก">บันทึกข้อมูลนักเรียน</SubmitButton>
+              <FormGroup title="ครอบครัวและพี่น้อง">
+                <Field label="จำนวนพี่ชาย"><Input defaultValue={student.older_brother_count ?? ""} min={0} name="olderBrotherCount" type="number" /></Field>
+                <Field label="จำนวนน้องชาย"><Input defaultValue={student.younger_brother_count ?? ""} min={0} name="youngerBrotherCount" type="number" /></Field>
+                <Field label="จำนวนพี่สาว"><Input defaultValue={student.older_sister_count ?? ""} min={0} name="olderSisterCount" type="number" /></Field>
+                <Field label="จำนวนน้องสาว"><Input defaultValue={student.younger_sister_count ?? ""} min={0} name="youngerSisterCount" type="number" /></Field>
+                <Field label="พี่น้องที่ศึกษาอยู่"><Input defaultValue={student.siblings_studying_count ?? ""} min={0} name="siblingsStudyingCount" type="number" /></Field>
+                <Field label="เป็นบุตรลำดับที่"><Input defaultValue={student.sibling_order ?? ""} min={0} name="siblingOrder" type="number" /></Field>
+                <Field label="รายได้ครอบครัว"><Input defaultValue={student.family_monthly_income ?? ""} min={0} name="familyMonthlyIncome" step="0.01" type="number" /></Field>
+                <Field label="สถานภาพบิดามารดา"><Input defaultValue={student.parents_marital_status ?? ""} name="parentsMaritalStatus" placeholder="เช่น อยู่ด้วยกัน แยกกันอยู่ หย่าร้าง" /></Field>
+              </FormGroup>
+
+              <ParentForm parent={father} prefix="father" title="บิดา" />
+              <ParentForm parent={mother} prefix="mother" title="มารดา" />
+              <ParentForm parent={guardian} prefix="guardian" title="ผู้ปกครอง" />
+
+              <div className="grid gap-3 md:grid-cols-[1fr_auto]">
+                <Field label="เหตุผลที่แก้ไข"><Input name="reason" placeholder="เช่น แก้ไขตามเอกสารทะเบียนนักเรียน" required /></Field>
+                <div className="flex items-end">
+                  <SubmitButton pendingText="กำลังบันทึก">บันทึกแฟ้มนักเรียน</SubmitButton>
+                </div>
               </div>
             </ActionStateForm>
-          </CardContent>
-        </Card>
+          </div>
+        </details>
       ) : null}
 
       {viewer.role === "admin" ? (
-        <Card id="student-classroom-form">
-          <CardHeader>
-            <CardTitle>จัดการห้องเรียนและเลขที่ปีปัจจุบัน</CardTitle>
-          </CardHeader>
-          <CardContent>
+        <details className="group overflow-hidden rounded-lg border bg-card [&:not([open])>div]:hidden" id="student-classroom-form">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-6 py-4 transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+            <div>
+              <h3 className="font-semibold">จัดการห้องเรียนและเลขที่ปีปัจจุบัน</h3>
+              <p className="mt-1 text-sm text-muted-foreground">กดเมื่อต้องการเปลี่ยนห้อง เลขที่ หรือถอดนักเรียนออกจากห้องปัจจุบัน</p>
+            </div>
+            <span className="shrink-0 rounded-md bg-brand px-4 py-2 text-sm font-medium text-brand-foreground group-open:hidden">แก้ไขห้อง/เลขที่</span>
+            <span className="hidden shrink-0 rounded-md border px-4 py-2 text-sm font-medium group-open:inline">ซ่อนฟอร์ม</span>
+          </summary>
+          <div className="border-t p-6">
             <ActionStateForm action={updateStudentEnrollmentAdminAction} className="grid gap-3 md:grid-cols-[1fr_160px_1fr_auto]" feedbackClassName="md:col-span-4">
               <input name="studentId" type="hidden" value={student.id} />
-              <Field label="ระดับชั้น/ห้อง">
-                <Select defaultValue={student.classroom_id ? String(student.classroom_id) : ""} name="classroomId">
-                  <option value="">ไม่มีระดับชั้น/ห้อง</option>
-                  {classrooms.map((classroom) => <option key={classroom.id} value={classroom.id}>{classroom.name}</option>)}
-                </Select>
-              </Field>
-              <Field label="เลขที่">
-                <Input defaultValue={student.student_number ?? ""} min={1} name="studentNumber" type="number" />
-              </Field>
-              <Field label="เหตุผลที่แก้ไข">
-                <Input name="reason" placeholder="เช่น ย้ายห้อง เปลี่ยนเลขที่ หรือพักการเรียน" required />
-              </Field>
-              <div className="flex items-end">
-                <SubmitButton pendingText="กำลังบันทึก">บันทึกห้อง/เลขที่</SubmitButton>
-              </div>
+              <Field label="ระดับชั้น/ห้อง"><Select defaultValue={student.classroom_id ? String(student.classroom_id) : ""} name="classroomId"><option value="">ไม่มีระดับชั้น/ห้อง</option>{classrooms.map((classroom) => <option key={classroom.id} value={classroom.id}>{classroom.name}</option>)}</Select></Field>
+              <Field label="เลขที่"><Input defaultValue={student.student_number ?? ""} min={1} name="studentNumber" type="number" /></Field>
+              <Field label="เหตุผลที่แก้ไข"><Input name="reason" placeholder="เช่น ย้ายห้อง เปลี่ยนเลขที่ หรือพักการเรียน" required /></Field>
+              <div className="flex items-end"><SubmitButton pendingText="กำลังบันทึก">บันทึกห้อง/เลขที่</SubmitButton></div>
             </ActionStateForm>
-            <p className="mt-3 text-sm text-muted-foreground">
-              หากนักเรียนไม่ได้อยู่ในสถานะกำลังศึกษา ให้เลือกไม่มีระดับชั้น/ห้อง เพื่อไม่ให้แสดงในรายชื่อห้องปัจจุบัน
-            </p>
-          </CardContent>
-        </Card>
+            <p className="mt-3 text-sm text-muted-foreground">หากนักเรียนไม่ได้อยู่ในสถานะกำลังศึกษา ให้เลือกไม่มีระดับชั้น/ห้อง เพื่อไม่ให้แสดงในรายชื่อห้องปัจจุบัน</p>
+          </div>
+        </details>
       ) : null}
     </div>
   );
 }
 
-function Field({
-  children,
-  className = "",
-  label,
-}: {
-  children: React.ReactNode;
-  className?: string;
-  label: string;
-}) {
+function SummaryItem({ icon: Icon, label, value }: { icon: typeof Hash; label: string; value: string }) {
   return (
-    <label className={`space-y-1.5 text-sm font-medium ${className}`}>
-      <span>{label}</span>
-      {children}
-    </label>
-  );
-}
-
-function Info({ icon: Icon, label, value }: { icon: LucideIcon; label: string; value: string }) {
-  return (
-    <div className="flex gap-3 rounded-md border p-3">
-      <Icon className="mt-0.5 h-5 w-5 shrink-0 text-muted-foreground" />
-      <div>
-        <dt className="text-sm text-muted-foreground">{label}</dt>
-        <dd className="mt-0.5 break-words font-medium">{value}</dd>
+    <div className="flex min-w-0 gap-3 rounded-md border bg-white p-3">
+      <Icon className="mt-0.5 h-5 w-5 shrink-0 text-brand" />
+      <div className="min-w-0">
+        <p className="text-sm text-muted-foreground">{label}</p>
+        <p className="truncate font-medium">{value}</p>
       </div>
     </div>
   );
+}
+
+function ProfileSection({ children, icon: Icon, title }: { children: React.ReactNode; icon: typeof Hash; title: string }) {
+  return (
+    <Card>
+      <CardHeader className="border-b py-4">
+        <CardTitle className="flex items-center gap-2 text-lg"><Icon className="h-5 w-5 text-brand" />{title}</CardTitle>
+      </CardHeader>
+      <CardContent className="pt-4">{children}</CardContent>
+    </Card>
+  );
+}
+
+function DefinitionList({ items }: { items: [string, string][] }) {
+  return (
+    <dl className="divide-y overflow-hidden rounded-md border bg-white">
+      {items.map(([label, value]) => (
+        <div className="grid gap-1 px-4 py-4 sm:grid-cols-[220px_1fr] sm:gap-4" key={label}>
+          <dt className="text-sm text-muted-foreground">{label}</dt>
+          <dd className="break-words font-medium">{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function AddressSection({ address, showTravel = false, title }: { address: Address | null; showTravel?: boolean; title: string }) {
+  return (
+    <ProfileSection icon={Home} title={title}>
+      <DefinitionList
+        items={[
+          ["รหัสประจำบ้าน", address?.house_registration_code ?? "-"],
+          ["ที่อยู่", address ? formatAddress(address) : "-"],
+          ["หมู่", address?.moo ?? "-"],
+          ["ซอย - ถนน", [address?.soi, address?.road].filter(Boolean).join(" - ") || "-"],
+          ["ตำบล อำเภอ", [address?.subdistrict_name, address?.district_name].filter(Boolean).join(" ") || "-"],
+          ["จังหวัด รหัสไปรษณีย์", [address?.province_name, address?.zipcode].filter(Boolean).join(" ") || "-"],
+          ["ตำแหน่งที่พัก", address?.latitude || address?.longitude ? `ละติจูด: ${address?.latitude ?? "-"} · ลองจิจูด: ${address?.longitude ?? "-"}` : "-"],
+          ["เบอร์โทร.ที่พัก", address?.phone_number ?? "-"],
+          ...(showTravel
+            ? [
+                ["วิธีเดินทางมาโรงเรียน", address?.travel_method ?? "-"] as [string, string],
+                ["รวมระยะทาง", address?.distance_to_school_km ? `${address.distance_to_school_km} กม.` : "-"] as [string, string],
+                ["เวลาเดินทาง", address?.travel_time_minutes ? `${address.travel_time_minutes} นาที` : "-"] as [string, string],
+                ["ค่าใช้จ่ายเดินทาง", moneyText(address?.travel_cost_baht)] as [string, string],
+              ]
+            : []),
+        ]}
+      />
+    </ProfileSection>
+  );
+}
+
+function ParentSection({ parent, showRelationship = false, title }: { parent: Parent | null; showRelationship?: boolean; title: string }) {
+  return (
+    <ProfileSection icon={UsersRound} title={title}>
+      <DefinitionList
+        items={[
+          [`ชื่อ${title.replace("ข้อมูล", "")}`, parent ? parentName(parent) : "-"],
+          [`เลขประชาชน${title.replace("ข้อมูล", "")}`, parent?.citizen_id ?? "-"],
+          [`รายได้${title.replace("ข้อมูล", "")}`, moneyText(parent?.monthly_income)],
+          [`อาชีพ${title.replace("ข้อมูล", "")}`, parent?.occupation ?? "-"],
+          [`เบอร์โทร${title.replace("ข้อมูล", "")}`, parent?.phone_number ?? "-"],
+          ...(showRelationship ? [["ความสัมพันธ์", parent?.relationship_type ?? "-"] as [string, string]] : []),
+        ]}
+      />
+    </ProfileSection>
+  );
+}
+
+function FormGroup({ children, title }: { children: React.ReactNode; title: string }) {
+  return (
+    <section className="space-y-3 rounded-md border p-4">
+      <h3 className="font-semibold">{title}</h3>
+      <div className="grid gap-3 md:grid-cols-4">{children}</div>
+    </section>
+  );
+}
+
+function AddressForm({
+  address,
+  districts,
+  prefix,
+  provinces,
+  subdistricts,
+  title,
+  travel = false,
+}: {
+  address: Address | null;
+  districts: (Lookup & { province_id: number })[];
+  prefix: "registered" | "current";
+  provinces: Lookup[];
+  subdistricts: (Lookup & { district_id: number; zipcode: string | null })[];
+  title: string;
+  travel?: boolean;
+}) {
+  return (
+    <FormGroup title={title}>
+      <Field label="รหัสประจำบ้าน"><Input defaultValue={address?.house_registration_code ?? ""} name={`${prefix}HouseRegistrationCode`} /></Field>
+      <Field label="บ้านเลขที่"><Input defaultValue={address?.house_no ?? ""} name={`${prefix}HouseNo`} /></Field>
+      <Field label="หมู่"><Input defaultValue={address?.moo ?? ""} name={`${prefix}Moo`} /></Field>
+      <Field label="ซอย"><Input defaultValue={address?.soi ?? ""} name={`${prefix}Soi`} /></Field>
+      <Field label="ถนน"><Input defaultValue={address?.road ?? ""} name={`${prefix}Road`} /></Field>
+      <Field label="ตำบล"><LookupSelect items={subdistricts} name={`${prefix}SubdistrictId`} value={address?.subdistrict_id ?? null} /></Field>
+      <Field label="อำเภอ"><LookupSelect items={districts} name={`${prefix}DistrictId`} value={address?.district_id ?? null} /></Field>
+      <Field label="จังหวัด"><LookupSelect items={provinces} name={`${prefix}ProvinceId`} value={address?.province_id ?? null} /></Field>
+      <Field label="รหัสไปรษณีย์"><Input defaultValue={address?.zipcode ?? ""} name={`${prefix}Zipcode`} /></Field>
+      <Field label="ละติจูด"><Input defaultValue={address?.latitude ?? ""} name={`${prefix}Latitude`} step="0.0000001" type="number" /></Field>
+      <Field label="ลองจิจูด"><Input defaultValue={address?.longitude ?? ""} name={`${prefix}Longitude`} step="0.0000001" type="number" /></Field>
+      <Field label="เบอร์โทร.ที่พัก"><Input defaultValue={address?.phone_number ?? ""} name={`${prefix}PhoneNumber`} /></Field>
+      {travel ? (
+        <>
+          <Field label="วิธีเดินทางมาโรงเรียน"><Input defaultValue={address?.travel_method ?? ""} name={`${prefix}TravelMethod`} /></Field>
+          <Field label="รวมระยะทาง (กม.)"><Input defaultValue={address?.distance_to_school_km ?? ""} min={0} name={`${prefix}DistanceToSchoolKm`} step="0.01" type="number" /></Field>
+          <Field label="เวลาเดินทาง (นาที)"><Input defaultValue={address?.travel_time_minutes ?? ""} min={0} name={`${prefix}TravelTimeMinutes`} type="number" /></Field>
+          <Field label="ค่าใช้จ่ายเดินทาง"><Input defaultValue={address?.travel_cost_baht ?? ""} min={0} name={`${prefix}TravelCostBaht`} step="0.01" type="number" /></Field>
+        </>
+      ) : null}
+    </FormGroup>
+  );
+}
+
+function ParentForm({ parent, prefix, title }: { parent: Parent | null; prefix: "father" | "mother" | "guardian"; title: string }) {
+  return (
+    <FormGroup title={`ข้อมูล${title}`}>
+      <Field label={`ชื่อ${title}`}><Input defaultValue={parent ? parentName(parent) : ""} name={`${prefix}Name`} /></Field>
+      <Field label={`เลขประชาชน${title}`}><Input defaultValue={parent?.citizen_id ?? ""} maxLength={13} name={`${prefix}CitizenId`} /></Field>
+      <Field label={`รายได้${title}`}><Input defaultValue={parent?.monthly_income ?? ""} min={0} name={`${prefix}MonthlyIncome`} step="0.01" type="number" /></Field>
+      <Field label={`อาชีพ${title}`}><Input defaultValue={parent?.occupation ?? ""} name={`${prefix}Occupation`} /></Field>
+      <Field label={`เบอร์โทร${title}`}><Input defaultValue={parent?.phone_number ?? ""} name={`${prefix}PhoneNumber`} /></Field>
+      {prefix === "guardian" ? <Field label="ความสัมพันธ์"><Input defaultValue={parent?.relationship_type ?? ""} disabled /></Field> : null}
+    </FormGroup>
+  );
+}
+
+function Field({ children, className = "", label }: { children: React.ReactNode; className?: string; label: string }) {
+  return <label className={`space-y-1.5 text-sm font-medium ${className}`}><span>{label}</span>{children}</label>;
+}
+
+function LookupSelect({ items, name, value }: { items: Lookup[]; name: string; value: number | null }) {
+  return (
+    <Select defaultValue={value ? String(value) : ""} name={name}>
+      <option value="">ไม่ระบุ</option>
+      {items.map((item) => <option key={item.id} value={item.id}>{item.name_th}</option>)}
+    </Select>
+  );
+}
+
+function findParent(parents: Parent[], code: string, relationshipType: Parent["relationship_type"]) {
+  return parents.find((parent) => parent.relationship_code === code) ?? parents.find((parent) => parent.relationship_type === relationshipType) ?? null;
+}
+
+function parentName(parent: Parent) {
+  return [parent.prefix, parent.firstname, parent.lastname].filter(Boolean).join(" ").trim() || "-";
+}
+
+function formatAddress(address: Address) {
+  return [
+    address.house_no ? `บ้านเลขที่ ${address.house_no}` : null,
+    address.moo ? `หมู่ ${address.moo}` : null,
+    address.soi ? `ซอย ${address.soi}` : null,
+    address.road ? `ถนน ${address.road}` : null,
+    address.subdistrict_name ? `ต.${address.subdistrict_name}` : null,
+    address.district_name ? `อ.${address.district_name}` : null,
+    address.province_name ? `จ.${address.province_name}` : null,
+    address.zipcode,
+  ].filter(Boolean).join(" ") || "-";
+}
+
+function calculateBmi(weight: string | null, height: string | null) {
+  const weightKg = Number(weight);
+  const heightCm = Number(height);
+  if (!weightKg || !heightCm) return null;
+  const heightM = heightCm / 100;
+  return (weightKg / (heightM * heightM)).toFixed(2);
+}
+
+function moneyText(value: string | null | undefined) {
+  const number = Number(value);
+  return Number.isFinite(number) && value !== null && value !== undefined ? `${number.toLocaleString("th-TH")} บาท` : "-";
+}
+
+function numberText(value: number | null) {
+  return value === null || value === undefined ? "-" : String(value);
 }

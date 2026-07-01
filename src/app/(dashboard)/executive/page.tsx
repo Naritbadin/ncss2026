@@ -29,7 +29,7 @@ import {
 } from "@/components/ui/table";
 import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { bangkokNow, formatThaiDate } from "@/lib/school-time";
+import { bangkokNow, formatThaiDate, monthRange } from "@/lib/school-time";
 
 export const dynamic = "force-dynamic";
 
@@ -93,6 +93,7 @@ function roomUnrecordedCount(room: ClassroomOverview) {
 async function getDashboardData() {
   const today = bangkokNow().date;
   const month = today.slice(0, 7);
+  const selectedMonthRange = monthRange(month)!;
   const [classrooms] = await db.execute<ClassroomOverview[]>(
     `SELECT c.id,c.name,COUNT(DISTINCT se.student_id) student_count,sas.id session_id,
             COUNT(DISTINCT CASE WHEN sar.status='มาเรียน' THEN sar.id END) present_count,
@@ -144,11 +145,12 @@ async function getDashboardData() {
             COUNT(CASE WHEN sar.status='ขาด' THEN 1 END) absent_count
      FROM student_attendance_sessions sas
      INNER JOIN student_attendance_records sar ON sar.session_id=sas.id
-     WHERE DATE_FORMAT(sas.attendance_date,'%Y-%m')=:month
+     WHERE sas.attendance_date >= :monthStart
+       AND sas.attendance_date < :monthEnd
      GROUP BY sas.attendance_date
      ORDER BY sas.attendance_date DESC
      LIMIT 10`,
-    { month },
+    { monthEnd: selectedMonthRange.end, monthStart: selectedMonthRange.start },
   );
   const [events] = await db.execute<CalendarEvent[]>(
     `SELECT id,title,location,event_type

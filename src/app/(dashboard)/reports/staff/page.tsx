@@ -11,7 +11,7 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { bangkokNow, formatThaiDate } from "@/lib/school-time";
+import { bangkokNow, formatThaiDate, monthRange } from "@/lib/school-time";
 
 export const dynamic = "force-dynamic";
 
@@ -45,6 +45,7 @@ export default async function StaffReport({ searchParams }: Props) {
   const manageMode = user.role === "admin" && params?.mode === "manage";
   const date = /^\d{4}-\d{2}-\d{2}$/.test(params?.date ?? "") ? String(params?.date) : today;
   const month = /^\d{4}-\d{2}$/.test(params?.month ?? "") ? String(params?.month) : today.slice(0, 7);
+  const selectedMonthRange = monthRange(month)!;
   const dailyFilter = ["all", "work", "late", "official", "missing", "verified"].includes(params?.filter ?? "")
     ? String(params?.filter)
     : "all";
@@ -69,10 +70,13 @@ export default async function StaffReport({ searchParams }: Props) {
          SUM(ta.status IN ('ลากิจ','ลาป่วย')) leave_count,SUM(ta.status='ไปราชการ') official_count,
          SUM(ta.status='ขาด') absent_count
          FROM users u LEFT JOIN teacher_attendance ta ON ta.teacher_id=u.id
-           AND DATE_FORMAT(ta.attendance_date,'%Y-%m')=:month
+           AND ta.attendance_date >= :monthStart
+           AND ta.attendance_date < :monthEnd
          WHERE ${baseWhere}
          GROUP BY u.id,u.prefix,u.firstname,u.lastname ORDER BY u.firstname`,
-        user.role === "teacher" ? { month, userId: user.id } : { month },
+        user.role === "teacher"
+          ? { monthEnd: selectedMonthRange.end, monthStart: selectedMonthRange.start, userId: user.id }
+          : { monthEnd: selectedMonthRange.end, monthStart: selectedMonthRange.start },
       )
     : [[] as MonthlyRow[], []];
 

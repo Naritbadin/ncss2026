@@ -15,6 +15,7 @@ type NavItem = {
   href: string;
   icon: IconName;
   label: string;
+  mobileLabel?: string;
   roles: UserRole[];
 };
 
@@ -30,6 +31,7 @@ const navItems: NavItem[] = [
     group: "งานของฉัน",
     href: "/homeroom",
     label: "เช็คชื่อนักเรียน",
+    mobileLabel: "เช็คชื่อ",
     icon: "clipboard-check",
     roles: ["admin", "teacher"],
   },
@@ -37,6 +39,7 @@ const navItems: NavItem[] = [
     group: "งานธุรการวันนี้",
     href: "/admin",
     label: "ตรวจงานวันนี้",
+    mobileLabel: "ธุรการ",
     icon: "shield",
     roles: ["admin"],
   },
@@ -44,6 +47,7 @@ const navItems: NavItem[] = [
     group: "ภาพรวมผู้บริหาร",
     href: "/executive",
     label: "ภาพรวมโรงเรียน",
+    mobileLabel: "ภาพรวม",
     icon: "bar-chart",
     roles: ["admin", "executive"],
   },
@@ -51,6 +55,7 @@ const navItems: NavItem[] = [
     group: "รายงาน",
     href: "/reports/attendance",
     label: "รายงานการมาเรียน",
+    mobileLabel: "มาเรียน",
     icon: "bar-chart",
     roles: ["admin", "executive"],
   },
@@ -58,6 +63,7 @@ const navItems: NavItem[] = [
     group: "รายงาน",
     href: "/reports/staff",
     label: "รายงานบุคลากร",
+    mobileLabel: "บุคลากร",
     icon: "briefcase",
     roles: ["admin", "executive"],
   },
@@ -65,6 +71,7 @@ const navItems: NavItem[] = [
     group: "งานของฉัน",
     href: "/reports/attendance",
     label: "สรุปห้องที่ปรึกษา",
+    mobileLabel: "สรุปห้อง",
     icon: "bar-chart",
     roles: ["teacher"],
   },
@@ -72,6 +79,7 @@ const navItems: NavItem[] = [
     group: "งานของฉัน",
     href: "/reports/staff",
     label: "ประวัติลงเวลาของฉัน",
+    mobileLabel: "ลงเวลา",
     icon: "briefcase",
     roles: ["teacher"],
   },
@@ -79,6 +87,7 @@ const navItems: NavItem[] = [
     group: "ข้อมูล",
     href: "/people",
     label: "ค้นหาข้อมูลพื้นฐาน",
+    mobileLabel: "ค้นหา",
     icon: "users",
     roles: ["admin", "executive", "teacher"],
   },
@@ -263,7 +272,7 @@ export default async function DashboardLayout({
             }`}
           >
             {mobileNavItems.map((item) => (
-              <DashboardNavLink href={item.href} icon={item.icon} key={item.href} label={item.label} mobile />
+              <DashboardNavLink href={item.href} icon={item.icon} key={item.href} label={item.mobileLabel ?? item.label} mobile />
             ))}
           </nav>
         </header>

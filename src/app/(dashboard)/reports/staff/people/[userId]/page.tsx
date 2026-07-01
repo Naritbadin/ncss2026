@@ -11,7 +11,7 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { bangkokNow, formatThaiDate } from "@/lib/school-time";
+import { bangkokNow, formatThaiDate, monthRange } from "@/lib/school-time";
 
 type Props = {
   params: Promise<{ userId: string }>;
@@ -89,6 +89,7 @@ export default async function StaffPersonPage({ params, searchParams }: Props) {
   if (viewer.role === "teacher" && viewer.id !== id) notFound();
 
   const month = /^\d{4}-\d{2}$/.test(query?.month ?? "") ? String(query?.month) : bangkokNow().date.slice(0, 7);
+  const selectedMonthRange = monthRange(month)!;
   const [people] = await db.execute<RowDataPacket[]>(
     `SELECT u.id,u.username,u.prefix,u.firstname,u.lastname,
             COALESCE(t.employee_code,u.username) employee_code,
@@ -106,9 +107,11 @@ export default async function StaffPersonPage({ params, searchParams }: Props) {
   const [history] = await db.execute<History[]>(
     `SELECT id,DATE_FORMAT(attendance_date,'%Y-%m-%d') attendance_date,time_in,time_out,status,admin_note
      FROM teacher_attendance
-     WHERE teacher_id=:id AND DATE_FORMAT(attendance_date,'%Y-%m')=:month
+     WHERE teacher_id=:id
+       AND attendance_date >= :monthStart
+       AND attendance_date < :monthEnd
      ORDER BY attendance_date DESC`,
-    { id, month },
+    { id, monthEnd: selectedMonthRange.end, monthStart: selectedMonthRange.start },
   );
 
   const count = (statuses: string[]) => history.filter((item) => statuses.includes(item.status)).length;
@@ -117,7 +120,7 @@ export default async function StaffPersonPage({ params, searchParams }: Props) {
   return (
     <div className="space-y-6">
       <section className="flex flex-col gap-4 sm:flex-row sm:items-center">
-        <ProfilePhoto code={person.employee_code} name={`${person.prefix ?? ""}${person.firstname} ${person.lastname}`} personType="staff" size="lg" fit="contain" />
+        <ProfilePhoto code={person.employee_code} name={`${person.prefix ?? ""}${person.firstname} ${person.lastname}`} personType="staff" size="lg" fit="contain" priority />
         <div>
           <p className="text-sm font-medium text-brand">ประวัติบุคลากรรายบุคคล</p>
           <h2 className="mt-1 text-2xl font-semibold">{person.prefix}{person.firstname} {person.lastname}</h2>

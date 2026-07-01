@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/table";
 import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { bangkokNow, formatThaiDate } from "@/lib/school-time";
+import { bangkokNow, formatThaiDate, monthRange } from "@/lib/school-time";
 
 type Props = { searchParams?: Promise<{ classroomId?: string; date?: string; month?: string; view?: string }> };
 type Row = RowDataPacket & {
@@ -42,6 +42,7 @@ export default async function StudentAttendancePrintPage({ searchParams }: Props
   const view = params?.view === "monthly" ? "monthly" : "daily";
   const date = validDate(params?.date);
   const month = validMonth(params?.month);
+  const selectedMonthRange = monthRange(month)!;
   const classroomId = Number(params?.classroomId);
   const classroomFilter = Number.isInteger(classroomId) && classroomId > 0 ? "AND se.classroom_id=:classroomId" : "";
   const teacherFilter = user.role === "teacher"
@@ -68,12 +69,20 @@ export default async function StudentAttendancePrintPage({ searchParams }: Props
          INNER JOIN students s ON s.id=se.student_id
          INNER JOIN classrooms c ON c.id=se.classroom_id
          INNER JOIN academic_years ay ON ay.id=se.academic_year_id AND ay.is_active=TRUE
-         LEFT JOIN student_attendance_sessions sas ON sas.classroom_id=se.classroom_id AND DATE_FORMAT(sas.attendance_date,'%Y-%m')=:month
+         LEFT JOIN student_attendance_sessions sas ON sas.classroom_id=se.classroom_id
+           AND sas.attendance_date >= :monthStart
+           AND sas.attendance_date < :monthEnd
          LEFT JOIN student_attendance_records sar ON sar.session_id=sas.id AND sar.student_id=s.id
          WHERE se.status='กำลังศึกษา' ${classroomFilter}
          GROUP BY c.name,c.class_level,c.room,se.student_number,s.student_code,s.prefix,s.firstname,s.lastname
          ORDER BY c.class_level,c.room,se.student_number`,
-    { classroomId, date, month, userId: user.id },
+    {
+      classroomId,
+      date,
+      monthEnd: selectedMonthRange.end,
+      monthStart: selectedMonthRange.start,
+      userId: user.id,
+    },
   );
 
   return (

@@ -8,6 +8,7 @@ type Props = {
   personType: "staff" | "students";
   size?: "sm" | "list" | "lg";
   fit?: "cover" | "contain";
+  priority?: boolean;
 };
 
 const frameClasses = {
@@ -26,7 +27,7 @@ const zoomClasses = {
   lg: "",
 };
 
-export function ProfilePhoto({ code, name, personType, size = "sm", fit = "cover" }: Props) {
+export function ProfilePhoto({ code, name, personType, size = "sm", fit = "cover", priority = false }: Props) {
   const imageClassName = fit === "contain"
     ? "object-contain"
     : `object-cover object-top ${zoomClasses[size]}`;
@@ -40,6 +41,7 @@ export function ProfilePhoto({ code, name, personType, size = "sm", fit = "cover
         className={imageClassName}
         fill
         unoptimized
+        priority={priority}
         quality={72}
         sizes={imageSizes[size]}
         src={`/profile-images/${personType}/${code}.jpg`}

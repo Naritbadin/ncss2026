@@ -2,7 +2,7 @@ import type { RowDataPacket } from "mysql2";
 
 import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { bangkokNow } from "@/lib/school-time";
+import { bangkokNow, monthRange } from "@/lib/school-time";
 
 type DailyRow = RowDataPacket & {
   fullname: string;
@@ -40,6 +40,7 @@ export async function GET(request: Request) {
   const view = url.searchParams.get("view") === "monthly" ? "monthly" : "daily";
   const date = validDate(url.searchParams.get("date"));
   const month = validMonth(url.searchParams.get("month"));
+  const selectedMonthRange = monthRange(month)!;
   const baseWhere = user.role === "teacher"
     ? "u.id=:userId"
     : "u.role IN ('teacher','admin') AND u.deleted_at IS NULL";
@@ -62,11 +63,15 @@ export async function GET(request: Request) {
                 SUM(ta.status='ไปราชการ') official_count,
                 SUM(ta.status='ขาด') absent_count
          FROM users u
-         LEFT JOIN teacher_attendance ta ON ta.teacher_id=u.id AND DATE_FORMAT(ta.attendance_date,'%Y-%m')=:month
+         LEFT JOIN teacher_attendance ta ON ta.teacher_id=u.id
+           AND ta.attendance_date >= :monthStart
+           AND ta.attendance_date < :monthEnd
          WHERE ${baseWhere}
          GROUP BY u.id,u.prefix,u.firstname,u.lastname
          ORDER BY u.firstname,u.lastname`,
-        user.role === "teacher" ? { month, userId: user.id } : { month },
+        user.role === "teacher"
+          ? { monthEnd: selectedMonthRange.end, monthStart: selectedMonthRange.start, userId: user.id }
+          : { monthEnd: selectedMonthRange.end, monthStart: selectedMonthRange.start },
       );
 
   const header = view === "daily"

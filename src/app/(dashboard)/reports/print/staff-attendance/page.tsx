@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/table";
 import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { bangkokNow, formatThaiDate } from "@/lib/school-time";
+import { bangkokNow, formatThaiDate, monthRange } from "@/lib/school-time";
 
 type Props = { searchParams?: Promise<{ date?: string; month?: string; view?: string }> };
 type DailyRow = RowDataPacket & { fullname: string; time_in: string | null; time_out: string | null; status: string; is_verified: number };
@@ -32,6 +32,7 @@ export default async function StaffAttendancePrintPage({ searchParams }: Props) 
   const view = params?.view === "monthly" ? "monthly" : "daily";
   const date = validDate(params?.date);
   const month = validMonth(params?.month);
+  const selectedMonthRange = monthRange(month)!;
   const baseWhere = user.role === "teacher"
     ? "u.id=:userId"
     : "u.role IN ('teacher','admin') AND u.deleted_at IS NULL";
@@ -51,11 +52,15 @@ export default async function StaffAttendancePrintPage({ searchParams }: Props) 
                 SUM(ta.status IN ('ลากิจ','ลาป่วย')) leave_count,SUM(ta.status='ไปราชการ') official_count,
                 SUM(ta.status='ขาด') absent_count
          FROM users u
-         LEFT JOIN teacher_attendance ta ON ta.teacher_id=u.id AND DATE_FORMAT(ta.attendance_date,'%Y-%m')=:month
+         LEFT JOIN teacher_attendance ta ON ta.teacher_id=u.id
+           AND ta.attendance_date >= :monthStart
+           AND ta.attendance_date < :monthEnd
          WHERE ${baseWhere}
          GROUP BY u.id,u.prefix,u.firstname,u.lastname
          ORDER BY u.firstname,u.lastname`,
-        user.role === "teacher" ? { month, userId: user.id } : { month },
+        user.role === "teacher"
+          ? { monthEnd: selectedMonthRange.end, monthStart: selectedMonthRange.start, userId: user.id }
+          : { monthEnd: selectedMonthRange.end, monthStart: selectedMonthRange.start },
       );
 
   return (

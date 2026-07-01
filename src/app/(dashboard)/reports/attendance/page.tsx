@@ -13,7 +13,7 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { bangkokNow, formatThaiDate } from "@/lib/school-time";
+import { bangkokNow, formatThaiDate, monthRange } from "@/lib/school-time";
 
 export const dynamic = "force-dynamic";
 
@@ -95,6 +95,7 @@ export default async function AttendanceReportPage({ searchParams }: Props) {
   const manageMode = user.role === "admin" && params?.mode === "manage";
   const date = /^\d{4}-\d{2}-\d{2}$/.test(params?.date ?? "") ? String(params?.date) : today;
   const month = /^\d{4}-\d{2}$/.test(params?.month ?? "") ? String(params?.month) : today.slice(0, 7);
+  const selectedMonthRange = monthRange(month)!;
   const [classrooms] = await db.execute<ClassroomRow[]>(
     user.role === "teacher"
       ? `SELECT c.id,c.name FROM classrooms c INNER JOIN classroom_advisors ca ON ca.classroom_id=c.id
@@ -128,8 +129,13 @@ export default async function AttendanceReportPage({ searchParams }: Props) {
              WHERE sas.classroom_id=:classroomId AND sas.attendance_date=:date GROUP BY sar.status`
           : `SELECT sar.status,COUNT(*) count FROM student_attendance_sessions sas
              INNER JOIN student_attendance_records sar ON sar.session_id=sas.id
-             WHERE sas.classroom_id=:classroomId AND DATE_FORMAT(sas.attendance_date,'%Y-%m')=:month GROUP BY sar.status`,
-        view === "daily" ? { classroomId, date } : { classroomId, month },
+             WHERE sas.classroom_id=:classroomId
+               AND sas.attendance_date >= :monthStart
+               AND sas.attendance_date < :monthEnd
+             GROUP BY sar.status`,
+        view === "daily"
+          ? { classroomId, date }
+          : { classroomId, monthEnd: selectedMonthRange.end, monthStart: selectedMonthRange.start },
       )
     : [[] as SummaryRow[], []];
   const counts = Object.fromEntries(summary.map((item) => [item.status, Number(item.count)]));
@@ -149,11 +155,15 @@ export default async function AttendanceReportPage({ searchParams }: Props) {
              COUNT(sar.id) total_count
              FROM student_enrollments se INNER JOIN students s ON s.id=se.student_id
              INNER JOIN academic_years ay ON ay.id=se.academic_year_id AND ay.is_active=TRUE
-             LEFT JOIN student_attendance_sessions sas ON sas.classroom_id=se.classroom_id AND DATE_FORMAT(sas.attendance_date,'%Y-%m')=:month
+             LEFT JOIN student_attendance_sessions sas ON sas.classroom_id=se.classroom_id
+               AND sas.attendance_date >= :monthStart
+               AND sas.attendance_date < :monthEnd
              LEFT JOIN student_attendance_records sar ON sar.session_id=sas.id AND sar.student_id=s.id
              WHERE se.classroom_id=:classroomId AND se.status='กำลังศึกษา'
              GROUP BY s.id,se.student_number,s.student_code,s.prefix,s.firstname,s.lastname ORDER BY se.student_number`,
-        view === "daily" ? { classroomId, date } : { classroomId, month },
+        view === "daily"
+          ? { classroomId, date }
+          : { classroomId, monthEnd: selectedMonthRange.end, monthStart: selectedMonthRange.start },
       )
     : [[] as PersonRow[], []];
   const total = Object.values(counts).reduce((sum, value) => sum + Number(value), 0);

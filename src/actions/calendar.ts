@@ -5,12 +5,13 @@ import { revalidatePath } from "next/cache";
 import type { RowDataPacket } from "mysql2";
 import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { normalizeDateInput } from "@/lib/school-time";
 
 const eventTypes = ["activity", "work", "meeting", "other"];
 
 function eventData(formData: FormData) {
   const data = {
-    eventDate: String(formData.get("eventDate") ?? ""),
+    eventDate: normalizeDateInput(String(formData.get("eventDate") ?? "")) ?? "",
     startTime: String(formData.get("startTime") ?? "") || null,
     endTime: String(formData.get("endTime") ?? "") || null,
     title: String(formData.get("title") ?? "").trim(),
@@ -18,7 +19,7 @@ function eventData(formData: FormData) {
     location: String(formData.get("location") ?? "").trim() || null,
     eventType: String(formData.get("eventType") ?? "activity"),
   };
-  const validDate = /^2026-\d{2}-\d{2}$/.test(data.eventDate);
+  const validDate = /^\d{4}-\d{2}-\d{2}$/.test(data.eventDate);
   const validTimeRange = !data.startTime || !data.endTime || data.endTime >= data.startTime;
   if (
     !validDate ||
@@ -64,8 +65,8 @@ export async function deleteCalendarEvent(formData: FormData) {
 }
 
 export async function deleteSchoolCalendarDay(formData: FormData) {
-  const admin=await requireRole(["admin"]); const date=String(formData.get("date")??"");
-  if(!/^\d{4}-\d{2}-\d{2}$/.test(date))throw new Error("INVALID_DATE");
+  const admin=await requireRole(["admin"]); const date=normalizeDateInput(String(formData.get("date")??""));
+  if(!date)throw new Error("INVALID_DATE");
   await db.execute(`DELETE FROM school_calendar WHERE calendar_date=:date`,{date});
   await db.execute(`INSERT INTO audit_logs(actor_user_id,action,entity_table,old_values) VALUES(:adminId,'delete_school_calendar_day','school_calendar',JSON_OBJECT('date',:date))`,{adminId:admin.id,date});
   revalidatePath("/calendar"); revalidatePath("/admin/settings");

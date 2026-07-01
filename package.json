@@ -13,6 +13,9 @@
     "db:migrate:master-data": "node database/scripts/apply-master-data-catalog.mjs",
     "db:migrate:staff-lifecycle": "node database/scripts/apply-staff-lifecycle.mjs",
     "db:migrate:long-term-sis": "node database/scripts/apply-long-term-sis-modules.mjs",
+    "db:migrate:student-full-profile": "node database/scripts/apply-student-full-profile.mjs",
+    "db:migrate:staff-full-profile": "node database/scripts/apply-staff-full-profile.mjs",
+    "db:migrate:normalize-buddhist-dates": "node database/scripts/normalize-buddhist-year-dates.mjs",
     "db:migrate:performance": "node database/scripts/apply-performance-indexes.mjs"
   },
   "dependencies": {
@@ -27,6 +30,11 @@
     "recharts": "^3.8.1",
     "sonner": "^2.0.7",
     "tailwind-merge": "^3.6.0"
+  },
+  "overrides": {
+    "next": {
+      "postcss": "8.5.16"
+    }
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",

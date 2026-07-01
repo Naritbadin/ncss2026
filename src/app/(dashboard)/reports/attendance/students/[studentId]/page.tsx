@@ -12,7 +12,7 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { bangkokNow, formatThaiDate } from "@/lib/school-time";
+import { bangkokNow, formatThaiDate, monthRange } from "@/lib/school-time";
 
 type Props = {
   params: Promise<{ studentId: string }>;
@@ -85,6 +85,7 @@ export default async function StudentAttendancePage({ params, searchParams }: Pr
   }
 
   const month = /^\d{4}-\d{2}$/.test(query?.month ?? "") ? String(query?.month) : bangkokNow().date.slice(0, 7);
+  const selectedMonthRange = monthRange(month)!;
 
   if (user.role === "teacher") {
     const [access] = await db.execute<RowDataPacket[]>(
@@ -115,9 +116,10 @@ export default async function StudentAttendancePage({ params, searchParams }: Pr
      INNER JOIN student_attendance_sessions sas ON sas.id=sar.session_id
      WHERE sar.student_id=:id
        AND sas.classroom_id=:classroomId
-       AND DATE_FORMAT(sas.attendance_date,'%Y-%m')=:month
+       AND sas.attendance_date >= :monthStart
+       AND sas.attendance_date < :monthEnd
      ORDER BY sas.attendance_date DESC`,
-    { classroomId, id, month },
+    { classroomId, id, monthEnd: selectedMonthRange.end, monthStart: selectedMonthRange.start },
   );
 
   const count = (statuses: string[]) => history.filter((item) => statuses.includes(item.status)).length;
@@ -128,7 +130,7 @@ export default async function StudentAttendancePage({ params, searchParams }: Pr
   return (
     <div className="space-y-6">
       <section className="flex flex-col gap-4 sm:flex-row sm:items-center">
-        <ProfilePhoto code={student.student_code} name={`${student.prefix}${student.firstname} ${student.lastname}`} personType="students" size="lg" fit="contain" />
+        <ProfilePhoto code={student.student_code} name={`${student.prefix}${student.firstname} ${student.lastname}`} personType="students" size="lg" fit="contain" priority />
         <div>
           <p className="text-sm font-medium text-brand">ประวัตินักเรียนรายบุคคล</p>
           <h2 className="mt-1 text-2xl font-semibold">{student.prefix}{student.firstname} {student.lastname}</h2>

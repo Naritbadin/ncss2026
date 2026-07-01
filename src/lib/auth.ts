@@ -23,10 +23,10 @@ type UserRow = RowDataPacket & CurrentUser & {
 };
 
 function sessionSecret() {
-  const secret = process.env.AUTH_SECRET || process.env.DATABASE_URL;
+  const secret = process.env.AUTH_SECRET;
 
   if (!secret) {
-    throw new Error("AUTH_SECRET or DATABASE_URL is required");
+    throw new Error("AUTH_SECRET is required");
   }
 
   return secret;
@@ -51,42 +51,46 @@ function encodeSession(userId: number, sessionVersion: number) {
 }
 
 function decodeSession(value?: string) {
-  if (!value) {
+  try {
+    if (!value) {
+      return null;
+    }
+
+    const [payload, signature] = value.split(".");
+
+    if (!payload || !signature) {
+      return null;
+    }
+
+    const expected = signPayload(payload);
+    const expectedBuffer = Buffer.from(expected, "hex");
+    const signatureBuffer = Buffer.from(signature, "hex");
+
+    if (
+      expectedBuffer.length !== signatureBuffer.length ||
+      !timingSafeEqual(expectedBuffer, signatureBuffer)
+    ) {
+      return null;
+    }
+
+    const decoded = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
+
+    if (
+      typeof decoded.userId !== "number" ||
+      typeof decoded.sessionVersion !== "number" ||
+      typeof decoded.issuedAt !== "number" ||
+      Date.now() - decoded.issuedAt > SESSION_MAX_AGE_SECONDS * 1000
+    ) {
+      return null;
+    }
+
+    return {
+      userId: decoded.userId as number,
+      sessionVersion: decoded.sessionVersion as number,
+    };
+  } catch {
     return null;
   }
-
-  const [payload, signature] = value.split(".");
-
-  if (!payload || !signature) {
-    return null;
-  }
-
-  const expected = signPayload(payload);
-  const expectedBuffer = Buffer.from(expected, "hex");
-  const signatureBuffer = Buffer.from(signature, "hex");
-
-  if (
-    expectedBuffer.length !== signatureBuffer.length ||
-    !timingSafeEqual(expectedBuffer, signatureBuffer)
-  ) {
-    return null;
-  }
-
-  const decoded = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
-
-  if (
-    typeof decoded.userId !== "number" ||
-    typeof decoded.sessionVersion !== "number" ||
-    typeof decoded.issuedAt !== "number" ||
-    Date.now() - decoded.issuedAt > SESSION_MAX_AGE_SECONDS * 1000
-  ) {
-    return null;
-  }
-
-  return {
-    userId: decoded.userId as number,
-    sessionVersion: decoded.sessionVersion as number,
-  };
 }
 
 const getUserById = cache(async (userId: number) => {

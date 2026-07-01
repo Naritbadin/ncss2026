@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { hashPassword } from "@/lib/password";
+import { normalizeDateInput } from "@/lib/school-time";
 
 export async function updateAttendanceSettings(formData: FormData) {
   const admin = await requireRole(["admin"]);
@@ -16,8 +17,8 @@ export async function updateAttendanceSettings(formData: FormData) {
 }
 
 export async function saveSchoolCalendarDay(formData: FormData) {
-  const admin=await requireRole(["admin"]); const date=String(formData.get("date")??""); const dayType=String(formData.get("dayType")??""); const title=String(formData.get("title")??"").trim();
-  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!["school_day","holiday"].includes(dayType))throw new Error("INVALID_CALENDAR_DAY");
+  const admin=await requireRole(["admin"]); const date=normalizeDateInput(String(formData.get("date")??"")); const dayType=String(formData.get("dayType")??""); const title=String(formData.get("title")??"").trim();
+  if(!date||!["school_day","holiday"].includes(dayType))throw new Error("INVALID_CALENDAR_DAY");
   await db.execute(`INSERT INTO school_calendar(calendar_date,day_type,title,created_by_user_id) VALUES(:date,:dayType,:title,:adminId) ON DUPLICATE KEY UPDATE day_type=VALUES(day_type),title=VALUES(title),created_by_user_id=VALUES(created_by_user_id)`,{date,dayType,title:title||null,adminId:admin.id});
   await db.execute(`INSERT INTO audit_logs(actor_user_id,action,entity_table,new_values) VALUES(:adminId,'update_school_calendar','school_calendar',JSON_OBJECT('date',:date,'day_type',:dayType,'title',:title))`,{adminId:admin.id,date,dayType,title});
   revalidatePath("/admin/settings");

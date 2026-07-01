@@ -5,7 +5,7 @@ import type { RowDataPacket } from "mysql2";
 
 import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { bangkokNow, isWeekend, timeToMinutes } from "@/lib/school-time";
+import { bangkokNow, isWeekend, normalizeDateInput, timeToMinutes } from "@/lib/school-time";
 
 type AttendanceStatus = "มาเรียน" | "สาย" | "ลาป่วย" | "ลากิจ" | "ขาด";
 type StudentAttendanceInput = {
@@ -272,14 +272,14 @@ export async function updateTeacherAttendanceAdmin(formData: FormData) {
   const admin = await requireRole(["admin"]);
   const attendanceId = Number(formData.get("attendanceId"));
   const teacherId = Number(formData.get("teacherId"));
-  const attendanceDate = String(formData.get("attendanceDate") ?? "");
+  const attendanceDate = normalizeDateInput(String(formData.get("attendanceDate") ?? ""));
   const status = String(formData.get("status") ?? "");
   const timeIn = String(formData.get("timeIn") ?? "") || null;
   const timeOut = String(formData.get("timeOut") ?? "") || null;
   const reason = String(formData.get("reason") ?? "").trim();
   const allowed = ["มาปฏิบัติงาน", "สาย", "ลากิจ", "ลาป่วย", "ไปราชการ", "ขาด"];
   const validTime = (value: string | null) => !value || /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
-  if ((!attendanceId && (!teacherId || !/^\d{4}-\d{2}-\d{2}$/.test(attendanceDate))) || !allowed.includes(status) || !validTime(timeIn) || !validTime(timeOut) || (timeIn && timeOut && timeOut < timeIn) || !reason) throw new Error("INVALID_ADMIN_EDIT");
+  if ((!attendanceId && (!teacherId || !attendanceDate)) || !allowed.includes(status) || !validTime(timeIn) || !validTime(timeOut) || (timeIn && timeOut && timeOut < timeIn) || !reason) throw new Error("INVALID_ADMIN_EDIT");
   const connection = await db.getConnection();
   try {
     await connection.beginTransaction();

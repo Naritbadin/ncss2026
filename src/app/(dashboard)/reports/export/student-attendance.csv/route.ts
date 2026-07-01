@@ -2,7 +2,7 @@ import type { RowDataPacket } from "mysql2";
 
 import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { bangkokNow } from "@/lib/school-time";
+import { bangkokNow, monthRange } from "@/lib/school-time";
 
 type Row = RowDataPacket & {
   classroom_name: string;
@@ -36,6 +36,7 @@ export async function GET(request: Request) {
   const view = url.searchParams.get("view") === "monthly" ? "monthly" : "daily";
   const date = validDate(url.searchParams.get("date"));
   const month = validMonth(url.searchParams.get("month"));
+  const selectedMonthRange = monthRange(month)!;
   const classroomId = Number(url.searchParams.get("classroomId"));
   const classroomFilter = Number.isInteger(classroomId) && classroomId > 0 ? "AND se.classroom_id=:classroomId" : "";
   const teacherFilter = user.role === "teacher"
@@ -67,12 +68,20 @@ export async function GET(request: Request) {
          INNER JOIN students s ON s.id=se.student_id
          INNER JOIN classrooms c ON c.id=se.classroom_id
          INNER JOIN academic_years ay ON ay.id=se.academic_year_id AND ay.is_active=TRUE
-         LEFT JOIN student_attendance_sessions sas ON sas.classroom_id=se.classroom_id AND DATE_FORMAT(sas.attendance_date,'%Y-%m')=:month
+         LEFT JOIN student_attendance_sessions sas ON sas.classroom_id=se.classroom_id
+           AND sas.attendance_date >= :monthStart
+           AND sas.attendance_date < :monthEnd
          LEFT JOIN student_attendance_records sar ON sar.session_id=sas.id AND sar.student_id=s.id
          WHERE se.status='กำลังศึกษา' ${classroomFilter}
          GROUP BY c.name,c.class_level,c.room,se.student_number,s.student_code,s.prefix,s.firstname,s.lastname
          ORDER BY c.class_level,c.room,se.student_number`,
-    { classroomId, date, month, userId: user.id },
+    {
+      classroomId,
+      date,
+      monthEnd: selectedMonthRange.end,
+      monthStart: selectedMonthRange.start,
+      userId: user.id,
+    },
   );
 
   const header = view === "daily"

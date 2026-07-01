@@ -6,6 +6,7 @@ import type { RowDataPacket } from "mysql2";
 import type { ActionResult } from "@/actions/attendance";
 import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { normalizeDateInput } from "@/lib/school-time";
 
 function text(value: FormDataEntryValue | null) {
   return String(value ?? "").trim();
@@ -21,6 +22,20 @@ function nullableNumber(value: FormDataEntryValue | null) {
   return Number.isInteger(number) && number > 0 ? number : null;
 }
 
+function nullableUnsignedInteger(value: FormDataEntryValue | null) {
+  const result = text(value);
+  if (!result) return null;
+  const number = Number(result);
+  return Number.isInteger(number) && number >= 0 ? number : null;
+}
+
+function nullableDecimal(value: FormDataEntryValue | null) {
+  const result = text(value);
+  if (!result) return null;
+  const number = Number(result);
+  return Number.isFinite(number) && number >= 0 ? number : null;
+}
+
 function requiredNumber(value: FormDataEntryValue | null) {
   const number = nullableNumber(value);
   if (!number) throw new Error("REQUIRED_NUMBER");
@@ -29,7 +44,7 @@ function requiredNumber(value: FormDataEntryValue | null) {
 
 function nullableDate(value: FormDataEntryValue | null) {
   const result = text(value);
-  return /^\d{4}-\d{2}-\d{2}$/.test(result) ? result : null;
+  return normalizeDateInput(result);
 }
 
 async function lookupName(
@@ -50,6 +65,157 @@ function legacyStudentStatus(statusCode: string | null) {
   if (statusCode === "graduated") return "จบการศึกษา";
   if (statusCode && statusCode !== "studying") return "จำหน่าย";
   return "กำลังศึกษา";
+}
+
+function splitThaiFullname(fullname: string) {
+  const parts = fullname.trim().split(/\s+/).filter(Boolean);
+  if (parts.length <= 1) return { firstname: fullname.trim(), lastname: "" };
+  return { firstname: parts.slice(0, -1).join(" "), lastname: parts.at(-1) ?? "" };
+}
+
+async function upsertStudentAddress(
+  connection: Awaited<ReturnType<typeof db.getConnection>>,
+  formData: FormData,
+  studentId: number,
+  addressType: "ตามทะเบียนบ้าน" | "ปัจจุบัน",
+  prefix: "registered" | "current",
+) {
+  const data = {
+    addressType,
+    districtId: nullableNumber(formData.get(`${prefix}DistrictId`)),
+    distanceToSchoolKm: nullableDecimal(formData.get(`${prefix}DistanceToSchoolKm`)),
+    houseNo: nullableText(formData.get(`${prefix}HouseNo`)),
+    houseRegistrationCode: nullableText(formData.get(`${prefix}HouseRegistrationCode`)),
+    latitude: nullableDecimal(formData.get(`${prefix}Latitude`)),
+    longitude: nullableDecimal(formData.get(`${prefix}Longitude`)),
+    moo: nullableText(formData.get(`${prefix}Moo`)),
+    phoneNumber: nullableText(formData.get(`${prefix}PhoneNumber`)),
+    provinceId: nullableNumber(formData.get(`${prefix}ProvinceId`)),
+    road: nullableText(formData.get(`${prefix}Road`)),
+    soi: nullableText(formData.get(`${prefix}Soi`)),
+    subdistrictId: nullableNumber(formData.get(`${prefix}SubdistrictId`)),
+    travelCostBaht: nullableDecimal(formData.get(`${prefix}TravelCostBaht`)),
+    travelMethod: nullableText(formData.get(`${prefix}TravelMethod`)),
+    travelTimeMinutes: nullableUnsignedInteger(formData.get(`${prefix}TravelTimeMinutes`)),
+    zipcode: nullableText(formData.get(`${prefix}Zipcode`)),
+  };
+
+  const hasAddress = Object.entries(data).some(([key, value]) => key !== "addressType" && value !== null);
+  if (!hasAddress) {
+    await connection.execute(
+      `DELETE FROM student_addresses WHERE student_id=:studentId AND address_type=:addressType`,
+      { addressType, studentId },
+    );
+    return null;
+  }
+
+  await connection.execute(
+    `INSERT INTO student_addresses
+       (student_id,address_type,house_registration_code,house_no,moo,soi,road,subdistrict_id,district_id,
+        province_id,zipcode,distance_to_school_km,travel_method,latitude,longitude,phone_number,
+        travel_time_minutes,travel_cost_baht)
+     VALUES
+       (:studentId,:addressType,:houseRegistrationCode,:houseNo,:moo,:soi,:road,:subdistrictId,:districtId,
+        :provinceId,:zipcode,:distanceToSchoolKm,:travelMethod,:latitude,:longitude,:phoneNumber,
+        :travelTimeMinutes,:travelCostBaht)
+     ON DUPLICATE KEY UPDATE
+       house_registration_code=VALUES(house_registration_code),
+       house_no=VALUES(house_no),
+       moo=VALUES(moo),
+       soi=VALUES(soi),
+       road=VALUES(road),
+       subdistrict_id=VALUES(subdistrict_id),
+       district_id=VALUES(district_id),
+       province_id=VALUES(province_id),
+       zipcode=VALUES(zipcode),
+       distance_to_school_km=VALUES(distance_to_school_km),
+       travel_method=VALUES(travel_method),
+       latitude=VALUES(latitude),
+       longitude=VALUES(longitude),
+       phone_number=VALUES(phone_number),
+       travel_time_minutes=VALUES(travel_time_minutes),
+       travel_cost_baht=VALUES(travel_cost_baht)`,
+    { ...data, studentId },
+  );
+  return data;
+}
+
+async function upsertStudentParent(
+  connection: Awaited<ReturnType<typeof db.getConnection>>,
+  formData: FormData,
+  studentId: number,
+  prefix: "father" | "mother" | "guardian",
+  relationshipType: "บิดา" | "มารดา" | "ผู้ปกครอง",
+) {
+  const fullname = text(formData.get(`${prefix}Name`));
+  const citizenId = nullableText(formData.get(`${prefix}CitizenId`));
+  const monthlyIncome = nullableDecimal(formData.get(`${prefix}MonthlyIncome`));
+  const occupation = nullableText(formData.get(`${prefix}Occupation`));
+  const phoneNumber = nullableText(formData.get(`${prefix}PhoneNumber`));
+  const relationshipCode = prefix;
+  const hasParent = Boolean(fullname || citizenId || monthlyIncome !== null || occupation || phoneNumber);
+
+  if (!hasParent) {
+    await connection.execute(
+      `DELETE FROM student_parent_mappings
+       WHERE student_id=:studentId AND (relationship_code=:relationshipCode OR relationship_type=:relationshipType)`,
+      { relationshipCode, relationshipType, studentId },
+    );
+    return null;
+  }
+
+  const [existingMappings] = await connection.execute<RowDataPacket[]>(
+    `SELECT parent_id FROM student_parent_mappings
+     WHERE student_id=:studentId AND (relationship_code=:relationshipCode OR relationship_type=:relationshipType)
+     LIMIT 1`,
+    { relationshipCode, relationshipType, studentId },
+  );
+  const existingParentId = Number(existingMappings[0]?.parent_id ?? 0) || null;
+  const nameParts = splitThaiFullname(fullname);
+  const parentValues = {
+    citizenId,
+    firstname: nameParts.firstname || "-",
+    lastname: nameParts.lastname,
+    monthlyIncome,
+    occupation,
+    phoneNumber,
+  };
+
+  let parentId = existingParentId;
+  if (parentId) {
+    await connection.execute(
+      `UPDATE parents
+       SET citizen_id=:citizenId,firstname=:firstname,lastname=:lastname,
+           occupation=:occupation,monthly_income=:monthlyIncome,phone_number=:phoneNumber
+       WHERE id=:parentId`,
+      { ...parentValues, parentId },
+    );
+  } else {
+    const [result] = await connection.execute(
+      `INSERT INTO parents(citizen_id,firstname,lastname,occupation,monthly_income,phone_number)
+       VALUES(:citizenId,:firstname,:lastname,:occupation,:monthlyIncome,:phoneNumber)`,
+      parentValues,
+    );
+    parentId = Number((result as { insertId?: number }).insertId);
+  }
+
+  await connection.execute(
+    `INSERT INTO student_parent_mappings(student_id,parent_id,relationship_type,relationship_code,is_primary_custodian)
+     VALUES(:studentId,:parentId,:relationshipType,:relationshipCode,:isPrimaryCustodian)
+     ON DUPLICATE KEY UPDATE
+       parent_id=VALUES(parent_id),
+       relationship_code=VALUES(relationship_code),
+       is_primary_custodian=VALUES(is_primary_custodian)`,
+    {
+      isPrimaryCustodian: prefix === "guardian",
+      parentId,
+      relationshipCode,
+      relationshipType,
+      studentId,
+    },
+  );
+
+  return { parentId, relationshipCode, relationshipType, ...parentValues };
 }
 
 function peopleErrorMessage(error: unknown) {
@@ -111,12 +277,16 @@ export async function updateStudentProfileDetailsAdmin(formData: FormData) {
   const prefixId = requiredNumber(formData.get("prefixId"));
   const firstname = text(formData.get("firstname"));
   const lastname = text(formData.get("lastname"));
+  const nickname = nullableText(formData.get("nickname"));
   const prefixEn = nullableText(formData.get("prefixEn"));
   const firstnameEn = nullableText(formData.get("firstnameEn"));
   const lastnameEn = nullableText(formData.get("lastnameEn"));
   const gender = nullableText(formData.get("gender"));
   const birthDate = nullableDate(formData.get("birthDate"));
   const bloodType = nullableText(formData.get("bloodType"));
+  const ethnicityId = nullableNumber(formData.get("ethnicityId"));
+  const nationalityId = nullableNumber(formData.get("nationalityId"));
+  const religionId = nullableNumber(formData.get("religionId"));
   const currentStatusCode = nullableText(formData.get("currentStatusCode")) ?? "studying";
   const admissionDate = nullableDate(formData.get("admissionDate"));
   const admissionAcademicYearId = nullableNumber(formData.get("admissionAcademicYearId"));
@@ -124,7 +294,19 @@ export async function updateStudentProfileDetailsAdmin(formData: FormData) {
   const graduationDate = nullableDate(formData.get("graduationDate"));
   const exitReason = nullableText(formData.get("exitReason"));
   const primaryPhoneNumber = nullableText(formData.get("primaryPhoneNumber"));
+  const email = nullableText(formData.get("email"));
   const lineId = nullableText(formData.get("lineId"));
+  const talent = nullableText(formData.get("talent"));
+  const olderBrotherCount = nullableUnsignedInteger(formData.get("olderBrotherCount"));
+  const youngerBrotherCount = nullableUnsignedInteger(formData.get("youngerBrotherCount"));
+  const olderSisterCount = nullableUnsignedInteger(formData.get("olderSisterCount"));
+  const youngerSisterCount = nullableUnsignedInteger(formData.get("youngerSisterCount"));
+  const siblingsStudyingCount = nullableUnsignedInteger(formData.get("siblingsStudyingCount"));
+  const siblingOrder = nullableUnsignedInteger(formData.get("siblingOrder"));
+  const familyMonthlyIncome = nullableDecimal(formData.get("familyMonthlyIncome"));
+  const parentsMaritalStatus = nullableText(formData.get("parentsMaritalStatus"));
+  const weightKg = nullableDecimal(formData.get("weightKg"));
+  const heightCm = nullableDecimal(formData.get("heightCm"));
   const reason = text(formData.get("reason"));
 
   if (!id || !studentCode || !firstname || !lastname || !reason) {
@@ -145,28 +327,47 @@ export async function updateStudentProfileDetailsAdmin(formData: FormData) {
       bloodType,
       citizenId,
       currentStatusCode,
+      email,
       exitReason,
+      familyMonthlyIncome,
       firstname,
       firstnameEn,
       gender,
       graduationDate,
+      heightCm,
       lastname,
       lastnameEn,
       lineId,
+      nationalityId,
+      nickname,
+      olderBrotherCount,
+      olderSisterCount,
+      parentsMaritalStatus,
       prefix,
       prefixEn,
       prefixId,
       previousSchoolName,
       primaryPhoneNumber,
+      religionId,
+      siblingOrder,
+      siblingsStudyingCount,
       status,
       studentCode,
+      talent,
+      ethnicityId,
+      weightKg,
+      youngerBrotherCount,
+      youngerSisterCount,
     };
     const [rows] = await connection.execute<RowDataPacket[]>(
       `SELECT student_code,citizen_id,prefix,firstname,lastname,prefix_en,firstname_en,lastname_en,
-              gender,DATE_FORMAT(birth_date,'%Y-%m-%d') birth_date,blood_type,status,prefix_id,
+              nickname,gender,DATE_FORMAT(birth_date,'%Y-%m-%d') birth_date,blood_type,
+              ethnicity_id,nationality_id,religion_id,status,prefix_id,
               current_status_code,DATE_FORMAT(admission_date,'%Y-%m-%d') admission_date,
               admission_academic_year_id,previous_school_name,DATE_FORMAT(graduation_date,'%Y-%m-%d') graduation_date,
-              exit_reason,primary_phone_number,line_id
+              exit_reason,primary_phone_number,email,line_id,talent,
+              older_brother_count,younger_brother_count,older_sister_count,younger_sister_count,
+              siblings_studying_count,sibling_order,family_monthly_income,parents_marital_status
        FROM students
        WHERE id=:id AND deleted_at IS NULL
        FOR UPDATE`,
@@ -178,11 +379,16 @@ export async function updateStudentProfileDetailsAdmin(formData: FormData) {
       `UPDATE students
        SET student_code=:studentCode,citizen_id=:citizenId,prefix_id=:prefixId,prefix=:prefix,
            firstname=:firstname,lastname=:lastname,prefix_en=:prefixEn,firstname_en=:firstnameEn,
-           lastname_en=:lastnameEn,gender=:gender,birth_date=:birthDate,blood_type=:bloodType,
+           lastname_en=:lastnameEn,nickname=:nickname,gender=:gender,birth_date=:birthDate,
+           blood_type=:bloodType,ethnicity_id=:ethnicityId,nationality_id=:nationalityId,religion_id=:religionId,
            status=:status,current_status_code=:currentStatusCode,admission_date=:admissionDate,
            admission_academic_year_id=:admissionAcademicYearId,previous_school_name=:previousSchoolName,
            graduation_date=:graduationDate,exit_reason=:exitReason,
-           primary_phone_number=:primaryPhoneNumber,line_id=:lineId
+           primary_phone_number=:primaryPhoneNumber,email=:email,line_id=:lineId,talent=:talent,
+           older_brother_count=:olderBrotherCount,younger_brother_count=:youngerBrotherCount,
+           older_sister_count=:olderSisterCount,younger_sister_count=:youngerSisterCount,
+           siblings_studying_count=:siblingsStudyingCount,sibling_order=:siblingOrder,
+           family_monthly_income=:familyMonthlyIncome,parents_marital_status=:parentsMaritalStatus
        WHERE id=:id`,
       {
         admissionAcademicYearId,
@@ -191,7 +397,10 @@ export async function updateStudentProfileDetailsAdmin(formData: FormData) {
         bloodType,
         citizenId,
         currentStatusCode,
+        email,
+        ethnicityId,
         exitReason,
+        familyMonthlyIncome,
         firstname,
         firstnameEn,
         gender,
@@ -200,15 +409,49 @@ export async function updateStudentProfileDetailsAdmin(formData: FormData) {
         lastname,
         lastnameEn,
         lineId,
+        nationalityId,
+        nickname,
+        olderBrotherCount,
+        olderSisterCount,
+        parentsMaritalStatus,
         prefix,
         prefixEn,
         prefixId,
         previousSchoolName,
         primaryPhoneNumber,
+        religionId,
+        siblingOrder,
+        siblingsStudyingCount,
         status,
         studentCode,
+        talent,
+        youngerBrotherCount,
+        youngerSisterCount,
       },
     );
+
+    const [activeTerms] = await connection.execute<RowDataPacket[]>(
+      `SELECT t.id term_id,t.academic_year_id
+       FROM terms t
+       INNER JOIN academic_years ay ON ay.id=t.academic_year_id
+       WHERE ay.is_active=TRUE AND t.is_active=TRUE
+       LIMIT 1`,
+    );
+    if (activeTerms[0] && (weightKg !== null || heightCm !== null)) {
+      await connection.execute(
+        `INSERT INTO student_health_records(student_id,academic_year_id,term_id,weight_kg,height_cm,recorded_at)
+         VALUES(:id,:academicYearId,:termId,:weightKg,:heightCm,CURDATE())
+         ON DUPLICATE KEY UPDATE weight_kg=VALUES(weight_kg),height_cm=VALUES(height_cm),recorded_at=VALUES(recorded_at)`,
+        { academicYearId: activeTerms[0].academic_year_id, heightCm, id, termId: activeTerms[0].term_id, weightKg },
+      );
+    }
+
+    const registeredAddress = await upsertStudentAddress(connection, formData, id, "ตามทะเบียนบ้าน", "registered");
+    const currentAddress = await upsertStudentAddress(connection, formData, id, "ปัจจุบัน", "current");
+    const father = await upsertStudentParent(connection, formData, id, "father", "บิดา");
+    const mother = await upsertStudentParent(connection, formData, id, "mother", "มารดา");
+    const guardian = await upsertStudentParent(connection, formData, id, "guardian", "ผู้ปกครอง");
+
     if (currentStatusCode !== "studying") {
       await connection.execute(
         `DELETE se FROM student_enrollments se
@@ -221,7 +464,13 @@ export async function updateStudentProfileDetailsAdmin(formData: FormData) {
     await connection.execute(
       `INSERT INTO audit_logs(actor_user_id,action,entity_table,entity_id,old_values,new_values,reason)
        VALUES(:adminId,'edit_student_profile_details','students',:id,:oldValues,:newValues,:reason)`,
-      { adminId: admin.id, id, oldValues: JSON.stringify(rows[0]), newValues: JSON.stringify(newValues), reason },
+      {
+        adminId: admin.id,
+        id,
+        oldValues: JSON.stringify(rows[0]),
+        newValues: JSON.stringify({ ...newValues, currentAddress, father, guardian, mother, registeredAddress }),
+        reason,
+      },
     );
     await connection.commit();
   } catch (error) {
@@ -263,24 +512,132 @@ export async function updateTeacherProfileAdmin(formData: FormData) {
 
 export async function updateOwnStaffProfile(formData: FormData) {
   const user = await requireRole(["admin", "teacher", "executive"]);
+  const employeeCode = nullableText(formData.get("employeeCode"));
+  const citizenId = nullableText(formData.get("citizenId"));
   const prefixId = requiredNumber(formData.get("prefixId"));
   const firstname = text(formData.get("firstname"));
   const lastname = text(formData.get("lastname"));
-  const citizenId = nullableText(formData.get("citizenId"));
+  const nickname = nullableText(formData.get("nickname"));
+  const birthDate = nullableDate(formData.get("birthDate"));
+  const gender = nullableText(formData.get("gender"));
+  const nationalityId = nullableNumber(formData.get("nationalityId"));
+  const ethnicityId = nullableNumber(formData.get("ethnicityId"));
+  const religionId = nullableNumber(formData.get("religionId"));
+  const bloodType = nullableText(formData.get("bloodType"));
+  const positionId = nullableNumber(formData.get("positionId"));
+  const primaryDepartmentId = nullableNumber(formData.get("primaryDepartmentId"));
+  const employmentType = nullableText(formData.get("employmentType"));
+  const employmentStatus = nullableText(formData.get("employmentStatus")) ?? "ปฏิบัติงาน";
+  const hireDate = nullableDate(formData.get("hireDate"));
+  const retireDate = nullableDate(formData.get("retireDate"));
+  const positionNumber = nullableText(formData.get("positionNumber"));
+  const personnelType = nullableText(formData.get("personnelType"));
+  const academicStanding = nullableText(formData.get("academicStanding"));
+  const appointedDate = nullableDate(formData.get("appointedDate"));
+  const schoolStartDate = nullableDate(formData.get("schoolStartDate"));
+  const currentPositionAppointedDate = nullableDate(formData.get("currentPositionAppointedDate"));
+  const salary = nullableDecimal(formData.get("salary"));
   const teacherLicenseNo = nullableText(formData.get("teacherLicenseNo"));
+  const teacherLicenseExpiresOn = nullableDate(formData.get("teacherLicenseExpiresOn"));
+  const educationLevel = nullableText(formData.get("educationLevel"));
+  const highestQualification = nullableText(formData.get("highestQualification"));
+  const major = nullableText(formData.get("major"));
+  const minor = nullableText(formData.get("minor"));
+  const institutionName = nullableText(formData.get("institutionName"));
+  const educationGraduationDate = nullableDate(formData.get("educationGraduationDate"));
+  const currentAddress = nullableText(formData.get("currentAddress"));
+  const houseNo = nullableText(formData.get("houseNo"));
   const phoneNumber = nullableText(formData.get("phoneNumber"));
   const email = nullableText(formData.get("email"));
+  const facebookAccount = nullableText(formData.get("facebookAccount"));
   const lineId = nullableText(formData.get("lineId"));
+  const maritalStatus = nullableText(formData.get("maritalStatus"));
+  const spouseName = nullableText(formData.get("spouseName"));
+  const spouseOccupation = nullableText(formData.get("spouseOccupation"));
+  const childCount = nullableUnsignedInteger(formData.get("childCount"));
+  const fatherName = nullableText(formData.get("fatherName"));
+  const motherName = nullableText(formData.get("motherName"));
+
+  const statuses = ["ปฏิบัติงาน", "ย้ายออก", "ลาออก", "เกษียณ", "สิ้นสุดสัญญา"];
+  const employmentTypes = ["civil_servant", "government_employee", "permanent_employee", "temporary_employee", "contractor", "other"];
 
   if (!firstname || !lastname) throw new Error("INVALID_OWN_PROFILE");
+  if (!statuses.includes(employmentStatus)) throw new Error("INVALID_OWN_STAFF_STATUS");
+  if (employmentType && !employmentTypes.includes(employmentType)) throw new Error("INVALID_OWN_EMPLOYMENT_TYPE");
+  if (gender && !["M", "F", "X"].includes(gender)) throw new Error("INVALID_OWN_STAFF_GENDER");
 
   const connection = await db.getConnection();
   try {
     await connection.beginTransaction();
     const prefix = await lookupName(connection, "ref_prefixes", prefixId);
+    const positionName = positionId ? await lookupName(connection, "staff_positions", positionId) : null;
+    const newValues = {
+      academicStanding,
+      appointedDate,
+      birthDate,
+      bloodType,
+      childCount,
+      citizenId,
+      currentAddress,
+      currentPositionAppointedDate,
+      educationGraduationDate,
+      educationLevel,
+      email,
+      employeeCode,
+      employmentStatus,
+      employmentType,
+      ethnicityId,
+      facebookAccount,
+      fatherName,
+      firstname,
+      gender,
+      hireDate,
+      highestQualification,
+      houseNo,
+      institutionName,
+      lastname,
+      lineId,
+      major,
+      maritalStatus,
+      minor,
+      motherName,
+      nationalityId,
+      nickname,
+      phoneNumber,
+      positionId,
+      positionName,
+      positionNumber,
+      prefix,
+      prefixId,
+      primaryDepartmentId,
+      religionId,
+      retireDate,
+      salary,
+      schoolStartDate,
+      spouseName,
+      spouseOccupation,
+      teacherLicenseExpiresOn,
+      teacherLicenseNo,
+      personnelType,
+    };
     const [rows] = await connection.execute<RowDataPacket[]>(
       `SELECT u.prefix,u.firstname,u.lastname,
-              t.id teacher_id,t.citizen_id,t.prefix_id,t.teacher_license_no,t.phone_number,t.email,t.line_id
+              t.id teacher_id,t.employee_code,t.citizen_id,t.prefix_id,t.position_id,t.position_name,
+              t.primary_department_id,t.employment_type,t.employment_status,
+              DATE_FORMAT(t.hire_date,'%Y-%m-%d') hire_date,
+              DATE_FORMAT(t.retire_date,'%Y-%m-%d') retire_date,
+              t.nickname,DATE_FORMAT(t.birth_date,'%Y-%m-%d') birth_date,t.gender,
+              t.nationality_id,t.ethnicity_id,t.religion_id,t.blood_type,
+              t.position_number,t.personnel_type,t.academic_standing,
+              DATE_FORMAT(t.appointed_date,'%Y-%m-%d') appointed_date,
+              DATE_FORMAT(t.school_start_date,'%Y-%m-%d') school_start_date,
+              DATE_FORMAT(t.current_position_appointed_date,'%Y-%m-%d') current_position_appointed_date,
+              t.salary,t.teacher_license_no,
+              DATE_FORMAT(t.teacher_license_expires_on,'%Y-%m-%d') teacher_license_expires_on,
+              t.education_level,t.highest_qualification,t.major,t.minor,t.institution_name,
+              DATE_FORMAT(t.education_graduation_date,'%Y-%m-%d') education_graduation_date,
+              t.current_address,t.house_no,t.phone_number,t.email,t.facebook_account,t.line_id,
+              t.marital_status,t.spouse_name,t.spouse_occupation,t.child_count,t.father_name,t.mother_name
        FROM users u
        LEFT JOIN teachers t ON t.user_id=u.id
        WHERE u.id=:userId AND u.deleted_at IS NULL
@@ -297,16 +654,44 @@ export async function updateOwnStaffProfile(formData: FormData) {
     if (rows[0].teacher_id) {
       await connection.execute(
         `UPDATE teachers
-         SET citizen_id=:citizenId,prefix_id=:prefixId,prefix=:prefix,firstname=:firstname,lastname=:lastname,
-             teacher_license_no=:teacherLicenseNo,phone_number=:phoneNumber,email=:email,line_id=:lineId
+         SET employee_code=:employeeCode,citizen_id=:citizenId,prefix_id=:prefixId,prefix=:prefix,
+             firstname=:firstname,lastname=:lastname,position_id=:positionId,position_name=:positionName,
+             primary_department_id=:primaryDepartmentId,employment_type=:employmentType,
+             employment_status=:employmentStatus,hire_date=:hireDate,retire_date=:retireDate,
+             nickname=:nickname,birth_date=:birthDate,gender=:gender,nationality_id=:nationalityId,
+             ethnicity_id=:ethnicityId,religion_id=:religionId,blood_type=:bloodType,
+             position_number=:positionNumber,personnel_type=:personnelType,academic_standing=:academicStanding,
+             appointed_date=:appointedDate,school_start_date=:schoolStartDate,
+             current_position_appointed_date=:currentPositionAppointedDate,salary=:salary,
+             teacher_license_no=:teacherLicenseNo,teacher_license_expires_on=:teacherLicenseExpiresOn,
+             education_level=:educationLevel,highest_qualification=:highestQualification,major=:major,
+             minor=:minor,institution_name=:institutionName,education_graduation_date=:educationGraduationDate,
+             current_address=:currentAddress,house_no=:houseNo,phone_number=:phoneNumber,email=:email,
+             facebook_account=:facebookAccount,line_id=:lineId,marital_status=:maritalStatus,
+             spouse_name=:spouseName,spouse_occupation=:spouseOccupation,child_count=:childCount,
+             father_name=:fatherName,mother_name=:motherName
          WHERE user_id=:userId`,
-        { citizenId, email, firstname, lastname, lineId, phoneNumber, prefix, prefixId, teacherLicenseNo, userId: user.id },
+        { ...newValues, userId: user.id },
       );
     } else {
       await connection.execute(
-        `INSERT INTO teachers(user_id,citizen_id,prefix_id,prefix,firstname,lastname,teacher_license_no,phone_number,email,line_id)
-         VALUES(:userId,:citizenId,:prefixId,:prefix,:firstname,:lastname,:teacherLicenseNo,:phoneNumber,:email,:lineId)`,
-        { citizenId, email, firstname, lastname, lineId, phoneNumber, prefix, prefixId, teacherLicenseNo, userId: user.id },
+        `INSERT INTO teachers
+          (user_id,employee_code,citizen_id,prefix_id,prefix,firstname,lastname,position_id,position_name,
+           primary_department_id,employment_type,employment_status,hire_date,retire_date,teacher_license_no,
+           phone_number,email,line_id,nickname,birth_date,gender,nationality_id,ethnicity_id,religion_id,blood_type,
+           position_number,personnel_type,academic_standing,appointed_date,school_start_date,
+           current_position_appointed_date,salary,teacher_license_expires_on,education_level,highest_qualification,
+           major,minor,institution_name,education_graduation_date,current_address,house_no,facebook_account,
+           marital_status,spouse_name,spouse_occupation,child_count,father_name,mother_name)
+         VALUES
+          (:userId,:employeeCode,:citizenId,:prefixId,:prefix,:firstname,:lastname,:positionId,:positionName,
+           :primaryDepartmentId,:employmentType,:employmentStatus,:hireDate,:retireDate,:teacherLicenseNo,
+           :phoneNumber,:email,:lineId,:nickname,:birthDate,:gender,:nationalityId,:ethnicityId,:religionId,:bloodType,
+           :positionNumber,:personnelType,:academicStanding,:appointedDate,:schoolStartDate,
+           :currentPositionAppointedDate,:salary,:teacherLicenseExpiresOn,:educationLevel,:highestQualification,
+           :major,:minor,:institutionName,:educationGraduationDate,:currentAddress,:houseNo,:facebookAccount,
+           :maritalStatus,:spouseName,:spouseOccupation,:childCount,:fatherName,:motherName)`,
+        { ...newValues, userId: user.id },
       );
     }
 
@@ -316,7 +701,7 @@ export async function updateOwnStaffProfile(formData: FormData) {
       {
         userId: user.id,
         oldValues: JSON.stringify(rows[0]),
-        newValues: JSON.stringify({ citizenId, email, firstname, lastname, lineId, phoneNumber, prefix, prefixId, teacherLicenseNo }),
+        newValues: JSON.stringify(newValues),
       },
     );
     await connection.commit();
@@ -343,16 +728,46 @@ export async function updateStaffProfileDetailsAdmin(formData: FormData) {
   const prefixId = requiredNumber(formData.get("prefixId"));
   const firstname = text(formData.get("firstname"));
   const lastname = text(formData.get("lastname"));
+  const nickname = nullableText(formData.get("nickname"));
+  const birthDate = nullableDate(formData.get("birthDate"));
+  const gender = nullableText(formData.get("gender"));
+  const nationalityId = nullableNumber(formData.get("nationalityId"));
+  const ethnicityId = nullableNumber(formData.get("ethnicityId"));
+  const religionId = nullableNumber(formData.get("religionId"));
+  const bloodType = nullableText(formData.get("bloodType"));
   const positionId = requiredNumber(formData.get("positionId"));
   const primaryDepartmentId = nullableNumber(formData.get("primaryDepartmentId"));
   const employmentType = nullableText(formData.get("employmentType"));
   const employmentStatus = text(formData.get("employmentStatus"));
   const hireDate = nullableDate(formData.get("hireDate"));
   const retireDate = nullableDate(formData.get("retireDate"));
+  const positionNumber = nullableText(formData.get("positionNumber"));
+  const personnelType = nullableText(formData.get("personnelType"));
+  const academicStanding = nullableText(formData.get("academicStanding"));
+  const appointedDate = nullableDate(formData.get("appointedDate"));
+  const schoolStartDate = nullableDate(formData.get("schoolStartDate"));
+  const currentPositionAppointedDate = nullableDate(formData.get("currentPositionAppointedDate"));
+  const salary = nullableDecimal(formData.get("salary"));
   const teacherLicenseNo = nullableText(formData.get("teacherLicenseNo"));
+  const teacherLicenseExpiresOn = nullableDate(formData.get("teacherLicenseExpiresOn"));
+  const educationLevel = nullableText(formData.get("educationLevel"));
+  const highestQualification = nullableText(formData.get("highestQualification"));
+  const major = nullableText(formData.get("major"));
+  const minor = nullableText(formData.get("minor"));
+  const institutionName = nullableText(formData.get("institutionName"));
+  const educationGraduationDate = nullableDate(formData.get("educationGraduationDate"));
+  const currentAddress = nullableText(formData.get("currentAddress"));
+  const houseNo = nullableText(formData.get("houseNo"));
   const phoneNumber = nullableText(formData.get("phoneNumber"));
   const email = nullableText(formData.get("email"));
+  const facebookAccount = nullableText(formData.get("facebookAccount"));
   const lineId = nullableText(formData.get("lineId"));
+  const maritalStatus = nullableText(formData.get("maritalStatus"));
+  const spouseName = nullableText(formData.get("spouseName"));
+  const spouseOccupation = nullableText(formData.get("spouseOccupation"));
+  const childCount = nullableUnsignedInteger(formData.get("childCount"));
+  const fatherName = nullableText(formData.get("fatherName"));
+  const motherName = nullableText(formData.get("motherName"));
   const reason = text(formData.get("reason"));
 
   const roles = ["admin", "teacher", "executive"];
@@ -365,6 +780,7 @@ export async function updateStaffProfileDetailsAdmin(formData: FormData) {
   if (!roles.includes(role)) throw new Error("INVALID_STAFF_ROLE");
   if (!statuses.includes(employmentStatus)) throw new Error("INVALID_STAFF_STATUS");
   if (employmentType && !employmentTypes.includes(employmentType)) throw new Error("INVALID_EMPLOYMENT_TYPE");
+  if (gender && !["M", "F", "X"].includes(gender)) throw new Error("INVALID_STAFF_GENDER");
 
   const connection = await db.getConnection();
   try {
@@ -373,24 +789,54 @@ export async function updateStaffProfileDetailsAdmin(formData: FormData) {
     const positionName = await lookupName(connection, "staff_positions", positionId);
     const newValues = {
       citizenId,
+      academicStanding,
+      appointedDate,
+      birthDate,
+      bloodType,
+      childCount,
+      currentAddress,
+      currentPositionAppointedDate,
+      educationGraduationDate,
+      educationLevel,
       email,
       employeeCode,
       employmentStatus,
       employmentType,
+      ethnicityId,
+      facebookAccount,
+      fatherName,
       firstname,
       hireDate,
+      highestQualification,
+      houseNo,
+      gender,
+      institutionName,
       lastname,
       lineId,
+      major,
+      maritalStatus,
+      minor,
+      motherName,
+      nationalityId,
+      nickname,
       phoneNumber,
       positionId,
       positionName,
+      positionNumber,
       prefix,
       prefixId,
       primaryDepartmentId,
+      religionId,
       retireDate,
       role,
+      salary,
+      schoolStartDate,
+      spouseName,
+      spouseOccupation,
+      teacherLicenseExpiresOn,
       teacherLicenseNo,
       username,
+      personnelType,
     };
     const [rows] = await connection.execute<RowDataPacket[]>(
       `SELECT u.username,u.prefix,u.firstname,u.lastname,u.role,
@@ -398,7 +844,18 @@ export async function updateStaffProfileDetailsAdmin(formData: FormData) {
               t.position_name,t.primary_department_id,t.employment_type,t.employment_status,
               DATE_FORMAT(t.hire_date,'%Y-%m-%d') hire_date,
               DATE_FORMAT(t.retire_date,'%Y-%m-%d') retire_date,
-              t.teacher_license_no,t.phone_number,t.email,t.line_id
+              t.nickname,DATE_FORMAT(t.birth_date,'%Y-%m-%d') birth_date,t.gender,
+              t.nationality_id,t.ethnicity_id,t.religion_id,t.blood_type,
+              t.position_number,t.personnel_type,t.academic_standing,
+              DATE_FORMAT(t.appointed_date,'%Y-%m-%d') appointed_date,
+              DATE_FORMAT(t.school_start_date,'%Y-%m-%d') school_start_date,
+              DATE_FORMAT(t.current_position_appointed_date,'%Y-%m-%d') current_position_appointed_date,
+              t.salary,t.teacher_license_no,
+              DATE_FORMAT(t.teacher_license_expires_on,'%Y-%m-%d') teacher_license_expires_on,
+              t.education_level,t.highest_qualification,t.major,t.minor,t.institution_name,
+              DATE_FORMAT(t.education_graduation_date,'%Y-%m-%d') education_graduation_date,
+              t.current_address,t.house_no,t.phone_number,t.email,t.facebook_account,t.line_id,
+              t.marital_status,t.spouse_name,t.spouse_occupation,t.child_count,t.father_name,t.mother_name
        FROM users u
        LEFT JOIN teachers t ON t.user_id=u.id
        WHERE u.id=:userId AND u.deleted_at IS NULL
@@ -421,27 +878,68 @@ export async function updateStaffProfileDetailsAdmin(formData: FormData) {
              firstname=:firstname,lastname=:lastname,position_id=:positionId,position_name=:positionName,
              primary_department_id=:primaryDepartmentId,employment_type=:employmentType,
              employment_status=:employmentStatus,hire_date=:hireDate,retire_date=:retireDate,
-             teacher_license_no=:teacherLicenseNo,phone_number=:phoneNumber,email=:email,line_id=:lineId
+             nickname=:nickname,birth_date=:birthDate,gender=:gender,nationality_id=:nationalityId,
+             ethnicity_id=:ethnicityId,religion_id=:religionId,blood_type=:bloodType,
+             position_number=:positionNumber,personnel_type=:personnelType,academic_standing=:academicStanding,
+             appointed_date=:appointedDate,school_start_date=:schoolStartDate,
+             current_position_appointed_date=:currentPositionAppointedDate,salary=:salary,
+             teacher_license_no=:teacherLicenseNo,teacher_license_expires_on=:teacherLicenseExpiresOn,
+             education_level=:educationLevel,highest_qualification=:highestQualification,major=:major,
+             minor=:minor,institution_name=:institutionName,education_graduation_date=:educationGraduationDate,
+             current_address=:currentAddress,house_no=:houseNo,phone_number=:phoneNumber,email=:email,
+             facebook_account=:facebookAccount,line_id=:lineId,marital_status=:maritalStatus,
+             spouse_name=:spouseName,spouse_occupation=:spouseOccupation,child_count=:childCount,
+             father_name=:fatherName,mother_name=:motherName
          WHERE user_id=:userId`,
         {
+          academicStanding,
+          appointedDate,
+          birthDate,
+          bloodType,
+          childCount,
           citizenId,
+          currentAddress,
+          currentPositionAppointedDate,
+          educationGraduationDate,
+          educationLevel,
           email,
           employeeCode,
           employmentStatus,
           employmentType,
+          ethnicityId,
+          facebookAccount,
+          fatherName,
           firstname,
+          gender,
           hireDate,
+          highestQualification,
+          houseNo,
+          institutionName,
           lastname,
           lineId,
+          major,
+          maritalStatus,
+          minor,
+          motherName,
+          nationalityId,
+          nickname,
           phoneNumber,
           positionId,
           positionName,
+          positionNumber,
           prefix,
           prefixId,
           primaryDepartmentId,
+          religionId,
           retireDate,
+          salary,
+          schoolStartDate,
+          spouseName,
+          spouseOccupation,
+          teacherLicenseExpiresOn,
           teacherLicenseNo,
           userId,
+          personnelType,
         },
       );
     } else {
@@ -449,30 +947,68 @@ export async function updateStaffProfileDetailsAdmin(formData: FormData) {
         `INSERT INTO teachers
           (user_id,employee_code,citizen_id,prefix_id,prefix,firstname,lastname,position_id,position_name,
            primary_department_id,employment_type,employment_status,hire_date,retire_date,teacher_license_no,
-           phone_number,email,line_id)
+           phone_number,email,line_id,nickname,birth_date,gender,nationality_id,ethnicity_id,religion_id,blood_type,
+           position_number,personnel_type,academic_standing,appointed_date,school_start_date,
+           current_position_appointed_date,salary,teacher_license_expires_on,education_level,highest_qualification,
+           major,minor,institution_name,education_graduation_date,current_address,house_no,facebook_account,
+           marital_status,spouse_name,spouse_occupation,child_count,father_name,mother_name)
          VALUES
           (:userId,:employeeCode,:citizenId,:prefixId,:prefix,:firstname,:lastname,:positionId,:positionName,
            :primaryDepartmentId,:employmentType,:employmentStatus,:hireDate,:retireDate,:teacherLicenseNo,
-           :phoneNumber,:email,:lineId)`,
+           :phoneNumber,:email,:lineId,:nickname,:birthDate,:gender,:nationalityId,:ethnicityId,:religionId,:bloodType,
+           :positionNumber,:personnelType,:academicStanding,:appointedDate,:schoolStartDate,
+           :currentPositionAppointedDate,:salary,:teacherLicenseExpiresOn,:educationLevel,:highestQualification,
+           :major,:minor,:institutionName,:educationGraduationDate,:currentAddress,:houseNo,:facebookAccount,
+           :maritalStatus,:spouseName,:spouseOccupation,:childCount,:fatherName,:motherName)`,
         {
+          academicStanding,
+          appointedDate,
+          birthDate,
+          bloodType,
+          childCount,
           citizenId,
+          currentAddress,
+          currentPositionAppointedDate,
+          educationGraduationDate,
+          educationLevel,
           email,
           employeeCode,
           employmentStatus,
           employmentType,
+          ethnicityId,
+          facebookAccount,
+          fatherName,
           firstname,
+          gender,
           hireDate,
+          highestQualification,
+          houseNo,
+          institutionName,
           lastname,
           lineId,
+          major,
+          maritalStatus,
+          minor,
+          motherName,
+          nationalityId,
+          nickname,
           phoneNumber,
           positionId,
           positionName,
+          positionNumber,
           prefix,
           prefixId,
           primaryDepartmentId,
+          religionId,
           retireDate,
+          salary,
+          schoolStartDate,
+          spouseName,
+          spouseOccupation,
+          teacherLicenseExpiresOn,
           teacherLicenseNo,
           userId,
+          personnelType,
         },
       );
     }

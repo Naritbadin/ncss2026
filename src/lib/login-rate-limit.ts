@@ -11,10 +11,10 @@ type AttemptCountRow = RowDataPacket & {
 };
 
 function rateLimitSecret() {
-  const secret = process.env.AUTH_SECRET || process.env.DATABASE_URL;
+  const secret = process.env.AUTH_SECRET;
 
   if (!secret) {
-    throw new Error("AUTH_SECRET or DATABASE_URL is required");
+    throw new Error("AUTH_SECRET is required");
   }
 
   return secret;

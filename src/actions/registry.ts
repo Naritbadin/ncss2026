@@ -7,6 +7,7 @@ import { requireRole } from "@/lib/auth";
 import { parseCsv, readCsvFormData } from "@/lib/csv";
 import { db } from "@/lib/db";
 import { hashPassword } from "@/lib/password";
+import { normalizeDateInput } from "@/lib/school-time";
 
 function text(value: FormDataEntryValue | null) {
   return String(value ?? "").trim();
@@ -30,7 +31,7 @@ function nullableNumber(value: FormDataEntryValue | null) {
 
 function nullableDate(value: FormDataEntryValue | null) {
   const valueText = text(value);
-  return /^\d{4}-\d{2}-\d{2}$/.test(valueText) ? valueText : null;
+  return normalizeDateInput(valueText);
 }
 
 function legacyStudentStatus(statusCode: string) {

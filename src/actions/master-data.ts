@@ -5,6 +5,7 @@ import type { ResultSetHeader } from "mysql2";
 
 import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { normalizeDateInput } from "@/lib/school-time";
 
 const masterDataPath = "/admin/master-data";
 
@@ -47,8 +48,9 @@ function checked(formData: FormData, name: string) {
 
 function dateValue(value: FormDataEntryValue | null, field: string) {
   const text = String(value ?? "");
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) throw new Error(`INVALID_${field}`);
-  return text;
+  const normalized = normalizeDateInput(text);
+  if (!normalized) throw new Error(`INVALID_${field}`);
+  return normalized;
 }
 
 async function audit(adminId: number, action: string, table: string, entityId: number | null, values: object) {

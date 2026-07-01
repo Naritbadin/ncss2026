@@ -26,6 +26,9 @@
 .codex/
 .cursor/
 .impeccable/
+.agents/
+skills-lock.json
+ncss2026-handoff.md
 
 # debug
 npm-debug.log*
