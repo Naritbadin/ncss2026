@@ -20,6 +20,8 @@
     "db:migrate:performance": "node database/scripts/apply-performance-indexes.mjs",
     "db:migrate:sdq": "node database/scripts/apply-sdq-module.mjs",
     "db:backfill:student-accounts": "node database/scripts/backfill-student-accounts.mjs",
+    "db:reset:students": "node database/scripts/reset-student-data.mjs",
+    "db:reset:students:execute": "node database/scripts/reset-student-data.mjs --execute",
     "test:sdq": "node --no-warnings --test src/lib/sdq.test.ts"
   },
   "dependencies": {
