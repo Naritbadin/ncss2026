@@ -40,8 +40,9 @@ export async function updateStudentSelfProfileAction(formData: FormData) {
 
   await db.execute(
     `INSERT INTO audit_logs
-      (action, entity_table, entity_id, new_values, reason)
+      (actor_student_account_id, action, entity_table, entity_id, new_values, reason)
      VALUES (
+      :studentAccountId,
       'student_self_profile_update',
       'students',
       :studentId,
@@ -59,6 +60,7 @@ export async function updateStudentSelfProfileAction(formData: FormData) {
       lineId,
       nickname,
       phoneNumber,
+      studentAccountId: student.id,
       studentId: student.studentId,
       talent,
     },

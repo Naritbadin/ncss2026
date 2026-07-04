@@ -21,6 +21,7 @@ DROP TABLE IF EXISTS `audit_logs`;
 CREATE TABLE IF NOT EXISTS `audit_logs` (
   `id` bigint NOT NULL AUTO_INCREMENT,
   `actor_user_id` bigint DEFAULT NULL,
+  `actor_student_account_id` bigint DEFAULT NULL,
   `action` varchar(80) COLLATE utf8mb4_unicode_ci NOT NULL,
   `entity_table` varchar(80) COLLATE utf8mb4_unicode_ci NOT NULL,
   `entity_id` bigint DEFAULT NULL,
@@ -31,6 +32,7 @@ CREATE TABLE IF NOT EXISTS `audit_logs` (
   PRIMARY KEY (`id`),
   KEY `idx_audit_logs_entity` (`entity_table`,`entity_id`),
   KEY `idx_audit_logs_actor` (`actor_user_id`),
+  KEY `idx_audit_logs_student_actor` (`actor_student_account_id`),
   KEY `idx_audit_logs_created_at` (`created_at`),
   KEY `idx_audit_logs_action_created` (`action`,`created_at`),
   CONSTRAINT `fk_audit_logs_actor` FOREIGN KEY (`actor_user_id`) REFERENCES `users` (`id`)

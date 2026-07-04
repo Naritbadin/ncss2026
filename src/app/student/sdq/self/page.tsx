@@ -55,6 +55,9 @@ export default async function StudentSdqSelfPage({ searchParams }: StudentSdqSel
         <h1 className="mt-1 text-2xl font-semibold tracking-normal">นักเรียนประเมินตนเอง</h1>
         <p className="mt-1 text-sm text-muted-foreground">แบบประเมินจริงจะเปิดหลังจากระบบคะแนนและรอบประเมินพร้อมใช้งาน</p>
       </section>
+      {params?.error === "answers" ? (
+        <Notice title="คำตอบยังไม่ครบ" description="กรุณาตรวจสอบคำตอบ SDQ และแบบประเมินด้านหลังให้ครบก่อนส่งอีกครั้ง" />
+      ) : null}
       {params?.error === "round" || !roundStatus?.round_id ? (
         <Notice title="ยังไม่มีรอบประเมินที่เปิดอยู่" description="เมื่อ admin เปิดรอบประเมิน SDQ แล้ว นักเรียนจะสามารถทำแบบประเมินได้จากหน้านี้" />
       ) : roundStatus.assessment_id ? (

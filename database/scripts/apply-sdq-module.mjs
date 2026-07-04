@@ -14,6 +14,50 @@ function sslConfig(url) {
     : undefined;
 }
 
+async function columnExists(connection, tableName, columnName) {
+  const [rows] = await connection.query(
+    `SELECT 1
+     FROM information_schema.columns
+     WHERE table_schema = DATABASE()
+      AND table_name = ?
+      AND column_name = ?
+     LIMIT 1`,
+    [tableName, columnName],
+  );
+
+  return rows.length > 0;
+}
+
+async function indexExists(connection, tableName, indexName) {
+  const [rows] = await connection.query(
+    `SELECT 1
+     FROM information_schema.statistics
+     WHERE table_schema = DATABASE()
+      AND table_name = ?
+      AND index_name = ?
+     LIMIT 1`,
+    [tableName, indexName],
+  );
+
+  return rows.length > 0;
+}
+
+async function ensureStudentAuditActor(connection) {
+  if (!(await columnExists(connection, "audit_logs", "actor_student_account_id"))) {
+    await connection.query(
+      `ALTER TABLE audit_logs
+       ADD COLUMN actor_student_account_id BIGINT NULL AFTER actor_user_id`,
+    );
+  }
+
+  if (!(await indexExists(connection, "audit_logs", "idx_audit_logs_student_actor"))) {
+    await connection.query(
+      `ALTER TABLE audit_logs
+       ADD INDEX idx_audit_logs_student_actor (actor_student_account_id)`,
+    );
+  }
+}
+
 async function main() {
   const sql = fs.readFileSync("database/migrations/011_sdq_module.sql", "utf8");
   const url = new URL(process.env.DATABASE_URL);
@@ -25,6 +69,7 @@ async function main() {
   });
 
   await connection.query(sql);
+  await ensureStudentAuditActor(connection);
 
   const [tables] = await connection.query(
     `SELECT table_name

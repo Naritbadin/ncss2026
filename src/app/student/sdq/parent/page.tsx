@@ -56,6 +56,7 @@ export default async function StudentSdqParentPage({ searchParams }: StudentSdqP
         <p className="mt-1 text-sm text-muted-foreground">ผู้ปกครองจะประเมินผ่านบัญชีนักเรียน พร้อมบันทึกชื่อและความสัมพันธ์</p>
       </section>
       {params?.error === "parent" ? <Notice title="ข้อมูลผู้ปกครองไม่ครบ" description="กรุณาระบุชื่อผู้ปกครองและความสัมพันธ์ก่อนส่งแบบประเมิน" /> : null}
+      {params?.error === "answers" ? <Notice title="คำตอบยังไม่ครบ" description="กรุณาตรวจสอบคำตอบ SDQ และแบบประเมินด้านหลังให้ครบก่อนส่งอีกครั้ง" /> : null}
       {params?.error === "round" || !roundStatus?.round_id ? (
         <Notice title="ยังไม่มีรอบประเมินที่เปิดอยู่" description="เมื่อ admin เปิดรอบประเมิน SDQ แล้ว ผู้ปกครองจะสามารถทำแบบประเมินได้จากหน้านี้" />
       ) : roundStatus.assessment_id ? (

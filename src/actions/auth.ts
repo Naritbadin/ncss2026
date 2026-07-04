@@ -239,8 +239,8 @@ export async function changeStudentPasswordAction(formData: FormData) {
     );
     await connection.execute(
       `INSERT INTO audit_logs
-        (action, entity_table, entity_id, reason)
-       VALUES ('student_password_changed', 'student_accounts', :accountId, 'self-service')`,
+        (actor_student_account_id, action, entity_table, entity_id, reason)
+       VALUES (:accountId, 'student_password_changed', 'student_accounts', :accountId, 'self-service')`,
       { accountId: student.id },
     );
     await connection.commit();

@@ -89,6 +89,9 @@ export default async function TeacherSdqAssessPage({ params, searchParams }: Ass
         <p className="mt-1 text-sm text-muted-foreground">{student.classroom_name} · รหัส {student.student_code}</p>
       </section>
 
+      {search?.error === "answers" ? (
+        <Notice title="คำตอบยังไม่ครบ" description="กรุณาตรวจสอบคำตอบ SDQ และแบบประเมินด้านหลังให้ครบก่อนส่งอีกครั้ง" />
+      ) : null}
       {search?.error === "round" || !student.round_id ? (
         <Notice title="ยังไม่มีรอบประเมินที่เปิดอยู่" description="admin ต้องเปิดรอบประเมิน SDQ ก่อน ครูจึงจะบันทึกแบบประเมินได้" />
       ) : student.teacher_assessment_id ? (

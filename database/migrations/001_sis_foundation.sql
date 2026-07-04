@@ -252,6 +252,7 @@ CREATE TABLE IF NOT EXISTS student_attendance_records (
 CREATE TABLE IF NOT EXISTS audit_logs (
   id BIGINT AUTO_INCREMENT PRIMARY KEY,
   actor_user_id BIGINT NULL,
+  actor_student_account_id BIGINT NULL,
   action VARCHAR(80) NOT NULL,
   entity_table VARCHAR(80) NOT NULL,
   entity_id BIGINT NULL,
@@ -261,6 +262,7 @@ CREATE TABLE IF NOT EXISTS audit_logs (
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   INDEX idx_audit_logs_entity (entity_table, entity_id),
   INDEX idx_audit_logs_actor (actor_user_id),
+  INDEX idx_audit_logs_student_actor (actor_student_account_id),
   CONSTRAINT fk_audit_logs_actor
     FOREIGN KEY (actor_user_id) REFERENCES users(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

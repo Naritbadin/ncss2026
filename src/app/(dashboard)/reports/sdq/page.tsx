@@ -4,6 +4,7 @@ import { BarChart3 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { SdqCompletionChart, SdqRiskChart } from "@/components/sdq-report-charts";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { requireRole } from "@/lib/auth";
@@ -32,19 +33,31 @@ export default async function SdqReportPage() {
   const [[summaryRows], [classrooms]] = await Promise.all([
     db.execute<SummaryRow[]>(
       `SELECT
-        (SELECT COUNT(*)
-         FROM students s
-         INNER JOIN student_enrollments se ON se.student_id = s.id
-         INNER JOIN academic_years ay ON ay.id = se.academic_year_id AND ay.is_active = TRUE
-         WHERE s.deleted_at IS NULL) total_students,
+        COUNT(DISTINCT s.id) total_students,
         COUNT(a.id) submitted_assessments,
-        SUM(CASE WHEN a.total_difficulties_result = 'เสี่ยง' OR a.impact_result = 'เสี่ยง' THEN 1 ELSE 0 END) risk_count,
-        SUM(CASE WHEN a.total_difficulties_result = 'มีปัญหา' OR a.impact_result = 'มีปัญหา' THEN 1 ELSE 0 END) problem_count
-       FROM sdq_rounds r
-       LEFT JOIN sdq_assessments a ON a.round_id = r.id AND a.status = 'submitted'
-       WHERE r.status = 'open'
+        COUNT(DISTINCT CASE WHEN sr.severity = 1 THEN s.id END) risk_count,
+        COUNT(DISTINCT CASE WHEN sr.severity = 2 THEN s.id END) problem_count
+       FROM students s
+       INNER JOIN student_enrollments se ON se.student_id = s.id
+       INNER JOIN academic_years ay ON ay.id = se.academic_year_id AND ay.is_active = TRUE
+       LEFT JOIN sdq_rounds r
+        ON r.status = 'open'
         AND r.starts_on <= CURRENT_DATE()
-        AND r.ends_on >= CURRENT_DATE()`,
+        AND r.ends_on >= CURRENT_DATE()
+       LEFT JOIN sdq_assessments a ON a.student_id = s.id AND a.round_id = r.id AND a.status = 'submitted'
+       LEFT JOIN (
+        SELECT round_id,
+               student_id,
+               MAX(CASE
+                 WHEN total_difficulties_result = 'มีปัญหา' OR impact_result = 'มีปัญหา' THEN 2
+                 WHEN total_difficulties_result = 'เสี่ยง' OR impact_result = 'เสี่ยง' THEN 1
+                 ELSE 0
+               END) severity
+        FROM sdq_assessments
+        WHERE status = 'submitted'
+        GROUP BY round_id, student_id
+       ) sr ON sr.round_id = r.id AND sr.student_id = s.id
+       WHERE s.deleted_at IS NULL`,
     ),
     db.execute<ClassroomRow[]>(
       `SELECT c.id classroom_id,
@@ -53,8 +66,8 @@ export default async function SdqReportPage() {
               COUNT(DISTINCT CASE WHEN a.evaluator_role = 'student' THEN s.id END) student_done,
               COUNT(DISTINCT CASE WHEN a.evaluator_role = 'parent' THEN s.id END) parent_done,
               COUNT(DISTINCT CASE WHEN a.evaluator_role = 'teacher' THEN s.id END) teacher_done,
-              SUM(CASE WHEN a.total_difficulties_result = 'เสี่ยง' OR a.impact_result = 'เสี่ยง' THEN 1 ELSE 0 END) risk_count,
-              SUM(CASE WHEN a.total_difficulties_result = 'มีปัญหา' OR a.impact_result = 'มีปัญหา' THEN 1 ELSE 0 END) problem_count
+              COUNT(DISTINCT CASE WHEN sr.severity = 1 THEN s.id END) risk_count,
+              COUNT(DISTINCT CASE WHEN sr.severity = 2 THEN s.id END) problem_count
        FROM classrooms c
        INNER JOIN academic_years ay ON ay.id = c.academic_year_id AND ay.is_active = TRUE
        LEFT JOIN student_enrollments se ON se.classroom_id = c.id
@@ -67,11 +80,32 @@ export default async function SdqReportPage() {
         ON a.student_id = s.id
         AND a.round_id = r.id
         AND a.status = 'submitted'
+       LEFT JOIN (
+        SELECT round_id,
+               student_id,
+               MAX(CASE
+                 WHEN total_difficulties_result = 'มีปัญหา' OR impact_result = 'มีปัญหา' THEN 2
+                 WHEN total_difficulties_result = 'เสี่ยง' OR impact_result = 'เสี่ยง' THEN 1
+                 ELSE 0
+               END) severity
+        FROM sdq_assessments
+        WHERE status = 'submitted'
+        GROUP BY round_id, student_id
+       ) sr ON sr.round_id = r.id AND sr.student_id = s.id
        GROUP BY c.id, c.name, c.class_level, c.room
        ORDER BY c.class_level, c.room`,
     ),
   ]);
   const summary = summaryRows[0];
+  const chartData = classrooms.map((row) => ({
+    classroomName: row.classroom_name,
+    parentDone: Number(row.parent_done ?? 0),
+    problemCount: Number(row.problem_count ?? 0),
+    riskCount: Number(row.risk_count ?? 0),
+    studentDone: Number(row.student_done ?? 0),
+    teacherDone: Number(row.teacher_done ?? 0),
+    totalStudents: Number(row.total_students ?? 0),
+  }));
 
   return (
     <div className="space-y-6">
@@ -86,6 +120,25 @@ export default async function SdqReportPage() {
         <Metric label="ผลประเมินที่ส่งแล้ว" value={Number(summary?.submitted_assessments ?? 0)} />
         <Metric label="กลุ่มเสี่ยง" value={Number(summary?.risk_count ?? 0)} />
         <Metric label="มีปัญหา" value={Number(summary?.problem_count ?? 0)} />
+      </div>
+
+      <div className="grid gap-4 xl:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle>สถานะการประเมินรายห้อง</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <SdqCompletionChart data={chartData} />
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>กลุ่มเสี่ยงและมีปัญหารายห้อง</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <SdqRiskChart data={chartData} />
+          </CardContent>
+        </Card>
       </div>
 
       <Card>

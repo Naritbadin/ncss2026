@@ -27,8 +27,13 @@ type RoundRow = RowDataPacket & {
   status: string;
 };
 
-export default async function AdminSdqRoundsPage() {
+type AdminSdqRoundsPageProps = {
+  searchParams?: Promise<{ error?: string }>;
+};
+
+export default async function AdminSdqRoundsPage({ searchParams }: AdminSdqRoundsPageProps) {
   await requireRole(["admin"]);
+  const params = await searchParams;
   const [[years], [terms], [rounds]] = await Promise.all([
     db.execute<AcademicYearRow[]>(`SELECT id, name FROM academic_years ORDER BY buddhist_year DESC`),
     db.execute<TermRow[]>(`SELECT id, CONCAT('ภาคเรียนที่ ', term_no) label FROM terms ORDER BY academic_year_id DESC, term_no`),
@@ -46,6 +51,21 @@ export default async function AdminSdqRoundsPage() {
         <h1 className="mt-1 text-2xl font-semibold tracking-normal">จัดการรอบประเมิน</h1>
         <p className="mt-1 text-sm text-muted-foreground">เปิดรอบประเมินทุก 6 เดือน และปิดรอบเมื่อสิ้นสุดการเก็บข้อมูล</p>
       </section>
+
+      {params?.error === "dates" ? (
+        <Card>
+          <CardContent className="pt-6">
+            <p className="text-sm font-medium text-destructive">วันที่ปิดรอบต้องไม่มาก่อนวันที่เปิดรอบ</p>
+          </CardContent>
+        </Card>
+      ) : null}
+      {params?.error === "overlap" ? (
+        <Card>
+          <CardContent className="pt-6">
+            <p className="text-sm font-medium text-destructive">มีรอบประเมินสถานะ open ที่ช่วงวันที่ซ้อนกันอยู่แล้ว</p>
+          </CardContent>
+        </Card>
+      ) : null}
 
       <Card>
         <CardHeader><CardTitle>สร้างรอบประเมิน</CardTitle></CardHeader>

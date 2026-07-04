@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "vercel-build": "npm run db:migrate:sdq && npm run db:backfill:student-accounts && next build",
     "start": "next start",
     "lint": "eslint",
     "db:migrate:auth": "node database/scripts/apply-auth-security.mjs",

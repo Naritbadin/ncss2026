@@ -6,7 +6,7 @@ import type { ResultSetHeader, RowDataPacket } from "mysql2";
 
 import { requireRole, requireStudent } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { scoreSdqAssessment, type ImpactAnswers, type SdqEvaluatorRole } from "@/lib/sdq";
+import { scoreSdqAssessment, type ImpactAnswers, type SdqAssessmentScore, type SdqEvaluatorRole } from "@/lib/sdq";
 
 type RoundRow = RowDataPacket & {
   id: number;
@@ -35,6 +35,17 @@ function readImpactAnswers(formData: FormData): ImpactAnswers {
     leisure: Number(formData.get("impact_leisure")),
     burden: Number(formData.get("impact_burden")),
   };
+}
+
+function scoreFormOrRedirect(formData: FormData, redirectPath: string): SdqAssessmentScore {
+  try {
+    return scoreSdqAssessment({
+      answers: readCoreAnswers(formData),
+      impactAnswers: readImpactAnswers(formData),
+    });
+  } catch {
+    redirect(`${redirectPath}?error=answers`);
+  }
 }
 
 async function getOpenRound(connection: SqlExecutor = db) {
@@ -70,10 +81,10 @@ export async function submitStudentSdqAction(formData: FormData) {
     redirect("/student/sdq/parent?error=parent");
   }
 
-  const score = scoreSdqAssessment({
-    answers: readCoreAnswers(formData),
-    impactAnswers: readImpactAnswers(formData),
-  });
+  const score = scoreFormOrRedirect(
+    formData,
+    evaluatorRole === "parent" ? "/student/sdq/parent" : "/student/sdq/self",
+  );
   const connection = await db.getConnection();
 
   try {
@@ -181,10 +192,7 @@ export async function submitTeacherSdqAction(formData: FormData) {
     redirect("/sdq/teacher?error=student");
   }
 
-  const score = scoreSdqAssessment({
-    answers: readCoreAnswers(formData),
-    impactAnswers: readImpactAnswers(formData),
-  });
+  const score = scoreFormOrRedirect(formData, `/sdq/teacher/assess/${studentId}`);
   const connection = await db.getConnection();
 
   try {
@@ -314,10 +322,30 @@ export async function createSdqRoundAction(formData: FormData) {
     redirect("/admin/sdq/rounds?error=invalid");
   }
 
+  if (endsOn < startsOn) {
+    redirect("/admin/sdq/rounds?error=dates");
+  }
+
   const connection = await db.getConnection();
 
   try {
     await connection.beginTransaction();
+    if (status === "open") {
+      const [overlapRows] = await connection.execute<RowDataPacket[]>(
+        `SELECT id
+         FROM sdq_rounds
+         WHERE status = 'open'
+          AND starts_on <= :endsOn
+          AND ends_on >= :startsOn
+         LIMIT 1`,
+        { endsOn, startsOn },
+      );
+
+      if (overlapRows[0]) {
+        redirect("/admin/sdq/rounds?error=overlap");
+      }
+    }
+
     const [result] = await connection.execute<ResultSetHeader>(
       `INSERT INTO sdq_rounds(academic_year_id, term_id, name, starts_on, ends_on, status, created_by_user_id)
        VALUES(:academicYearId, :termId, :name, :startsOn, :endsOn, :status, :adminId)`,
@@ -350,6 +378,25 @@ export async function updateSdqRoundStatusAction(formData: FormData) {
     redirect("/admin/sdq/rounds?error=invalid");
   }
 
+  if (status === "open") {
+    const [overlapRows] = await db.execute<RowDataPacket[]>(
+      `SELECT existing.id
+       FROM sdq_rounds target
+       INNER JOIN sdq_rounds existing
+        ON existing.status = 'open'
+        AND existing.id <> target.id
+        AND existing.starts_on <= target.ends_on
+        AND existing.ends_on >= target.starts_on
+       WHERE target.id = :roundId
+       LIMIT 1`,
+      { roundId },
+    );
+
+    if (overlapRows[0]) {
+      redirect("/admin/sdq/rounds?error=overlap");
+    }
+  }
+
   await db.execute(
     `UPDATE sdq_rounds SET status = :status WHERE id = :roundId`,
     { roundId, status },
@@ -374,16 +421,21 @@ export async function voidSdqAssessmentAction(formData: FormData) {
     redirect("/admin/sdq?error=invalid");
   }
 
-  await db.execute(
+  const [result] = await db.execute<ResultSetHeader>(
     `UPDATE sdq_assessments
      SET status = 'voided',
          voided_at = NOW(),
          voided_by_user_id = :adminId,
          void_reason = :reason
      WHERE id = :assessmentId
-      AND status = 'submitted'`,
+       AND status = 'submitted'`,
     { adminId: admin.id, assessmentId, reason },
   );
+
+  if (result.affectedRows !== 1) {
+    redirect("/admin/sdq?error=not-found");
+  }
+
   await db.execute(
     `INSERT INTO audit_logs(actor_user_id, action, entity_table, entity_id, reason)
      VALUES(:adminId, 'void_sdq_assessment', 'sdq_assessments', :assessmentId, :reason)`,

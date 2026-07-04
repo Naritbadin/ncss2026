@@ -99,11 +99,18 @@ export default async function TeacherSdqPage() {
                     <TableCell><Done done={Boolean(row.parent_done)} /></TableCell>
                     <TableCell><Done done={Boolean(row.teacher_done)} /></TableCell>
                     <TableCell>
-                      <Button asChild size="sm" variant={row.teacher_done ? "outline" : "default"}>
-                        <Link href={`/sdq/teacher/assess/${row.student_id}`}>
-                          {row.teacher_done ? "ดูสถานะ" : "ประเมิน"}
-                        </Link>
-                      </Button>
+                      <div className="flex flex-wrap gap-2">
+                        <Button asChild size="sm" variant="outline">
+                          <Link href={`/sdq/teacher/students/${row.student_id}`}>
+                            ดูผล
+                          </Link>
+                        </Button>
+                        <Button asChild size="sm" variant={row.teacher_done ? "outline" : "default"}>
+                          <Link href={`/sdq/teacher/assess/${row.student_id}`}>
+                            {row.teacher_done ? "ดูสถานะ" : "ประเมิน"}
+                          </Link>
+                        </Button>
+                      </div>
                     </TableCell>
                   </TableRow>
                 ))}

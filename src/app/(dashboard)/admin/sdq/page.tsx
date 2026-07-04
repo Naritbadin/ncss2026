@@ -22,8 +22,13 @@ type AssessmentRow = RowDataPacket & {
   total_difficulties_result: string | null;
 };
 
-export default async function AdminSdqPage() {
+type AdminSdqPageProps = {
+  searchParams?: Promise<{ error?: string }>;
+};
+
+export default async function AdminSdqPage({ searchParams }: AdminSdqPageProps) {
   await requireRole(["admin"]);
+  const params = await searchParams;
   const [assessments] = await db.execute<AssessmentRow[]>(
     `SELECT a.id,
             r.name round_name,
@@ -52,6 +57,14 @@ export default async function AdminSdqPage() {
           <Link href="/admin/sdq/rounds">จัดการรอบประเมิน</Link>
         </Button>
       </section>
+
+      {params?.error === "not-found" ? (
+        <Card>
+          <CardContent className="pt-6">
+            <p className="text-sm font-medium text-destructive">ไม่พบผลประเมินที่เปิดให้ประเมินใหม่ได้ หรือรายการนี้ถูกเปิดใหม่ไปแล้ว</p>
+          </CardContent>
+        </Card>
+      ) : null}
 
       <Card>
         <CardHeader>
