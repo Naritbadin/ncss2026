@@ -6,7 +6,7 @@ import { KeyRound, UserRound } from "lucide-react";
 import { logoutAction } from "@/actions/auth";
 import { DashboardNavLink, DashboardRouteHeader, type IconName } from "@/components/dashboard-shell-client";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { requireUser } from "@/lib/auth";
+import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
 
 type UserRole = "admin" | "executive" | "teacher";
@@ -68,6 +68,14 @@ const navItems: NavItem[] = [
     roles: ["admin", "executive"],
   },
   {
+    group: "รายงาน",
+    href: "/reports/sdq",
+    label: "รายงาน SDQ",
+    mobileLabel: "SDQ",
+    icon: "bar-chart",
+    roles: ["admin", "executive"],
+  },
+  {
     group: "งานของฉัน",
     href: "/reports/attendance",
     label: "สรุปห้องที่ปรึกษา",
@@ -82,6 +90,14 @@ const navItems: NavItem[] = [
     mobileLabel: "ลงเวลา",
     icon: "briefcase",
     roles: ["teacher"],
+  },
+  {
+    group: "ข้อมูล",
+    href: "/sdq/teacher",
+    label: "แบบประเมิน SDQ",
+    mobileLabel: "SDQ",
+    icon: "clipboard-list",
+    roles: ["admin", "teacher"],
   },
   {
     group: "ข้อมูล",
@@ -142,6 +158,13 @@ const navItems: NavItem[] = [
   },
   {
     group: "จัดการข้อมูล",
+    href: "/admin/sdq",
+    label: "จัดการ SDQ",
+    icon: "clipboard-list",
+    roles: ["admin"],
+  },
+  {
+    group: "ระบบ",
     href: "/admin/import-export",
     label: "นำเข้า/ส่งออกข้อมูล",
     icon: "upload",
@@ -168,7 +191,7 @@ export default async function DashboardLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const user = await requireUser();
+  const user = await requireRole(["admin", "teacher", "executive"]);
   const [statusRows] = user.role === "teacher"
     ? await db.execute<RowDataPacket[]>(
         `SELECT employment_status FROM teachers WHERE user_id=:userId LIMIT 1`,
@@ -182,9 +205,9 @@ export default async function DashboardLayout({
     ? []
     : navItems.filter((item) => item.roles.includes(user.role as UserRole));
   const mobileHrefs = user.role === "admin"
-    ? ["/teacher", "/homeroom", "/admin", "/reports/attendance", "/calendar"]
+    ? ["/teacher", "/homeroom", "/admin", "/sdq/teacher", "/calendar"]
     : user.role === "teacher"
-      ? ["/teacher", "/homeroom", "/reports/attendance", "/calendar"]
+      ? ["/teacher", "/homeroom", "/reports/attendance", "/sdq/teacher", "/calendar"]
       : ["/executive", "/reports/attendance", "/reports/staff", "/calendar"];
   const mobileNavItems = visibleNavItems.filter((item) => mobileHrefs.includes(item.href));
   const navGroups = Array.from(new Set(visibleNavItems.map((item) => item.group))).map((group) => ({

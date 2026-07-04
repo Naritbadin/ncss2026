@@ -11,15 +11,43 @@ const SESSION_MAX_AGE_SECONDS = 60 * 60 * 8;
 
 export type CurrentUser = {
   id: number;
+  accountType: "staff";
   username: string;
   prefix: string | null;
   firstname: string;
   lastname: string;
-  role: "admin" | "teacher" | "executive";
+  role: StaffRole;
 };
+
+export type StaffRole = "admin" | "teacher" | "executive";
+
+export type CurrentStudent = {
+  id: number;
+  accountType: "student";
+  studentId: number;
+  username: string;
+  prefix: string | null;
+  firstname: string;
+  lastname: string;
+  role: "student";
+  forcePasswordChange: boolean;
+};
+
+export type CurrentSessionUser = CurrentUser | CurrentStudent;
 
 type UserRow = RowDataPacket & CurrentUser & {
   session_version: number;
+};
+
+type StudentAccountRow = RowDataPacket & {
+  id: number;
+  student_id: number;
+  username: string;
+  prefix: string | null;
+  firstname: string;
+  lastname: string;
+  session_version: number;
+  force_password_change: number | boolean;
 };
 
 function sessionSecret() {
@@ -36,9 +64,14 @@ function signPayload(payload: string) {
   return createHmac("sha256", sessionSecret()).update(payload).digest("hex");
 }
 
-function encodeSession(userId: number, sessionVersion: number) {
+function encodeSession(
+  userId: number,
+  sessionVersion: number,
+  accountType: "staff" | "student",
+) {
   const payload = Buffer.from(
     JSON.stringify({
+      accountType,
       userId,
       sessionVersion,
       issuedAt: Date.now(),
@@ -79,12 +112,16 @@ function decodeSession(value?: string) {
       typeof decoded.userId !== "number" ||
       typeof decoded.sessionVersion !== "number" ||
       typeof decoded.issuedAt !== "number" ||
+      (decoded.accountType &&
+        decoded.accountType !== "staff" &&
+        decoded.accountType !== "student") ||
       Date.now() - decoded.issuedAt > SESSION_MAX_AGE_SECONDS * 1000
     ) {
       return null;
     }
 
     return {
+      accountType: (decoded.accountType ?? "staff") as "staff" | "student",
       userId: decoded.userId as number,
       sessionVersion: decoded.sessionVersion as number,
     };
@@ -101,6 +138,29 @@ const getUserById = cache(async (userId: number) => {
       AND deleted_at IS NULL
      LIMIT 1`,
     { userId },
+  );
+
+  return rows[0] ?? null;
+});
+
+const getStudentAccountById = cache(async (accountId: number) => {
+  const [rows] = await db.execute<StudentAccountRow[]>(
+    `SELECT
+        sa.id,
+        sa.student_id,
+        sa.username,
+        sa.session_version,
+        sa.force_password_change,
+        s.prefix,
+        s.firstname,
+        s.lastname
+     FROM student_accounts sa
+     INNER JOIN students s ON s.id = sa.student_id
+     WHERE sa.id = :accountId
+      AND sa.locked_at IS NULL
+      AND s.deleted_at IS NULL
+     LIMIT 1`,
+    { accountId },
   );
 
   return rows[0] ?? null;
@@ -126,6 +186,26 @@ export async function getCurrentUser() {
     return null;
   }
 
+  if (session.accountType === "student") {
+    const account = await getStudentAccountById(session.userId);
+
+    if (!account || account.session_version !== session.sessionVersion) {
+      return null;
+    }
+
+    return {
+      id: account.id,
+      accountType: "student" as const,
+      studentId: account.student_id,
+      username: account.username,
+      prefix: account.prefix,
+      firstname: account.firstname,
+      lastname: account.lastname,
+      role: "student" as const,
+      forcePasswordChange: Boolean(account.force_password_change),
+    };
+  }
+
   const user = await getUserById(session.userId);
 
   if (!user || user.session_version !== session.sessionVersion) {
@@ -134,6 +214,7 @@ export async function getCurrentUser() {
 
   return {
     id: user.id,
+    accountType: "staff" as const,
     username: user.username,
     prefix: user.prefix,
     firstname: user.firstname,
@@ -142,9 +223,13 @@ export async function getCurrentUser() {
   };
 }
 
-export async function setSession(userId: number, sessionVersion: number) {
+export async function setSession(
+  userId: number,
+  sessionVersion: number,
+  accountType: "staff" | "student" = "staff",
+) {
   const cookieStore = await cookies();
-  cookieStore.set(SESSION_COOKIE, encodeSession(userId, sessionVersion), {
+  cookieStore.set(SESSION_COOKIE, encodeSession(userId, sessionVersion, accountType), {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
@@ -168,8 +253,12 @@ export async function requireUser() {
   return user;
 }
 
-export async function requireRole(roles: CurrentUser["role"][]) {
+export async function requireRole(roles: StaffRole[]) {
   const user = await requireUser();
+
+  if (user.accountType === "student") {
+    redirect("/student");
+  }
 
   if (!roles.includes(user.role)) {
     redirect(user.role === "executive" ? "/reports/attendance" : "/teacher");
@@ -183,4 +272,24 @@ export async function requireRole(roles: CurrentUser["role"][]) {
   }
 
   return user;
+}
+
+export async function requireStudent() {
+  const user = await requireUser();
+
+  if (user.accountType !== "student") {
+    redirect(user.role === "executive" ? "/executive" : "/teacher");
+  }
+
+  return user;
+}
+
+export async function requireStudentReady() {
+  const student = await requireStudent();
+
+  if (student.forcePasswordChange) {
+    redirect("/student/password?force=1");
+  }
+
+  return student;
 }

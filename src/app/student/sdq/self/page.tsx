@@ -1,0 +1,84 @@
+import type { RowDataPacket } from "mysql2";
+
+import { submitStudentSdqAction } from "@/actions/sdq";
+import { SdqAssessmentForm } from "@/components/sdq-assessment-form";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { requireStudentReady } from "@/lib/auth";
+import { db } from "@/lib/db";
+
+type StudentSdqSelfPageProps = {
+  searchParams?: Promise<{ error?: string }>;
+};
+
+type QuestionRow = RowDataPacket & {
+  question_no: number;
+  prompt_th: string;
+};
+
+type RoundStatusRow = RowDataPacket & {
+  round_id: number | null;
+  assessment_id: number | null;
+};
+
+export default async function StudentSdqSelfPage({ searchParams }: StudentSdqSelfPageProps) {
+  const student = await requireStudentReady();
+  const params = await searchParams;
+  const [[questions], [roundRows]] = await Promise.all([
+    db.execute<QuestionRow[]>(
+      `SELECT question_no, prompt_th
+       FROM sdq_questions
+       WHERE section = 'sdq' AND is_active = TRUE
+       ORDER BY question_no`,
+    ),
+    db.execute<RoundStatusRow[]>(
+      `SELECT r.id round_id, a.id assessment_id
+       FROM sdq_rounds r
+       LEFT JOIN sdq_assessments a
+        ON a.round_id = r.id
+        AND a.student_id = :studentId
+        AND a.evaluator_role = 'student'
+        AND a.status = 'submitted'
+       WHERE r.status = 'open'
+        AND r.starts_on <= CURRENT_DATE()
+        AND r.ends_on >= CURRENT_DATE()
+       ORDER BY r.starts_on DESC, r.id DESC
+       LIMIT 1`,
+      { studentId: student.studentId },
+    ),
+  ]);
+  const roundStatus = roundRows[0];
+
+  return (
+    <div className="space-y-6">
+      <section>
+        <p className="text-sm font-medium text-brand">แบบประเมิน SDQ</p>
+        <h1 className="mt-1 text-2xl font-semibold tracking-normal">นักเรียนประเมินตนเอง</h1>
+        <p className="mt-1 text-sm text-muted-foreground">แบบประเมินจริงจะเปิดหลังจากระบบคะแนนและรอบประเมินพร้อมใช้งาน</p>
+      </section>
+      {params?.error === "round" || !roundStatus?.round_id ? (
+        <Notice title="ยังไม่มีรอบประเมินที่เปิดอยู่" description="เมื่อ admin เปิดรอบประเมิน SDQ แล้ว นักเรียนจะสามารถทำแบบประเมินได้จากหน้านี้" />
+      ) : roundStatus.assessment_id ? (
+        <Notice title="ส่งแบบประเมินตนเองแล้ว" description="รอบปัจจุบันมีผลประเมินตนเองแล้ว สามารถดูผลได้ที่เมนูผลการประเมิน SDQ" />
+      ) : (
+        <Card>
+          <CardContent className="pt-6">
+            <SdqAssessmentForm action={submitStudentSdqAction} evaluatorRole="student" questions={questions} />
+          </CardContent>
+        </Card>
+      )}
+    </div>
+  );
+}
+
+function Notice({ description, title }: { description: string; title: string }) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{title}</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <p className="text-sm text-muted-foreground">{description}</p>
+      </CardContent>
+    </Card>
+  );
+}
