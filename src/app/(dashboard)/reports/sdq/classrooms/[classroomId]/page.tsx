@@ -49,7 +49,7 @@ export default async function SdqClassroomReportPage({ params }: PageProps) {
       AND a.round_id = r.id
       AND a.status = 'submitted'
      WHERE s.deleted_at IS NULL
-     GROUP BY s.id, s.student_code, fullname
+     GROUP BY s.id, s.student_code, s.prefix, s.firstname, s.lastname, se.student_number
      ORDER BY se.student_number, s.firstname`,
     { classroomId },
   );

@@ -48,7 +48,7 @@ export default async function TeacherSdqPage() {
         WHERE ca.classroom_id = c.id
          AND ca.teacher_user_id = :userId
       ))
-     GROUP BY s.id, s.student_code, fullname, c.name
+     GROUP BY s.id, s.student_code, s.prefix, s.firstname, s.lastname, c.name, c.class_level, c.room, se.student_number
      ORDER BY c.class_level, c.room, se.student_number, s.firstname`,
     { isAdmin: user.role === "admin", userId: user.id },
   );
