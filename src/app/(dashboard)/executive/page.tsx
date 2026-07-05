@@ -306,7 +306,7 @@ export default async function ExecutiveDashboardPage() {
           <CardContent>
             <RoomsNeedActionMobileList rooms={roomsNeedAction} today={today} />
             <div className="hidden overflow-x-auto rounded-md border md:block">
-              <Table className="min-w-[820px]">
+              <Table>
                 <TableHeader>
                   <TableRow>
                     <TableHead>ห้อง</TableHead>

@@ -76,7 +76,45 @@ export default async function TeacherSdqPage() {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="overflow-x-auto">
+          <div className="space-y-3 md:hidden">
+            {rows.map((row) => (
+              <div className="rounded-md border p-4" key={row.student_id}>
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="truncate font-medium">{row.fullname}</p>
+                    <p className="mt-1 text-sm text-muted-foreground">{row.classroom_name} · {row.student_code}</p>
+                  </div>
+                </div>
+                <div className="mt-4 grid grid-cols-3 gap-2 text-sm">
+                  <div className="space-y-1">
+                    <p className="text-xs text-muted-foreground">นักเรียน</p>
+                    <Done done={Boolean(row.student_done)} />
+                  </div>
+                  <div className="space-y-1">
+                    <p className="text-xs text-muted-foreground">ผู้ปกครอง</p>
+                    <Done done={Boolean(row.parent_done)} />
+                  </div>
+                  <div className="space-y-1">
+                    <p className="text-xs text-muted-foreground">ครู</p>
+                    <Done done={Boolean(row.teacher_done)} />
+                  </div>
+                </div>
+                <div className="mt-4 grid gap-2 sm:grid-cols-2">
+                  <Button asChild className="min-h-11 w-full" variant="outline">
+                    <Link href={`/sdq/teacher/students/${row.student_id}`}>
+                      ดูผล
+                    </Link>
+                  </Button>
+                  <Button asChild className="min-h-11 w-full" variant={row.teacher_done ? "outline" : "default"}>
+                    <Link href={`/sdq/teacher/assess/${row.student_id}`}>
+                      {row.teacher_done ? "ดูสถานะ" : "ประเมิน"}
+                    </Link>
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="hidden overflow-x-auto md:block">
             <Table>
               <TableHeader>
                 <TableRow>

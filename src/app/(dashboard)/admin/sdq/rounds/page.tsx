@@ -113,7 +113,28 @@ export default async function AdminSdqRoundsPage({ searchParams }: AdminSdqRound
       <Card>
         <CardHeader><CardTitle>รอบประเมินทั้งหมด</CardTitle></CardHeader>
         <CardContent>
-          <div className="overflow-x-auto">
+          <div className="grid gap-3 lg:hidden">
+            {rounds.map((round) => (
+              <article className="space-y-3 rounded-md border bg-white p-4" key={round.id}>
+                <div>
+                  <h3 className="font-semibold">{round.name}</h3>
+                  <p className="mt-1 text-sm text-muted-foreground">{round.starts_on} ถึง {round.ends_on}</p>
+                  <p className="mt-2 text-sm font-medium">สถานะปัจจุบัน: {round.status}</p>
+                </div>
+                <form action={updateSdqRoundStatusAction} className="grid gap-2">
+                  <input name="roundId" type="hidden" value={round.id} />
+                  <Select name="status" defaultValue={round.status}>
+                    <option value="draft">draft</option>
+                    <option value="open">open</option>
+                    <option value="closed">closed</option>
+                    <option value="archived">archived</option>
+                  </Select>
+                  <SubmitButton pendingText="กำลังบันทึก" size="sm" variant="outline">บันทึกสถานะ</SubmitButton>
+                </form>
+              </article>
+            ))}
+          </div>
+          <div className="hidden lg:block">
             <Table>
               <TableHeader>
                 <TableRow>

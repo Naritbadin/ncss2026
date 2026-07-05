@@ -1,6 +1,6 @@
 "use client";
 
-import { lazy, Suspense } from "react";
+import dynamic from "next/dynamic";
 
 import type { AttendanceOverviewItem } from "@/components/attendance-overview-chart";
 
@@ -35,14 +35,11 @@ function ChartSkeleton({ data }: Pick<Props, "data">) {
   );
 }
 
-const LazyAttendanceOverviewChart = lazy(
-  () => import("@/components/attendance-overview-chart").then((module) => ({ default: module.AttendanceOverviewChart })),
+const LazyAttendanceOverviewChart = dynamic(
+  () => import("@/components/attendance-overview-chart").then((module) => module.AttendanceOverviewChart),
+  { loading: () => <ChartSkeleton data={[]} /> },
 );
 
 export function AttendanceOverviewChartLoader({ data, date }: Props) {
-  return (
-    <Suspense fallback={<ChartSkeleton data={data} />}>
-      <LazyAttendanceOverviewChart data={data} date={date} />
-    </Suspense>
-  );
+  return <LazyAttendanceOverviewChart data={data} date={date} />;
 }

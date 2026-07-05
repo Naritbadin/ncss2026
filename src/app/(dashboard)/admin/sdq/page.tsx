@@ -74,7 +74,24 @@ export default async function AdminSdqPage({ searchParams }: AdminSdqPageProps) 
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="overflow-x-auto">
+          <div className="grid gap-3 lg:hidden">
+            {assessments.map((row) => (
+              <article className="space-y-3 rounded-md border bg-white p-4" key={row.id}>
+                <div>
+                  <p className="text-sm text-muted-foreground">{row.round_name}</p>
+                  <h3 className="font-semibold">{row.student_code} · {row.fullname}</h3>
+                  <p className="mt-1 text-sm text-muted-foreground">{row.evaluator_role} · {formatThaiDate(row.submitted_date)}</p>
+                  <p className="mt-2 text-sm font-medium">ผลรวม: {row.total_difficulties_result ?? "-"}</p>
+                </div>
+                <form action={voidSdqAssessmentAction} className="grid gap-2">
+                  <input name="assessmentId" type="hidden" value={row.id} />
+                  <Input name="reason" placeholder="เหตุผลที่เปิดให้ประเมินใหม่" required />
+                  <SubmitButton pendingText="กำลังเปิดใหม่" size="sm" variant="outline">เปิดให้ประเมินใหม่</SubmitButton>
+                </form>
+              </article>
+            ))}
+          </div>
+          <div className="hidden lg:block">
             <Table>
               <TableHeader>
                 <TableRow>

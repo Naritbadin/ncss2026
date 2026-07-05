@@ -176,7 +176,7 @@ function TaskMetric({
         </div>
       </CardContent>
       <div className="border-t px-5 py-3 sm:px-6">
-        <Link className="inline-flex items-center gap-1 text-sm font-medium text-brand hover:underline" href={href}>
+        <Link className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-brand hover:underline" href={href}>
           เปิดรายละเอียด
           <ExternalLink className="h-3.5 w-3.5" />
         </Link>
@@ -212,6 +212,59 @@ function TodayAction({
       <Button asChild className="w-full sm:w-auto" variant={done ? "outline" : "default"}>
         <Link href={href}>{label}</Link>
       </Button>
+    </div>
+  );
+}
+
+function StaffVerificationMobileList({ teachers }: { teachers: TeacherAttendanceRow[] }) {
+  if (!teachers.length) {
+    return (
+      <div className="rounded-md border bg-muted px-4 py-8 text-center text-sm text-muted-foreground lg:hidden">
+        ยังไม่มีข้อมูลครูหรือบุคลากรในระบบ
+      </div>
+    );
+  }
+
+  return (
+    <div className="grid gap-3 lg:hidden">
+      {teachers.map((teacher) => (
+        <article className="space-y-3 rounded-md border bg-white p-4" key={teacher.user_id}>
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h3 className="font-semibold">
+                {teacher.prefix}{teacher.firstname} {teacher.lastname}
+              </h3>
+              <p className="mt-1 text-sm text-muted-foreground">{teacher.username}</p>
+            </div>
+            <StatusBadge status={teacher.status} />
+          </div>
+          <div className="grid grid-cols-2 gap-2 text-sm">
+            <div className="rounded-md bg-muted/60 px-3 py-2">
+              <p className="text-xs text-muted-foreground">เวลาเข้า</p>
+              <p className="mt-1 font-medium">{teacher.time_in ?? "-"}</p>
+            </div>
+            <div className="rounded-md bg-muted/60 px-3 py-2">
+              <p className="text-xs text-muted-foreground">เวลาออก</p>
+              <p className="mt-1 font-medium">{teacher.time_out ?? "-"}</p>
+            </div>
+          </div>
+          {teacher.is_verified ? (
+            <div className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-emerald-700">
+              <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+              ตรวจสอบแล้ว
+            </div>
+          ) : teacher.attendance_id ? (
+            <form action={verifyTeacherAttendanceFromForm}>
+              <input name="attendanceId" type="hidden" value={teacher.attendance_id} />
+              <SubmitButton className="w-full" pendingText="กำลังตรวจสอบ" size="sm">
+                ตรวจสอบแล้ว
+              </SubmitButton>
+            </form>
+          ) : (
+            <StatusBadge status="ยังไม่ลงเวลา" />
+          )}
+        </article>
+      ))}
     </div>
   );
 }
@@ -385,7 +438,8 @@ export default async function AdminPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="overflow-x-auto rounded-md border">
+          <StaffVerificationMobileList teachers={teachers} />
+          <div className="hidden overflow-x-auto rounded-md border lg:block">
             <Table className="min-w-[760px]">
               <TableHeader>
                 <TableRow>

@@ -218,8 +218,8 @@ export default async function StaffReport({ searchParams }: Props) {
             </CardHeader>
             <CardContent>
               <StaffDailyMobileList canManage={manageMode} date={date} rows={filteredDaily} />
-              <div className="hidden md:block">
-                <Table className="min-w-[1080px]">
+              <div className="hidden lg:block">
+                <Table className="min-w-[960px]">
                   <TableHeader>
                     <TableRow>
                       <TableHead>บุคลากร</TableHead>
@@ -234,7 +234,7 @@ export default async function StaffReport({ searchParams }: Props) {
                     {filteredDaily.length ? (
                       filteredDaily.map((row) => (
                         <TableRow key={row.user_id}>
-                          <TableCell><Link className="font-medium hover:underline" href={`/reports/staff/people/${row.user_id}`}>{row.fullname}</Link></TableCell>
+                          <TableCell><Link className="inline-flex min-h-11 items-center font-medium hover:underline" href={`/reports/staff/people/${row.user_id}`}>{row.fullname}</Link></TableCell>
                           <TableCell>{row.time_in ?? "-"}</TableCell>
                           <TableCell>{row.time_out ?? "-"}</TableCell>
                           <TableCell><StatusBadge status={row.status} /></TableCell>
@@ -265,12 +265,12 @@ export default async function StaffReport({ searchParams }: Props) {
           <CardHeader><CardTitle>สรุปรายเดือน</CardTitle></CardHeader>
           <CardContent>
             <StaffMonthlyMobileList month={month} rows={monthly} />
-            <div className="hidden md:block">
+            <div className="hidden lg:block">
               <Table>
                 <TableHeader><TableRow><TableHead>บุคลากร</TableHead><TableHead>มาทำงาน</TableHead><TableHead>สาย</TableHead><TableHead>ลา</TableHead><TableHead>ไปราชการ</TableHead><TableHead>ขาด</TableHead></TableRow></TableHeader>
                 <TableBody>
                   {monthly.map((row) => (
-                    <TableRow key={row.user_id}><TableCell><Link className="font-medium hover:underline" href={`/reports/staff/people/${row.user_id}?month=${month}`}>{row.fullname}</Link></TableCell><TableCell>{row.work_count}</TableCell><TableCell>{row.late_count}</TableCell><TableCell>{row.leave_count}</TableCell><TableCell>{row.official_count}</TableCell><TableCell>{row.absent_count}</TableCell></TableRow>
+                    <TableRow key={row.user_id}><TableCell><Link className="inline-flex min-h-11 items-center font-medium hover:underline" href={`/reports/staff/people/${row.user_id}?month=${month}`}>{row.fullname}</Link></TableCell><TableCell>{row.work_count}</TableCell><TableCell>{row.late_count}</TableCell><TableCell>{row.leave_count}</TableCell><TableCell>{row.official_count}</TableCell><TableCell>{row.absent_count}</TableCell></TableRow>
                   ))}
                 </TableBody>
               </Table>
@@ -340,13 +340,13 @@ function StaffDailyMobileList({
   rows: DailyRow[];
 }) {
   return (
-    <div className="grid gap-3 md:hidden">
+    <div className="grid gap-3 lg:hidden">
       {rows.length ? (
         rows.map((row) => (
           <article className="space-y-3 rounded-md border bg-white p-4" key={row.user_id}>
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <Link className="block truncate font-medium hover:underline" href={`/reports/staff/people/${row.user_id}`}>
+                <Link className="flex min-h-11 items-center truncate font-medium hover:underline" href={`/reports/staff/people/${row.user_id}`}>
                   {row.fullname}
                 </Link>
                 <p className="mt-1 text-sm text-muted-foreground">
@@ -381,7 +381,7 @@ function StaffDailyMobileList({
 
 function StaffMonthlyMobileList({ month, rows }: { month: string; rows: MonthlyRow[] }) {
   return (
-    <div className="grid gap-3 md:hidden">
+    <div className="grid gap-3 lg:hidden">
       {rows.map((row) => (
         <Link
           className="block rounded-md border bg-white p-4 transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
