@@ -4,7 +4,7 @@ import { BarChart3 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { SdqCompletionChart, SdqRiskChart } from "@/components/sdq-report-charts";
+import { SdqCompletionChartLazy, SdqRiskChartLazy } from "@/components/sdq-report-charts-lazy";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { requireRole } from "@/lib/auth";
@@ -128,7 +128,7 @@ export default async function SdqReportPage() {
             <CardTitle>สถานะการประเมินรายห้อง</CardTitle>
           </CardHeader>
           <CardContent>
-            <SdqCompletionChart data={chartData} />
+            <SdqCompletionChartLazy data={chartData} />
           </CardContent>
         </Card>
         <Card>
@@ -136,7 +136,7 @@ export default async function SdqReportPage() {
             <CardTitle>กลุ่มเสี่ยงและมีปัญหารายห้อง</CardTitle>
           </CardHeader>
           <CardContent>
-            <SdqRiskChart data={chartData} />
+            <SdqRiskChartLazy data={chartData} />
           </CardContent>
         </Card>
       </div>
@@ -149,7 +149,32 @@ export default async function SdqReportPage() {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="overflow-x-auto">
+          <div className="grid gap-3 md:hidden">
+            {classrooms.map((row) => (
+              <article className="rounded-md border bg-white p-4" key={row.classroom_id}>
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <p className="text-sm text-muted-foreground">ห้องเรียน</p>
+                    <h3 className="text-lg font-semibold">{row.classroom_name}</h3>
+                  </div>
+                  <Button asChild size="sm" variant="outline">
+                    <Link href={`/reports/sdq/classrooms/${row.classroom_id}`}>เปิด</Link>
+                  </Button>
+                </div>
+                <div className="mt-4 grid grid-cols-2 gap-2 text-sm">
+                  <MobileStat label="นักเรียน" value={row.total_students} />
+                  <MobileStat label="นักเรียนส่ง" value={row.student_done} />
+                  <MobileStat label="ผู้ปกครองส่ง" value={row.parent_done} />
+                  <MobileStat label="ครูส่ง" value={row.teacher_done} />
+                </div>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <StatusBadge status={`เสี่ยง ${row.risk_count ?? 0}`} />
+                  <StatusBadge status={`มีปัญหา ${row.problem_count ?? 0}`} />
+                </div>
+              </article>
+            ))}
+          </div>
+          <div className="hidden md:block">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -200,5 +225,14 @@ function Metric({ label, value }: { label: string; value: number }) {
         <p className="mt-2 text-3xl font-semibold tabular-nums">{value}</p>
       </CardContent>
     </Card>
+  );
+}
+
+function MobileStat({ label, value }: { label: string; value: number }) {
+  return (
+    <div className="rounded-md bg-muted/60 px-3 py-2">
+      <p className="text-xs text-muted-foreground">{label}</p>
+      <p className="mt-1 font-semibold tabular-nums">{value}</p>
+    </div>
   );
 }

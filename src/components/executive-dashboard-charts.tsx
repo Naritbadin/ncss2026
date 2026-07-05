@@ -1,6 +1,6 @@
 "use client";
 
-import { lazy, Suspense } from "react";
+import dynamic from "next/dynamic";
 
 export type ExecutiveRoomChartItem = {
   absent: number;
@@ -47,25 +47,19 @@ function TrendChartSkeleton() {
   );
 }
 
-const LazyExecutiveRoomChart = lazy(() =>
-  import("@/components/executive-dashboard-chart-panels").then((module) => ({ default: module.ExecutiveRoomChartPanel })),
+const LazyExecutiveRoomChart = dynamic(
+  () => import("@/components/executive-dashboard-chart-panels").then((module) => module.ExecutiveRoomChartPanel),
+  { loading: () => <RoomChartSkeleton data={[]} /> },
 );
-const LazyExecutiveTrendChart = lazy(() =>
-  import("@/components/executive-dashboard-chart-panels").then((module) => ({ default: module.ExecutiveTrendChartPanel })),
+const LazyExecutiveTrendChart = dynamic(
+  () => import("@/components/executive-dashboard-chart-panels").then((module) => module.ExecutiveTrendChartPanel),
+  { loading: TrendChartSkeleton },
 );
 
 export function ExecutiveRoomChart({ data }: { data: ExecutiveRoomChartItem[] }) {
-  return (
-    <Suspense fallback={<RoomChartSkeleton data={data} />}>
-      <LazyExecutiveRoomChart data={data} />
-    </Suspense>
-  );
+  return <LazyExecutiveRoomChart data={data} />;
 }
 
 export function ExecutiveTrendChart({ data }: { data: ExecutiveTrendChartItem[] }) {
-  return (
-    <Suspense fallback={<TrendChartSkeleton />}>
-      <LazyExecutiveTrendChart data={data} />
-    </Suspense>
-  );
+  return <LazyExecutiveTrendChart data={data} />;
 }

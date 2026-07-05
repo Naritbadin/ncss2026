@@ -26,14 +26,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
   return (
     <main className="grid min-h-dvh bg-[#f7f9fc] text-slate-900 lg:grid-cols-[1.06fr_0.94fr]">
       <section className="relative hidden min-h-dvh overflow-hidden lg:block">
-        <Image
-          alt="อาคารโรงเรียนนาจานศึกษา"
-          className="object-cover"
-          fill
-          priority
-          sizes="55vw"
-          src="/bg-login.png"
-        />
+        <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: "url('/bg-login.jpg')" }} />
         <div className="absolute inset-0 bg-gradient-to-b from-sky-50/92 via-sky-50/48 to-slate-950/28" />
         <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(248,250,252,0.88),rgba(248,250,252,0.35)_56%,rgba(15,23,42,0.08))]" />
 
@@ -89,14 +82,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
 
       <section className="relative flex min-h-dvh items-center justify-center overflow-hidden px-4 py-10 sm:px-6 lg:px-10">
         <div className="absolute inset-0 lg:hidden">
-          <Image
-            alt="อาคารโรงเรียนนาจานศึกษา"
-            className="object-cover"
-            fill
-            priority
-            sizes="100vw"
-            src="/bg-login.png"
-          />
+          <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: "url('/bg-login.jpg')" }} />
           <div className="absolute inset-0 bg-white/88" />
         </div>
         <div className="absolute inset-0 hidden bg-[radial-gradient(circle_at_top_right,rgba(59,130,246,0.12),transparent_34%),linear-gradient(180deg,#ffffff,#f7f9fc)] lg:block" />

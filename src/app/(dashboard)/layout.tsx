@@ -252,7 +252,7 @@ export default async function DashboardLayout({
               {!inactiveTeacher ? (
                 <div className="flex items-center gap-1">
                   <Link
-                    className="inline-flex h-9 items-center gap-2 rounded-md border border-input bg-card px-2 text-sm font-medium shadow-sm transition-colors hover:border-brand-border-strong hover:bg-brand-soft sm:px-3"
+                    className="inline-flex h-11 min-w-11 items-center justify-center gap-2 rounded-md border border-input bg-card px-2 text-sm font-medium shadow-sm transition-colors hover:border-brand-border-strong hover:bg-brand-soft sm:px-3"
                     href="/account/profile"
                     title="โปรไฟล์ของฉัน"
                   >
@@ -260,7 +260,7 @@ export default async function DashboardLayout({
                     <span className="hidden md:inline">โปรไฟล์ของฉัน</span>
                   </Link>
                   <Link
-                    className="inline-flex h-9 items-center gap-2 rounded-md border border-input bg-card px-2 text-sm font-medium shadow-sm transition-colors hover:border-brand-border-strong hover:bg-brand-soft sm:px-3"
+                    className="inline-flex h-11 min-w-11 items-center justify-center gap-2 rounded-md border border-input bg-card px-2 text-sm font-medium shadow-sm transition-colors hover:border-brand-border-strong hover:bg-brand-soft sm:px-3"
                     href="/account/password"
                     title="รหัสผ่าน"
                   >

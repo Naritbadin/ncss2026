@@ -56,7 +56,7 @@ function AttendancePersonMobileList({
           <div className="rounded-md border bg-white p-4" key={person.id}>
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <Link className="font-semibold hover:underline" href={`/reports/attendance/students/${person.id}?classroomId=${classroomId}&month=${month}`}>
+                <Link className="inline-flex min-h-11 items-center font-semibold hover:underline" href={`/reports/attendance/students/${person.id}?classroomId=${classroomId}&month=${month}`}>
                   {person.fullname}
                 </Link>
                 <p className="mt-1 text-xs text-muted-foreground">

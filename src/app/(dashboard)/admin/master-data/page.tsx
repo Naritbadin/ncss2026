@@ -356,7 +356,7 @@ export default async function MasterDataPage() {
     <div className="space-y-6">
       <div>
         <p className="text-sm font-semibold text-[#2e766b]">ระบบตั้งค่า</p>
-        <h1 className="text-2xl font-bold tracking-normal">ข้อมูลหลัก</h1>
+        <h1 className="text-2xl font-semibold tracking-normal">ข้อมูลหลัก</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           จัดการรายการพื้นฐานที่ระบบเช็คชื่อและรายงานใช้ร่วมกัน
         </p>

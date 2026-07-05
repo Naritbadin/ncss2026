@@ -64,11 +64,11 @@ export default async function StudentLayout({
               </SubmitButton>
             </form>
           </div>
-          <nav className="grid grid-cols-4 border-t border-brand-border/70 bg-surface lg:hidden">
-            {navItems.slice(0, 4).map((item) => (
-              <Link className="flex min-h-14 flex-col items-center justify-center gap-1 px-1 text-center text-xs font-medium text-muted-foreground hover:bg-brand-soft hover:text-brand-foreground" href={item.href} key={item.href}>
+          <nav className="flex gap-1 overflow-x-auto border-t border-brand-border/70 bg-surface px-2 py-1 lg:hidden">
+            {navItems.map((item) => (
+              <Link className="flex min-h-14 min-w-20 flex-1 flex-col items-center justify-center gap-1 rounded-md px-2 text-center text-xs font-medium text-muted-foreground hover:bg-brand-soft hover:text-brand-foreground focus-visible:bg-brand-soft" href={item.href} key={item.href}>
                 <item.icon className="h-4 w-4" aria-hidden="true" />
-                {item.label}
+                <span className="max-w-full truncate">{item.label}</span>
               </Link>
             ))}
           </nav>
