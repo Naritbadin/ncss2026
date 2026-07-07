@@ -17,9 +17,37 @@ function cleanRoute(route: unknown) {
   return typeof route === "string" && route.startsWith("/") ? route.slice(0, 160) : undefined;
 }
 
+function sameOriginRequest(request: Request) {
+  const host = request.headers.get("host");
+  if (!host) return false;
+
+  const protocol =
+    request.headers.get("x-forwarded-proto") ??
+    new URL(request.url).protocol.replace(":", "");
+  const expectedOrigin = `${protocol}://${host}`;
+  const origin = request.headers.get("origin");
+
+  if (origin) {
+    return origin === expectedOrigin;
+  }
+
+  const referer = request.headers.get("referer");
+  if (!referer) return false;
+
+  try {
+    return new URL(referer).origin === expectedOrigin;
+  } catch {
+    return false;
+  }
+}
+
 export async function POST(request: Request) {
   if (!monitoringEnabled()) {
     return NextResponse.json({ ok: true, skipped: true });
+  }
+
+  if (!sameOriginRequest(request)) {
+    return NextResponse.json({ ok: false, error: "forbidden" }, { status: 403 });
   }
 
   let payload: MonitoringPayload;
@@ -66,4 +94,3 @@ export async function POST(request: Request) {
 
   return NextResponse.json({ ok: false, error: "unsupported_event" }, { status: 400 });
 }
-

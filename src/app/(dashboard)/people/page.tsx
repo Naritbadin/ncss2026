@@ -22,7 +22,7 @@ type Person = RowDataPacket & {
 };
 
 export default async function PeoplePage({ searchParams }: Props) {
-  const user = await requireRole(["admin", "teacher"]);
+  const user = await requireRole(["admin", "teacher", "executive"]);
   const params = await searchParams;
   const type = params?.type === "students" ? "students" : "staff";
   const q = String(params?.q ?? "").trim();

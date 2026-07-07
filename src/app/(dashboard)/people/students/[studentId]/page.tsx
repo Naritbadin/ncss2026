@@ -113,7 +113,7 @@ type Parent = RowDataPacket & {
 };
 
 export default async function StudentBasicProfilePage({ params }: Props) {
-  const viewer = await requireRole(["admin", "teacher"]);
+  const viewer = await requireRole(["admin", "teacher", "executive"]);
   const { studentId } = await params;
   const id = Number(studentId);
   const [rows] = await db.execute<Student[]>(

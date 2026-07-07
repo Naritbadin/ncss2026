@@ -170,7 +170,9 @@ export default async function StaffReport({ searchParams }: Props) {
         <input type="hidden" name="view" value={view} />
         {view === "daily" ? <input type="hidden" name="filter" value={dailyFilter} /> : null}
         {manageMode ? <input type="hidden" name="mode" value="manage" /> : null}
+        <label className="sr-only" htmlFor="staff-report-period">ช่วงรายงานบุคลากร</label>
         <Input
+          id="staff-report-period"
           name={view === "daily" ? "date" : "month"}
           type={view === "daily" ? "date" : "month"}
           defaultValue={view === "daily" ? date : month}

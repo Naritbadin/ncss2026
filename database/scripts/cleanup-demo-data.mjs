@@ -1,9 +1,13 @@
+import fs from "node:fs";
 import mysql from "mysql2/promise";
 
 function sslConfig(url) {
   const sslMode = url.searchParams.get("ssl-mode");
   url.searchParams.delete("ssl-mode");
-  const ca = (process.env.AIVEN_CA_CERT || "").replace(/\\n/g, "\n").trim();
+  const certPath = process.env.AIVEN_CA_CERT_PATH?.trim();
+  const ca = certPath
+    ? fs.readFileSync(certPath, "utf8").trim()
+    : (process.env.AIVEN_CA_CERT || "").replace(/\\n/g, "\n").trim();
 
   return sslMode && sslMode.toUpperCase() === "REQUIRED"
     ? { ca, minVersion: "TLSv1.2", rejectUnauthorized: true }

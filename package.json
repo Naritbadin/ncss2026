@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "vercel-build": "npm run db:migrate:performance && npm run db:migrate:sdq && npm run db:backfill:student-accounts && next build",
+    "vercel-build": "next build",
     "start": "next start",
     "lint": "eslint",
     "perf:budget": "node scripts/check-performance-budget.mjs",
@@ -21,6 +21,7 @@
     "db:migrate:normalize-buddhist-dates": "node database/scripts/normalize-buddhist-year-dates.mjs",
     "db:migrate:performance": "node database/scripts/apply-performance-indexes.mjs",
     "db:migrate:sdq": "node database/scripts/apply-sdq-module.mjs",
+    "db:prepare:deploy": "npm run db:migrate:performance && npm run db:migrate:sdq && npm run db:backfill:student-accounts",
     "db:backfill:student-accounts": "node database/scripts/backfill-student-accounts.mjs",
     "db:reset:students": "node database/scripts/reset-student-data.mjs",
     "db:reset:students:execute": "node database/scripts/reset-student-data.mjs --execute",

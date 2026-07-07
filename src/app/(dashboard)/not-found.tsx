@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 
 export default function DashboardNotFound() {
   return (
-    <main className="mx-auto flex min-h-[60vh] w-full max-w-2xl items-center justify-center p-6">
+    <section className="mx-auto flex min-h-[60vh] w-full max-w-2xl items-center justify-center p-6">
       <section className="w-full rounded-lg border bg-white p-6 text-center shadow-sm">
         <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
           <SearchX className="h-6 w-6" />
@@ -21,6 +21,6 @@ export default function DashboardNotFound() {
           </Link>
         </Button>
       </section>
-    </main>
+    </section>
   );
 }

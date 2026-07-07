@@ -527,7 +527,6 @@ export async function updateOwnStaffProfile(formData: FormData) {
   const positionId = nullableNumber(formData.get("positionId"));
   const primaryDepartmentId = nullableNumber(formData.get("primaryDepartmentId"));
   const employmentType = nullableText(formData.get("employmentType"));
-  const employmentStatus = nullableText(formData.get("employmentStatus")) ?? "ปฏิบัติงาน";
   const hireDate = nullableDate(formData.get("hireDate"));
   const retireDate = nullableDate(formData.get("retireDate"));
   const positionNumber = nullableText(formData.get("positionNumber"));
@@ -558,11 +557,9 @@ export async function updateOwnStaffProfile(formData: FormData) {
   const fatherName = nullableText(formData.get("fatherName"));
   const motherName = nullableText(formData.get("motherName"));
 
-  const statuses = ["ปฏิบัติงาน", "ย้ายออก", "ลาออก", "เกษียณ", "สิ้นสุดสัญญา"];
   const employmentTypes = ["civil_servant", "government_employee", "permanent_employee", "temporary_employee", "contractor", "other"];
 
   if (!firstname || !lastname) throw new Error("INVALID_OWN_PROFILE");
-  if (!statuses.includes(employmentStatus)) throw new Error("INVALID_OWN_STAFF_STATUS");
   if (employmentType && !employmentTypes.includes(employmentType)) throw new Error("INVALID_OWN_EMPLOYMENT_TYPE");
   if (gender && !["M", "F", "X"].includes(gender)) throw new Error("INVALID_OWN_STAFF_GENDER");
 
@@ -584,7 +581,6 @@ export async function updateOwnStaffProfile(formData: FormData) {
       educationLevel,
       email,
       employeeCode,
-      employmentStatus,
       employmentType,
       ethnicityId,
       facebookAccount,
@@ -645,6 +641,10 @@ export async function updateOwnStaffProfile(formData: FormData) {
       { userId: user.id },
     );
     if (!rows[0]) throw new Error("USER_NOT_FOUND");
+    const selfServiceValues = {
+      ...newValues,
+      employmentStatus: rows[0].employment_status ?? "ปฏิบัติงาน",
+    };
 
     await connection.execute(
       `UPDATE users SET prefix=:prefix,firstname=:firstname,lastname=:lastname WHERE id=:userId`,
@@ -671,7 +671,7 @@ export async function updateOwnStaffProfile(formData: FormData) {
              spouse_name=:spouseName,spouse_occupation=:spouseOccupation,child_count=:childCount,
              father_name=:fatherName,mother_name=:motherName
          WHERE user_id=:userId`,
-        { ...newValues, userId: user.id },
+        { ...selfServiceValues, userId: user.id },
       );
     } else {
       await connection.execute(
@@ -691,7 +691,7 @@ export async function updateOwnStaffProfile(formData: FormData) {
            :currentPositionAppointedDate,:salary,:teacherLicenseExpiresOn,:educationLevel,:highestQualification,
            :major,:minor,:institutionName,:educationGraduationDate,:currentAddress,:houseNo,:facebookAccount,
            :maritalStatus,:spouseName,:spouseOccupation,:childCount,:fatherName,:motherName)`,
-        { ...newValues, userId: user.id },
+        { ...selfServiceValues, userId: user.id },
       );
     }
 
@@ -701,7 +701,7 @@ export async function updateOwnStaffProfile(formData: FormData) {
       {
         userId: user.id,
         oldValues: JSON.stringify(rows[0]),
-        newValues: JSON.stringify(newValues),
+        newValues: JSON.stringify(selfServiceValues),
       },
     );
     await connection.commit();

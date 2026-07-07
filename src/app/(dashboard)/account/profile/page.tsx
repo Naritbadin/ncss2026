@@ -102,8 +102,6 @@ const employmentTypeLabels: Record<string, string> = {
   temporary_employee: "ลูกจ้างชั่วคราว",
 };
 
-const employmentStatuses = ["ปฏิบัติงาน", "ย้ายออก", "ลาออก", "เกษียณ", "สิ้นสุดสัญญา"];
-
 export default async function AccountProfilePage() {
   const user = await requireRole(["admin", "teacher", "executive"]);
   const [rows] = await db.execute<Profile[]>(
@@ -324,7 +322,6 @@ export default async function AccountProfilePage() {
               <Field label="วันที่ได้รับแต่งตั้งตำแหน่ง/วิทยฐานะปัจจุบัน"><Input defaultValue={dateInputValue(profile.current_position_appointed_date)} name="currentPositionAppointedDate" type="date" /></Field>
               <Field label="กลุ่มสาระ/หน่วยงาน"><Select defaultValue={profile.primary_department_id ? String(profile.primary_department_id) : ""} name="primaryDepartmentId"><option value="">ไม่ระบุ</option>{departments.map((department) => <option key={department.id} value={department.id}>{department.name_th}</option>)}</Select></Field>
               <Field label="เงินเดือน"><Input defaultValue={profile.salary ?? ""} min={0} name="salary" step="0.01" type="number" /></Field>
-              <Field label="สถานะการปฏิบัติงาน"><Select defaultValue={profile.employment_status ?? "ปฏิบัติงาน"} name="employmentStatus">{employmentStatuses.map((status) => <option key={status} value={status}>{status}</option>)}</Select></Field>
               <Field label="เลขที่ใบประกอบวิชาชีพ"><Input defaultValue={profile.teacher_license_no ?? ""} name="teacherLicenseNo" /></Field>
               <Field label="วันหมดอายุใบประกอบวิชาชีพ"><Input defaultValue={dateInputValue(profile.teacher_license_expires_on)} name="teacherLicenseExpiresOn" type="date" /></Field>
               <input name="hireDate" type="hidden" value={dateInputValue(profile.hire_date)} />

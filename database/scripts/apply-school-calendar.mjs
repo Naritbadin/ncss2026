@@ -6,7 +6,10 @@ nextEnv.loadEnvConfig(process.cwd());
 const url = new URL(process.env.DATABASE_URL);
 const sslMode = url.searchParams.get("ssl-mode");
 url.searchParams.delete("ssl-mode");
-const ca = (process.env.AIVEN_CA_CERT || "").replace(/\\n/g, "\n").trim();
+const certPath = process.env.AIVEN_CA_CERT_PATH?.trim();
+const ca = certPath
+  ? fs.readFileSync(certPath, "utf8").trim()
+  : (process.env.AIVEN_CA_CERT || "").replace(/\\n/g, "\n").trim();
 const connection = await mysql.createConnection({
   uri: url.toString(),
   multipleStatements: true,

@@ -18,7 +18,7 @@ export function PageLoading({
   titleWidth = "w-64",
 }: PageLoadingProps) {
   return (
-    <main aria-busy="true" aria-live="polite" className="space-y-6">
+    <div aria-busy="true" aria-live="polite" className="space-y-6" role="status">
       <section className="space-y-2">
         <Skeleton className="h-4 w-28" />
         <Skeleton className={cn("h-8 max-w-full", titleWidth)} />
@@ -63,7 +63,6 @@ export function PageLoading({
           ))}
         </CardContent>
       </Card>
-    </main>
+    </div>
   );
 }
-

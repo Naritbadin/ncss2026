@@ -18,7 +18,7 @@ export default function DashboardError({
   }, [error.digest]);
 
   return (
-    <main className="mx-auto flex min-h-[60vh] w-full max-w-2xl items-center justify-center p-6">
+    <section className="mx-auto flex min-h-[60vh] w-full max-w-2xl items-center justify-center p-6">
       <section className="w-full rounded-lg border bg-white p-6 text-center shadow-sm">
         <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-red-50 text-red-700">
           <AlertTriangle className="h-6 w-6" />
@@ -37,6 +37,6 @@ export default function DashboardError({
           ลองโหลดใหม่
         </Button>
       </section>
-    </main>
+    </section>
   );
 }
