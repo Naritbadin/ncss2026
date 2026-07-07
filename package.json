@@ -5,9 +5,11 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "vercel-build": "npm run db:migrate:sdq && npm run db:backfill:student-accounts && next build",
+    "vercel-build": "npm run db:migrate:performance && npm run db:migrate:sdq && npm run db:backfill:student-accounts && next build",
     "start": "next start",
     "lint": "eslint",
+    "perf:budget": "node scripts/check-performance-budget.mjs",
+    "verify": "npm run lint && npm run build && npm run perf:budget && npm run test:sdq",
     "db:migrate:auth": "node database/scripts/apply-auth-security.mjs",
     "db:migrate:attendance": "node database/scripts/apply-attendance-completion.mjs",
     "db:migrate:calendar": "node database/scripts/apply-school-calendar.mjs",

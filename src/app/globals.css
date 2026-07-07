@@ -19,16 +19,16 @@
   --destructive-foreground: #ffffff;
   --border: #dfe3e6;
   --input: #cfd5d9;
-  --ring: #d53e0f;
+  --ring: #c7360a;
   --radius: 0.5rem;
   --surface: #ffffff;
   --surface-strong: #f8f9fa;
-  --brand: #d53e0f;
+  --brand: #c7360a;
   --brand-foreground: #5e0006;
   --brand-soft: #f8ead8;
   --brand-soft-hover: #f1d6b5;
   --brand-border: #e7bd8d;
-  --brand-border-strong: #d53e0f;
+  --brand-border-strong: #c7360a;
   --table-header: #f5f6f7;
   --table-row-hover: #fbf6ef;
 }

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Kanit } from "next/font/google";
 import { Toaster } from "@/components/ui/toaster";
+import { WebVitalsReporter } from "@/components/web-vitals-reporter";
 import "./globals.css";
 
 const kanit = Kanit({
@@ -27,6 +28,7 @@ export default function RootLayout({
     <html lang="th" className={`${kanit.variable} h-full antialiased`}>
       <body className="min-h-full bg-background text-foreground">
         {children}
+        <WebVitalsReporter />
         <Toaster />
       </body>
     </html>

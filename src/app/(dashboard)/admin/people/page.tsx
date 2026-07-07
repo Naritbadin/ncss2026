@@ -625,7 +625,7 @@ function StudentTable({ rows }: { rows: StudentRow[] }) {
   return (
     <>
       <StudentMobileList rows={rows} />
-      <div className="hidden md:block">
+      <div className="hidden lg:block">
         <Table className="min-w-[980px]">
           <TableHeader>
             <TableRow>
@@ -680,7 +680,7 @@ function StaffTable({ rows }: { rows: StaffRow[] }) {
   return (
     <>
       <StaffMobileList rows={rows} />
-      <div className="hidden md:block">
+      <div className="hidden lg:block">
         <Table className="min-w-[980px]">
           <TableHeader>
             <TableRow>
@@ -729,7 +729,7 @@ function StaffTable({ rows }: { rows: StaffRow[] }) {
 
 function StudentMobileList({ rows }: { rows: StudentRow[] }) {
   return (
-    <div className="grid gap-3 p-4 md:hidden">
+    <div className="grid gap-3 p-4 lg:hidden">
       {rows.map((student) => (
         <article
           className="flex items-start gap-3 rounded-md border bg-white p-4"
@@ -767,7 +767,7 @@ function StudentMobileList({ rows }: { rows: StudentRow[] }) {
 
 function StaffMobileList({ rows }: { rows: StaffRow[] }) {
   return (
-    <div className="grid gap-3 p-4 md:hidden">
+    <div className="grid gap-3 p-4 lg:hidden">
       {rows.map((person) => (
         <article
           className="flex items-start gap-3 rounded-md border bg-white p-4"

@@ -1,8 +1,10 @@
 "use client";
 
 import { AlertTriangle, RotateCcw } from "lucide-react";
+import { useEffect } from "react";
 
 import { Button } from "@/components/ui/button";
+import { reportClientError } from "@/components/web-vitals-reporter";
 
 export default function DashboardError({
   error,
@@ -11,6 +13,10 @@ export default function DashboardError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  useEffect(() => {
+    reportClientError(error.digest);
+  }, [error.digest]);
+
   return (
     <main className="mx-auto flex min-h-[60vh] w-full max-w-2xl items-center justify-center p-6">
       <section className="w-full rounded-lg border bg-white p-6 text-center shadow-sm">

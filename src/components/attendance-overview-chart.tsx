@@ -31,10 +31,10 @@ type Props = {
 
 const colors = {
   present: "#2f855a",
-  late: "#d53e0f",
-  leave: "#3b82a0",
+  late: "#c7360a",
+  leave: "#2c6f86",
   absent: "#9b0f06",
-  unrecorded: "#eed9b9",
+  unrecorded: "#7b5d38",
 };
 
 function ChartTooltip({ active, payload }: { active?: boolean; payload?: Array<{ payload: AttendanceOverviewItem }> }) {

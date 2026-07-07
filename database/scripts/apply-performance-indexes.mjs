@@ -62,12 +62,15 @@ async function main() {
   const connection = await mysql.createConnection({ uri: url.toString(), ssl });
 
   const indexes = [
+    ["academic_years", "idx_academic_years_active_year", "(is_active, buddhist_year)"],
     ["users", "idx_users_role_deleted_name", "(role, deleted_at, firstname, lastname)"],
+    ["users", "idx_users_deleted_role_name", "(deleted_at, role, firstname, lastname)"],
     ["students", "idx_students_status_deleted_name", "(current_status_code, deleted_at, firstname, lastname)"],
     ["students", "idx_students_classroom_legacy", "(class_level, room, firstname, lastname)"],
     ["teachers", "idx_teachers_status_deleted_position", "(employment_status, deleted_at, position_id, primary_department_id)"],
     ["student_enrollments", "idx_student_enrollments_year_class_status", "(academic_year_id, classroom_id, status)"],
     ["student_enrollments", "idx_student_enrollments_student_year", "(student_id, academic_year_id)"],
+    ["student_enrollments", "idx_student_enrollments_class_status_number", "(classroom_id, status, student_number, student_id)"],
     ["student_attendance_sessions", "idx_sas_date_classroom", "(attendance_date, classroom_id)"],
     ["student_attendance_sessions", "idx_sas_year_term_date", "(academic_year_id, term_id, attendance_date)"],
     ["student_attendance_records", "idx_sar_session_status", "(session_id, status)"],
@@ -78,6 +81,10 @@ async function main() {
     ["school_calendar_events", "idx_school_calendar_events_type_date", "(event_type, event_date)"],
     ["audit_logs", "idx_audit_logs_created_at", "(created_at)"],
     ["audit_logs", "idx_audit_logs_action_created", "(action, created_at)"],
+    ["sdq_rounds", "idx_sdq_rounds_starts_id", "(starts_on, id)"],
+    ["sdq_assessments", "idx_sdq_assessments_status_submitted", "(status, submitted_at)"],
+    ["sdq_assessments", "idx_sdq_assessments_status_round_student", "(status, round_id, student_id)"],
+    ["sdq_assessments", "idx_sdq_assessments_round_student_status_role", "(round_id, student_id, status, evaluator_role)"],
   ];
 
   const results = [];

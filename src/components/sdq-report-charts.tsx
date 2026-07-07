@@ -22,9 +22,9 @@ export type SdqClassroomChartItem = {
 };
 
 const colors = {
-  parent: "#3b82a0",
+  parent: "#2c6f86",
   problem: "#9b0f06",
-  risk: "#d53e0f",
+  risk: "#c7360a",
   student: "#2f855a",
   teacher: "#6b46c1",
 };
