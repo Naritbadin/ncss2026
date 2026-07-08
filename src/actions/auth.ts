@@ -1,8 +1,9 @@
 "use server";
 
+import { randomUUID } from "node:crypto";
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
-import type { RowDataPacket } from "mysql2";
+import type { ResultSetHeader, RowDataPacket } from "mysql2";
 
 import { db } from "@/lib/db";
 import { clearSession, requireRole, requireUser, setSession } from "@/lib/auth";
@@ -23,10 +24,12 @@ type LoginUserRow = RowDataPacket & {
 };
 
 type LoginStudentRow = RowDataPacket & {
-  id: number;
+  account_id: number | null;
+  student_id: number;
   username: string;
   birth_date: string | null;
-  session_version: number;
+  locked_at: string | null;
+  session_version: number | null;
 };
 
 type PasswordUserRow = RowDataPacket & {
@@ -70,6 +73,39 @@ function studentBirthDatePassword(value: string | null) {
   const storedYear = Number(match[1]);
   const buddhistYear = storedYear >= 2400 ? storedYear : storedYear + 543;
   return `${match[3]}/${match[2]}/${buddhistYear}`;
+}
+
+async function ensureStudentAccount(student: LoginStudentRow) {
+  const accountUsername = student.username.trim();
+
+  if (student.account_id) {
+    await db.execute(
+      `UPDATE student_accounts
+       SET username = :username,
+           last_login_at = NOW()
+       WHERE id = :accountId`,
+      { accountId: student.account_id, username: accountUsername },
+    );
+    return { accountId: student.account_id, sessionVersion: Number(student.session_version ?? 0) };
+  }
+
+  const [result] = await db.execute<ResultSetHeader>(
+    `INSERT INTO student_accounts
+      (student_id, username, password_hash, force_password_change, last_login_at)
+     VALUES
+      (:studentId, :username, :passwordHash, FALSE, NOW())`,
+    {
+      passwordHash: hashPassword(randomLoginPlaceholder()),
+      studentId: student.student_id,
+      username: accountUsername,
+    },
+  );
+
+  return { accountId: result.insertId, sessionVersion: 0 };
+}
+
+function randomLoginPlaceholder() {
+  return `birthdate-login-disabled-${randomUUID()}`;
 }
 
 export async function loginAction(formData: FormData) {
@@ -122,11 +158,17 @@ export async function loginAction(formData: FormData) {
 
   try {
     [studentRows] = await db.execute<LoginStudentRow[]>(
-      `SELECT sa.id, sa.username, DATE_FORMAT(s.birth_date,'%Y-%m-%d') birth_date, sa.session_version
-       FROM student_accounts sa
-       INNER JOIN students s ON s.id = sa.student_id
-       WHERE sa.username = :username
-        AND sa.locked_at IS NULL
+      `SELECT
+          sa.id account_id,
+          s.id student_id,
+          TRIM(s.student_code) username,
+          DATE_FORMAT(s.birth_date,'%Y-%m-%d') birth_date,
+          DATE_FORMAT(sa.locked_at,'%Y-%m-%d %H:%i:%s') locked_at,
+          sa.session_version
+       FROM students s
+       LEFT JOIN student_accounts sa
+        ON sa.student_id = s.id
+       WHERE TRIM(s.student_code) = :username
         AND s.deleted_at IS NULL
        LIMIT 1`,
       { username },
@@ -140,17 +182,14 @@ export async function loginAction(formData: FormData) {
 
   const student = studentRows[0];
 
-  if (!student || studentBirthDatePassword(student.birth_date) !== normalizedPassword) {
+  if (!student || student.locked_at || studentBirthDatePassword(student.birth_date) !== normalizedPassword) {
     await recordLoginFailure(identifierHash);
     redirect("/login?error=invalid");
   }
 
   await clearLoginFailures(identifierHash);
-  await db.execute(
-    `UPDATE student_accounts SET last_login_at = NOW() WHERE id = :accountId`,
-    { accountId: student.id },
-  );
-  await setSession(student.id, student.session_version, "student");
+  const account = await ensureStudentAccount(student);
+  await setSession(account.accountId, account.sessionVersion, "student");
   redirect("/student");
 }
 
