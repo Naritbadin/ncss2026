@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#c7360a" />
+    <title>ไม่ได้เชื่อมต่ออินเทอร์เน็ต - NCSS 2026</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --background: #f6f7f8;
+        --foreground: #241514;
+        --muted: #61666b;
+        --card: #ffffff;
+        --border: #dfe3e6;
+        --brand: #c7360a;
+        --brand-soft: #f8ead8;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100dvh;
+        background: var(--background);
+        color: var(--foreground);
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      }
+
+      main {
+        display: flex;
+        min-height: 100dvh;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+      }
+
+      section {
+        width: min(100%, 560px);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        background: var(--card);
+        padding: 32px;
+        text-align: center;
+        box-shadow: 0 1px 2px rgba(36, 21, 20, 0.05);
+      }
+
+      img {
+        width: 72px;
+        height: 72px;
+        object-fit: contain;
+      }
+
+      h1 {
+        margin: 20px 0 8px;
+        font-size: clamp(1.5rem, 5vw, 2rem);
+        line-height: 1.25;
+      }
+
+      p {
+        margin: 0 auto;
+        max-width: 44ch;
+        color: var(--muted);
+        font-size: 1rem;
+        line-height: 1.65;
+      }
+
+      .status {
+        display: inline-flex;
+        margin-top: 20px;
+        min-height: 44px;
+        align-items: center;
+        justify-content: center;
+        border-radius: 8px;
+        background: var(--brand-soft);
+        padding: 0 16px;
+        color: #5e0006;
+        font-weight: 600;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section aria-labelledby="offline-title">
+        <img src="/ncss-logo.png" alt="ตราโรงเรียนนาจานศึกษา" />
+        <h1 id="offline-title">ไม่ได้เชื่อมต่ออินเทอร์เน็ต</h1>
+        <p>
+          ระบบยังไม่สามารถเปิดหน้านี้ได้ในขณะออฟไลน์
+          กรุณาตรวจสอบสัญญาณอินเทอร์เน็ตแล้วลองใหม่อีกครั้ง
+        </p>
+        <div class="status">NCSS 2026 พร้อมใช้งานเมื่อกลับมาออนไลน์</div>
+      </section>
+    </main>
+  </body>
+</html>
