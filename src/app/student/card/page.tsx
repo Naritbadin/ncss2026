@@ -127,7 +127,6 @@ export default async function StudentDigitalCardPage() {
           <div className="absolute right-[3%] top-0 h-[21%] w-[52%] rounded-bl-[4rem] border-b-4 border-l-4 border-white/90 bg-white/18" />
           <div className="absolute inset-x-0 bottom-0 h-[22%] bg-[#ff7a14]" />
           <div className="absolute bottom-[12%] left-0 h-[17%] w-[72%] rounded-tr-full bg-[#ff9a32]" />
-          <div className="absolute bottom-[17%] right-0 h-[20%] w-[52%] rounded-tl-full bg-[#d8569a]" />
 
           <div className="absolute left-[8%] top-[4.5%] z-10 flex w-[68%] items-center gap-[3%] text-white">
             <div className="relative h-[12cqw] w-[12cqw] max-h-28 max-w-28 shrink-0 rounded-full bg-white p-[1.1%] shadow-sm">

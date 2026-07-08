@@ -81,26 +81,33 @@ export function StudentCardDownloadButton(props: StudentCardDownloadButtonProps)
   async function saveCard() {
     setIsSaving(true);
     try {
+      await document.fonts.ready.catch(() => undefined);
       const [background, logo, photo] = await Promise.all([
         loadImage("/bg-login.jpg"),
         loadImage("/ncss-logo.png"),
         loadOptionalImage(props.photoSrc),
       ]);
+      const cardWidth = 1200;
+      const cardHeight = 760;
+      const exportScale = 3;
       const canvas = document.createElement("canvas");
-      canvas.width = 1200;
-      canvas.height = 760;
+      canvas.width = cardWidth * exportScale;
+      canvas.height = cardHeight * exportScale;
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
+      ctx.scale(exportScale, exportScale);
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
 
-      drawRoundRect(ctx, 0, 0, canvas.width, canvas.height, 42);
+      drawRoundRect(ctx, 0, 0, cardWidth, cardHeight, 42);
       ctx.clip();
       ctx.fillStyle = "#fff7ec";
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillRect(0, 0, cardWidth, cardHeight);
       ctx.globalAlpha = 0.16;
-      ctx.drawImage(background, 0, 0, canvas.width, canvas.height);
+      ctx.drawImage(background, 0, 0, cardWidth, cardHeight);
       ctx.globalAlpha = 1;
 
-      const topGradient = ctx.createLinearGradient(0, 0, canvas.width, 0);
+      const topGradient = ctx.createLinearGradient(0, 0, cardWidth, 0);
       topGradient.addColorStop(0, "#f26a12");
       topGradient.addColorStop(0.62, "#f09342");
       topGradient.addColorStop(1, "#c44d8c");
@@ -121,13 +128,15 @@ export function StudentCardDownloadButton(props: StudentCardDownloadButtonProps)
       drawRoundRect(ctx, 356, 190, 780, 434, 28);
       ctx.fill();
 
-      ctx.drawImage(logo, 86, 26, 136, 136);
+      ctx.drawImage(logo, 88, 26, 140, 140);
       ctx.fillStyle = "#ffffff";
-      fitText(ctx, "โรงเรียนนาจานศึกษา", 500, "600 36px Kanit, sans-serif");
+      ctx.font = "700 44px Kanit, sans-serif";
       ctx.fillText("โรงเรียนนาจานศึกษา", 250, 74);
       ctx.fillStyle = "rgba(255,255,255,0.92)";
-      ctx.font = "500 24px Kanit, sans-serif";
-      ctx.fillText("Najan Suksa School", 250, 116);
+      ctx.fillRect(250, 104, 532, 2);
+      ctx.fillStyle = "rgba(255,255,255,0.92)";
+      ctx.font = "600 24px Kanit, sans-serif";
+      ctx.fillText("Najan Suksa School", 250, 134);
 
       drawRoundRect(ctx, 52, 230, 278, 340, 18);
       ctx.fillStyle = "#ffffff";
