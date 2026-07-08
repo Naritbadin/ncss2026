@@ -112,7 +112,7 @@ export default async function StudentDigitalCardPage() {
       <div className="mx-auto w-full max-w-5xl">
         <section
           aria-label="บัตรประจำตัวนักเรียน"
-          className="relative aspect-[120/76] w-full overflow-hidden rounded-2xl border border-[#f36b16] bg-[#fff4e9] text-[#241514] shadow-sm"
+          className="relative aspect-[120/76] w-full overflow-hidden rounded-2xl border border-[#f36b16] bg-[#fff4e9] text-[#241514] shadow-sm [container-type:inline-size]"
           id="student-digital-card"
         >
           <Image
@@ -129,14 +129,14 @@ export default async function StudentDigitalCardPage() {
           <div className="absolute bottom-[12%] left-0 h-[17%] w-[72%] rounded-tr-full bg-[#ff9a32]" />
           <div className="absolute bottom-[17%] right-0 h-[20%] w-[52%] rounded-tl-full bg-[#d8569a]" />
 
-          <div className="absolute left-[9%] top-[4%] z-10 flex items-center gap-[3%] text-white">
-            <div className="relative h-[10.5cqw] w-[10.5cqw] max-h-24 max-w-24 rounded-full bg-white p-[1.1%] shadow-sm">
+          <div className="absolute left-[8%] top-[4.5%] z-10 flex w-[68%] items-center gap-[3%] text-white">
+            <div className="relative h-[12cqw] w-[12cqw] max-h-28 max-w-28 shrink-0 rounded-full bg-white p-[1.1%] shadow-sm">
               <Image alt="ตราโรงเรียนนาจานศึกษา" className="object-contain" fill src="/ncss-logo.png" />
             </div>
-            <div className="min-w-0">
-              <p className="text-[clamp(1rem,3.1cqw,2rem)] font-semibold leading-tight">โรงเรียนนาจานศึกษา</p>
+            <div className="min-w-0 flex-1">
+              <p className="text-nowrap text-[clamp(0.78rem,4.45cqw,2.05rem)] font-semibold leading-none">โรงเรียนนาจานศึกษา</p>
               <div className="mt-[1%] h-px w-[72%] bg-white/95" />
-              <p className="mt-[1.2%] text-[clamp(0.62rem,1.75cqw,1.05rem)] font-medium leading-none text-white/92">Najan Suksa School</p>
+              <p className="mt-[1.2%] text-nowrap text-[clamp(0.5rem,2.15cqw,1.08rem)] font-medium leading-none text-white/92">Najan Suksa School</p>
             </div>
           </div>
 

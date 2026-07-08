@@ -118,12 +118,12 @@ export function StudentCardDownloadButton(props: StudentCardDownloadButtonProps)
       ctx.fill();
 
       ctx.fillStyle = "rgba(255,255,255,0.78)";
-      drawRoundRect(ctx, 356, 104, 780, 520, 28);
+      drawRoundRect(ctx, 356, 190, 780, 434, 28);
       ctx.fill();
 
-      ctx.drawImage(logo, 96, 34, 112, 112);
+      ctx.drawImage(logo, 86, 26, 136, 136);
       ctx.fillStyle = "#ffffff";
-      ctx.font = "600 36px Kanit, sans-serif";
+      fitText(ctx, "โรงเรียนนาจานศึกษา", 500, "600 36px Kanit, sans-serif");
       ctx.fillText("โรงเรียนนาจานศึกษา", 250, 74);
       ctx.fillStyle = "rgba(255,255,255,0.92)";
       ctx.font = "500 24px Kanit, sans-serif";
