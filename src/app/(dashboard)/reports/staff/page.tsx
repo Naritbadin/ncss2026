@@ -3,6 +3,7 @@ import type { RowDataPacket } from "mysql2";
 import { BriefcaseBusiness, CalendarDays, Settings2 } from "lucide-react";
 
 import { StaffAttendanceEditActionForm, StaffAttendanceResetActionForm } from "@/components/admin-attendance-forms";
+import { pageParam, PaginationControls } from "@/components/pagination-controls";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -35,11 +36,14 @@ type MonthlyRow = RowDataPacket & {
   absent_count: number;
 };
 
-type Props = { searchParams?: Promise<{ date?: string; filter?: string; mode?: string; month?: string; view?: string }> };
+type Props = { searchParams?: Promise<{ date?: string; filter?: string; mode?: string; month?: string; page?: string; view?: string }> };
+
+const PAGE_SIZE = 25;
 
 export default async function StaffReport({ searchParams }: Props) {
   const user = await requireRole(["admin", "teacher", "executive"]);
   const params = await searchParams;
+  const page = pageParam(params?.page);
   const today = bangkokNow().date;
   const view = params?.view === "monthly" ? "monthly" : "daily";
   const manageMode = user.role === "admin" && params?.mode === "manage";
@@ -102,6 +106,11 @@ export default async function StaffReport({ searchParams }: Props) {
         return true;
       })
     : daily;
+  const displayRows = view === "daily" ? filteredDaily : monthly;
+  const displayTotal = displayRows.length;
+  const offset = (page - 1) * PAGE_SIZE;
+  const pagedDaily = filteredDaily.slice(offset, offset + PAGE_SIZE);
+  const pagedMonthly = monthly.slice(offset, offset + PAGE_SIZE);
   const dailyFilterLabel = {
     all: "ทั้งหมด",
     work: "มาทำงาน",
@@ -219,7 +228,7 @@ export default async function StaffReport({ searchParams }: Props) {
               </p>
             </CardHeader>
             <CardContent>
-              <StaffDailyMobileList canManage={manageMode} date={date} rows={filteredDaily} />
+              <StaffDailyMobileList canManage={manageMode} date={date} rows={pagedDaily} />
               <div className="hidden lg:block">
                 <Table className="min-w-[960px]">
                   <TableHeader>
@@ -233,8 +242,8 @@ export default async function StaffReport({ searchParams }: Props) {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {filteredDaily.length ? (
-                      filteredDaily.map((row) => (
+                    {pagedDaily.length ? (
+                      pagedDaily.map((row) => (
                         <TableRow key={row.user_id}>
                           <TableCell><Link className="inline-flex min-h-11 items-center font-medium hover:underline" href={`/reports/staff/people/${row.user_id}`}>{row.fullname}</Link></TableCell>
                           <TableCell>{row.time_in ?? "-"}</TableCell>
@@ -259,6 +268,13 @@ export default async function StaffReport({ searchParams }: Props) {
                   </TableBody>
                 </Table>
               </div>
+              <PaginationControls
+                currentPage={page}
+                pageSize={PAGE_SIZE}
+                params={params}
+                pathname="/reports/staff"
+                total={displayTotal}
+              />
             </CardContent>
           </Card>
         </>
@@ -266,17 +282,24 @@ export default async function StaffReport({ searchParams }: Props) {
         <Card>
           <CardHeader><CardTitle>สรุปรายเดือน</CardTitle></CardHeader>
           <CardContent>
-            <StaffMonthlyMobileList month={month} rows={monthly} />
+            <StaffMonthlyMobileList month={month} rows={pagedMonthly} />
             <div className="hidden lg:block">
               <Table>
                 <TableHeader><TableRow><TableHead>บุคลากร</TableHead><TableHead>มาทำงาน</TableHead><TableHead>สาย</TableHead><TableHead>ลา</TableHead><TableHead>ไปราชการ</TableHead><TableHead>ขาด</TableHead></TableRow></TableHeader>
                 <TableBody>
-                  {monthly.map((row) => (
+                  {pagedMonthly.map((row) => (
                     <TableRow key={row.user_id}><TableCell><Link className="inline-flex min-h-11 items-center font-medium hover:underline" href={`/reports/staff/people/${row.user_id}?month=${month}`}>{row.fullname}</Link></TableCell><TableCell>{row.work_count}</TableCell><TableCell>{row.late_count}</TableCell><TableCell>{row.leave_count}</TableCell><TableCell>{row.official_count}</TableCell><TableCell>{row.absent_count}</TableCell></TableRow>
                   ))}
                 </TableBody>
               </Table>
             </div>
+            <PaginationControls
+              currentPage={page}
+              pageSize={PAGE_SIZE}
+              params={params}
+              pathname="/reports/staff"
+              total={displayTotal}
+            />
           </CardContent>
         </Card>
       )}

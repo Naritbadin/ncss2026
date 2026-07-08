@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import type { RowDataPacket } from "mysql2";
 
+import { pageParam, PaginationControls } from "@/components/pagination-controls";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -10,6 +11,7 @@ import { formatThaiDate } from "@/lib/school-time";
 
 type PageProps = {
   params: Promise<{ studentId: string }>;
+  searchParams?: Promise<{ page?: string }>;
 };
 
 type StudentRow = RowDataPacket & {
@@ -38,21 +40,33 @@ const roleLabels = {
   teacher: "ครู",
 };
 
-export default async function SdqStudentReportPage({ params }: PageProps) {
+const PAGE_SIZE = 25;
+
+export default async function SdqStudentReportPage({ params, searchParams }: PageProps) {
   await requireRole(["admin", "executive"]);
   const { studentId: studentIdParam } = await params;
+  const query = await searchParams;
   const studentId = Number(studentIdParam);
+  const page = pageParam(query?.page);
+  const offset = (page - 1) * PAGE_SIZE;
 
   if (!Number.isInteger(studentId)) {
     notFound();
   }
 
-  const [[studentRows], [assessments]] = await Promise.all([
+  const [[studentRows], [countRows], [assessments]] = await Promise.all([
     db.execute<StudentRow[]>(
       `SELECT CONCAT(COALESCE(prefix,''), firstname, ' ', lastname) fullname, student_code
        FROM students
        WHERE id = :studentId AND deleted_at IS NULL
        LIMIT 1`,
+      { studentId },
+    ),
+    db.execute<(RowDataPacket & { total: number })[]>(
+      `SELECT COUNT(*) total
+       FROM sdq_assessments
+       WHERE student_id = :studentId
+        AND status = 'submitted'`,
       { studentId },
     ),
     db.execute<AssessmentRow[]>(
@@ -72,11 +86,13 @@ export default async function SdqStudentReportPage({ params }: PageProps) {
        INNER JOIN sdq_rounds r ON r.id = a.round_id
        WHERE a.student_id = :studentId
         AND a.status = 'submitted'
-       ORDER BY r.starts_on DESC, a.submitted_at DESC`,
+       ORDER BY r.starts_on DESC, a.submitted_at DESC
+       LIMIT ${PAGE_SIZE} OFFSET ${offset}`,
       { studentId },
     ),
   ]);
   const student = studentRows[0];
+  const total = Number(countRows[0]?.total ?? 0);
 
   if (!student) {
     notFound();
@@ -126,6 +142,13 @@ export default async function SdqStudentReportPage({ params }: PageProps) {
               </TableBody>
             </Table>
           </div>
+          <PaginationControls
+            currentPage={page}
+            pageSize={PAGE_SIZE}
+            params={query}
+            pathname={`/reports/sdq/students/${studentId}`}
+            total={total}
+          />
         </CardContent>
       </Card>
     </div>

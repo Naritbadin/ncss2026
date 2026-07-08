@@ -1,6 +1,7 @@
 import type { RowDataPacket } from "mysql2";
 import { CalendarCheck } from "lucide-react";
 
+import { pageParam, PaginationControls } from "@/components/pagination-controls";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -16,8 +17,23 @@ type AttendanceRow = RowDataPacket & {
   classroom_name: string | null;
 };
 
-export default async function StudentAttendancePage() {
+type StudentAttendancePageProps = {
+  searchParams?: Promise<{ page?: string }>;
+};
+
+const PAGE_SIZE = 25;
+
+export default async function StudentAttendancePage({ searchParams }: StudentAttendancePageProps) {
   const student = await requireStudentReady();
+  const params = await searchParams;
+  const page = pageParam(params?.page);
+  const offset = (page - 1) * PAGE_SIZE;
+  const [countRows] = await db.execute<(RowDataPacket & { total: number })[]>(
+    `SELECT COUNT(*) total
+     FROM student_attendance_records
+     WHERE student_id = :studentId`,
+    { studentId: student.studentId },
+  );
   const [rows] = await db.execute<AttendanceRow[]>(
     `SELECT DATE_FORMAT(sas.attendance_date, '%Y-%m-%d') attendance_date,
             sar.status,
@@ -28,9 +44,10 @@ export default async function StudentAttendancePage() {
      LEFT JOIN classrooms c ON c.id = sas.classroom_id
      WHERE sar.student_id = :studentId
      ORDER BY sas.attendance_date DESC
-     LIMIT 120`,
+     LIMIT ${PAGE_SIZE} OFFSET ${offset}`,
     { studentId: student.studentId },
   );
+  const total = Number(countRows[0]?.total ?? 0);
 
   return (
     <div className="space-y-6">
@@ -49,28 +66,37 @@ export default async function StudentAttendancePage() {
         </CardHeader>
         <CardContent>
           {rows.length ? (
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>วันที่</TableHead>
-                    <TableHead>ห้อง</TableHead>
-                    <TableHead>สถานะ</TableHead>
-                    <TableHead>หมายเหตุ</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {rows.map((row) => (
-                    <TableRow key={`${row.attendance_date}-${row.classroom_name ?? ""}`}>
-                      <TableCell>{formatThaiDate(row.attendance_date)}</TableCell>
-                      <TableCell>{row.classroom_name ?? "-"}</TableCell>
-                      <TableCell><StatusBadge status={row.status} /></TableCell>
-                      <TableCell>{row.note ?? "-"}</TableCell>
+            <>
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>วันที่</TableHead>
+                      <TableHead>ห้อง</TableHead>
+                      <TableHead>สถานะ</TableHead>
+                      <TableHead>หมายเหตุ</TableHead>
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
+                  </TableHeader>
+                  <TableBody>
+                    {rows.map((row) => (
+                      <TableRow key={`${row.attendance_date}-${row.classroom_name ?? ""}`}>
+                        <TableCell>{formatThaiDate(row.attendance_date)}</TableCell>
+                        <TableCell>{row.classroom_name ?? "-"}</TableCell>
+                        <TableCell><StatusBadge status={row.status} /></TableCell>
+                        <TableCell>{row.note ?? "-"}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            <PaginationControls
+              currentPage={page}
+              pageSize={PAGE_SIZE}
+              params={params}
+              pathname="/student/attendance"
+              total={total}
+            />
+            </>
           ) : (
             <EmptyState title="ยังไม่มีประวัติการมาเรียน" description="เมื่อครูที่ปรึกษาบันทึกการมาเรียน ระบบจะแสดงรายการของคุณที่นี่" />
           )}

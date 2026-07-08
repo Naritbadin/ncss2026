@@ -3,6 +3,7 @@ import type { RowDataPacket } from "mysql2";
 import { ClipboardList } from "lucide-react";
 
 import { voidSdqAssessmentAction } from "@/actions/sdq";
+import { pageParam, PaginationControls } from "@/components/pagination-controls";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -23,12 +24,21 @@ type AssessmentRow = RowDataPacket & {
 };
 
 type AdminSdqPageProps = {
-  searchParams?: Promise<{ error?: string }>;
+  searchParams?: Promise<{ error?: string; page?: string }>;
 };
+
+const PAGE_SIZE = 25;
 
 export default async function AdminSdqPage({ searchParams }: AdminSdqPageProps) {
   await requireRole(["admin"]);
   const params = await searchParams;
+  const page = pageParam(params?.page);
+  const offset = (page - 1) * PAGE_SIZE;
+  const [countRows] = await db.execute<(RowDataPacket & { total: number })[]>(
+    `SELECT COUNT(*) total
+     FROM sdq_assessments
+     WHERE status = 'submitted'`,
+  );
   const [assessments] = await db.execute<AssessmentRow[]>(
     `SELECT a.id,
             r.name round_name,
@@ -42,8 +52,9 @@ export default async function AdminSdqPage({ searchParams }: AdminSdqPageProps) 
      INNER JOIN students s ON s.id = a.student_id
      WHERE a.status = 'submitted'
      ORDER BY a.submitted_at DESC
-     LIMIT 100`,
+     LIMIT ${PAGE_SIZE} OFFSET ${offset}`,
   );
+  const total = Number(countRows[0]?.total ?? 0);
 
   return (
     <div className="space-y-6">
@@ -123,6 +134,13 @@ export default async function AdminSdqPage({ searchParams }: AdminSdqPageProps) 
               </TableBody>
             </Table>
           </div>
+          <PaginationControls
+            currentPage={page}
+            pageSize={PAGE_SIZE}
+            params={params}
+            pathname="/admin/sdq"
+            total={total}
+          />
         </CardContent>
       </Card>
     </div>

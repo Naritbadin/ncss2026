@@ -1,6 +1,7 @@
 import type { RowDataPacket } from "mysql2";
 import { ClipboardList, Search } from "lucide-react";
 
+import { pageParam, PaginationControls } from "@/components/pagination-controls";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -21,6 +22,7 @@ type Props = {
     action?: string;
     entity?: string;
     from?: string;
+    page?: string;
     q?: string;
     to?: string;
   }>;
@@ -105,13 +107,17 @@ function AuditMobileList({ rows }: { rows: AuditRow[] }) {
   );
 }
 
+const PAGE_SIZE = 25;
+
 async function getAudit(params: Awaited<Props["searchParams"]>) {
   const action = text(params?.action);
   const entity = text(params?.entity);
   const from = date(params?.from);
+  const page = pageParam(params?.page);
   const to = date(params?.to);
   const q = text(params?.q);
   const search = `%${q}%`;
+  const offset = (page - 1) * PAGE_SIZE;
   const conditions = [
     action ? "al.action=:action" : "",
     entity ? "al.entity_table=:entity" : "",
@@ -119,6 +125,14 @@ async function getAudit(params: Awaited<Props["searchParams"]>) {
     to ? "DATE(al.created_at)<=:to" : "",
     q ? "(al.action LIKE :search OR al.entity_table LIKE :search OR al.reason LIKE :search OR u.username LIKE :search OR CONCAT(u.firstname,' ',u.lastname) LIKE :search)" : "",
   ].filter(Boolean).join(" AND ");
+
+  const [countRows] = await db.execute<(RowDataPacket & { total: number })[]>(
+    `SELECT COUNT(*) total
+     FROM audit_logs al
+     LEFT JOIN users u ON u.id=al.actor_user_id
+     ${conditions ? `WHERE ${conditions}` : ""}`,
+    { action, entity, from, search, to },
+  );
 
   const [rows] = await db.execute<AuditRow[]>(
     `SELECT al.id,al.action,al.entity_table,al.entity_id,al.reason,
@@ -129,7 +143,7 @@ async function getAudit(params: Awaited<Props["searchParams"]>) {
      LEFT JOIN users u ON u.id=al.actor_user_id
      ${conditions ? `WHERE ${conditions}` : ""}
      ORDER BY al.created_at DESC,al.id DESC
-     LIMIT 300`,
+     LIMIT ${PAGE_SIZE} OFFSET ${offset}`,
     { action, entity, from, search, to },
   );
 
@@ -139,13 +153,13 @@ async function getAudit(params: Awaited<Props["searchParams"]>) {
   const [entities] = await db.execute<RowDataPacket[]>(
     `SELECT DISTINCT entity_table FROM audit_logs ORDER BY entity_table`,
   );
-  return { actions, entities, rows };
+  return { actions, entities, page, rows, total: Number(countRows[0]?.total ?? 0) };
 }
 
 export default async function AuditPage({ searchParams }: Props) {
   await requireRole(["admin"]);
   const params = await searchParams;
-  const { actions, entities, rows } = await getAudit(params);
+  const { actions, entities, page, rows, total } = await getAudit(params);
 
   return (
     <div className="space-y-6">
@@ -199,7 +213,7 @@ export default async function AuditPage({ searchParams }: Props) {
         <CardHeader className="border-b">
           <CardTitle className="flex items-center justify-between gap-4">
             <span className="flex items-center gap-2"><ClipboardList className="h-5 w-5" />รายการล่าสุด</span>
-            <span className="text-sm font-medium text-muted-foreground">{rows.length} รายการ</span>
+            <span className="text-sm font-medium text-muted-foreground">{total.toLocaleString("th-TH")} รายการ</span>
           </CardTitle>
         </CardHeader>
         <CardContent className="p-0 sm:p-0">
@@ -235,6 +249,13 @@ export default async function AuditPage({ searchParams }: Props) {
               </TableBody>
             </Table>
           </div>
+          <PaginationControls
+            currentPage={page}
+            pageSize={PAGE_SIZE}
+            params={params}
+            pathname="/admin/audit"
+            total={total}
+          />
         </CardContent>
       </Card>
     </div>

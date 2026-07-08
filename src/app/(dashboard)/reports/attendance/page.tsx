@@ -4,6 +4,7 @@ import { BarChart3, CalendarRange, CalendarDays, Settings2, Users } from "lucide
 
 import { ClassAttendanceResetActionForm } from "@/components/admin-attendance-forms";
 import { AttendanceOverviewChartLoader } from "@/components/attendance-overview-chart-loader";
+import { pageParam, PaginationControls } from "@/components/pagination-controls";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -24,7 +25,9 @@ type PersonRow = RowDataPacket & {
   id: number; student_number: number | null; student_code: string; fullname: string;
   status: string | null; present_count: number; late_count: number; leave_count: number; absent_count: number; total_count: number;
 };
-type Props = { searchParams?: Promise<{ classroomId?: string; date?: string; mode?: string; month?: string; view?: string }> };
+type Props = { searchParams?: Promise<{ classroomId?: string; date?: string; mode?: string; month?: string; page?: string; view?: string }> };
+
+const PAGE_SIZE = 25;
 
 function AttendancePersonMobileList({
   classroomId,
@@ -90,6 +93,7 @@ function AttendancePersonMobileList({
 export default async function AttendanceReportPage({ searchParams }: Props) {
   const user = await requireRole(["admin", "teacher", "executive"]);
   const params = await searchParams;
+  const page = pageParam(params?.page);
   const today = bangkokNow().date;
   const view = params?.view === "monthly" ? "monthly" : "daily";
   const manageMode = user.role === "admin" && params?.mode === "manage";
@@ -166,6 +170,9 @@ export default async function AttendanceReportPage({ searchParams }: Props) {
           : { classroomId, monthEnd: selectedMonthRange.end, monthStart: selectedMonthRange.start },
       )
     : [[] as PersonRow[], []];
+  const peopleTotal = people.length;
+  const peopleOffset = (page - 1) * PAGE_SIZE;
+  const pagedPeople = people.slice(peopleOffset, peopleOffset + PAGE_SIZE);
   const total = Object.values(counts).reduce((sum, value) => sum + Number(value), 0);
   const presentCount = Number(counts["มาเรียน"] ?? 0);
   const lateCount = Number(counts["สาย"] ?? 0);
@@ -290,10 +297,17 @@ export default async function AttendanceReportPage({ searchParams }: Props) {
         </Button>
       </div>
       <Card><CardHeader className="gap-3 sm:flex-row sm:items-center sm:justify-between"><CardTitle className="flex items-center gap-2"><Users className="h-5 w-5" />รายบุคคล</CardTitle>{manageMode && view === "daily" ? <Button asChild className="w-full sm:w-auto" variant="outline"><Link href={`/homeroom?classroomId=${classroomId}&date=${date}`}>แก้ไขข้อมูล</Link></Button> : null}</CardHeader><CardContent>
-        <AttendancePersonMobileList classroomId={classroomId} month={month} people={people} view={view} />
+        <AttendancePersonMobileList classroomId={classroomId} month={month} people={pagedPeople} view={view} />
         <div className="hidden overflow-x-auto rounded-md border md:block">
-          <Table><TableHeader><TableRow><TableHead>เลขที่</TableHead><TableHead>ชื่อ-สกุล</TableHead>{view === "daily" ? <TableHead>สถานะ</TableHead> : <><TableHead>มา</TableHead><TableHead>สาย</TableHead><TableHead>ลา</TableHead><TableHead>ขาด</TableHead><TableHead>อัตรามาเรียน</TableHead></>}</TableRow></TableHeader><TableBody>{people.map((person) => <TableRow key={person.id}><TableCell>{person.student_number ?? "-"}</TableCell><TableCell><Link className="inline-flex min-h-11 items-center font-medium hover:underline" href={`/reports/attendance/students/${person.id}?classroomId=${classroomId}&month=${month}`}>{person.fullname}</Link></TableCell>{view === "daily" ? <TableCell><StatusBadge status={person.status ?? "ยังไม่ยืนยัน"} /></TableCell> : <><TableCell>{person.present_count}</TableCell><TableCell>{person.late_count}</TableCell><TableCell>{person.leave_count}</TableCell><TableCell>{person.absent_count}</TableCell><TableCell>{person.total_count ? `${Math.round(((Number(person.present_count)+Number(person.late_count))/Number(person.total_count))*100)}%` : "-"}</TableCell></>}</TableRow>)}</TableBody></Table>
+          <Table><TableHeader><TableRow><TableHead>เลขที่</TableHead><TableHead>ชื่อ-สกุล</TableHead>{view === "daily" ? <TableHead>สถานะ</TableHead> : <><TableHead>มา</TableHead><TableHead>สาย</TableHead><TableHead>ลา</TableHead><TableHead>ขาด</TableHead><TableHead>อัตรามาเรียน</TableHead></>}</TableRow></TableHeader><TableBody>{pagedPeople.map((person) => <TableRow key={person.id}><TableCell>{person.student_number ?? "-"}</TableCell><TableCell><Link className="inline-flex min-h-11 items-center font-medium hover:underline" href={`/reports/attendance/students/${person.id}?classroomId=${classroomId}&month=${month}`}>{person.fullname}</Link></TableCell>{view === "daily" ? <TableCell><StatusBadge status={person.status ?? "ยังไม่ยืนยัน"} /></TableCell> : <><TableCell>{person.present_count}</TableCell><TableCell>{person.late_count}</TableCell><TableCell>{person.leave_count}</TableCell><TableCell>{person.absent_count}</TableCell><TableCell>{person.total_count ? `${Math.round(((Number(person.present_count)+Number(person.late_count))/Number(person.total_count))*100)}%` : "-"}</TableCell></>}</TableRow>)}</TableBody></Table>
         </div>
+        <PaginationControls
+          currentPage={page}
+          pageSize={PAGE_SIZE}
+          params={params}
+          pathname="/reports/attendance"
+          total={peopleTotal}
+        />
       </CardContent></Card>
       {manageMode && view === "daily" && total > 0 ? (
         <details className="rounded-lg border bg-white p-4">

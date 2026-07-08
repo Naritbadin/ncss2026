@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { RowDataPacket } from "mysql2";
 
+import { pageParam, PaginationControls } from "@/components/pagination-controls";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -11,6 +12,7 @@ import { db } from "@/lib/db";
 
 type PageProps = {
   params: Promise<{ classroomId: string }>;
+  searchParams?: Promise<{ page?: string }>;
 };
 
 type StudentRow = RowDataPacket & {
@@ -22,15 +24,30 @@ type StudentRow = RowDataPacket & {
   teacher_result: string | null;
 };
 
-export default async function SdqClassroomReportPage({ params }: PageProps) {
+type CountRow = RowDataPacket & { total: number };
+
+const PAGE_SIZE = 25;
+
+export default async function SdqClassroomReportPage({ params, searchParams }: PageProps) {
   await requireRole(["admin", "executive"]);
   const { classroomId: classroomIdParam } = await params;
+  const query = await searchParams;
   const classroomId = Number(classroomIdParam);
+  const page = pageParam(query?.page);
+  const offset = (page - 1) * PAGE_SIZE;
 
   if (!Number.isInteger(classroomId)) {
     notFound();
   }
 
+  const [countRows] = await db.execute<CountRow[]>(
+    `SELECT COUNT(*) total
+     FROM student_enrollments se
+     INNER JOIN students s ON s.id = se.student_id
+     WHERE se.classroom_id = :classroomId
+      AND s.deleted_at IS NULL`,
+    { classroomId },
+  );
   const [rows] = await db.execute<StudentRow[]>(
     `SELECT s.id student_id,
             s.student_code,
@@ -50,9 +67,11 @@ export default async function SdqClassroomReportPage({ params }: PageProps) {
       AND a.status = 'submitted'
      WHERE s.deleted_at IS NULL
      GROUP BY s.id, s.student_code, s.prefix, s.firstname, s.lastname, se.student_number
-     ORDER BY se.student_number, s.firstname`,
+     ORDER BY se.student_number, s.firstname
+     LIMIT ${PAGE_SIZE} OFFSET ${offset}`,
     { classroomId },
   );
+  const total = Number(countRows[0]?.total ?? 0);
 
   return (
     <div className="space-y-6">
@@ -94,6 +113,13 @@ export default async function SdqClassroomReportPage({ params }: PageProps) {
               </TableBody>
             </Table>
           </div>
+          <PaginationControls
+            currentPage={page}
+            pageSize={PAGE_SIZE}
+            params={query}
+            pathname={`/reports/sdq/classrooms/${classroomId}`}
+            total={total}
+          />
         </CardContent>
       </Card>
     </div>

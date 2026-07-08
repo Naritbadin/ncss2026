@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { RowDataPacket } from "mysql2";
 import { ClipboardList } from "lucide-react";
 
+import { pageParam, PaginationControls } from "@/components/pagination-controls";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -19,17 +20,24 @@ type StudentStatusRow = RowDataPacket & {
   teacher_done: number;
 };
 
-export default async function TeacherSdqPage() {
+type SummaryRow = RowDataPacket & {
+  completed: number | null;
+  total: number;
+};
+
+type TeacherSdqPageProps = {
+  searchParams?: Promise<{ page?: string }>;
+};
+
+const PAGE_SIZE = 25;
+
+export default async function TeacherSdqPage({ searchParams }: TeacherSdqPageProps) {
   const user = await requireRole(["admin", "teacher"]);
-  const [rows] = await db.execute<StudentStatusRow[]>(
-    `SELECT s.id student_id,
-            s.student_code,
-            CONCAT(COALESCE(s.prefix,''), s.firstname, ' ', s.lastname) fullname,
-            c.name classroom_name,
-            MAX(CASE WHEN a.evaluator_role = 'student' THEN 1 ELSE 0 END) student_done,
-            MAX(CASE WHEN a.evaluator_role = 'parent' THEN 1 ELSE 0 END) parent_done,
-            MAX(CASE WHEN a.evaluator_role = 'teacher' THEN 1 ELSE 0 END) teacher_done
-     FROM students s
+  const params = await searchParams;
+  const page = pageParam(params?.page);
+  const offset = (page - 1) * PAGE_SIZE;
+  const queryParams = { isAdmin: user.role === "admin", userId: user.id };
+  const baseQuery = `FROM students s
      INNER JOIN student_enrollments se ON se.student_id = s.id
      INNER JOIN classrooms c ON c.id = se.classroom_id
      INNER JOIN academic_years ay ON ay.id = c.academic_year_id AND ay.is_active = TRUE
@@ -47,12 +55,36 @@ export default async function TeacherSdqPage() {
         FROM classroom_advisors ca
         WHERE ca.classroom_id = c.id
          AND ca.teacher_user_id = :userId
-      ))
-     GROUP BY s.id, s.student_code, s.prefix, s.firstname, s.lastname, c.name, c.class_level, c.room, se.student_number
-     ORDER BY c.class_level, c.room, se.student_number, s.firstname`,
-    { isAdmin: user.role === "admin", userId: user.id },
+      ))`;
+  const [summaryRows] = await db.execute<SummaryRow[]>(
+    `SELECT COUNT(*) total,
+            SUM(CASE WHEN student_done = 1 AND parent_done = 1 AND teacher_done = 1 THEN 1 ELSE 0 END) completed
+     FROM (
+      SELECT s.id student_id,
+             MAX(CASE WHEN a.evaluator_role = 'student' THEN 1 ELSE 0 END) student_done,
+             MAX(CASE WHEN a.evaluator_role = 'parent' THEN 1 ELSE 0 END) parent_done,
+             MAX(CASE WHEN a.evaluator_role = 'teacher' THEN 1 ELSE 0 END) teacher_done
+      ${baseQuery}
+      GROUP BY s.id
+     ) status_rows`,
+    queryParams,
   );
-  const completed = rows.filter((row) => row.student_done && row.parent_done && row.teacher_done).length;
+  const [rows] = await db.execute<StudentStatusRow[]>(
+    `SELECT s.id student_id,
+            s.student_code,
+            CONCAT(COALESCE(s.prefix,''), s.firstname, ' ', s.lastname) fullname,
+            c.name classroom_name,
+            MAX(CASE WHEN a.evaluator_role = 'student' THEN 1 ELSE 0 END) student_done,
+            MAX(CASE WHEN a.evaluator_role = 'parent' THEN 1 ELSE 0 END) parent_done,
+            MAX(CASE WHEN a.evaluator_role = 'teacher' THEN 1 ELSE 0 END) teacher_done
+     ${baseQuery}
+     GROUP BY s.id, s.student_code, s.prefix, s.firstname, s.lastname, c.name, c.class_level, c.room, se.student_number
+     ORDER BY c.class_level, c.room, se.student_number, s.firstname
+     LIMIT ${PAGE_SIZE} OFFSET ${offset}`,
+    queryParams,
+  );
+  const total = Number(summaryRows[0]?.total ?? 0);
+  const completed = Number(summaryRows[0]?.completed ?? 0);
 
   return (
     <div className="space-y-6">
@@ -155,6 +187,13 @@ export default async function TeacherSdqPage() {
               </TableBody>
             </Table>
           </div>
+          <PaginationControls
+            currentPage={page}
+            pageSize={PAGE_SIZE}
+            params={params}
+            pathname="/sdq/teacher"
+            total={total}
+          />
         </CardContent>
       </Card>
     </div>

@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { RowDataPacket } from "mysql2";
 import { AlertTriangle, CheckCircle2, DatabaseZap, ExternalLink, ShieldAlert } from "lucide-react";
 
+import { pageParam, PaginationControls } from "@/components/pagination-controls";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -35,6 +36,12 @@ type Issue = RowDataPacket & {
   severity: "warning" | "danger";
   title: string;
 };
+
+type DataHealthPageProps = {
+  searchParams?: Promise<{ page?: string }>;
+};
+
+const PAGE_SIZE = 25;
 
 function SeverityBadge({ severity }: { severity: Issue["severity"] }) {
   return (
@@ -92,7 +99,7 @@ function IssueMobileList({ issues }: { issues: Issue[] }) {
   );
 }
 
-async function getHealthData() {
+async function getHealthData(page: number) {
   const [[activeYearRow]] = await db.execute<RowDataPacket[]>(
     `SELECT id,name FROM academic_years WHERE is_active=TRUE LIMIT 1`,
   );
@@ -227,8 +234,10 @@ async function getHealthData() {
         [],
       ];
 
+  const totalIssues = issues.length;
   const dangerCount = issues.filter((issue) => issue.severity === "danger").length;
   const warningCount = issues.filter((issue) => issue.severity === "warning").length;
+  const pagedIssues = issues.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   const metrics: Metric[] = [
     { count: Number(metricsRows[0]?.active_students ?? 0), label: "นักเรียนกำลังศึกษา", tone: "ok" },
     { count: Number(metricsRows[0]?.active_staff ?? 0), label: "บุคลากรปฏิบัติงาน", tone: "ok" },
@@ -237,12 +246,14 @@ async function getHealthData() {
     { count: warningCount, label: "เรื่องที่ควรตรวจสอบ", tone: warningCount ? "warning" : "ok" },
   ];
 
-  return { activeYearName: activeYearRow?.name ? String(activeYearRow.name) : "-", issues, metrics };
+  return { activeYearName: activeYearRow?.name ? String(activeYearRow.name) : "-", issues: pagedIssues, metrics, totalIssues };
 }
 
-export default async function DataHealthPage() {
+export default async function DataHealthPage({ searchParams }: DataHealthPageProps) {
   await requireRole(["admin"]);
-  const { activeYearName, issues, metrics } = await getHealthData();
+  const params = await searchParams;
+  const page = pageParam(params?.page);
+  const { activeYearName, issues, metrics, totalIssues } = await getHealthData(page);
 
   return (
     <div className="space-y-6">
@@ -350,6 +361,13 @@ export default async function DataHealthPage() {
               </TableBody>
             </Table>
           </div>
+          <PaginationControls
+            currentPage={page}
+            pageSize={PAGE_SIZE}
+            params={params}
+            pathname="/admin/data-health"
+            total={totalIssues}
+          />
         </CardContent>
       </Card>
     </div>

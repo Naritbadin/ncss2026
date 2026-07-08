@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { RowDataPacket } from "mysql2";
 import { ChevronRight, GraduationCap, Search, ShieldCheck, UserRound, UsersRound } from "lucide-react";
 
+import { pageParam, PaginationControls } from "@/components/pagination-controls";
 import { ProfilePhoto } from "@/components/profile-photo";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -10,7 +11,7 @@ import { Select } from "@/components/ui/select";
 import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
 
-type Props = { searchParams?: Promise<{ type?: string; q?: string; classroomId?: string }> };
+type Props = { searchParams?: Promise<{ type?: string; q?: string; classroomId?: string; page?: string }> };
 type Classroom = RowDataPacket & { id: number; name: string };
 type Person = RowDataPacket & {
   id: number;
@@ -21,11 +22,15 @@ type Person = RowDataPacket & {
   student_number?: number | null;
 };
 
+const PAGE_SIZE = 25;
+
 export default async function PeoplePage({ searchParams }: Props) {
   const user = await requireRole(["admin", "teacher", "executive"]);
   const params = await searchParams;
   const type = params?.type === "students" ? "students" : "staff";
   const q = String(params?.q ?? "").trim();
+  const page = pageParam(params?.page);
+  const offset = (page - 1) * PAGE_SIZE;
   const isStudentSearch = type === "students" && q.length > 0;
   const search = `%${q}%`;
   const [classrooms] = type === "students"
@@ -41,6 +46,32 @@ export default async function PeoplePage({ searchParams }: Props) {
   const defaultClassroom = type === "students" ? (selectedClassroom ?? classrooms[0] ?? null) : null;
   const classroomId = defaultClassroom?.id ?? 0;
   const queryClassroomId = isStudentSearch ? 0 : classroomId;
+  const [countRows] = type === "staff"
+    ? await db.execute<(RowDataPacket & { total: number })[]>(
+        `SELECT COUNT(*) total
+         FROM users u
+         LEFT JOIN teachers t ON t.user_id=u.id
+         WHERE u.role IN ('teacher','admin','executive') AND u.deleted_at IS NULL
+           AND COALESCE(t.employment_status,'ปฏิบัติงาน')='ปฏิบัติงาน'
+           AND (:q='' OR CONCAT(u.firstname,' ',u.lastname) LIKE :search
+             OR u.username LIKE :search OR t.employee_code LIKE :search)`,
+        { q, search },
+      )
+    : await db.execute<(RowDataPacket & { total: number })[]>(
+        `SELECT COUNT(*) total
+         FROM students s
+         INNER JOIN student_enrollments se ON se.student_id=s.id
+         INNER JOIN academic_years ay ON ay.id=se.academic_year_id AND ay.is_active=TRUE
+         INNER JOIN classrooms c ON c.id=se.classroom_id
+         WHERE s.deleted_at IS NULL
+           AND (:classroomId=0 OR c.id=:classroomId)
+           AND se.status='กำลังศึกษา'
+           AND (s.current_status_code='studying' OR (s.current_status_code IS NULL AND s.status='กำลังศึกษา'))
+           AND (:q='' OR CONCAT(s.firstname,' ',s.lastname) LIKE :search
+             OR CONCAT(s.prefix,s.firstname,' ',s.lastname) LIKE :search
+             OR s.student_code LIKE :search)`,
+        { classroomId: queryClassroomId, q, search },
+      );
   const [people] = type === "staff"
     ? await db.execute<Person[]>(
         `SELECT u.id,CONCAT(COALESCE(u.prefix,''),u.firstname,' ',u.lastname) fullname,
@@ -58,7 +89,8 @@ export default async function PeoplePage({ searchParams }: Props) {
                   FIELD(COALESCE(sp.position_group,'other'),'executive','teacher','support','temporary','other'),
                   COALESCE(sd.sort_order,999),
                   sd.name_th,
-                  u.firstname,u.lastname`,
+                  u.firstname,u.lastname
+         LIMIT ${PAGE_SIZE} OFFSET ${offset}`,
         { q, search },
       )
     : await db.execute<Person[]>(
@@ -75,9 +107,11 @@ export default async function PeoplePage({ searchParams }: Props) {
            AND (:q='' OR CONCAT(s.firstname,' ',s.lastname) LIKE :search
              OR CONCAT(s.prefix,s.firstname,' ',s.lastname) LIKE :search
              OR s.student_code LIKE :search)
-         ORDER BY c.class_level,c.room,se.student_number,s.firstname`,
+         ORDER BY c.class_level,c.room,se.student_number,s.firstname
+         LIMIT ${PAGE_SIZE} OFFSET ${offset}`,
         { classroomId: queryClassroomId, q, search },
       );
+  const total = Number(countRows[0]?.total ?? 0);
 
   return (
     <div className="space-y-6">
@@ -147,7 +181,7 @@ export default async function PeoplePage({ searchParams }: Props) {
                 <CardTitle>บุคลากรปัจจุบัน</CardTitle>
                 <p className="mt-1 text-sm text-muted-foreground">เลือกชื่อเพื่อดูข้อมูลพื้นฐานสำหรับติดต่อและยืนยันตัวตน</p>
               </div>
-              <span className="shrink-0 text-sm font-medium tabular-nums">{people.length} คน</span>
+              <span className="shrink-0 text-sm font-medium tabular-nums">{total.toLocaleString("th-TH")} คน</span>
             </div>
           </CardHeader>
           <CardContent className="p-0 sm:p-0">
@@ -155,7 +189,7 @@ export default async function PeoplePage({ searchParams }: Props) {
               <div className="divide-y">
                 {people.map((person, index) => (
                   <Link className="group flex min-h-20 items-center gap-3 px-4 py-3 transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none sm:px-6" href={`/people/staff/${person.id}`} key={person.id}>
-                    <span className="w-8 shrink-0 text-center text-sm tabular-nums text-muted-foreground">{index + 1}</span>
+                    <span className="w-8 shrink-0 text-center text-sm tabular-nums text-muted-foreground">{offset + index + 1}</span>
                     <ProfilePhoto code={person.code} name={person.fullname} personType="staff" size="list" />
                     <span className="min-w-0 flex-1"><span className="block truncate font-medium">{person.fullname}</span><span className="block truncate text-sm text-muted-foreground">{person.detail}</span></span>
                     <span className="hidden text-sm text-muted-foreground sm:block">{person.code}</span>
@@ -164,6 +198,13 @@ export default async function PeoplePage({ searchParams }: Props) {
                 ))}
               </div>
             ) : <EmptyState />}
+            <PaginationControls
+              currentPage={page}
+              pageSize={PAGE_SIZE}
+              params={params}
+              pathname="/people"
+              total={total}
+            />
           </CardContent>
         </Card>
       ) : (
@@ -184,7 +225,7 @@ export default async function PeoplePage({ searchParams }: Props) {
                 </p>
               </div>
               <div className="flex shrink-0 flex-col items-end gap-1">
-                <span className="text-sm text-muted-foreground tabular-nums">{people.length} คน</span>
+                <span className="text-sm text-muted-foreground tabular-nums">{total.toLocaleString("th-TH")} คน</span>
                 {isStudentSearch && defaultClassroom ? (
                   <Button asChild size="sm" variant="ghost">
                     <Link href={`/people?type=students&classroomId=${classroomId}`}>กลับไปดูห้อง {defaultClassroom.name}</Link>
@@ -198,7 +239,7 @@ export default async function PeoplePage({ searchParams }: Props) {
               <div className="divide-y">
                 {people.map((student, index) => (
                   <Link className="group flex min-h-20 items-center gap-3 px-4 py-2.5 transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none sm:px-6" href={`/people/students/${student.id}`} key={student.id}>
-                    <span className="w-9 shrink-0 text-center text-sm font-medium tabular-nums">{isStudentSearch ? index + 1 : student.student_number ?? "-"}</span>
+                    <span className="w-9 shrink-0 text-center text-sm font-medium tabular-nums">{isStudentSearch ? offset + index + 1 : student.student_number ?? "-"}</span>
                     <ProfilePhoto code={student.code} name={student.fullname} personType="students" size="list" />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-medium">{student.fullname}</span>
@@ -213,6 +254,13 @@ export default async function PeoplePage({ searchParams }: Props) {
                 ))}
               </div>
             ) : <EmptyState />}
+            <PaginationControls
+              currentPage={page}
+              pageSize={PAGE_SIZE}
+              params={params}
+              pathname="/people"
+              total={total}
+            />
           </CardContent>
         </Card>
       )}
