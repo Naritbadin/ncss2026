@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { BarChart3, CalendarCheck, ClipboardList, Home, KeyRound, LogOut, UserRound } from "lucide-react";
+import { BarChart3, CalendarCheck, ClipboardList, Home, IdCard, LogOut, UserRound } from "lucide-react";
 
 import { logoutAction } from "@/actions/auth";
 import { SubmitButton } from "@/components/ui/submit-button";
@@ -10,9 +10,9 @@ const navItems = [
   { href: "/student", label: "หน้าหลัก", icon: Home },
   { href: "/student/attendance", label: "การมาเรียน", icon: CalendarCheck },
   { href: "/student/profile", label: "โปรไฟล์", icon: UserRound },
+  { href: "/student/card", label: "บัตรนักเรียน", icon: IdCard },
   { href: "/student/sdq", label: "แบบประเมิน SDQ", icon: ClipboardList },
   { href: "/student/sdq/results", label: "ผล SDQ", icon: BarChart3 },
-  { href: "/student/password", label: "รหัสผ่าน", icon: KeyRound },
 ];
 
 export default async function StudentLayout({

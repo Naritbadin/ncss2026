@@ -30,7 +30,6 @@ export type CurrentStudent = {
   firstname: string;
   lastname: string;
   role: "student";
-  forcePasswordChange: boolean;
 };
 
 export type CurrentSessionUser = CurrentUser | CurrentStudent;
@@ -47,7 +46,6 @@ type StudentAccountRow = RowDataPacket & {
   firstname: string;
   lastname: string;
   session_version: number;
-  force_password_change: number | boolean;
 };
 
 function sessionSecret() {
@@ -150,7 +148,6 @@ const getStudentAccountById = cache(async (accountId: number) => {
         sa.student_id,
         sa.username,
         sa.session_version,
-        sa.force_password_change,
         s.prefix,
         s.firstname,
         s.lastname
@@ -202,7 +199,6 @@ export async function getCurrentUser() {
       firstname: account.firstname,
       lastname: account.lastname,
       role: "student" as const,
-      forcePasswordChange: Boolean(account.force_password_change),
     };
   }
 
@@ -285,11 +281,5 @@ export async function requireStudent() {
 }
 
 export async function requireStudentReady() {
-  const student = await requireStudent();
-
-  if (student.forcePasswordChange) {
-    redirect("/student/password?force=1");
-  }
-
-  return student;
+  return requireStudent();
 }

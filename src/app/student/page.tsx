@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { RowDataPacket } from "mysql2";
-import { CalendarCheck, ClipboardList, KeyRound, UserRound } from "lucide-react";
+import { CalendarCheck, ClipboardList, IdCard, UserRound } from "lucide-react";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -46,8 +46,8 @@ export default async function StudentHomePage() {
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         <HomeAction href="/student/attendance" icon={CalendarCheck} title="การมาเรียน" description="ดูประวัติการมาเรียนของตนเอง" />
         <HomeAction href="/student/profile" icon={UserRound} title="โปรไฟล์" description="ตรวจสอบและอัปเดตข้อมูลติดต่อ" />
+        <HomeAction href="/student/card" icon={IdCard} title="บัตรนักเรียนดิจิทัล" description="แสดงบัตรประจำตัวนักเรียนพร้อมรูปและข้อมูลสำคัญ" />
         <HomeAction href="/student/sdq" icon={ClipboardList} title="แบบประเมิน SDQ" description="ทำแบบประเมินตนเองและผู้ปกครอง" />
-        <HomeAction href="/student/password" icon={KeyRound} title="รหัสผ่าน" description="เปลี่ยนรหัสผ่านบัญชีนักเรียน" />
       </div>
     </div>
   );

@@ -5,7 +5,7 @@ import { headers } from "next/headers";
 import type { RowDataPacket } from "mysql2";
 
 import { db } from "@/lib/db";
-import { clearSession, requireRole, requireStudent, requireUser, setSession } from "@/lib/auth";
+import { clearSession, requireRole, requireUser, setSession } from "@/lib/auth";
 import {
   clearLoginFailures,
   isLoginBlocked,
@@ -25,9 +25,8 @@ type LoginUserRow = RowDataPacket & {
 type LoginStudentRow = RowDataPacket & {
   id: number;
   username: string;
-  password_hash: string;
+  birth_date: string | null;
   session_version: number;
-  force_password_change: number | boolean;
 };
 
 type PasswordUserRow = RowDataPacket & {
@@ -46,6 +45,14 @@ function clientIp(headerStore: Awaited<ReturnType<typeof headers>>) {
 
 function validNewPassword(password: string, confirmation: string) {
   return password.length >= 8 && password.length <= 128 && password === confirmation;
+}
+
+function studentBirthDatePassword(value: string | null) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value ?? ""));
+  if (!match) return null;
+
+  const buddhistYear = Number(match[1]) + 543;
+  return `${match[3]}/${match[2]}/${buddhistYear}`;
 }
 
 export async function loginAction(formData: FormData) {
@@ -97,10 +104,12 @@ export async function loginAction(formData: FormData) {
 
   try {
     [studentRows] = await db.execute<LoginStudentRow[]>(
-      `SELECT id, username, password_hash, session_version, force_password_change
-       FROM student_accounts
-       WHERE username = :username
-        AND locked_at IS NULL
+      `SELECT sa.id, sa.username, DATE_FORMAT(s.birth_date,'%Y-%m-%d') birth_date, sa.session_version
+       FROM student_accounts sa
+       INNER JOIN students s ON s.id = sa.student_id
+       WHERE sa.username = :username
+        AND sa.locked_at IS NULL
+        AND s.deleted_at IS NULL
        LIMIT 1`,
       { username },
     );
@@ -113,7 +122,7 @@ export async function loginAction(formData: FormData) {
 
   const student = studentRows[0];
 
-  if (!student || !verifyPassword(password, student.password_hash)) {
+  if (!student || studentBirthDatePassword(student.birth_date) !== password) {
     await recordLoginFailure(identifierHash);
     redirect("/login?error=invalid");
   }
@@ -124,14 +133,14 @@ export async function loginAction(formData: FormData) {
     { accountId: student.id },
   );
   await setSession(student.id, student.session_version, "student");
-  redirect(Boolean(student.force_password_change) ? "/student/password?force=1" : "/student");
+  redirect("/student");
 }
 
 export async function changePasswordAction(formData: FormData) {
   const user = await requireUser();
 
   if (user.accountType === "student") {
-    redirect("/student/password");
+    redirect("/student");
   }
 
   const currentPassword = String(formData.get("currentPassword") ?? "");
@@ -191,68 +200,6 @@ export async function changePasswordAction(formData: FormData) {
   }
 
   redirect("/account/password?success=changed");
-}
-
-export async function changeStudentPasswordAction(formData: FormData) {
-  const student = await requireStudent();
-  const currentPassword = String(formData.get("currentPassword") ?? "");
-  const newPassword = String(formData.get("newPassword") ?? "");
-  const confirmation = String(formData.get("confirmPassword") ?? "");
-
-  if (!validNewPassword(newPassword, confirmation)) {
-    redirect("/student/password?error=invalid");
-  }
-
-  const connection = await db.getConnection();
-
-  try {
-    await connection.beginTransaction();
-    const [rows] = await connection.execute<PasswordUserRow[]>(
-      `SELECT id, password_hash, session_version
-       FROM student_accounts
-       WHERE id = :accountId AND locked_at IS NULL
-       FOR UPDATE`,
-      { accountId: student.id },
-    );
-    const account = rows[0];
-
-    if (!account || !verifyPassword(currentPassword, account.password_hash)) {
-      redirect("/student/password?error=current");
-    }
-
-    if (verifyPassword(newPassword, account.password_hash)) {
-      redirect("/student/password?error=same");
-    }
-
-    const nextSessionVersion = account.session_version + 1;
-    await connection.execute(
-      `UPDATE student_accounts
-       SET password_hash = :passwordHash,
-           session_version = :sessionVersion,
-           force_password_change = FALSE
-       WHERE id = :accountId`,
-      {
-        accountId: student.id,
-        passwordHash: hashPassword(newPassword),
-        sessionVersion: nextSessionVersion,
-      },
-    );
-    await connection.execute(
-      `INSERT INTO audit_logs
-        (actor_student_account_id, action, entity_table, entity_id, reason)
-       VALUES (:accountId, 'student_password_changed', 'student_accounts', :accountId, 'self-service')`,
-      { accountId: student.id },
-    );
-    await connection.commit();
-    await setSession(student.id, nextSessionVersion, "student");
-  } catch (error) {
-    await connection.rollback();
-    throw error;
-  } finally {
-    connection.release();
-  }
-
-  redirect("/student/password?success=changed");
 }
 
 export async function resetTeacherPasswordAction(formData: FormData) {
