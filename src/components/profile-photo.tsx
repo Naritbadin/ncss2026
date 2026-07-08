@@ -28,6 +28,7 @@ const zoomClasses = {
 };
 
 export function ProfilePhoto({ code, name, personType, size = "sm", fit = "cover", priority = false }: Props) {
+  const photoCode = encodeURIComponent(code.trim().toLowerCase());
   const imageClassName = fit === "contain"
     ? "object-contain"
     : `object-cover object-top ${zoomClasses[size]}`;
@@ -44,7 +45,7 @@ export function ProfilePhoto({ code, name, personType, size = "sm", fit = "cover
         priority={priority}
         quality={72}
         sizes={imageSizes[size]}
-        src={`/profile-images/${personType}/${code}.jpg`}
+        src={`/profile-images/${personType}/${photoCode}.jpg`}
       />
     </span>
   );

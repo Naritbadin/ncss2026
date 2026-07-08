@@ -31,22 +31,25 @@ export async function GET(
   const parsed = parse(filename);
   const requestedExtension = extname(filename).replace(".", "").toLowerCase();
   const baseName = parsed.name.replace(/[^a-zA-Z0-9_-]/g, "");
+  const baseNameCandidates = Array.from(new Set([baseName, baseName.toLowerCase()]));
 
   if (!baseName || !allowedExtensions.includes(requestedExtension as (typeof allowedExtensions)[number])) {
     return new NextResponse("Not found", { status: 404 });
   }
 
-  for (const extension of allowedExtensions) {
-    try {
-      const bytes = await readFile(join(publicDir, personType, `${baseName}.${extension}`));
-      return new NextResponse(bytes, {
-        headers: {
-          "Cache-Control": "public, max-age=60",
-          "Content-Type": contentTypes[extension],
-        },
-      });
-    } catch {
-      // Try the next supported extension before falling back to the default profile image.
+  for (const candidate of baseNameCandidates) {
+    for (const extension of allowedExtensions) {
+      try {
+        const bytes = await readFile(join(publicDir, personType, `${candidate}.${extension}`));
+        return new NextResponse(bytes, {
+          headers: {
+            "Cache-Control": "public, max-age=60",
+            "Content-Type": contentTypes[extension],
+          },
+        });
+      } catch {
+        // Try the next supported filename/extension before falling back to the default profile image.
+      }
     }
   }
 
