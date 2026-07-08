@@ -1,13 +1,12 @@
 import Image from "next/image";
 import type { RowDataPacket } from "mysql2";
-import { CalendarDays, GraduationCap, Hash, IdCard, ShieldCheck, UserRound } from "lucide-react";
+import { ShieldCheck } from "lucide-react";
 
-import { ProfilePhoto } from "@/components/profile-photo";
+import { StudentCardDownloadButton } from "@/components/student-card-download-button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { StatusBadge } from "@/components/ui/status-badge";
 import { requireStudentReady } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { formatThaiDate } from "@/lib/school-time";
+import { bangkokNow } from "@/lib/school-time";
 
 export const dynamic = "force-dynamic";
 
@@ -31,9 +30,13 @@ type StudentCardRow = RowDataPacket & {
   status_label: string | null;
 };
 
-function compactDate(value: string | null) {
+function shortThaiDate(value: string | null) {
   if (!value) return "-";
-  return formatThaiDate(value);
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return "-";
+  const year = Number(match[1]);
+  const buddhistYear = year >= 2400 ? year : year + 543;
+  return `${match[3]}/${match[2]}/${String(buddhistYear).slice(-2)}`;
 }
 
 function englishName(student: StudentCardRow) {
@@ -75,134 +78,131 @@ export default async function StudentDigitalCardPage() {
   const student = rows[0];
   const fullname = `${student?.prefix ?? ""}${student?.firstname ?? ""} ${student?.lastname ?? ""}`.trim();
   const classroomText = student?.classroom_name ?? [student?.class_level, student?.room].filter(Boolean).join("/");
+  const code = student?.student_code ?? currentStudent.username;
+  const photoCode = encodeURIComponent(code.trim().toLowerCase());
+  const photoSrc = `/profile-images/students/${photoCode}.jpg`;
+  const englishFullname = student ? englishName(student) : "-";
+  const issueDate = shortThaiDate(bangkokNow().date);
+  const birthDate = shortThaiDate(student?.birth_date ?? null);
 
   return (
-    <div className="space-y-6">
-      <section>
-        <p className="text-sm font-medium text-brand">บัตรนักเรียนดิจิทัล</p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-normal">บัตรประจำตัวนักเรียน</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          ใช้แสดงข้อมูลประจำตัวนักเรียนจากฐานข้อมูลปัจจุบันของโรงเรียน
-        </p>
+    <div className="space-y-5">
+      <section className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="text-sm font-medium text-brand">บัตรนักเรียนดิจิทัล</p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-normal">บัตรประจำตัวนักเรียน</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            แสดงบัตรประจำตัวนักเรียนแบบแนวนอน และบันทึกเป็นภาพลงเครื่องได้
+          </p>
+        </div>
+        <StudentCardDownloadButton
+          birthDate={birthDate}
+          bloodType={student?.blood_type ?? "-"}
+          citizenId={student?.citizen_id ?? "-"}
+          classroom={classroomText || "-"}
+          englishName={englishFullname}
+          fullname={fullname || "-"}
+          issueDate={issueDate}
+          photoSrc={photoSrc}
+          studentCode={code}
+          studentNumber={student?.student_number ? String(student.student_number) : "-"}
+        />
       </section>
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1.1fr)_380px]">
-        <section aria-label="บัตรประจำตัวนักเรียน" className="overflow-hidden rounded-lg border bg-white shadow-sm">
-          <div className="bg-[#8f120b] px-5 py-4 text-white sm:px-7">
-            <div className="flex items-center justify-between gap-4">
-              <div className="flex items-center gap-3">
-                <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-md bg-white p-2">
-                  <Image alt="ตราโรงเรียนนาจานศึกษา" className="h-full w-full object-contain" height={56} src="/ncss-logo.png" width={56} />
-                </span>
-                <div>
-                  <p className="text-base font-semibold">โรงเรียนนาจานศึกษา</p>
-                  <p className="text-xs text-white/80">NAJAN SUKSA SCHOOL</p>
-                </div>
+      <div className="mx-auto w-full max-w-5xl">
+        <section
+          aria-label="บัตรประจำตัวนักเรียน"
+          className="relative aspect-[120/76] w-full overflow-hidden rounded-2xl border border-[#f36b16] bg-[#fff4e9] text-[#241514] shadow-sm"
+          id="student-digital-card"
+        >
+          <Image
+            alt=""
+            className="object-cover opacity-15"
+            fill
+            priority
+            src="/bg-login.jpg"
+          />
+          <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(255,250,243,0.66),rgba(255,239,222,0.92))]" />
+          <div className="absolute inset-x-0 top-0 h-[25%] bg-[linear-gradient(90deg,#f36b16_0%,#ef8b30_54%,#d65b9a_100%)]" />
+          <div className="absolute right-[3%] top-0 h-[21%] w-[52%] rounded-bl-[4rem] border-b-4 border-l-4 border-white/90 bg-white/18" />
+          <div className="absolute inset-x-0 bottom-0 h-[22%] bg-[#ff7a14]" />
+          <div className="absolute bottom-[12%] left-0 h-[17%] w-[72%] rounded-tr-full bg-[#ff9a32]" />
+          <div className="absolute bottom-[17%] right-0 h-[20%] w-[52%] rounded-tl-full bg-[#d8569a]" />
+
+          <div className="absolute left-[9%] top-[4%] z-10 flex items-center gap-[3%] text-white">
+            <div className="relative h-[10.5cqw] w-[10.5cqw] max-h-24 max-w-24 rounded-full bg-white p-[1.1%] shadow-sm">
+              <Image alt="ตราโรงเรียนนาจานศึกษา" className="object-contain" fill src="/ncss-logo.png" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-[clamp(1rem,3.1cqw,2rem)] font-semibold leading-tight">โรงเรียนนาจานศึกษา</p>
+              <div className="mt-[1%] h-px w-[72%] bg-white/95" />
+              <p className="mt-[1.2%] text-[clamp(0.62rem,1.75cqw,1.05rem)] font-medium leading-none text-white/92">Najan Suksa School</p>
+            </div>
+          </div>
+
+          <div className="absolute left-[5%] top-[28%] z-10 h-[44%] w-[24%] overflow-hidden rounded-md border-2 border-white bg-white shadow-sm">
+            <Image
+              alt={`รูปภาพ ${fullname || code}`}
+              className="object-cover object-top"
+              fill
+              priority
+              src={photoSrc}
+              unoptimized
+            />
+          </div>
+
+          <div className="absolute left-[31%] top-[27%] z-10 w-[62%] space-y-[2.3%] text-[clamp(0.56rem,1.55cqw,0.96rem)] leading-tight">
+            <div>
+              <p><span className="font-semibold">ชื่อ - สกุล :</span> <span className="font-semibold">{fullname || "-"}</span></p>
+              <p className="text-[0.78em]">Name / Last Name&nbsp;&nbsp; {englishFullname}</p>
+            </div>
+            <div>
+              <p><span className="font-semibold">เลขประจำตัวประชาชน :</span> {student?.citizen_id ?? "-"}</p>
+              <p className="text-[0.78em]">ID Card Number</p>
+            </div>
+            <div>
+              <p><span className="font-semibold">ระดับชั้น :</span> {classroomText || "-"}</p>
+              <p className="text-[0.78em]">Class Level</p>
+            </div>
+            <div className="grid grid-cols-2 gap-[4%]">
+              <div>
+                <p><span className="font-semibold">วันออกบัตร :</span> {issueDate}</p>
+                <p className="text-[0.78em]">Date of Issue</p>
               </div>
-              <div className="hidden rounded-md border border-white/30 px-3 py-2 text-right sm:block">
-                <p className="text-xs text-white/75">STUDENT ID</p>
-                <p className="font-semibold tabular-nums">{student?.student_code ?? currentStudent.username}</p>
+              <div>
+                <p><span className="font-semibold">วันเดือนปีเกิด :</span> {birthDate}</p>
+                <p className="text-[0.78em]">Date of Birth</p>
               </div>
             </div>
           </div>
 
-          <div className="grid gap-5 p-5 sm:grid-cols-[180px_1fr] sm:p-7">
-            <div className="space-y-3">
-              <ProfilePhoto
-                code={student?.student_code ?? currentStudent.username}
-                fit="cover"
-                name={fullname || currentStudent.username}
-                personType="students"
-                priority
-                size="lg"
-              />
-              <div className="rounded-md border bg-surface-strong px-3 py-2 text-center">
-                <p className="text-xs text-muted-foreground">เลขที่</p>
-                <p className="text-xl font-semibold tabular-nums">{student?.student_number ?? "-"}</p>
-              </div>
-            </div>
-
-            <div className="min-w-0 space-y-5">
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <StatusBadge status={student?.status_label ?? "กำลังศึกษา"} />
-                  <span className="rounded-full border bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground">
-                    ปีการศึกษา {student?.academic_year_name ?? "-"}
-                  </span>
-                </div>
-                <h2 className="mt-3 text-2xl font-semibold tracking-normal">{fullname || "-"}</h2>
-                <p className="mt-1 text-sm text-muted-foreground">{englishName(student)}</p>
-                {student?.nickname ? <p className="mt-1 text-sm text-muted-foreground">ชื่อเล่น {student.nickname}</p> : null}
-              </div>
-
-              <div className="grid gap-3 sm:grid-cols-2">
-                <CardFact icon={Hash} label="รหัสนักเรียน" value={student?.student_code ?? currentStudent.username} />
-                <CardFact icon={GraduationCap} label="ชั้น / ห้อง" value={classroomText || "-"} />
-                <CardFact icon={CalendarDays} label="วันเดือนปีเกิด" value={compactDate(student?.birth_date ?? null)} />
-                <CardFact icon={IdCard} label="เลขประจำตัวประชาชน" value={student?.citizen_id ?? "-"} />
-              </div>
-
-              <div className="flex flex-col gap-3 rounded-md border bg-surface-strong p-4 sm:flex-row sm:items-end sm:justify-between">
-                <div>
-                  <p className="text-xs font-medium text-muted-foreground">DIGITAL STUDENT CARD</p>
-                  <div className="mt-2 flex items-end gap-1">{barcodeBars(student?.student_code ?? currentStudent.username)}</div>
-                </div>
-                <div className="text-sm text-muted-foreground">
-                  <p>หมู่เลือด: <span className="font-medium text-foreground">{student?.blood_type ?? "-"}</span></p>
-                  <p>ออกโดยระบบสารสนเทศโรงเรียน</p>
-                </div>
-              </div>
-            </div>
+          <div className="absolute bottom-[4.5%] left-[6%] z-10 text-center text-white">
+            <p className="text-[clamp(0.56rem,1.35cqw,0.84rem)] font-medium leading-none">เลขประจำตัวนักเรียน</p>
+            <p className="mt-[7%] text-[clamp(0.76rem,1.9cqw,1.2rem)] font-semibold leading-none tabular-nums">{code}</p>
+          </div>
+          <div className="absolute bottom-[2%] left-[41%] z-10 flex h-[17%] w-[31%] items-end justify-center gap-[1.1%] rounded-sm bg-white px-[4%] pb-[2.2%] pt-[1.4%]">
+            {barcodeBars(code)}
+          </div>
+          <div className="absolute bottom-[4.8%] right-[6%] z-10 text-right text-[clamp(0.56rem,1.35cqw,0.84rem)] font-semibold leading-tight text-[#5e0006]">
+            <p>เลขที่ {student?.student_number ?? "-"}</p>
+            <p>หมู่เลือด {student?.blood_type ?? "-"}</p>
           </div>
         </section>
-
-        <aside className="space-y-4">
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-base">
-                <ShieldCheck className="h-5 w-5 text-brand" aria-hidden="true" />
-                สถานะบัตร
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <Detail label="ชื่อ-สกุล" value={fullname} />
-              <Detail label="รหัสนักเรียน" value={student?.student_code ?? currentStudent.username} />
-              <Detail label="ห้องเรียน" value={classroomText || "-"} />
-              <Detail label="ปีการศึกษา" value={student?.academic_year_name ?? "-"} />
-              <Detail label="สถานะ" value={student?.status_label ?? "กำลังศึกษา"} />
-            </CardContent>
-          </Card>
-
-          <Card className="border-brand-border bg-brand-soft">
-            <CardContent className="flex gap-3 p-4">
-              <UserRound className="mt-0.5 h-5 w-5 shrink-0 text-brand" aria-hidden="true" />
-              <p className="text-sm text-brand-foreground">
-                ข้อมูลบนบัตรดึงจากฐานข้อมูลปัจจุบัน หากพบข้อมูลไม่ถูกต้องให้แก้ไขที่หน้าโปรไฟล์หรือติดต่อครูที่ปรึกษา
-              </p>
-            </CardContent>
-          </Card>
-        </aside>
       </div>
-    </div>
-  );
-}
 
-function CardFact({
-  icon: Icon,
-  label,
-  value,
-}: {
-  icon: React.ElementType;
-  label: string;
-  value: string;
-}) {
-  return (
-    <div className="rounded-md border bg-white px-3 py-3">
-      <div className="flex items-center gap-2 text-xs text-muted-foreground">
-        <Icon className="h-4 w-4" aria-hidden="true" />
-        {label}
-      </div>
-      <p className="mt-1 font-medium">{value || "-"}</p>
+      <Card className="mx-auto max-w-5xl border-brand-border bg-brand-soft">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <ShieldCheck className="h-5 w-5 text-brand" aria-hidden="true" />
+            ข้อมูลบัตร
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="grid gap-3 text-sm sm:grid-cols-3">
+          <Detail label="รหัสนักเรียน" value={code} />
+          <Detail label="ห้องเรียน" value={classroomText || "-"} />
+          <Detail label="ปีการศึกษา" value={student?.academic_year_name ?? "-"} />
+        </CardContent>
+      </Card>
     </div>
   );
 }
