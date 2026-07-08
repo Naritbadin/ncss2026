@@ -47,17 +47,35 @@ function validNewPassword(password: string, confirmation: string) {
   return password.length >= 8 && password.length <= 128 && password === confirmation;
 }
 
+function normalizeStudentPasswordInput(value: string) {
+  const thaiDigits = "๐๑๒๓๔๕๖๗๘๙";
+  const normalizedDigits = value
+    .trim()
+    .replace(/[๐-๙]/g, (digit) => String(thaiDigits.indexOf(digit)))
+    .replace(/[-.]/g, "/");
+  const match = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(normalizedDigits);
+  if (!match) return normalizedDigits;
+
+  return [
+    match[1].padStart(2, "0"),
+    match[2].padStart(2, "0"),
+    match[3],
+  ].join("/");
+}
+
 function studentBirthDatePassword(value: string | null) {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value ?? ""));
   if (!match) return null;
 
-  const buddhistYear = Number(match[1]) + 543;
+  const storedYear = Number(match[1]);
+  const buddhistYear = storedYear >= 2400 ? storedYear : storedYear + 543;
   return `${match[3]}/${match[2]}/${buddhistYear}`;
 }
 
 export async function loginAction(formData: FormData) {
   const username = String(formData.get("username") ?? "").trim();
   const password = String(formData.get("password") ?? "");
+  const normalizedPassword = normalizeStudentPasswordInput(password);
 
   if (!username || !password) {
     redirect("/login?error=missing");
@@ -122,7 +140,7 @@ export async function loginAction(formData: FormData) {
 
   const student = studentRows[0];
 
-  if (!student || studentBirthDatePassword(student.birth_date) !== password) {
+  if (!student || studentBirthDatePassword(student.birth_date) !== normalizedPassword) {
     await recordLoginFailure(identifierHash);
     redirect("/login?error=invalid");
   }
