@@ -8,8 +8,8 @@ import { drawTopLeftText } from "@/lib/pdf/coordinates";
 
 const TEMPLATE_FILE = "staff-attendance-day.pdf";
 const PAGE_ROW_LIMIT = 25;
-const ROW_START_Y = 139.13;
-const ROW_STEP_Y = 17;
+const ROW_START_Y = 134.38;
+const ROW_STEP_Y = 17.35;
 const MISSING_STATUS = "ยังไม่ลงเวลา";
 
 const STATUS = {
@@ -93,9 +93,10 @@ function drawHeader(
   font: Parameters<typeof drawTopLeftText>[0]["font"],
   dateParts: ReturnType<typeof thaiDateParts>,
 ) {
-  drawTopLeftText({ font, page, size: 13, text: dateParts.day, x: 283.77, y: 73.65 });
-  drawTopLeftText({ font, page, size: 13, text: dateParts.monthName, x: 336.02, y: 72.95 });
-  drawTopLeftText({ font, page, size: 13, text: dateParts.buddhistYear, x: 389.32, y: 73.3 });
+  drawTopLeftText({ font, page, size: 13, text: dateParts.dayName, x: 227.34, y: 63.65 });
+  drawTopLeftText({ font, page, size: 13, text: dateParts.day, x: 283.77, y: 63.65 });
+  drawTopLeftText({ font, page, size: 13, text: dateParts.monthName, x: 325.02, y: 62.95 });
+  drawTopLeftText({ font, page, size: 13, text: dateParts.buddhistYear, x: 389.32, y: 63.3 });
 }
 
 function drawRows(
@@ -105,7 +106,7 @@ function drawRows(
 ) {
   const size = 10.5;
   rows.forEach((row, index) => {
-    const y = ROW_START_Y + index * ROW_STEP_Y;
+    const y = ROW_START_Y + index * ROW_STEP_Y + (index >= 16 ? -0.3 : 0);
     drawTopLeftText({ font, page, size, text: row.fullname, x: 71.63, y });
     drawTopLeftText({ font, page, size, text: formatTime(row.time_in), x: 220.37, y });
     drawTopLeftText({ font, page, size, text: formatTime(row.time_out), x: 276.45, y });
@@ -119,7 +120,7 @@ function drawSummary(
   summary: ReturnType<typeof summarizeRows>,
 ) {
   const size = 13;
-  const yNudge = -7;
+  const yNudge = -10;
   drawTopLeftText({ font, page, size, text: summary.total, x: 143.81, y: 592.07 + yNudge });
   drawTopLeftText({ font, page, size, text: summary.present, x: 317.48, y: 591.74 + yNudge });
   drawTopLeftText({ font, page, size, text: summary.official, x: 443.34, y: 591.74 + yNudge });
@@ -184,6 +185,10 @@ function thaiDateParts(date: string) {
   return {
     buddhistYear: year + 543,
     day,
+    dayName: new Intl.DateTimeFormat("th-TH", {
+      timeZone: "Asia/Bangkok",
+      weekday: "long",
+    }).format(new Date(`${date}T12:00:00+07:00`)).replace(/^วัน/, ""),
     monthName: monthNames[month] ?? "",
   };
 }
