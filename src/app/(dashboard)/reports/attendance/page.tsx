@@ -23,7 +23,7 @@ type OverviewRow = RowDataPacket & { id:number;name:string;student_count:number;
 type SummaryRow = RowDataPacket & { status: string; count: number };
 type PersonRow = RowDataPacket & {
   id: number; student_number: number | null; student_code: string; fullname: string;
-  status: string | null; present_count: number; late_count: number; leave_count: number; absent_count: number; total_count: number;
+  status: string | null; note: string | null; present_count: number; late_count: number; leave_count: number; absent_count: number; total_count: number;
 };
 type Props = { searchParams?: Promise<{ classroomId?: string; date?: string; mode?: string; month?: string; page?: string; view?: string }> };
 
@@ -77,6 +77,7 @@ function AttendancePersonMobileList({
                 <div className="rounded-md bg-muted px-2 py-2"><p className="text-xs text-muted-foreground">ขาด</p><p className="font-semibold tabular-nums">{person.absent_count}</p></div>
               </div>
             ) : null}
+            {view === "daily" && person.note ? <p className="mt-3 text-sm text-muted-foreground">หมายเหตุ: {person.note}</p> : null}
 
             <Button asChild className="mt-3 w-full" size="sm" variant="outline">
               <Link href={`/reports/attendance/students/${person.id}?classroomId=${classroomId}&month=${month}`}>
@@ -146,14 +147,14 @@ export default async function AttendanceReportPage({ searchParams }: Props) {
   const [people] = classroomId
     ? await db.execute<PersonRow[]>(
         view === "daily"
-          ? `SELECT s.id,se.student_number,s.student_code,CONCAT(s.prefix,s.firstname,' ',s.lastname) fullname,sar.status,
+          ? `SELECT s.id,se.student_number,s.student_code,CONCAT(s.prefix,s.firstname,' ',s.lastname) fullname,sar.status,sar.note,
              0 present_count,0 late_count,0 leave_count,0 absent_count,0 total_count
              FROM student_enrollments se INNER JOIN students s ON s.id=se.student_id
              INNER JOIN academic_years ay ON ay.id=se.academic_year_id AND ay.is_active=TRUE
              LEFT JOIN student_attendance_sessions sas ON sas.classroom_id=se.classroom_id AND sas.attendance_date=:date
              LEFT JOIN student_attendance_records sar ON sar.session_id=sas.id AND sar.student_id=s.id
              WHERE se.classroom_id=:classroomId AND se.status='กำลังศึกษา' ORDER BY se.student_number`
-          : `SELECT s.id,se.student_number,s.student_code,CONCAT(s.prefix,s.firstname,' ',s.lastname) fullname,NULL status,
+          : `SELECT s.id,se.student_number,s.student_code,CONCAT(s.prefix,s.firstname,' ',s.lastname) fullname,NULL status,NULL note,
              SUM(sar.status='มาเรียน') present_count,SUM(sar.status='สาย') late_count,
              SUM(sar.status IN ('ลาป่วย','ลากิจ')) leave_count,SUM(sar.status='ขาด') absent_count,
              COUNT(sar.id) total_count
@@ -211,17 +212,23 @@ export default async function AttendanceReportPage({ searchParams }: Props) {
           <h2 className="mt-1 text-2xl font-semibold">{reportTitle}</h2>
           <p className="mt-1 text-muted-foreground">{reportDescription}</p>
         </div>
-        <div className="grid grid-cols-2 gap-2 sm:flex">
-          <Button asChild className="w-full sm:w-auto" variant={view === "daily" ? "default" : "outline"}>
-            <Link href={`?view=daily&classroomId=${classroomId}&date=${date}${manageMode ? "&mode=manage" : ""}#room-detail`}>รายวัน</Link>
+        <div className="grid grid-cols-2 gap-2 xl:flex">
+          <Button asChild className="w-full xl:w-auto" variant={view === "daily" ? "default" : "outline"}>
+            <Link href={`?view=daily&classroomId=${classroomId}&date=${date}${manageMode ? "&mode=manage" : ""}#school-overview`}>ภาพรวมรายวัน</Link>
           </Button>
-          <Button asChild className="w-full sm:w-auto" variant={view === "monthly" ? "default" : "outline"}>
-            <Link href={`?view=monthly&classroomId=${classroomId}&month=${month}${manageMode ? "&mode=manage" : ""}#room-detail`}>รายเดือน</Link>
+          <Button asChild className="w-full xl:w-auto" variant="outline">
+            <Link href={`/reports/attendance/absent?date=${date}`}>สาย / ลา / ขาด</Link>
+          </Button>
+          <Button asChild className="w-full xl:w-auto" variant={view === "daily" ? "default" : "outline"}>
+            <Link href={`?view=daily&classroomId=${classroomId}&date=${date}${manageMode ? "&mode=manage" : ""}#room-detail`}>รายห้องรายวัน</Link>
+          </Button>
+          <Button asChild className="w-full xl:w-auto" variant={view === "monthly" ? "default" : "outline"}>
+            <Link href={`?view=monthly&classroomId=${classroomId}&month=${month}${manageMode ? "&mode=manage" : ""}#room-detail`}>รายห้องรายเดือน</Link>
           </Button>
         </div>
       </section>
 
-      <Card className="border-brand-border bg-brand-soft">
+      <Card className="scroll-mt-24 border-brand-border bg-brand-soft" id="school-overview">
         <CardHeader>
           <CardTitle className="flex items-center gap-2"><BarChart3 className="h-5 w-5" />สรุปก่อนดูรายละเอียด</CardTitle>
           <p className="text-sm text-muted-foreground">
@@ -299,7 +306,7 @@ export default async function AttendanceReportPage({ searchParams }: Props) {
       <Card><CardHeader className="gap-3 sm:flex-row sm:items-center sm:justify-between"><CardTitle className="flex items-center gap-2"><Users className="h-5 w-5" />รายบุคคล</CardTitle>{manageMode && view === "daily" ? <Button asChild className="w-full sm:w-auto" variant="outline"><Link href={`/homeroom?classroomId=${classroomId}&date=${date}`}>แก้ไขข้อมูล</Link></Button> : null}</CardHeader><CardContent>
         <AttendancePersonMobileList classroomId={classroomId} month={month} people={pagedPeople} view={view} />
         <div className="hidden overflow-x-auto rounded-md border md:block">
-          <Table><TableHeader><TableRow><TableHead>เลขที่</TableHead><TableHead>ชื่อ-สกุล</TableHead>{view === "daily" ? <TableHead>สถานะ</TableHead> : <><TableHead>มา</TableHead><TableHead>สาย</TableHead><TableHead>ลา</TableHead><TableHead>ขาด</TableHead><TableHead>อัตรามาเรียน</TableHead></>}</TableRow></TableHeader><TableBody>{pagedPeople.map((person) => <TableRow key={person.id}><TableCell>{person.student_number ?? "-"}</TableCell><TableCell><Link className="inline-flex min-h-11 items-center font-medium hover:underline" href={`/reports/attendance/students/${person.id}?classroomId=${classroomId}&month=${month}`}>{person.fullname}</Link></TableCell>{view === "daily" ? <TableCell><StatusBadge status={person.status ?? "ยังไม่ยืนยัน"} /></TableCell> : <><TableCell>{person.present_count}</TableCell><TableCell>{person.late_count}</TableCell><TableCell>{person.leave_count}</TableCell><TableCell>{person.absent_count}</TableCell><TableCell>{person.total_count ? `${Math.round(((Number(person.present_count)+Number(person.late_count))/Number(person.total_count))*100)}%` : "-"}</TableCell></>}</TableRow>)}</TableBody></Table>
+          <Table><TableHeader><TableRow><TableHead>เลขที่</TableHead><TableHead>ชื่อ-สกุล</TableHead>{view === "daily" ? <><TableHead>สถานะ</TableHead><TableHead>หมายเหตุ</TableHead></> : <><TableHead>มา</TableHead><TableHead>สาย</TableHead><TableHead>ลา</TableHead><TableHead>ขาด</TableHead><TableHead>อัตรามาเรียน</TableHead></>}</TableRow></TableHeader><TableBody>{pagedPeople.map((person) => <TableRow key={person.id}><TableCell>{person.student_number ?? "-"}</TableCell><TableCell><Link className="inline-flex min-h-11 items-center font-medium hover:underline" href={`/reports/attendance/students/${person.id}?classroomId=${classroomId}&month=${month}`}>{person.fullname}</Link></TableCell>{view === "daily" ? <><TableCell><StatusBadge status={person.status ?? "ยังไม่ยืนยัน"} /></TableCell><TableCell>{person.note ?? "-"}</TableCell></> : <><TableCell>{person.present_count}</TableCell><TableCell>{person.late_count}</TableCell><TableCell>{person.leave_count}</TableCell><TableCell>{person.absent_count}</TableCell><TableCell>{person.total_count ? `${Math.round(((Number(person.present_count)+Number(person.late_count))/Number(person.total_count))*100)}%` : "-"}</TableCell></>}</TableRow>)}</TableBody></Table>
         </div>
         <PaginationControls
           currentPage={page}

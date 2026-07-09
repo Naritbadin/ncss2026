@@ -8,6 +8,7 @@ import { ProfilePhoto } from "@/components/profile-photo";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -55,7 +56,7 @@ function StaffHistoryMobileList({
                 เข้า {item.time_in?.slice(0, 5) ?? "-"} · ออก {item.time_out?.slice(0, 5) ?? "-"}
               </p>
             </div>
-            <span className="rounded-full bg-muted px-2 py-1 text-xs font-medium text-muted-foreground">{item.status}</span>
+            <StatusBadge status={item.status} />
           </div>
           {item.admin_note ? <p className="mt-3 rounded-md bg-muted px-3 py-2 text-sm">{item.admin_note}</p> : null}
 
@@ -115,6 +116,9 @@ export default async function StaffPersonPage({ params, searchParams }: Props) {
   );
 
   const count = (statuses: string[]) => history.filter((item) => statuses.includes(item.status)).length;
+  const attendanceRate = history.length
+    ? Math.round((count(["มาปฏิบัติงาน", "สาย"]) / history.length) * 100)
+    : 0;
   const isAdmin = viewer.role === "admin";
 
   return (
@@ -133,13 +137,16 @@ export default async function StaffPersonPage({ params, searchParams }: Props) {
         <SubmitButton className="w-full" pendingText="กำลังเปิด" variant="outline">เปิดเดือน</SubmitButton>
       </form>
 
-      <div className="grid gap-3 sm:grid-cols-5">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {[
           ["บันทึก", history.length],
           ["มาทำงาน", count(["มาปฏิบัติงาน"])],
           ["สาย", count(["สาย"])],
-          ["ลา", count(["ลากิจ", "ลาป่วย"])],
+          ["ลา", count(["ลากิจ", "ลาป่วย", "ลาคลอด", "ลาอุปสมบท"])],
+          ["ไปราชการ", count(["ไปราชการ"])],
           ["ขาด", count(["ขาด"])],
+          ["ไม่ทราบสาเหตุ", count(["ไม่ทราบสาเหตุ"])],
+          ["ร้อยละมาปฏิบัติงาน", `${attendanceRate}%`],
         ].map(([label, value]) => (
           <Card key={String(label)}>
             <CardContent className="p-4 sm:p-4">
@@ -190,7 +197,7 @@ export default async function StaffPersonPage({ params, searchParams }: Props) {
                     <TableCell>{formatThaiDate(item.attendance_date)}</TableCell>
                     <TableCell>{item.time_in ?? "-"}</TableCell>
                     <TableCell>{item.time_out ?? "-"}</TableCell>
-                    <TableCell>{item.status}</TableCell>
+                    <TableCell><StatusBadge status={item.status} /></TableCell>
                     <TableCell>{item.admin_note ?? "-"}</TableCell>
                     {isAdmin ? (
                       <TableCell>

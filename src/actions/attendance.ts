@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import type { RowDataPacket } from "mysql2";
 
 import { requireRole } from "@/lib/auth";
+import { TEACHER_ATTENDANCE_STATUSES } from "@/lib/attendance-status";
 import { db } from "@/lib/db";
 import { bangkokNow, isWeekend, normalizeDateInput, timeToMinutes } from "@/lib/school-time";
 
@@ -277,7 +278,7 @@ export async function updateTeacherAttendanceAdmin(formData: FormData) {
   const timeIn = String(formData.get("timeIn") ?? "") || null;
   const timeOut = String(formData.get("timeOut") ?? "") || null;
   const reason = String(formData.get("reason") ?? "").trim();
-  const allowed = ["มาปฏิบัติงาน", "สาย", "ลากิจ", "ลาป่วย", "ไปราชการ", "ขาด"];
+  const allowed: readonly string[] = TEACHER_ATTENDANCE_STATUSES;
   const validTime = (value: string | null) => !value || /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
   if ((!attendanceId && (!teacherId || !attendanceDate)) || !allowed.includes(status) || !validTime(timeIn) || !validTime(timeOut) || (timeIn && timeOut && timeOut < timeIn) || !reason) throw new Error("INVALID_ADMIN_EDIT");
   const connection = await db.getConnection();

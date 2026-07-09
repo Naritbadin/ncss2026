@@ -16,7 +16,7 @@ import { bangkokNow, formatThaiDate, monthRange } from "@/lib/school-time";
 
 type Props = { searchParams?: Promise<{ date?: string; month?: string; view?: string }> };
 type DailyRow = RowDataPacket & { fullname: string; time_in: string | null; time_out: string | null; status: string; is_verified: number };
-type MonthlyRow = RowDataPacket & { fullname: string; work_count: number; late_count: number; leave_count: number; official_count: number; absent_count: number };
+type MonthlyRow = RowDataPacket & { fullname: string; work_count: number; late_count: number; leave_count: number; official_count: number; absent_count: number; unknown_count: number; total_count: number };
 
 function validDate(value?: string) {
   return /^\d{4}-\d{2}-\d{2}$/.test(value ?? "") ? String(value) : bangkokNow().date;
@@ -49,8 +49,9 @@ export default async function StaffAttendancePrintPage({ searchParams }: Props) 
     : await db.execute<MonthlyRow[]>(
         `SELECT CONCAT(u.prefix,u.firstname,' ',u.lastname) fullname,
                 SUM(ta.status='มาปฏิบัติงาน') work_count,SUM(ta.status='สาย') late_count,
-                SUM(ta.status IN ('ลากิจ','ลาป่วย')) leave_count,SUM(ta.status='ไปราชการ') official_count,
-                SUM(ta.status='ขาด') absent_count
+                SUM(ta.status IN ('ลากิจ','ลาป่วย','ลาคลอด','ลาอุปสมบท')) leave_count,
+                SUM(ta.status='ไปราชการ') official_count,SUM(ta.status='ขาด') absent_count,
+                SUM(ta.status='ไม่ทราบสาเหตุ') unknown_count,COUNT(ta.id) total_count
          FROM users u
          LEFT JOIN teacher_attendance ta ON ta.teacher_id=u.id
            AND ta.attendance_date >= :monthStart
@@ -78,7 +79,7 @@ export default async function StaffAttendancePrintPage({ searchParams }: Props) 
             <TableHeader>
               <TableRow>
                 <TableHead>บุคลากร</TableHead>
-                {view === "daily" ? <><TableHead>เข้า</TableHead><TableHead>ออก</TableHead><TableHead>สถานะ</TableHead><TableHead>ตรวจสอบ</TableHead></> : <><TableHead>มา</TableHead><TableHead>สาย</TableHead><TableHead>ลา</TableHead><TableHead>ราชการ</TableHead><TableHead>ขาด</TableHead></>}
+                {view === "daily" ? <><TableHead>เข้า</TableHead><TableHead>ออก</TableHead><TableHead>สถานะ</TableHead><TableHead>ตรวจสอบ</TableHead></> : <><TableHead>มา</TableHead><TableHead>สาย</TableHead><TableHead>ลา</TableHead><TableHead>ราชการ</TableHead><TableHead>ขาด</TableHead><TableHead>ไม่ทราบ</TableHead><TableHead>ร้อยละ</TableHead></>}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -87,7 +88,7 @@ export default async function StaffAttendancePrintPage({ searchParams }: Props) 
                   <TableCell>{row.fullname}</TableCell>
                   {view === "daily"
                     ? <><TableCell>{(row as DailyRow).time_in ?? "-"}</TableCell><TableCell>{(row as DailyRow).time_out ?? "-"}</TableCell><TableCell>{(row as DailyRow).status}</TableCell><TableCell>{(row as DailyRow).is_verified ? "ตรวจแล้ว" : "รอตรวจ"}</TableCell></>
-                    : <><TableCell>{(row as MonthlyRow).work_count}</TableCell><TableCell>{(row as MonthlyRow).late_count}</TableCell><TableCell>{(row as MonthlyRow).leave_count}</TableCell><TableCell>{(row as MonthlyRow).official_count}</TableCell><TableCell>{(row as MonthlyRow).absent_count}</TableCell></>}
+                    : <><TableCell>{(row as MonthlyRow).work_count}</TableCell><TableCell>{(row as MonthlyRow).late_count}</TableCell><TableCell>{(row as MonthlyRow).leave_count}</TableCell><TableCell>{(row as MonthlyRow).official_count}</TableCell><TableCell>{(row as MonthlyRow).absent_count}</TableCell><TableCell>{(row as MonthlyRow).unknown_count}</TableCell><TableCell>{monthlyRate(row as MonthlyRow)}%</TableCell></>}
                 </TableRow>
               ))}
             </TableBody>
@@ -96,4 +97,9 @@ export default async function StaffAttendancePrintPage({ searchParams }: Props) 
       </Card>
     </div>
   );
+}
+
+function monthlyRate(row: MonthlyRow) {
+  const total = Number(row.total_count);
+  return total ? Math.round(((Number(row.work_count) + Number(row.late_count)) / total) * 100) : 0;
 }

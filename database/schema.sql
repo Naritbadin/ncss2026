@@ -652,7 +652,7 @@ CREATE TABLE IF NOT EXISTS `teacher_attendance` (
   `teacher_id` bigint NOT NULL COMMENT 'FK -> users.id',
   `time_in` time DEFAULT NULL,
   `time_out` time DEFAULT NULL,
-  `status` enum('มาปฏิบัติงาน','สาย','ลากิจ','ลาป่วย','ไปราชการ','ขาด') COLLATE utf8mb4_unicode_ci DEFAULT 'มาปฏิบัติงาน',
+  `status` enum('มาปฏิบัติงาน','สาย','ลากิจ','ลาป่วย','ลาคลอด','ลาอุปสมบท','ไปราชการ','ขาด','ไม่ทราบสาเหตุ') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'มาปฏิบัติงาน',
   `is_verified` tinyint(1) DEFAULT '0' COMMENT 'ธุรการตรวจสอบแล้วหรือยัง',
   `verified_by_admin_id` bigint DEFAULT NULL COMMENT 'รหัสธุรการที่กดยืนยัน FK -> users.id',
   `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,

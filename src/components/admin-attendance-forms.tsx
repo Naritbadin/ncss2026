@@ -8,6 +8,7 @@ import { resetClassAttendanceAction, resetTeacherAttendanceAction } from "@/acti
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { TEACHER_ATTENDANCE_STATUSES } from "@/lib/attendance-status";
 import { cn } from "@/lib/utils";
 
 const initialState: ActionResult = { ok: false, message: "" };
@@ -74,12 +75,7 @@ export function StaffAttendanceEditActionForm({
           <label className="space-y-1.5 text-sm font-medium">
             <span>สถานะ</span>
             <Select aria-label="สถานะการมาปฏิบัติงาน" name="status" defaultValue={status === "ยังไม่ลงเวลา" ? "ขาด" : status}>
-              <option>มาปฏิบัติงาน</option>
-              <option>สาย</option>
-              <option>ลากิจ</option>
-              <option>ลาป่วย</option>
-              <option>ไปราชการ</option>
-              <option>ขาด</option>
+              {TEACHER_ATTENDANCE_STATUSES.map((item) => <option key={item}>{item}</option>)}
             </Select>
           </label>
         </div>
