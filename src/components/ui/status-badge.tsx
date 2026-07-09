@@ -11,6 +11,7 @@ const statusStyles: Record<string, string> = {
   "ลากิจ": "bg-sky-100 text-sky-800 ring-sky-200",
   "ลาป่วย": "bg-sky-100 text-sky-800 ring-sky-200",
   "สาย": "bg-amber-100 text-amber-800 ring-amber-200",
+  "ยืนยันแล้ว": "bg-emerald-100 text-emerald-800 ring-emerald-200",
   "ตรวจสอบแล้ว": "bg-emerald-100 text-emerald-800 ring-emerald-200",
   "กำลังศึกษา": "bg-emerald-100 text-emerald-800 ring-emerald-200",
   "ปฏิบัติงาน": "bg-emerald-100 text-emerald-800 ring-emerald-200",
@@ -27,7 +28,7 @@ const statusStyles: Record<string, string> = {
 };
 
 function Icon({ status }: { status: string }) {
-  if (["มาเรียน", "มาปฏิบัติงาน", "ปฏิบัติงาน", "ตรวจสอบแล้ว", "กำลังศึกษา"].includes(status)) return <CheckCircle2 className="h-3.5 w-3.5" />;
+  if (["ยืนยันแล้ว", "มาเรียน", "มาปฏิบัติงาน", "ปฏิบัติงาน", "ตรวจสอบแล้ว", "กำลังศึกษา"].includes(status)) return <CheckCircle2 className="h-3.5 w-3.5" />;
   if (["สาย", "รอตรวจสอบ", "พักการเรียน"].includes(status)) return <Clock3 className="h-3.5 w-3.5" />;
   if (["ขาด", "ย้ายออก", "ย้ายสถานศึกษา", "ลาออก", "เกษียณ", "สิ้นสุดสัญญา"].includes(status)) return <AlertCircle className="h-3.5 w-3.5" />;
   return <HelpCircle className="h-3.5 w-3.5" />;
