@@ -235,6 +235,7 @@ export default async function StaffReport({ searchParams }: Props) {
           <Link href={`/reports/export/staff-attendance.csv?view=${view}&date=${date}&month=${month}`}>Export Excel</Link>
         </Button>
         <PdfExportButton
+          enabled={view === "daily"}
           params={view === "daily" ? { date } : { month }}
           report={view === "daily" ? "staffDay" : "staffMonth"}
         />
