@@ -9,7 +9,7 @@
     "start": "next start",
     "lint": "eslint",
     "perf:budget": "node scripts/check-performance-budget.mjs",
-    "verify": "npm run lint && npm run build && npm run perf:budget && npm run test:sdq",
+    "verify": "npm run lint && npm run build && npm run perf:budget && npm run test:sdq && npm run test:pdf-assets",
     "db:migrate:auth": "node database/scripts/apply-auth-security.mjs",
     "db:migrate:attendance": "node database/scripts/apply-attendance-completion.mjs",
     "db:migrate:teacher-attendance-statuses": "node database/scripts/apply-teacher-attendance-statuses.mjs",
@@ -26,7 +26,8 @@
     "db:backfill:student-accounts": "node database/scripts/backfill-student-accounts.mjs",
     "db:reset:students": "node database/scripts/reset-student-data.mjs",
     "db:reset:students:execute": "node database/scripts/reset-student-data.mjs --execute",
-    "test:sdq": "node --no-warnings --test src/lib/sdq.test.ts"
+    "test:sdq": "node --no-warnings --test src/lib/sdq.test.ts",
+    "test:pdf-assets": "node scripts/check-pdf-assets.mjs"
   },
   "dependencies": {
     "@radix-ui/react-slot": "^1.2.5",

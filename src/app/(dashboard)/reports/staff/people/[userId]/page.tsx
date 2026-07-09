@@ -5,6 +5,7 @@ import { updateTeacherProfileAdminAction } from "@/actions/people";
 import { ActionStateForm } from "@/components/action-state-form";
 import { StaffAttendanceEditActionForm } from "@/components/admin-attendance-forms";
 import { ProfilePhoto } from "@/components/profile-photo";
+import { PdfExportButton } from "@/components/pdf-export-button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
@@ -136,6 +137,9 @@ export default async function StaffPersonPage({ params, searchParams }: Props) {
         <Input defaultValue={month} name="month" type="month" />
         <SubmitButton className="w-full" pendingText="กำลังเปิด" variant="outline">เปิดเดือน</SubmitButton>
       </form>
+      <div className="flex flex-wrap gap-2">
+        <PdfExportButton params={{ month, userId: id }} report="staffPersonal" />
+      </div>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {[

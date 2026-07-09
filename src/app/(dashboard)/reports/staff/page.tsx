@@ -4,6 +4,7 @@ import { BriefcaseBusiness, CalendarDays, Settings2 } from "lucide-react";
 
 import { StaffAttendanceEditActionForm, StaffAttendanceResetActionForm } from "@/components/admin-attendance-forms";
 import { pageParam, PaginationControls } from "@/components/pagination-controls";
+import { PdfExportButton } from "@/components/pdf-export-button";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -233,9 +234,10 @@ export default async function StaffReport({ searchParams }: Props) {
         <Button asChild className="w-full sm:w-auto" variant="outline">
           <Link href={`/reports/export/staff-attendance.csv?view=${view}&date=${date}&month=${month}`}>Export Excel</Link>
         </Button>
-        <Button asChild className="w-full sm:w-auto" variant="outline">
-          <Link href={`/reports/print/staff-attendance?view=${view}&date=${date}&month=${month}`}>พิมพ์ / PDF</Link>
-        </Button>
+        <PdfExportButton
+          params={view === "daily" ? { date } : { month }}
+          report={view === "daily" ? "staffDay" : "staffMonth"}
+        />
       </div>
 
       <div className="scroll-mt-24" id="staff-list">

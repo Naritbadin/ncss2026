@@ -4,6 +4,9 @@ const nextConfig: NextConfig = {
   images: {
     qualities: [72],
   },
+  outputFileTracingIncludes: {
+    "/reports/pdf/*": ["./assets/pdf/**/*"],
+  },
   async headers() {
     return [
       {

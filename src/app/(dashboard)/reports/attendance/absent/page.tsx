@@ -3,6 +3,7 @@ import type { RowDataPacket } from "mysql2";
 import { ArrowLeft, CalendarDays, FileWarning } from "lucide-react";
 
 import { pageParam, PaginationControls } from "@/components/pagination-controls";
+import { PdfExportButton } from "@/components/pdf-export-button";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -126,6 +127,10 @@ export default async function StudentAttendanceAbsentPage({ searchParams }: Prop
         <Summary label="สาย" value={count(["สาย"])} />
         <Summary label="ลา" value={count(["ลาป่วย", "ลากิจ"])} />
         <Summary label="ขาด" value={count(["ขาด"])} />
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        <PdfExportButton params={{ date, status: statusFilter }} report="studentAbsent" />
       </div>
 
       <Card>

@@ -5,6 +5,7 @@ import { BarChart3, CalendarRange, CalendarDays, Settings2, Users } from "lucide
 import { ClassAttendanceResetActionForm } from "@/components/admin-attendance-forms";
 import { AttendanceOverviewChartLoader } from "@/components/attendance-overview-chart-loader";
 import { pageParam, PaginationControls } from "@/components/pagination-controls";
+import { PdfExportButton } from "@/components/pdf-export-button";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -299,9 +300,14 @@ export default async function AttendanceReportPage({ searchParams }: Props) {
         <Button asChild className="w-full sm:w-auto" variant="outline">
           <Link href={`/reports/export/student-attendance.csv?view=${view}&classroomId=${classroomId}&date=${date}&month=${month}`}>Export Excel</Link>
         </Button>
-        <Button asChild className="w-full sm:w-auto" variant="outline">
-          <Link href={`/reports/print/student-attendance?view=${view}&classroomId=${classroomId}&date=${date}&month=${month}`}>พิมพ์ / PDF</Link>
-        </Button>
+        {view === "daily" ? (
+          <>
+            {user.role !== "teacher" ? <PdfExportButton params={{ date }} report="studentDay" /> : null}
+            <PdfExportButton params={{ classroomId, date }} report="studentRoomDay" />
+          </>
+        ) : (
+          <PdfExportButton params={{ classroomId, month }} report="studentRoom" />
+        )}
       </div>
       <Card><CardHeader className="gap-3 sm:flex-row sm:items-center sm:justify-between"><CardTitle className="flex items-center gap-2"><Users className="h-5 w-5" />รายบุคคล</CardTitle>{manageMode && view === "daily" ? <Button asChild className="w-full sm:w-auto" variant="outline"><Link href={`/homeroom?classroomId=${classroomId}&date=${date}`}>แก้ไขข้อมูล</Link></Button> : null}</CardHeader><CardContent>
         <AttendancePersonMobileList classroomId={classroomId} month={month} people={pagedPeople} view={view} />
