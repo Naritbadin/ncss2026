@@ -234,11 +234,17 @@ export default async function StaffReport({ searchParams }: Props) {
         <Button asChild className="w-full sm:w-auto" variant="outline">
           <Link href={`/reports/export/staff-attendance.csv?view=${view}&date=${date}&month=${month}`}>Export Excel</Link>
         </Button>
-        <PdfExportButton
-          enabled={view === "daily"}
-          params={view === "daily" ? { date } : { month }}
-          report={view === "daily" ? "staffDay" : "staffMonth"}
-        />
+        {user.role === "teacher" ? (
+          view === "monthly" ? (
+            <PdfExportButton params={{ month, userId: user.id }} report="staffPersonal" />
+          ) : null
+        ) : (
+          <PdfExportButton
+            enabled={view === "daily"}
+            params={view === "daily" ? { date } : { month }}
+            report={view === "daily" ? "staffDay" : "staffMonth"}
+          />
+        )}
       </div>
 
       <div className="scroll-mt-24" id="staff-list">
