@@ -8,8 +8,9 @@ import { drawTopLeftText } from "@/lib/pdf/coordinates";
 
 const TEMPLATE_FILE = "staff-attendance-day.pdf";
 const PAGE_ROW_LIMIT = 25;
-const ROW_START_Y = 134.38;
+const ROW_START_Y = 129.88;
 const ROW_STEP_Y = 17.35;
+const DYNAMIC_TEXT_SIZE = 14;
 const MISSING_STATUS = "ยังไม่ลงเวลา";
 
 const STATUS = {
@@ -93,10 +94,10 @@ function drawHeader(
   font: Parameters<typeof drawTopLeftText>[0]["font"],
   dateParts: ReturnType<typeof thaiDateParts>,
 ) {
-  drawTopLeftText({ font, page, size: 13, text: dateParts.dayName, x: 227.34, y: 63.65 });
-  drawTopLeftText({ font, page, size: 13, text: dateParts.day, x: 283.77, y: 63.65 });
-  drawTopLeftText({ font, page, size: 13, text: dateParts.monthName, x: 325.02, y: 62.95 });
-  drawTopLeftText({ font, page, size: 13, text: dateParts.buddhistYear, x: 389.32, y: 63.3 });
+  drawTopLeftText({ font, page, size: DYNAMIC_TEXT_SIZE, text: dateParts.dayName, x: 227.34, y: 62.65 });
+  drawTopLeftText({ font, page, size: DYNAMIC_TEXT_SIZE, text: dateParts.day, x: 279.77, y: 62.65 });
+  drawTopLeftText({ font, page, size: DYNAMIC_TEXT_SIZE, text: dateParts.monthName, x: 323.02, y: 61.95 });
+  drawTopLeftText({ font, page, size: DYNAMIC_TEXT_SIZE, text: dateParts.buddhistYear, x: 387.32, y: 62.3 });
 }
 
 function drawRows(
@@ -104,7 +105,7 @@ function drawRows(
   font: Parameters<typeof drawTopLeftText>[0]["font"],
   rows: StaffAttendanceDayRow[],
 ) {
-  const size = 10.5;
+  const size = DYNAMIC_TEXT_SIZE;
   rows.forEach((row, index) => {
     const y = ROW_START_Y + index * ROW_STEP_Y + (index >= 16 ? -0.3 : 0);
     drawTopLeftText({ font, page, size, text: row.fullname, x: 71.63, y });
@@ -119,8 +120,8 @@ function drawSummary(
   font: Parameters<typeof drawTopLeftText>[0]["font"],
   summary: ReturnType<typeof summarizeRows>,
 ) {
-  const size = 13;
-  const yNudge = -10;
+  const size = DYNAMIC_TEXT_SIZE;
+  const yNudge = -11;
   drawTopLeftText({ font, page, size, text: summary.total, x: 143.81, y: 592.07 + yNudge });
   drawTopLeftText({ font, page, size, text: summary.present, x: 317.48, y: 591.74 + yNudge });
   drawTopLeftText({ font, page, size, text: summary.official, x: 443.34, y: 591.74 + yNudge });

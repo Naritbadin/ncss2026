@@ -302,8 +302,8 @@ export default async function AttendanceReportPage({ searchParams }: Props) {
         </Button>
         {view === "daily" ? (
           <>
-            {user.role !== "teacher" ? <PdfExportButton params={{ date }} report="studentDay" /> : null}
-            <PdfExportButton params={{ classroomId, date }} report="studentRoomDay" />
+            {user.role !== "teacher" ? <PdfExportButton enabled params={{ date }} report="studentDay" /> : null}
+            <PdfExportButton enabled params={{ classroomId, date }} report="studentRoomDay" />
           </>
         ) : (
           <PdfExportButton params={{ classroomId, month }} report="studentRoom" />
