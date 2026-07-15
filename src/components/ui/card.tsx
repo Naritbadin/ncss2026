@@ -6,7 +6,7 @@ export function Card({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       className={cn(
-        "glass-surface min-w-0 rounded-lg text-card-foreground",
+        "panel-surface min-w-0 rounded-lg text-card-foreground",
         className,
       )}
       {...props}

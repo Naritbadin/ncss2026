@@ -9,6 +9,7 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { BANGKOK_DATE_SQL } from "@/lib/school-time";
 
 type SummaryRow = RowDataPacket & {
   total_students: number;
@@ -42,8 +43,8 @@ export default async function SdqReportPage() {
        INNER JOIN academic_years ay ON ay.id = se.academic_year_id AND ay.is_active = TRUE
        LEFT JOIN sdq_rounds r
         ON r.status = 'open'
-        AND r.starts_on <= CURRENT_DATE()
-        AND r.ends_on >= CURRENT_DATE()
+        AND r.starts_on <= ${BANGKOK_DATE_SQL}
+        AND r.ends_on >= ${BANGKOK_DATE_SQL}
        LEFT JOIN sdq_assessments a ON a.student_id = s.id AND a.round_id = r.id AND a.status = 'submitted'
        LEFT JOIN (
         SELECT round_id,
@@ -74,8 +75,8 @@ export default async function SdqReportPage() {
        LEFT JOIN students s ON s.id = se.student_id AND s.deleted_at IS NULL
        LEFT JOIN sdq_rounds r
         ON r.status = 'open'
-        AND r.starts_on <= CURRENT_DATE()
-        AND r.ends_on >= CURRENT_DATE()
+        AND r.starts_on <= ${BANGKOK_DATE_SQL}
+        AND r.ends_on >= ${BANGKOK_DATE_SQL}
        LEFT JOIN sdq_assessments a
         ON a.student_id = s.id
         AND a.round_id = r.id

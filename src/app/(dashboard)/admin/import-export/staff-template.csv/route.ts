@@ -1,33 +1,13 @@
 import { requireRole } from "@/lib/auth";
-import { toCsv } from "@/lib/csv";
+import { csvDownloadResponse, toCsv } from "@/lib/csv";
+import { importExampleRow, staffImportColumns, staffImportExample } from "@/lib/import-columns";
 
 export async function GET() {
   await requireRole(["admin"]);
   const csv = toCsv(
-    [
-      "employee_code",
-      "username",
-      "password",
-      "role",
-      "prefix",
-      "firstname",
-      "lastname",
-      "position_name",
-      "department_name",
-      "employment_type",
-      "phone_number",
-      "email",
-    ],
-    [
-      ["T028", "t028", "12345678", "teacher", "นาย", "ตัวอย่าง", "บุคลากร", "ครู", "ภาษาไทย", "civil_servant", "", ""],
-      ["E001", "exec01", "12345678", "executive", "นาย", "ผู้บริหาร", "ตัวอย่าง", "ผู้อำนวยการ", "บริหาร", "civil_servant", "", ""],
-    ],
+    [...staffImportColumns],
+    [importExampleRow(staffImportColumns, staffImportExample)],
   );
 
-  return new Response(csv, {
-    headers: {
-      "Content-Disposition": "attachment; filename=staff-import-template.csv",
-      "Content-Type": "text/csv; charset=utf-8",
-    },
-  });
+  return csvDownloadResponse(csv, "staff-import-template.csv");
 }

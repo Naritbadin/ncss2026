@@ -2,6 +2,7 @@ import type { RowDataPacket } from "mysql2";
 import { notFound } from "next/navigation";
 import {
   BriefcaseBusiness,
+  FileText,
   GraduationCap,
   Hash,
   Home,
@@ -11,9 +12,10 @@ import {
   UsersRound,
 } from "lucide-react";
 
-import { updateAdvisorAssignmentAdminAction, updateStaffProfileDetailsAdminAction } from "@/actions/people";
+import { updateAdvisorAssignmentAdminAction, updateStaffProfileDetailsAdminAction } from "@/actions/people-results";
 import { ActionStateForm } from "@/components/action-state-form";
 import { DetailsToggleButton } from "@/components/details-toggle-button";
+import { pageParam, PaginationControls } from "@/components/pagination-controls";
 import { ProfilePhoto } from "@/components/profile-photo";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -21,9 +23,13 @@ import { Select } from "@/components/ui/select";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { clampPage, pageOffset } from "@/lib/pagination";
 import { dateInputValue, formatThaiDate } from "@/lib/school-time";
 
-type Props = { params: Promise<{ userId: string }> };
+type Props = {
+  params: Promise<{ userId: string }>;
+  searchParams?: Promise<{ documentPage?: string }>;
+};
 type Staff = RowDataPacket & {
   id: number;
   username: string;
@@ -94,6 +100,15 @@ type AdvisorAssignment = RowDataPacket & {
   class_level: string | null;
   room: number | null;
 };
+type StaffDocument = RowDataPacket & {
+  document_type: string;
+  expires_on: string | null;
+  id: number;
+  issued_on: string | null;
+  title: string;
+};
+
+const DOCUMENT_PAGE_SIZE = 25;
 
 const employmentTypeLabels: Record<string, string> = {
   civil_servant: "ข้าราชการครู",
@@ -106,9 +121,10 @@ const employmentTypeLabels: Record<string, string> = {
 
 const employmentStatuses = ["ปฏิบัติงาน", "ย้ายออก", "ลาออก", "เกษียณ", "สิ้นสุดสัญญา"];
 
-export default async function StaffBasicProfilePage({ params }: Props) {
+export default async function StaffBasicProfilePage({ params, searchParams }: Props) {
   const viewer = await requireRole(["admin", "teacher", "executive"]);
   const { userId } = await params;
+  const query = await searchParams;
   const id = Number(userId);
   const [rows] = await db.execute<Staff[]>(
     `SELECT u.id,u.username,u.role,u.prefix,u.firstname,u.lastname,
@@ -178,6 +194,30 @@ export default async function StaffBasicProfilePage({ params }: Props) {
   const employeeCode = person.employee_code ?? person.username;
   const employmentType = person.employment_type ? employmentTypeLabels[person.employment_type] ?? person.employment_type : "-";
   const isAdmin = viewer.role === "admin";
+  const canViewDocuments = isAdmin || viewer.id === person.id;
+  let documentPage = 1;
+  let documentTotal = 0;
+  let documents: StaffDocument[] = [];
+  if (canViewDocuments && person.teacher_id) {
+    const [countRows] = await db.execute<(RowDataPacket & { total: number })[]>(
+      `SELECT COUNT(*) total FROM staff_documents
+       WHERE teacher_id=:teacherId AND deleted_at IS NULL`,
+      { teacherId: person.teacher_id },
+    );
+    documentTotal = Number(countRows[0]?.total ?? 0);
+    documentPage = clampPage(pageParam(query?.documentPage), documentTotal, DOCUMENT_PAGE_SIZE);
+    const documentOffset = pageOffset(documentPage, DOCUMENT_PAGE_SIZE);
+    [documents] = await db.execute<StaffDocument[]>(
+      `SELECT id,document_type,title,
+              DATE_FORMAT(issued_on,'%Y-%m-%d') issued_on,
+              DATE_FORMAT(expires_on,'%Y-%m-%d') expires_on
+       FROM staff_documents
+       WHERE teacher_id=:teacherId AND deleted_at IS NULL
+       ORDER BY COALESCE(issued_on,created_at) DESC,id DESC
+       LIMIT ${DOCUMENT_PAGE_SIZE} OFFSET ${documentOffset}`,
+      { teacherId: person.teacher_id },
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -277,6 +317,37 @@ export default async function StaffBasicProfilePage({ params }: Props) {
           ["วันที่สำเร็จการศึกษา", person.education_graduation_date ? formatThaiDate(person.education_graduation_date) : "-"],
         ]} />
       </ProfileSection>
+
+      {canViewDocuments ? (
+        <ProfileSection icon={FileText} title="เอกสารบุคลากร">
+          {documents.length ? (
+            <div className="divide-y overflow-hidden rounded-md border bg-white">
+              {documents.map((document) => (
+                <article className="grid gap-2 px-4 py-4 sm:grid-cols-[1fr_auto] sm:items-center" key={document.id}>
+                  <div>
+                    <p className="font-medium">{document.title}</p>
+                    <p className="mt-1 text-sm text-muted-foreground">{document.document_type}</p>
+                  </div>
+                  <p className="text-sm text-muted-foreground">
+                    ออกเมื่อ {document.issued_on ? formatThaiDate(document.issued_on) : "-"}
+                    {document.expires_on ? ` · หมดอายุ ${formatThaiDate(document.expires_on)}` : ""}
+                  </p>
+                </article>
+              ))}
+              <PaginationControls
+                currentPage={documentPage}
+                pageParamName="documentPage"
+                pageSize={DOCUMENT_PAGE_SIZE}
+                params={query}
+                pathname={`/people/staff/${person.id}`}
+                total={documentTotal}
+              />
+            </div>
+          ) : (
+            <p className="rounded-md border bg-white px-4 py-6 text-center text-sm text-muted-foreground">ยังไม่มีเอกสารบุคลากรในระบบ</p>
+          )}
+        </ProfileSection>
+      ) : null}
 
       <div className="grid gap-6 xl:grid-cols-2">
         <ProfileSection icon={Home} title="ที่อยู่และการติดต่อ">

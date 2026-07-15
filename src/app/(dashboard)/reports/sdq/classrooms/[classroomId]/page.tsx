@@ -9,6 +9,8 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { clampPage, pageOffset } from "@/lib/pagination";
+import { BANGKOK_DATE_SQL } from "@/lib/school-time";
 
 type PageProps = {
   params: Promise<{ classroomId: string }>;
@@ -33,8 +35,7 @@ export default async function SdqClassroomReportPage({ params, searchParams }: P
   const { classroomId: classroomIdParam } = await params;
   const query = await searchParams;
   const classroomId = Number(classroomIdParam);
-  const page = pageParam(query?.page);
-  const offset = (page - 1) * PAGE_SIZE;
+  const requestedPage = pageParam(query?.page);
 
   if (!Number.isInteger(classroomId)) {
     notFound();
@@ -48,6 +49,9 @@ export default async function SdqClassroomReportPage({ params, searchParams }: P
       AND s.deleted_at IS NULL`,
     { classroomId },
   );
+  const total = Number(countRows[0]?.total ?? 0);
+  const page = clampPage(requestedPage, total, PAGE_SIZE);
+  const offset = pageOffset(page, PAGE_SIZE);
   const [rows] = await db.execute<StudentRow[]>(
     `SELECT s.id student_id,
             s.student_code,
@@ -59,8 +63,8 @@ export default async function SdqClassroomReportPage({ params, searchParams }: P
      INNER JOIN student_enrollments se ON se.student_id = s.id AND se.classroom_id = :classroomId
      LEFT JOIN sdq_rounds r
       ON r.status = 'open'
-      AND r.starts_on <= CURRENT_DATE()
-      AND r.ends_on >= CURRENT_DATE()
+      AND r.starts_on <= ${BANGKOK_DATE_SQL}
+      AND r.ends_on >= ${BANGKOK_DATE_SQL}
      LEFT JOIN sdq_assessments a
       ON a.student_id = s.id
       AND a.round_id = r.id
@@ -71,7 +75,6 @@ export default async function SdqClassroomReportPage({ params, searchParams }: P
      LIMIT ${PAGE_SIZE} OFFSET ${offset}`,
     { classroomId },
   );
-  const total = Number(countRows[0]?.total ?? 0);
 
   return (
     <div className="space-y-6">

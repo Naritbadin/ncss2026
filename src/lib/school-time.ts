@@ -1,3 +1,5 @@
+export const BANGKOK_DATE_SQL = "DATE(UTC_TIMESTAMP() + INTERVAL 7 HOUR)";
+
 export function bangkokNow(date = new Date()) {
   const formatter = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Bangkok",
@@ -31,6 +33,19 @@ export function normalizeDateInput(value: string | null | undefined) {
 
   const year = Number(match[1]);
   const normalizedYear = year >= 2400 ? year - 543 : year;
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const candidate = new Date(Date.UTC(normalizedYear, month - 1, day));
+
+  if (
+    normalizedYear < 1 ||
+    candidate.getUTCFullYear() !== normalizedYear ||
+    candidate.getUTCMonth() !== month - 1 ||
+    candidate.getUTCDate() !== day
+  ) {
+    return null;
+  }
+
   return `${String(normalizedYear).padStart(4, "0")}-${match[2]}-${match[3]}`;
 }
 
@@ -40,11 +55,15 @@ export function dateInputValue(value: string | null | undefined) {
 
 export function monthRange(value: string | null | undefined) {
   const month = String(value ?? "").trim();
-  if (!/^\d{4}-\d{2}$/.test(month)) return null;
+  const match = /^(\d{4})-(\d{2})$/.exec(month);
+  if (!match) return null;
+
+  const year = Number(match[1]);
+  const monthNumber = Number(match[2]);
+  if (year < 1 || monthNumber < 1 || monthNumber > 12) return null;
 
   const start = `${month}-01`;
-  const date = new Date(`${start}T00:00:00.000Z`);
-  date.setUTCMonth(date.getUTCMonth() + 1);
+  const date = new Date(Date.UTC(year, monthNumber, 1));
 
   return {
     start,
@@ -52,11 +71,27 @@ export function monthRange(value: string | null | undefined) {
   };
 }
 
+export function normalizeMonthInput(value: string | null | undefined) {
+  const month = String(value ?? "").trim();
+  return monthRange(month) ? month : null;
+}
+
 export function formatThaiDate(value: string | Date) {
   const normalizedValue = typeof value === "string" ? normalizeDateInput(value) ?? value : value;
   const date = typeof normalizedValue === "string" ? new Date(`${normalizedValue}T00:00:00+07:00`) : normalizedValue;
   return new Intl.DateTimeFormat("th-TH", {
     dateStyle: "full",
+    timeZone: "Asia/Bangkok",
+  }).format(date);
+}
+
+export function formatThaiDateTime(value: string | Date) {
+  const date = typeof value === "string"
+    ? new Date(`${value.replace(" ", "T").replace(/Z$/, "")}+07:00`)
+    : value;
+  return new Intl.DateTimeFormat("th-TH", {
+    dateStyle: "medium",
+    timeStyle: "short",
     timeZone: "Asia/Bangkok",
   }).format(date);
 }

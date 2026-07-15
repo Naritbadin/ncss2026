@@ -2,6 +2,7 @@ import type { RowDataPacket } from "mysql2";
 import { UserRound } from "lucide-react";
 
 import { updateStudentSelfProfileAction } from "@/actions/student";
+import { InlineActionForm } from "@/components/inline-action-form";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
@@ -67,7 +68,12 @@ export default async function StudentProfilePage({ searchParams }: StudentProfil
           <CardTitle>ข้อมูลที่แก้ไขได้</CardTitle>
         </CardHeader>
         <CardContent>
-          <form action={updateStudentSelfProfileAction} className="grid gap-4 sm:grid-cols-2">
+          <InlineActionForm
+            action={updateStudentSelfProfileAction}
+            className="grid gap-4 sm:grid-cols-2"
+            errorMessage="ไม่สามารถบันทึกข้อมูลได้ กรุณาตรวจสอบอีเมลและเบอร์โทรศัพท์"
+            feedbackClassName="sm:col-span-2"
+          >
             <Field defaultValue={profile?.nickname} label="ชื่อเล่น" name="nickname" />
             <Field defaultValue={profile?.primary_phone_number} label="เบอร์โทร" name="primaryPhoneNumber" />
             <Field defaultValue={profile?.email} label="E-mail" name="email" type="email" />
@@ -80,7 +86,7 @@ export default async function StudentProfilePage({ searchParams }: StudentProfil
             <div className="sm:col-span-2">
               <SubmitButton pendingText="กำลังบันทึก">บันทึกข้อมูล</SubmitButton>
             </div>
-          </form>
+          </InlineActionForm>
         </CardContent>
       </Card>
     </div>

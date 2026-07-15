@@ -11,7 +11,7 @@ import {
   UsersRound,
 } from "lucide-react";
 
-import { updateStudentEnrollmentAdminAction, updateStudentProfileDetailsAdminAction } from "@/actions/people";
+import { updateStudentEnrollmentAdminAction, updateStudentProfileDetailsAdminAction } from "@/actions/people-results";
 import { ActionStateForm } from "@/components/action-state-form";
 import { DetailsToggleButton } from "@/components/details-toggle-button";
 import { ProfilePhoto } from "@/components/profile-photo";
@@ -138,7 +138,7 @@ export default async function StudentBasicProfilePage({ params }: Props) {
      LEFT JOIN student_enrollments se ON se.student_id=s.id AND se.academic_year_id=active_ay.id
      LEFT JOIN classrooms c ON c.id=se.classroom_id
      LEFT JOIN terms active_term ON active_term.academic_year_id=active_ay.id AND active_term.is_active=TRUE
-     LEFT JOIN student_health_records shr ON shr.student_id=s.id AND shr.term_id=active_term.id
+     LEFT JOIN student_health_records shr ON shr.student_id=s.id AND shr.term_id=active_term.id AND shr.deleted_at IS NULL
      WHERE s.id=:id AND s.deleted_at IS NULL
      LIMIT 1`,
     { id },

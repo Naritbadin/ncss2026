@@ -1,10 +1,10 @@
 import type { RowDataPacket } from "mysql2";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { updateStudentProfileAdminAction } from "@/actions/people";
-import { ActionStateForm } from "@/components/action-state-form";
 import { StudentAttendanceEditActionForm } from "@/components/admin-attendance-forms";
 import { ProfilePhoto } from "@/components/profile-photo";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -12,7 +12,7 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { bangkokNow, formatThaiDate, monthRange } from "@/lib/school-time";
+import { bangkokNow, formatThaiDate, monthRange, normalizeMonthInput } from "@/lib/school-time";
 
 type Props = {
   params: Promise<{ studentId: string }>;
@@ -84,7 +84,7 @@ export default async function StudentAttendancePage({ params, searchParams }: Pr
     classroomId = Number(current[0]?.classroom_id);
   }
 
-  const month = /^\d{4}-\d{2}$/.test(query?.month ?? "") ? String(query?.month) : bangkokNow().date.slice(0, 7);
+  const month = normalizeMonthInput(query?.month) ?? bangkokNow().date.slice(0, 7);
   const selectedMonthRange = monthRange(month)!;
 
   if (user.role === "teacher") {
@@ -136,6 +136,11 @@ export default async function StudentAttendancePage({ params, searchParams }: Pr
           <h2 className="mt-1 text-2xl font-semibold">{student.prefix}{student.firstname} {student.lastname}</h2>
           <p className="text-muted-foreground">เลขประจำตัว {student.student_code} · ห้อง {student.classroom_name}</p>
         </div>
+        {isAdmin ? (
+          <Button asChild className="sm:ml-auto" variant="outline">
+            <Link href={`/people/students/${id}`}>เปิดข้อมูลนักเรียนทั้งหมด</Link>
+          </Button>
+        ) : null}
       </section>
 
       <form className="grid max-w-sm gap-2 sm:grid-cols-[1fr_auto]">
@@ -160,23 +165,6 @@ export default async function StudentAttendancePage({ params, searchParams }: Pr
           </Card>
         ))}
       </div>
-
-      {isAdmin ? (
-        <Card>
-          <CardHeader><CardTitle>แก้ไขข้อมูลนักเรียน</CardTitle></CardHeader>
-          <CardContent>
-            <ActionStateForm action={updateStudentProfileAdminAction} className="grid gap-3 sm:grid-cols-4" feedbackClassName="sm:col-span-4">
-              <input name="studentId" type="hidden" value={id} />
-              <Input defaultValue={student.student_code} name="studentCode" placeholder="เลขประจำตัว" required />
-              <Input defaultValue={student.prefix} name="prefix" placeholder="คำนำหน้า" required />
-              <Input defaultValue={student.firstname} name="firstname" placeholder="ชื่อ" required />
-              <Input defaultValue={student.lastname} name="lastname" placeholder="นามสกุล" required />
-              <Input className="sm:col-span-3" name="reason" placeholder="เหตุผลที่แก้ไข" required />
-              <SubmitButton className="w-full sm:w-auto" pendingText="กำลังบันทึก">บันทึกข้อมูล</SubmitButton>
-            </ActionStateForm>
-          </CardContent>
-        </Card>
-      ) : null}
 
       <Card>
         <CardHeader><CardTitle>ประวัติการมาเรียน</CardTitle></CardHeader>

@@ -5,6 +5,7 @@ import { SdqAssessmentForm } from "@/components/sdq-assessment-form";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireStudentReady } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { BANGKOK_DATE_SQL } from "@/lib/school-time";
 
 type StudentSdqSelfPageProps = {
   searchParams?: Promise<{ error?: string }>;
@@ -39,8 +40,8 @@ export default async function StudentSdqSelfPage({ searchParams }: StudentSdqSel
         AND a.evaluator_role = 'student'
         AND a.status = 'submitted'
        WHERE r.status = 'open'
-        AND r.starts_on <= CURRENT_DATE()
-        AND r.ends_on >= CURRENT_DATE()
+        AND r.starts_on <= ${BANGKOK_DATE_SQL}
+        AND r.ends_on >= ${BANGKOK_DATE_SQL}
        ORDER BY r.starts_on DESC, r.id DESC
        LIMIT 1`,
       { studentId: student.studentId },

@@ -6,6 +6,7 @@ import { StudentCardDownloadButton } from "@/components/student-card-download-bu
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireStudentReady } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { getSchoolProfile } from "@/lib/school-profile";
 import { bangkokNow } from "@/lib/school-time";
 
 export const dynamic = "force-dynamic";
@@ -60,6 +61,7 @@ function barcodeBars(value: string) {
 
 export default async function StudentDigitalCardPage() {
   const currentStudent = await requireStudentReady();
+  const school = await getSchoolProfile();
   const [rows] = await db.execute<StudentCardRow[]>(
     `SELECT s.student_code,s.citizen_id,s.prefix,s.firstname,s.lastname,s.nickname,
             s.prefix_en,s.firstname_en,s.lastname_en,DATE_FORMAT(s.birth_date,'%Y-%m-%d') birth_date,
@@ -104,6 +106,8 @@ export default async function StudentDigitalCardPage() {
           fullname={fullname || "-"}
           issueDate={issueDate}
           photoSrc={photoSrc}
+          schoolNameEn={school.nameEn}
+          schoolNameTh={school.nameTh}
           studentCode={code}
           studentNumber={student?.student_number ? String(student.student_number) : "-"}
         />
@@ -124,18 +128,18 @@ export default async function StudentDigitalCardPage() {
           />
           <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(255,250,243,0.66),rgba(255,239,222,0.92))]" />
           <div className="absolute inset-x-0 top-0 h-[25%] bg-[linear-gradient(90deg,#f36b16_0%,#ef8b30_54%,#d65b9a_100%)]" />
-          <div className="absolute right-[3%] top-0 h-[21%] w-[52%] rounded-bl-[4rem] border-b-4 border-l-4 border-white/90 bg-white/18" />
+          <div className="absolute right-[3%] top-0 h-[21%] w-[52%] rounded-bl-[4rem] bg-white/16 ring-1 ring-inset ring-white/70" />
           <div className="absolute inset-x-0 bottom-0 h-[22%] bg-[#ff7a14]" />
           <div className="absolute bottom-[12%] left-0 h-[17%] w-[72%] rounded-tr-full bg-[#ff9a32]" />
 
           <div className="absolute left-[8%] top-[4.5%] z-10 flex w-[68%] items-center gap-[3%] text-white">
             <div className="relative h-[12cqw] w-[12cqw] max-h-28 max-w-28 shrink-0 rounded-full bg-white p-[1.1%] shadow-sm">
-              <Image alt="ตราโรงเรียนนาจานศึกษา" className="object-contain" fill src="/ncss-logo.png" />
+              <Image alt={`ตรา${school.nameTh}`} className="object-contain" fill src="/ncss-logo.png" />
             </div>
             <div className="min-w-0 flex-1">
-              <p className="text-nowrap text-[clamp(0.78rem,4.45cqw,2.05rem)] font-semibold leading-none">โรงเรียนนาจานศึกษา</p>
+              <p className="text-nowrap text-[clamp(0.78rem,4.45cqw,2.05rem)] font-semibold leading-none">{school.nameTh}</p>
               <div className="mt-[1%] h-px w-[72%] bg-white/95" />
-              <p className="mt-[1.2%] text-nowrap text-[clamp(0.5rem,2.15cqw,1.08rem)] font-medium leading-none text-white/92">Najan Suksa School</p>
+              <p className="mt-[1.2%] text-nowrap text-[clamp(0.5rem,2.15cqw,1.08rem)] font-medium leading-none text-white/92">{school.nameEn}</p>
             </div>
           </div>
 

@@ -24,3 +24,24 @@ export function logMonitoringEvent(event: MonitoringEvent) {
   }));
 }
 
+export async function sendMonitoringAlert(message: string) {
+  const webhookUrl = process.env.ALERT_WEBHOOK_URL?.trim();
+  if (!webhookUrl) return { sent: false as const, skipped: true as const };
+
+  try {
+    const response = await fetch(webhookUrl, {
+      body: JSON.stringify({ text: message.slice(0, 500) }),
+      headers: { "Content-Type": "application/json" },
+      method: "POST",
+      signal: AbortSignal.timeout(5_000),
+    });
+    if (!response.ok) throw new Error(`ALERT_WEBHOOK_HTTP_${response.status}`);
+    return { sent: true as const, skipped: false as const };
+  } catch {
+    console.error(JSON.stringify({
+      event: "ncss_monitoring_alert_failed",
+      timestamp: new Date().toISOString(),
+    }));
+    return { sent: false as const, skipped: false as const };
+  }
+}

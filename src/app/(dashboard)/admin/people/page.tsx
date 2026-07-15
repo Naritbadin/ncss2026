@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/table";
 import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { clampPage, pageCount, pageOffset } from "@/lib/pagination";
 
 type Props = {
   searchParams?: Promise<{
@@ -62,7 +63,7 @@ type StaffRow = RowDataPacket & {
   department_name: string | null;
 };
 type CountRow = RowDataPacket & { total: number };
-type PagedResult<T> = { rows: T[]; total: number };
+type PagedResult<T> = { page: number; rows: T[]; total: number };
 
 const staffStatuses = ["ปฏิบัติงาน", "ย้ายออก", "ลาออก", "เกษียณ", "สิ้นสุดสัญญา"];
 const roleLabels: Record<string, string> = {
@@ -118,7 +119,7 @@ function textParam(value?: string) {
 }
 
 function hasProfilePhoto(personType: "staff" | "students", code: string) {
-  return photoExtensions.some((extension) => existsSync(join(process.cwd(), "public", "profile-images", personType, `${code}.${extension}`)));
+  return photoExtensions.some((extension) => existsSync(join(process.cwd(), "assets", "profile-images", personType, `${code}.${extension}`)));
 }
 
 function studentDataIssues(student: StudentRow) {
@@ -173,7 +174,6 @@ async function getStudents(params: Awaited<Props["searchParams"]>, page: number,
   const studentStatus = textParam(params?.studentStatus);
   const q = textParam(params?.q);
   const search = `%${q}%`;
-  const offset = (page - 1) * pageSize;
   const joinEnrollment = academicYearId
     ? `LEFT JOIN student_enrollments se ON se.student_id=s.id AND se.academic_year_id=:academicYearId`
     : `LEFT JOIN (
@@ -205,6 +205,9 @@ async function getStudents(params: Awaited<Props["searchParams"]>, page: number,
      WHERE ${conditions}`,
     queryParams,
   );
+  const total = Number(countRows[0]?.total ?? 0);
+  const safePage = clampPage(page, total, pageSize);
+  const offset = pageOffset(safePage, pageSize);
   const [students] = await db.execute<StudentRow[]>(
     `SELECT s.id,CONCAT(s.prefix,s.firstname,' ',s.lastname) fullname,s.student_code,s.citizen_id,
             COALESCE(rss.name_th,s.status,'-') status_label,
@@ -220,7 +223,7 @@ async function getStudents(params: Awaited<Props["searchParams"]>, page: number,
     queryParams,
   );
 
-  return { rows: students, total: Number(countRows[0]?.total ?? 0) };
+  return { page: safePage, rows: students, total };
 }
 
 async function getStaff(params: Awaited<Props["searchParams"]>, page: number, pageSize: number): Promise<PagedResult<StaffRow>> {
@@ -230,7 +233,6 @@ async function getStaff(params: Awaited<Props["searchParams"]>, page: number, pa
   const staffStatus = textParam(params?.staffStatus);
   const q = textParam(params?.q);
   const search = `%${q}%`;
-  const offset = (page - 1) * pageSize;
   const conditions = [
     "u.deleted_at IS NULL",
     "u.role IN ('teacher','admin','executive')",
@@ -255,6 +257,9 @@ async function getStaff(params: Awaited<Props["searchParams"]>, page: number, pa
      WHERE ${conditions}`,
     queryParams,
   );
+  const total = Number(countRows[0]?.total ?? 0);
+  const safePage = clampPage(page, total, pageSize);
+  const offset = pageOffset(safePage, pageSize);
   const [staff] = await db.execute<StaffRow[]>(
     `SELECT u.id,CONCAT(COALESCE(u.prefix,''),u.firstname,' ',u.lastname) fullname,
             u.username,u.role,COALESCE(t.employee_code,u.username) employee_code,
@@ -276,7 +281,7 @@ async function getStaff(params: Awaited<Props["searchParams"]>, page: number, pa
     queryParams,
   );
 
-  return { rows: staff, total: Number(countRows[0]?.total ?? 0) };
+  return { page: safePage, rows: staff, total };
 }
 
 export default async function AdminPeoplePage({ searchParams }: Props) {
@@ -293,8 +298,8 @@ export default async function AdminPeoplePage({ searchParams }: Props) {
     : classrooms;
   const result = type === "students" ? await getStudents(params, page, pageSize) : await getStaff(params, page, pageSize);
   const rows = result.rows;
-  const totalPages = Math.max(1, Math.ceil(result.total / pageSize));
-  const currentPage = Math.min(page, totalPages);
+  const totalPages = pageCount(result.total, pageSize);
+  const currentPage = result.page;
   const rangeStart = result.total === 0 ? 0 : (currentPage - 1) * pageSize + 1;
   const rangeEnd = Math.min(currentPage * pageSize, result.total);
 

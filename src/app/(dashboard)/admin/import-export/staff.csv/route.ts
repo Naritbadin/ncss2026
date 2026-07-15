@@ -1,22 +1,11 @@
 import type { RowDataPacket } from "mysql2";
 
 import { requireRole } from "@/lib/auth";
-import { toCsv } from "@/lib/csv";
+import { csvDownloadResponse, toCsv } from "@/lib/csv";
 import { db } from "@/lib/db";
+import { staffImportColumns } from "@/lib/import-columns";
 
-type StaffExportRow = RowDataPacket & {
-  employee_code: string | null;
-  username: string;
-  role: string;
-  prefix: string | null;
-  firstname: string;
-  lastname: string;
-  position_name: string | null;
-  department_name: string | null;
-  employment_status: string | null;
-  phone_number: string | null;
-  email: string | null;
-};
+type StaffExportRow = RowDataPacket & Record<string, string | number | null>;
 
 export async function GET() {
   await requireRole(["admin"]);
@@ -24,8 +13,18 @@ export async function GET() {
     `SELECT COALESCE(t.employee_code,u.username) employee_code,u.username,u.role,
             COALESCE(t.prefix,u.prefix) prefix,u.firstname,u.lastname,
             COALESCE(sp.name_th,t.position_name) position_name,sd.name_th department_name,
-            COALESCE(t.employment_status,'ปฏิบัติงาน') employment_status,
-            t.phone_number,t.email
+            t.employment_type,t.citizen_id,t.nickname,DATE_FORMAT(t.birth_date,'%Y-%m-%d') birth_date,
+            t.gender,t.blood_type,t.phone_number,t.email,t.line_id,
+            DATE_FORMAT(t.hire_date,'%Y-%m-%d') hire_date,t.position_number,t.personnel_type,
+            t.academic_standing,DATE_FORMAT(t.appointed_date,'%Y-%m-%d') appointed_date,
+            DATE_FORMAT(t.school_start_date,'%Y-%m-%d') school_start_date,
+            DATE_FORMAT(t.current_position_appointed_date,'%Y-%m-%d') current_position_appointed_date,
+            t.salary,t.teacher_license_no,
+            DATE_FORMAT(t.teacher_license_expires_on,'%Y-%m-%d') teacher_license_expires_on,
+            t.education_level,t.highest_qualification,t.major,t.minor,t.institution_name,
+            DATE_FORMAT(t.education_graduation_date,'%Y-%m-%d') education_graduation_date,
+            t.current_address,t.house_no,t.facebook_account,t.marital_status,t.spouse_name,
+            t.spouse_occupation,t.child_count,t.father_name,t.mother_name
      FROM users u
      LEFT JOIN teachers t ON t.user_id=u.id
      LEFT JOIN staff_positions sp ON sp.id=t.position_id
@@ -34,24 +33,9 @@ export async function GET() {
      ORDER BY FIELD(COALESCE(t.employment_status,'ปฏิบัติงาน'),'ปฏิบัติงาน','ย้ายออก','ลาออก','เกษียณ','สิ้นสุดสัญญา'),
               COALESCE(sp.sort_order,999),COALESCE(sd.sort_order,999),u.firstname,u.lastname`,
   );
-  const header = ["employee_code", "username", "role", "prefix", "firstname", "lastname", "position_name", "department_name", "employment_status", "phone_number", "email"];
-  const csv = toCsv(header, rows.map((row) => [
-    row.employee_code,
-    row.username,
-    row.role,
-    row.prefix,
-    row.firstname,
-    row.lastname,
-    row.position_name,
-    row.department_name,
-    row.employment_status,
-    row.phone_number,
-    row.email,
-  ]));
-  return new Response(csv, {
-    headers: {
-      "Content-Disposition": "attachment; filename=staff.csv",
-      "Content-Type": "text/csv; charset=utf-8",
-    },
-  });
+  const csv = toCsv(
+    [...staffImportColumns],
+    rows.map((row) => staffImportColumns.map((column) => row[column])),
+  );
+  return csvDownloadResponse(csv, "staff.csv");
 }

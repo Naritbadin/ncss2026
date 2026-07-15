@@ -12,9 +12,11 @@ CREATE TABLE IF NOT EXISTS `academic_years` (
   `starts_on` date NOT NULL,
   `ends_on` date NOT NULL,
   `is_active` tinyint(1) DEFAULT '0',
+  `active_singleton` tinyint GENERATED ALWAYS AS ((case when (`is_active` = 1) then 1 else NULL end)) STORED,
   `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `buddhist_year` (`buddhist_year`)
+  UNIQUE KEY `buddhist_year` (`buddhist_year`),
+  UNIQUE KEY `uq_academic_years_single_active` (`active_singleton`)
 );
 
 DROP TABLE IF EXISTS `audit_logs`;
@@ -77,10 +79,16 @@ CREATE TABLE IF NOT EXISTS `home_visit_records` (
   `longitude` decimal(10,7) DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  `deleted_at` datetime DEFAULT NULL,
+  `deleted_by_user_id` bigint DEFAULT NULL,
+  `delete_reason` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `idx_home_visit_student_year` (`student_id`,`academic_year_id`),
   KEY `idx_home_visit_year_risk` (`academic_year_id`,`risk_level`),
   KEY `fk_home_visit_visitor` (`visitor_user_id`),
+  KEY `idx_home_visit_deleted_year` (`deleted_at`,`academic_year_id`),
+  KEY `fk_home_visit_deleted_by` (`deleted_by_user_id`),
+  CONSTRAINT `fk_home_visit_deleted_by` FOREIGN KEY (`deleted_by_user_id`) REFERENCES `users` (`id`),
   CONSTRAINT `fk_home_visit_student` FOREIGN KEY (`student_id`) REFERENCES `students` (`id`),
   CONSTRAINT `fk_home_visit_visitor` FOREIGN KEY (`visitor_user_id`) REFERENCES `users` (`id`),
   CONSTRAINT `fk_home_visit_year` FOREIGN KEY (`academic_year_id`) REFERENCES `academic_years` (`id`)
@@ -94,6 +102,17 @@ CREATE TABLE IF NOT EXISTS `login_attempts` (
   PRIMARY KEY (`id`),
   KEY `idx_login_attempts_identifier_time` (`identifier_hash`,`attempted_at`),
   KEY `idx_login_attempts_time` (`attempted_at`)
+);
+
+DROP TABLE IF EXISTS `login_rate_limits`;
+CREATE TABLE IF NOT EXISTS `login_rate_limits` (
+  `identifier_hash` char(64) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `failure_count` smallint unsigned NOT NULL DEFAULT '0',
+  `window_started_at` datetime NOT NULL,
+  `last_failed_at` datetime NOT NULL,
+  `expires_at` datetime NOT NULL,
+  PRIMARY KEY (`identifier_hash`),
+  KEY `idx_login_rate_limits_expires` (`expires_at`)
 );
 
 DROP TABLE IF EXISTS `parents`;
@@ -112,8 +131,10 @@ CREATE TABLE IF NOT EXISTS `parents` (
   `email` varchar(120) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `line_id` varchar(80) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `address_text` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `contact_identity_key` varchar(255) COLLATE utf8mb4_unicode_ci GENERATED ALWAYS AS ((case when ((`citizen_id` is null) and (`phone_number` is not null) and (`phone_number` <> _utf8mb4'')) then concat(`firstname`,_utf8mb4'|',`lastname`,_utf8mb4'|',`phone_number`) else NULL end)) STORED,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `citizen_id` (`citizen_id`)
+  UNIQUE KEY `citizen_id` (`citizen_id`),
+  UNIQUE KEY `uq_parents_contact_identity` (`contact_identity_key`)
 );
 
 DROP TABLE IF EXISTS `ref_blood_types`;
@@ -507,10 +528,16 @@ CREATE TABLE IF NOT EXISTS `student_health_records` (
   `weight_kg` decimal(5,2) DEFAULT NULL,
   `height_cm` decimal(5,2) DEFAULT NULL,
   `recorded_at` date DEFAULT (curdate()),
+  `deleted_at` datetime DEFAULT NULL,
+  `deleted_by_user_id` bigint DEFAULT NULL,
+  `delete_reason` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_student_health_term` (`student_id`,`term_id`),
   KEY `fk_student_health_year` (`academic_year_id`),
   KEY `fk_student_health_term` (`term_id`),
+  KEY `idx_student_health_deleted_year` (`deleted_at`,`academic_year_id`),
+  KEY `fk_student_health_deleted_by` (`deleted_by_user_id`),
+  CONSTRAINT `fk_student_health_deleted_by` FOREIGN KEY (`deleted_by_user_id`) REFERENCES `users` (`id`),
   CONSTRAINT `fk_student_health_student` FOREIGN KEY (`student_id`) REFERENCES `students` (`id`),
   CONSTRAINT `fk_student_health_term` FOREIGN KEY (`term_id`) REFERENCES `terms` (`id`),
   CONSTRAINT `fk_student_health_year` FOREIGN KEY (`academic_year_id`) REFERENCES `academic_years` (`id`)
@@ -524,6 +551,8 @@ CREATE TABLE IF NOT EXISTS `student_parent_mappings` (
   `is_primary_custodian` tinyint(1) DEFAULT '0',
   `relationship_code` varchar(40) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   PRIMARY KEY (`student_id`,`parent_id`,`relationship_type`),
+  UNIQUE KEY `uq_student_parent_relationship_type` (`student_id`,`relationship_type`),
+  UNIQUE KEY `uq_student_parent_relationship_code` (`student_id`,`relationship_code`),
   KEY `fk_student_parent_mappings_parent` (`parent_id`),
   KEY `idx_student_parent_relationship_code` (`relationship_code`),
   CONSTRAINT `fk_student_parent_mappings_parent` FOREIGN KEY (`parent_id`) REFERENCES `parents` (`id`),
@@ -622,11 +651,17 @@ CREATE TABLE IF NOT EXISTS `student_support_cases` (
   `opened_by_user_id` bigint DEFAULT NULL,
   `opened_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `closed_at` datetime DEFAULT NULL,
+  `deleted_at` datetime DEFAULT NULL,
+  `deleted_by_user_id` bigint DEFAULT NULL,
+  `delete_reason` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `idx_student_support_cases_student` (`student_id`,`status`),
   KEY `idx_student_support_cases_year_priority` (`academic_year_id`,`priority`,`status`),
   KEY `fk_student_support_cases_assignee` (`assigned_to_user_id`),
   KEY `fk_student_support_cases_opener` (`opened_by_user_id`),
+  KEY `idx_student_support_deleted_year` (`deleted_at`,`academic_year_id`),
+  KEY `fk_student_support_deleted_by` (`deleted_by_user_id`),
+  CONSTRAINT `fk_student_support_deleted_by` FOREIGN KEY (`deleted_by_user_id`) REFERENCES `users` (`id`),
   CONSTRAINT `fk_student_support_cases_assignee` FOREIGN KEY (`assigned_to_user_id`) REFERENCES `users` (`id`),
   CONSTRAINT `fk_student_support_cases_opener` FOREIGN KEY (`opened_by_user_id`) REFERENCES `users` (`id`),
   CONSTRAINT `fk_student_support_cases_student` FOREIGN KEY (`student_id`) REFERENCES `students` (`id`),
@@ -757,8 +792,10 @@ CREATE TABLE IF NOT EXISTS `terms` (
   `starts_on` date NOT NULL,
   `ends_on` date NOT NULL,
   `is_active` tinyint(1) DEFAULT '0',
+  `active_singleton` tinyint GENERATED ALWAYS AS ((case when (`is_active` = 1) then 1 else NULL end)) STORED,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_terms_year_term` (`academic_year_id`,`term_no`),
+  UNIQUE KEY `uq_terms_single_active` (`active_singleton`),
   CONSTRAINT `fk_terms_academic_year` FOREIGN KEY (`academic_year_id`) REFERENCES `academic_years` (`id`)
 );
 
@@ -778,6 +815,130 @@ CREATE TABLE IF NOT EXISTS `users` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `username` (`username`),
   KEY `idx_users_role_deleted_name` (`role`,`deleted_at`,`firstname`,`lastname`)
+);
+
+DROP TABLE IF EXISTS `schema_migrations`;
+CREATE TABLE IF NOT EXISTS `schema_migrations` (
+  `version` char(3) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `name` varchar(120) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `checksum` char(64) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `execution_ms` int unsigned NOT NULL,
+  `applied_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`version`)
+);
+
+DROP TABLE IF EXISTS `student_accounts`;
+CREATE TABLE IF NOT EXISTS `student_accounts` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `student_id` bigint NOT NULL,
+  `username` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `password_hash` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `session_version` int unsigned NOT NULL DEFAULT '0',
+  `force_password_change` tinyint(1) NOT NULL DEFAULT '1',
+  `locked_at` timestamp NULL DEFAULT NULL,
+  `last_login_at` timestamp NULL DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_student_accounts_student` (`student_id`),
+  UNIQUE KEY `uq_student_accounts_username` (`username`),
+  KEY `idx_student_accounts_locked` (`locked_at`),
+  CONSTRAINT `fk_student_accounts_student` FOREIGN KEY (`student_id`) REFERENCES `students` (`id`)
+);
+
+DROP TABLE IF EXISTS `sdq_rounds`;
+CREATE TABLE IF NOT EXISTS `sdq_rounds` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `academic_year_id` bigint NOT NULL,
+  `term_id` bigint DEFAULT NULL,
+  `name` varchar(120) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `starts_on` date NOT NULL,
+  `ends_on` date NOT NULL,
+  `status` enum('draft','open','closed','archived') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'draft',
+  `created_by_user_id` bigint DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_sdq_rounds_name` (`name`),
+  KEY `idx_sdq_rounds_status_dates` (`status`,`starts_on`,`ends_on`),
+  KEY `idx_sdq_rounds_year_term` (`academic_year_id`,`term_id`),
+  CONSTRAINT `fk_sdq_rounds_academic_year` FOREIGN KEY (`academic_year_id`) REFERENCES `academic_years` (`id`),
+  CONSTRAINT `fk_sdq_rounds_creator` FOREIGN KEY (`created_by_user_id`) REFERENCES `users` (`id`),
+  CONSTRAINT `fk_sdq_rounds_term` FOREIGN KEY (`term_id`) REFERENCES `terms` (`id`)
+);
+
+DROP TABLE IF EXISTS `sdq_questions`;
+CREATE TABLE IF NOT EXISTS `sdq_questions` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `question_no` smallint NOT NULL,
+  `section` enum('sdq','impact') COLLATE utf8mb4_unicode_ci NOT NULL,
+  `domain` enum('emotional','conduct','hyperactivity','peer','prosocial','impact') COLLATE utf8mb4_unicode_ci NOT NULL,
+  `prompt_th` varchar(500) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `is_reverse_scored` tinyint(1) NOT NULL DEFAULT '0',
+  `is_active` tinyint(1) NOT NULL DEFAULT '1',
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_sdq_questions_question_no` (`question_no`),
+  KEY `idx_sdq_questions_section_domain` (`section`,`domain`,`is_active`)
+);
+
+DROP TABLE IF EXISTS `sdq_assessments`;
+CREATE TABLE IF NOT EXISTS `sdq_assessments` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `round_id` bigint NOT NULL,
+  `student_id` bigint NOT NULL,
+  `evaluator_role` enum('student','parent','teacher') COLLATE utf8mb4_unicode_ci NOT NULL,
+  `evaluator_user_id` bigint DEFAULT NULL,
+  `evaluator_name` varchar(150) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `evaluator_relation` varchar(80) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `status` enum('draft','submitted','voided') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'draft',
+  `submitted_key` varchar(20) COLLATE utf8mb4_unicode_ci GENERATED ALWAYS AS ((case when (`status` = _utf8mb4'submitted') then `evaluator_role` else NULL end)) STORED,
+  `emotional_score` tinyint unsigned DEFAULT NULL,
+  `conduct_score` tinyint unsigned DEFAULT NULL,
+  `hyperactivity_score` tinyint unsigned DEFAULT NULL,
+  `peer_score` tinyint unsigned DEFAULT NULL,
+  `prosocial_score` tinyint unsigned DEFAULT NULL,
+  `total_difficulties_score` tinyint unsigned DEFAULT NULL,
+  `impact_score` tinyint unsigned DEFAULT NULL,
+  `emotional_result` varchar(40) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `conduct_result` varchar(40) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `hyperactivity_result` varchar(40) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `peer_result` varchar(40) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `prosocial_result` varchar(40) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `total_difficulties_result` varchar(40) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `impact_result` varchar(40) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `submitted_at` timestamp NULL DEFAULT NULL,
+  `voided_at` timestamp NULL DEFAULT NULL,
+  `voided_by_user_id` bigint DEFAULT NULL,
+  `void_reason` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_sdq_assessments_submitted_role` (`round_id`,`student_id`,`submitted_key`),
+  KEY `idx_sdq_assessments_student_round` (`student_id`,`round_id`),
+  KEY `idx_sdq_assessments_round_role_status` (`round_id`,`evaluator_role`,`status`),
+  KEY `idx_sdq_assessments_evaluator_user` (`evaluator_user_id`),
+  KEY `fk_sdq_assessments_voided_by` (`voided_by_user_id`),
+  CONSTRAINT `fk_sdq_assessments_evaluator_user` FOREIGN KEY (`evaluator_user_id`) REFERENCES `users` (`id`),
+  CONSTRAINT `fk_sdq_assessments_round` FOREIGN KEY (`round_id`) REFERENCES `sdq_rounds` (`id`),
+  CONSTRAINT `fk_sdq_assessments_student` FOREIGN KEY (`student_id`) REFERENCES `students` (`id`),
+  CONSTRAINT `fk_sdq_assessments_voided_by` FOREIGN KEY (`voided_by_user_id`) REFERENCES `users` (`id`)
+);
+
+DROP TABLE IF EXISTS `sdq_answers`;
+CREATE TABLE IF NOT EXISTS `sdq_answers` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `assessment_id` bigint NOT NULL,
+  `question_no` smallint NOT NULL,
+  `answer_value` tinyint unsigned NOT NULL,
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_sdq_answers_assessment_question` (`assessment_id`,`question_no`),
+  KEY `idx_sdq_answers_question` (`question_no`),
+  CONSTRAINT `fk_sdq_answers_assessment` FOREIGN KEY (`assessment_id`) REFERENCES `sdq_assessments` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `chk_sdq_answers_value` CHECK ((`answer_value` between 0 and 3))
 );
 
 SET FOREIGN_KEY_CHECKS = 1;

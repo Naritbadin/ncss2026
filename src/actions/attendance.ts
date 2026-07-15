@@ -1,17 +1,28 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import type { RowDataPacket } from "mysql2";
+import type { ResultSetHeader, RowDataPacket } from "mysql2";
 
 import { requireRole } from "@/lib/auth";
 import { TEACHER_ATTENDANCE_STATUSES } from "@/lib/attendance-status";
 import { db } from "@/lib/db";
-import { bangkokNow, isWeekend, normalizeDateInput, timeToMinutes } from "@/lib/school-time";
+import {
+  optionalDate,
+  optionalPositiveInteger,
+  optionalText,
+  requiredPositiveInteger,
+  requiredText,
+} from "@/lib/form-validation";
+import { bangkokNow, isWeekend, timeToMinutes } from "@/lib/school-time";
+import {
+  isCompleteStudentAttendanceSubmission,
+  type StudentAttendanceStatus,
+} from "@/lib/student-attendance";
+import { teacherCheckInDecision } from "@/lib/teacher-attendance-state";
 
-type AttendanceStatus = "มาเรียน" | "สาย" | "ลาป่วย" | "ลากิจ" | "ขาด";
 type StudentAttendanceInput = {
   studentId: number;
-  status: AttendanceStatus;
+  status: StudentAttendanceStatus;
   classroomId?: number;
   teacherId?: number;
 };
@@ -26,6 +37,8 @@ function actionErrorMessage(error: unknown) {
   const message = error instanceof Error ? error.message : String(error);
   const messages: Record<string, string> = {
     ACTIVE_TERM_REQUIRED: "ยังไม่ได้กำหนดภาคเรียนที่ใช้งานอยู่ กรุณาตรวจสอบปีการศึกษาและภาคเรียน",
+    CHECK_IN_REQUIRED: "ยังไม่พบเวลาเข้าทำงานของวันนี้ กรุณาบันทึกเวลาเข้าก่อนบันทึกเวลากลับ",
+    INVALID_ATTENDANCE_PAYLOAD: "ข้อมูลการเช็กชื่อไม่ถูกต้อง กรุณาเปิดหน้ารายชื่อใหม่แล้วลองอีกครั้ง",
     ATTENDANCE_LOCKED: "เลยเวลาที่ครูสามารถแก้ไขการเช็คชื่อได้แล้ว กรุณาแจ้งผู้ดูแลระบบ",
     CLASSROOM_DENIED: "คุณไม่มีสิทธิ์เช็คชื่อห้องนี้ กรุณาตรวจสอบห้องที่ปรึกษา",
     EDIT_REASON_REQUIRED: "การแก้ไขข้อมูลที่บันทึกแล้วต้องระบุเหตุผลสำหรับ Audit Log",
@@ -66,23 +79,86 @@ async function isHoliday(date: string) {
   return isWeekend(date);
 }
 
-export async function checkInTeacher(teacherId: number) {
+async function recordTeacherCheckIn(teacherId: number) {
   const now = bangkokNow();
   if (await isHoliday(now.date)) throw new Error("SCHOOL_HOLIDAY");
   const lateAfter = await setting("teacher_late_after", "08:30");
   const status = now.minutes > timeToMinutes(lateAfter) ? "สาย" : "มาปฏิบัติงาน";
-  await db.execute(
-    `INSERT INTO teacher_attendance (attendance_date, teacher_id, time_in, status)
-     VALUES (:date, :teacherId, :time, :status)
-     ON DUPLICATE KEY UPDATE time_in = COALESCE(time_in, VALUES(time_in))`,
-    { date: now.date, teacherId, time: now.time, status },
-  );
+  const connection = await db.getConnection();
+  let recorded = false;
+  try {
+    await connection.beginTransaction();
+    await connection.execute(`SELECT id FROM users WHERE id=:teacherId FOR UPDATE`, { teacherId });
+    const [rows] = await connection.execute<RowDataPacket[]>(
+      `SELECT id,time_in,time_out,status,is_verified,admin_note
+       FROM teacher_attendance
+       WHERE attendance_date=:date AND teacher_id=:teacherId
+       LIMIT 1 FOR UPDATE`,
+      { date: now.date, teacherId },
+    );
+    const existing = rows[0];
+    const decision = teacherCheckInDecision(
+      existing
+        ? { status: String(existing.status), timeIn: existing.time_in ? String(existing.time_in) : null }
+        : null,
+      status,
+    );
+    if (decision.kind !== "already-recorded") {
+      let attendanceId: number;
+      if (existing) {
+        attendanceId = Number(existing.id);
+        const [result] = await connection.execute<ResultSetHeader>(
+          `UPDATE teacher_attendance
+           SET time_in=:time,time_out=NULL,status=:status,is_verified=FALSE,
+               verified_by_admin_id=NULL,verified_at=NULL,admin_note=NULL
+           WHERE id=:attendanceId`,
+          { attendanceId, status: decision.status, time: now.time },
+        );
+        if (result.affectedRows !== 1) throw new Error("ATTENDANCE_RECORD_NOT_FOUND");
+      } else {
+        const [result] = await connection.execute<ResultSetHeader>(
+          `INSERT INTO teacher_attendance(attendance_date,teacher_id,time_in,status)
+           VALUES(:date,:teacherId,:time,:status)`,
+          { date: now.date, status: decision.status, teacherId, time: now.time },
+        );
+        attendanceId = Number(result.insertId);
+      }
+      await connection.execute(
+        `INSERT INTO audit_logs(actor_user_id,action,entity_table,entity_id,old_values,new_values)
+         VALUES(:teacherId,'teacher_check_in','teacher_attendance',:attendanceId,
+          JSON_OBJECT('time_in',:oldTimeIn,'time_out',:oldTimeOut,'status',:oldStatus,
+            'is_verified',:oldVerified,'admin_note',:oldAdminNote),
+          JSON_OBJECT('date',:date,'time_in',:time,'status',:status,'is_verified',FALSE))`,
+        {
+          attendanceId,
+          date: now.date,
+          oldAdminNote: existing?.admin_note ?? null,
+          oldStatus: existing?.status ?? null,
+          oldTimeIn: existing?.time_in ?? null,
+          oldTimeOut: existing?.time_out ?? null,
+          oldVerified: existing ? Number(existing.is_verified) : null,
+          status: decision.status,
+          teacherId,
+          time: now.time,
+        },
+      );
+      recorded = true;
+    }
+    await connection.commit();
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
   revalidatePath("/teacher");
+  revalidatePath("/reports/staff");
+  return recorded;
 }
 
 export async function checkInTeacherFromForm() {
   const user = await requireRole(["admin", "teacher"]);
-  await checkInTeacher(user.id);
+  return recordTeacherCheckIn(user.id);
 }
 
 export async function checkInTeacherAction(
@@ -92,8 +168,11 @@ export async function checkInTeacherAction(
   void previousState;
   void formData;
   try {
-    await checkInTeacherFromForm();
-    return { ok: true, message: "บันทึกเวลาเข้าทำงานเรียบร้อยแล้ว" };
+    const recorded = await checkInTeacherFromForm();
+    return {
+      ok: true,
+      message: recorded ? "บันทึกเวลาเข้าทำงานเรียบร้อยแล้ว" : "วันนี้มีเวลาเข้าทำงานอยู่แล้ว",
+    };
   } catch (error) {
     return { ok: false, message: actionErrorMessage(error) };
   }
@@ -102,13 +181,44 @@ export async function checkInTeacherAction(
 export async function checkOutTeacherFromForm() {
   const user = await requireRole(["admin", "teacher"]);
   const now = bangkokNow();
-  await db.execute(
-    `UPDATE teacher_attendance
-     SET time_out = COALESCE(time_out, :time)
-     WHERE teacher_id = :teacherId AND attendance_date = :date AND time_in IS NOT NULL`,
-    { time: now.time, teacherId: user.id, date: now.date },
-  );
+  const connection = await db.getConnection();
+  let recorded = false;
+  try {
+    await connection.beginTransaction();
+    await connection.execute(`SELECT id FROM users WHERE id=:teacherId FOR UPDATE`, { teacherId: user.id });
+    const [rows] = await connection.execute<RowDataPacket[]>(
+      `SELECT id,time_in,time_out
+       FROM teacher_attendance
+       WHERE teacher_id=:teacherId AND attendance_date=:date
+       LIMIT 1 FOR UPDATE`,
+      { date: now.date, teacherId: user.id },
+    );
+    const existing = rows[0];
+    if (!existing?.time_in) throw new Error("CHECK_IN_REQUIRED");
+    if (!existing.time_out) {
+      const [result] = await connection.execute<ResultSetHeader>(
+        `UPDATE teacher_attendance SET time_out=:time WHERE id=:attendanceId`,
+        { attendanceId: existing.id, time: now.time },
+      );
+      if (result.affectedRows !== 1) throw new Error("ATTENDANCE_RECORD_NOT_FOUND");
+      await connection.execute(
+        `INSERT INTO audit_logs(actor_user_id,action,entity_table,entity_id,old_values,new_values)
+         VALUES(:teacherId,'teacher_check_out','teacher_attendance',:attendanceId,
+          JSON_OBJECT('time_out',NULL),JSON_OBJECT('time_out',:time))`,
+        { attendanceId: existing.id, teacherId: user.id, time: now.time },
+      );
+      recorded = true;
+    }
+    await connection.commit();
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
   revalidatePath("/teacher");
+  revalidatePath("/reports/staff");
+  return recorded;
 }
 
 export async function checkOutTeacherAction(
@@ -118,10 +228,13 @@ export async function checkOutTeacherAction(
   void previousState;
   void formData;
   try {
-    await checkOutTeacherFromForm();
-    return { ok: true, message: "บันทึกเวลากลับเรียบร้อยแล้ว" };
-  } catch {
-    return { ok: false, message: "บันทึกเวลากลับไม่สำเร็จ กรุณาตรวจสอบว่ามีเวลาเข้าแล้วหรือไม่" };
+    const recorded = await checkOutTeacherFromForm();
+    return {
+      ok: true,
+      message: recorded ? "บันทึกเวลากลับเรียบร้อยแล้ว" : "วันนี้มีเวลากลับอยู่แล้ว",
+    };
+  } catch (error) {
+    return { ok: false, message: actionErrorMessage(error) };
   }
 }
 
@@ -132,28 +245,41 @@ export async function saveHomeroomAttendance(input: StudentAttendanceInput[] | F
     ? Number(input.get("classroomId"))
     : Number(input[0]?.classroomId);
   const attendanceDate = input instanceof FormData
-    ? String(input.get("attendanceDate") ?? now.date)
+    ? optionalDate(input.get("attendanceDate") ?? now.date, "ATTENDANCE_DATE")
     : now.date;
   const editReason = input instanceof FormData
-    ? String(input.get("editReason") ?? "").trim()
+    ? optionalText(input.get("editReason"), "EDIT_REASON", 255) ?? ""
     : "";
   const rows: StudentAttendanceInput[] = input instanceof FormData
     ? Array.from(input.entries())
         .filter(([key]) => key.startsWith("status:"))
         .map(([key, value]) => ({
           studentId: Number(key.slice(7)),
-          status: String(value) as AttendanceStatus,
+          status: String(value) as StudentAttendanceStatus,
         }))
     : input;
 
-  if (!Number.isInteger(classroomId) || rows.length === 0) return;
+  if (!Number.isInteger(classroomId) || classroomId <= 0 || !attendanceDate || rows.length === 0) {
+    throw new Error("INVALID_ATTENDANCE_PAYLOAD");
+  }
   const connection = await db.getConnection();
 
   try {
     await connection.beginTransaction();
+    const [classroomRows] = await connection.execute<RowDataPacket[]>(
+      `SELECT c.id
+       FROM classrooms c
+       INNER JOIN academic_years ay ON ay.id = c.academic_year_id AND ay.is_active = TRUE
+       WHERE c.id = :classroomId
+       FOR UPDATE`,
+      { classroomId },
+    );
+    if (!classroomRows[0]) throw new Error("CLASSROOM_DENIED");
+
     const [existing] = await connection.execute<RowDataPacket[]>(
       `SELECT id FROM student_attendance_sessions
-       WHERE classroom_id = :classroomId AND attendance_date = :attendanceDate LIMIT 1`,
+       WHERE classroom_id = :classroomId AND attendance_date = :attendanceDate
+       LIMIT 1 FOR UPDATE`,
       { classroomId, attendanceDate },
     );
 
@@ -176,19 +302,26 @@ export async function saveHomeroomAttendance(input: StudentAttendanceInput[] | F
       throw new Error("EDIT_REASON_REQUIRED");
     }
 
-    const ids = [...new Set(rows.map((row) => row.studentId))];
     const [members] = await connection.query<RowDataPacket[]>(
       `SELECT se.student_id FROM student_enrollments se
+       INNER JOIN students s ON s.id = se.student_id AND s.deleted_at IS NULL
        INNER JOIN academic_years ay ON ay.id = se.academic_year_id AND ay.is_active = TRUE
-       WHERE se.classroom_id = ? AND se.student_id IN (?) AND se.status = 'กำลังศึกษา'`,
-      [classroomId, ids],
+       WHERE se.classroom_id = ? AND se.status = 'กำลังศึกษา'
+       FOR UPDATE`,
+      [classroomId],
     );
-    if (members.length !== ids.length) throw new Error("STUDENT_DENIED");
+    if (!isCompleteStudentAttendanceSubmission(
+      rows,
+      members.map((row) => Number(row.student_id)),
+    )) {
+      throw new Error("STUDENT_DENIED");
+    }
 
     const [terms] = await connection.query<ActiveTermRow[]>(
       `SELECT ay.id academic_year_id, t.id term_id FROM academic_years ay
        INNER JOIN terms t ON t.academic_year_id = ay.id
-       WHERE ay.is_active = TRUE AND t.is_active = TRUE LIMIT 1`,
+       WHERE ay.is_active = TRUE AND t.is_active = TRUE
+       LIMIT 1 FOR UPDATE`,
     );
     if (!terms[0]) throw new Error("ACTIVE_TERM_REQUIRED");
 
@@ -211,13 +344,6 @@ export async function saveHomeroomAttendance(input: StudentAttendanceInput[] | F
        ON DUPLICATE KEY UPDATE status = VALUES(status),
         recorded_by_teacher_id = VALUES(recorded_by_teacher_id), updated_at = CURRENT_TIMESTAMP`,
       [rows.map((row) => [sessionId, row.studentId, row.status, user.id])],
-    );
-    await connection.query(
-      `INSERT INTO student_attendance
-        (attendance_date, student_id, status, recorded_by_teacher_id) VALUES ?
-       ON DUPLICATE KEY UPDATE status = VALUES(status),
-        recorded_by_teacher_id = VALUES(recorded_by_teacher_id), updated_at = CURRENT_TIMESTAMP`,
-      [rows.map((row) => [attendanceDate, row.studentId, row.status, user.id])],
     );
     await connection.execute(
       `INSERT INTO audit_logs
@@ -257,54 +383,158 @@ export async function saveHomeroomAttendanceAction(
 }
 
 export async function verifyTeacherAttendanceFromForm(formData: FormData) {
-  const user = await requireRole(["admin"]);
-  const attendanceId = Number(formData.get("attendanceId"));
-  if (!attendanceId) return;
-  await db.execute(
-    `UPDATE teacher_attendance SET is_verified = TRUE,
-      verified_by_admin_id = :adminId, verified_at = NOW()
-     WHERE id = :attendanceId`,
-    { attendanceId, adminId: user.id },
-  );
+  const admin = await requireRole(["admin"]);
+  const attendanceId = requiredPositiveInteger(formData.get("attendanceId"), "ATTENDANCE_ID");
+  const connection = await db.getConnection();
+  try {
+    await connection.beginTransaction();
+    const [rows] = await connection.execute<RowDataPacket[]>(
+      `SELECT is_verified,verified_by_admin_id,verified_at
+       FROM teacher_attendance WHERE id=:attendanceId FOR UPDATE`,
+      { attendanceId },
+    );
+    if (!rows[0]) throw new Error("ATTENDANCE_RECORD_NOT_FOUND");
+    if (Number(rows[0].is_verified) !== 1) {
+      const [result] = await connection.execute<ResultSetHeader>(
+        `UPDATE teacher_attendance SET is_verified=TRUE,
+          verified_by_admin_id=:adminId,verified_at=NOW()
+         WHERE id=:attendanceId`,
+        { adminId: admin.id, attendanceId },
+      );
+      if (result.affectedRows !== 1) throw new Error("ATTENDANCE_RECORD_NOT_FOUND");
+      await connection.execute(
+        `INSERT INTO audit_logs(actor_user_id,action,entity_table,entity_id,old_values,new_values)
+         VALUES(:adminId,'verify_teacher_attendance','teacher_attendance',:attendanceId,
+          JSON_OBJECT('is_verified',:oldVerified,'verified_by_admin_id',:oldVerifier,'verified_at',:oldVerifiedAt),
+          JSON_OBJECT('is_verified',TRUE,'verified_by_admin_id',:adminId))`,
+        {
+          adminId: admin.id,
+          attendanceId,
+          oldVerified: Number(rows[0].is_verified),
+          oldVerifiedAt: rows[0].verified_at ?? null,
+          oldVerifier: rows[0].verified_by_admin_id ?? null,
+        },
+      );
+    }
+    await connection.commit();
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
   revalidatePath("/admin");
+  revalidatePath("/reports/staff");
 }
 
 export async function updateTeacherAttendanceAdmin(formData: FormData) {
   const admin = await requireRole(["admin"]);
-  const attendanceId = Number(formData.get("attendanceId"));
-  const teacherId = Number(formData.get("teacherId"));
-  const attendanceDate = normalizeDateInput(String(formData.get("attendanceDate") ?? ""));
+  const attendanceId = optionalPositiveInteger(formData.get("attendanceId"), "ATTENDANCE_ID");
+  const teacherId = requiredPositiveInteger(formData.get("teacherId"), "TEACHER_ID");
+  const attendanceDate = optionalDate(formData.get("attendanceDate"), "ATTENDANCE_DATE");
   const status = String(formData.get("status") ?? "");
   const timeIn = String(formData.get("timeIn") ?? "") || null;
   const timeOut = String(formData.get("timeOut") ?? "") || null;
-  const reason = String(formData.get("reason") ?? "").trim();
+  const reason = requiredText(formData.get("reason"), "REASON", 255);
   const allowed: readonly string[] = TEACHER_ATTENDANCE_STATUSES;
   const validTime = (value: string | null) => !value || /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
-  if ((!attendanceId && (!teacherId || !attendanceDate)) || !allowed.includes(status) || !validTime(timeIn) || !validTime(timeOut) || (timeIn && timeOut && timeOut < timeIn) || !reason) throw new Error("INVALID_ADMIN_EDIT");
+  if (
+    !attendanceDate
+    || !allowed.includes(status)
+    || !validTime(timeIn)
+    || !validTime(timeOut)
+    || (timeIn && timeOut && timeOut < timeIn)
+  ) {
+    throw new Error("INVALID_ADMIN_EDIT");
+  }
   const connection = await db.getConnection();
+  let actualTeacherId = teacherId;
   try {
     await connection.beginTransaction();
-    const [rows] = attendanceId ? await connection.execute<RowDataPacket[]>(
-      `SELECT status,time_in,time_out FROM teacher_attendance WHERE id=:id FOR UPDATE`, { id: attendanceId },
-    ) : [[] as RowDataPacket[], []];
-    let entityId = attendanceId;
-    if (attendanceId) {
-      await connection.execute(`UPDATE teacher_attendance SET status=:status,time_in=:timeIn,time_out=:timeOut,admin_note=:reason,is_verified=TRUE,verified_by_admin_id=:adminId,verified_at=NOW() WHERE id=:id`,{status,timeIn,timeOut,reason,adminId:admin.id,id:attendanceId});
+    const [staffRows] = await connection.execute<RowDataPacket[]>(
+      `SELECT id FROM users WHERE id=:teacherId AND deleted_at IS NULL FOR UPDATE`,
+      { teacherId },
+    );
+    if (!staffRows[0]) throw new Error("INVALID_ADMIN_EDIT");
+
+    const [rows] = attendanceId
+      ? await connection.execute<RowDataPacket[]>(
+          `SELECT id,teacher_id,DATE_FORMAT(attendance_date,'%Y-%m-%d') attendance_date,
+                  status,time_in,time_out,is_verified
+           FROM teacher_attendance WHERE id=:id FOR UPDATE`,
+          { id: attendanceId },
+        )
+      : await connection.execute<RowDataPacket[]>(
+          `SELECT id,teacher_id,DATE_FORMAT(attendance_date,'%Y-%m-%d') attendance_date,
+                  status,time_in,time_out,is_verified
+           FROM teacher_attendance
+           WHERE teacher_id=:teacherId AND attendance_date=:attendanceDate
+           LIMIT 1 FOR UPDATE`,
+          { attendanceDate, teacherId },
+        );
+    const existing = rows[0];
+    if (attendanceId && !existing) throw new Error("ATTENDANCE_RECORD_NOT_FOUND");
+    if (
+      existing
+      && (Number(existing.teacher_id) !== teacherId || String(existing.attendance_date) !== attendanceDate)
+    ) {
+      throw new Error("INVALID_ADMIN_EDIT");
+    }
+
+    let entityId = existing ? Number(existing.id) : 0;
+    if (existing) {
+      actualTeacherId = Number(existing.teacher_id);
+      const [result] = await connection.execute<ResultSetHeader>(
+        `UPDATE teacher_attendance
+         SET status=:status,time_in=:timeIn,time_out=:timeOut,admin_note=:reason,
+             is_verified=TRUE,verified_by_admin_id=:adminId,verified_at=NOW()
+         WHERE id=:id`,
+        { adminId: admin.id, id: entityId, reason, status, timeIn, timeOut },
+      );
+      if (result.affectedRows !== 1) throw new Error("ATTENDANCE_RECORD_NOT_FOUND");
     } else {
-      const [result] = await connection.execute(`INSERT INTO teacher_attendance(attendance_date,teacher_id,time_in,time_out,status,is_verified,verified_by_admin_id,verified_at,admin_note) VALUES(:date,:teacherId,:timeIn,:timeOut,:status,TRUE,:adminId,NOW(),:reason) ON DUPLICATE KEY UPDATE id=LAST_INSERT_ID(id),time_in=VALUES(time_in),time_out=VALUES(time_out),status=VALUES(status),is_verified=TRUE,verified_by_admin_id=VALUES(verified_by_admin_id),verified_at=NOW(),admin_note=VALUES(admin_note)`,{date:attendanceDate,teacherId,timeIn,timeOut,status,adminId:admin.id,reason});
-      entityId = "insertId" in result ? Number(result.insertId) : 0;
+      const [result] = await connection.execute<ResultSetHeader>(
+        `INSERT INTO teacher_attendance
+          (attendance_date,teacher_id,time_in,time_out,status,is_verified,
+           verified_by_admin_id,verified_at,admin_note)
+         VALUES(:date,:teacherId,:timeIn,:timeOut,:status,TRUE,:adminId,NOW(),:reason)`,
+        { adminId: admin.id, date: attendanceDate, reason, status, teacherId, timeIn, timeOut },
+      );
+      entityId = Number(result.insertId);
     }
     await connection.execute(
       `INSERT INTO audit_logs(actor_user_id,action,entity_table,entity_id,old_values,new_values,reason)
-       VALUES(:adminId,'edit_teacher_attendance','teacher_attendance',:id,
-       JSON_OBJECT('status',:oldStatus,'time_in',:oldTimeIn,'time_out',:oldTimeOut),JSON_OBJECT('status',:status,'time_in',:timeIn,'time_out',:timeOut),:reason)`,
-      { adminId: admin.id, id: entityId, oldStatus: rows[0]?.status ?? null, oldTimeIn: rows[0]?.time_in ?? null, oldTimeOut: rows[0]?.time_out ?? null, status, timeIn, timeOut, reason },
+       VALUES(:adminId,:action,'teacher_attendance',:id,
+       JSON_OBJECT('status',:oldStatus,'time_in',:oldTimeIn,'time_out',:oldTimeOut,
+         'is_verified',:oldVerified),
+       JSON_OBJECT('date',:date,'teacher_id',:teacherId,'status',:status,
+         'time_in',:timeIn,'time_out',:timeOut,'is_verified',TRUE),:reason)`,
+      {
+        action: existing ? "edit_teacher_attendance" : "create_teacher_attendance",
+        adminId: admin.id,
+        date: attendanceDate,
+        id: entityId,
+        oldStatus: existing?.status ?? null,
+        oldTimeIn: existing?.time_in ?? null,
+        oldTimeOut: existing?.time_out ?? null,
+        oldVerified: existing ? Number(existing.is_verified) : null,
+        reason,
+        status,
+        teacherId: actualTeacherId,
+        timeIn,
+        timeOut,
+      },
     );
     await connection.commit();
   } catch (error) {
-    await connection.rollback(); throw error;
-  } finally { connection.release(); }
-  revalidatePath("/reports/staff"); revalidatePath(`/reports/staff/people/${teacherId}`); revalidatePath("/admin");
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
+  revalidatePath("/reports/staff");
+  revalidatePath(`/reports/staff/people/${actualTeacherId}`);
+  revalidatePath("/admin");
 }
 
 export async function updateTeacherAttendanceAdminAction(
@@ -322,21 +552,20 @@ export async function updateTeacherAttendanceAdminAction(
 
 export async function updateStudentAttendanceRecordAdmin(formData: FormData) {
   const admin = await requireRole(["admin"]);
-  const recordId = Number(formData.get("recordId"));
+  const recordId = requiredPositiveInteger(formData.get("recordId"), "ATTENDANCE_RECORD_ID");
   const status = String(formData.get("status") ?? "");
-  const note = String(formData.get("note") ?? "").trim() || null;
-  const reason = String(formData.get("reason") ?? "").trim();
+  const note = optionalText(formData.get("note"), "ATTENDANCE_NOTE", 255);
+  const reason = requiredText(formData.get("reason"), "REASON", 255);
   const allowed = ["มาเรียน", "สาย", "ลาป่วย", "ลากิจ", "ขาด"];
-  if (!recordId || !allowed.includes(status) || !reason) throw new Error("INVALID_STUDENT_ATTENDANCE_EDIT");
+  if (!allowed.includes(status)) throw new Error("INVALID_STUDENT_ATTENDANCE_EDIT");
   const connection = await db.getConnection();
   let studentId = 0;
   try {
     await connection.beginTransaction();
-    const [rows] = await connection.execute<RowDataPacket[]>(`SELECT sar.student_id,sar.status,sar.note,DATE_FORMAT(sas.attendance_date,'%Y-%m-%d') attendance_date FROM student_attendance_records sar INNER JOIN student_attendance_sessions sas ON sas.id=sar.session_id WHERE sar.id=:recordId FOR UPDATE`,{recordId});
+    const [rows] = await connection.execute<RowDataPacket[]>(`SELECT sar.student_id,sar.status,sar.note FROM student_attendance_records sar WHERE sar.id=:recordId FOR UPDATE`,{recordId});
     if (!rows[0]) throw new Error("ATTENDANCE_RECORD_NOT_FOUND");
     studentId = Number(rows[0].student_id);
     await connection.execute(`UPDATE student_attendance_records SET status=:status,note=:note,recorded_by_teacher_id=:adminId WHERE id=:recordId`,{status,note,adminId:admin.id,recordId});
-    await connection.execute(`INSERT INTO student_attendance(attendance_date,student_id,status,recorded_by_teacher_id) VALUES(:date,:studentId,:status,:adminId) ON DUPLICATE KEY UPDATE status=VALUES(status),recorded_by_teacher_id=VALUES(recorded_by_teacher_id),updated_at=CURRENT_TIMESTAMP`,{date:rows[0].attendance_date,studentId:rows[0].student_id,status,adminId:admin.id});
     await connection.execute(`INSERT INTO audit_logs(actor_user_id,action,entity_table,entity_id,old_values,new_values,reason) VALUES(:adminId,'edit_student_attendance_record','student_attendance_records',:recordId,JSON_OBJECT('status',:oldStatus,'note',:oldNote),JSON_OBJECT('status',:status,'note',:note),:reason)`,{adminId:admin.id,recordId,oldStatus:rows[0].status,oldNote:rows[0].note,status,note,reason});
     await connection.commit();
   } catch (error) { await connection.rollback(); throw error; } finally { connection.release(); }

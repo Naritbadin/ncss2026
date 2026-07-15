@@ -1,12 +1,10 @@
 import { LockKeyhole } from "lucide-react";
-import type { RowDataPacket } from "mysql2";
 import { redirect } from "next/navigation";
 
 import { logoutAction } from "@/actions/auth";
 import { Card, CardContent } from "@/components/ui/card";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { requireUser } from "@/lib/auth";
-import { db } from "@/lib/db";
 
 export default async function InactivePage() {
   const user = await requireUser();
@@ -15,22 +13,14 @@ export default async function InactivePage() {
     redirect("/student");
   }
 
-  if (user.role !== "teacher") {
-    redirect(user.role === "executive" ? "/executive" : "/admin");
-  }
-
-  const [rows] = await db.execute<RowDataPacket[]>(
-    `SELECT employment_status FROM teachers WHERE user_id=:userId LIMIT 1`,
-    { userId: user.id },
-  );
-  const employmentStatus = rows[0]?.employment_status ? String(rows[0].employment_status) : null;
+  const employmentStatus = user.employmentStatus;
 
   if (!employmentStatus || employmentStatus === "ปฏิบัติงาน") {
-    redirect("/teacher");
+    redirect(user.role === "admin" ? "/admin" : user.role === "executive" ? "/executive" : "/teacher");
   }
 
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-background px-4 py-10 text-card-foreground">
+    <main id="main-content" tabIndex={-1} className="flex min-h-dvh items-center justify-center bg-background px-4 py-10 text-card-foreground outline-none">
       <Card className="w-full max-w-2xl">
         <CardContent className="flex flex-col items-center gap-4 p-8 text-center">
           <div className="flex h-14 w-14 items-center justify-center rounded-full bg-muted">

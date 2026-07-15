@@ -12,22 +12,24 @@ import {
 } from "@/components/ui/table";
 import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { bangkokNow, formatThaiDate, monthRange } from "@/lib/school-time";
+import { getSchoolProfile } from "@/lib/school-profile";
+import { bangkokNow, formatThaiDate, monthRange, normalizeDateInput, normalizeMonthInput } from "@/lib/school-time";
 
 type Props = { searchParams?: Promise<{ date?: string; month?: string; view?: string }> };
 type DailyRow = RowDataPacket & { fullname: string; time_in: string | null; time_out: string | null; status: string; is_verified: number };
 type MonthlyRow = RowDataPacket & { fullname: string; work_count: number; late_count: number; leave_count: number; official_count: number; absent_count: number; unknown_count: number; total_count: number };
 
 function validDate(value?: string) {
-  return /^\d{4}-\d{2}-\d{2}$/.test(value ?? "") ? String(value) : bangkokNow().date;
+  return normalizeDateInput(value) ?? bangkokNow().date;
 }
 
 function validMonth(value?: string) {
-  return /^\d{4}-\d{2}$/.test(value ?? "") ? String(value) : bangkokNow().date.slice(0, 7);
+  return normalizeMonthInput(value) ?? bangkokNow().date.slice(0, 7);
 }
 
 export default async function StaffAttendancePrintPage({ searchParams }: Props) {
   const user = await requireRole(["admin", "teacher", "executive"]);
+  const school = await getSchoolProfile();
   const params = await searchParams;
   const view = params?.view === "monthly" ? "monthly" : "daily";
   const date = validDate(params?.date);
@@ -71,7 +73,7 @@ export default async function StaffAttendancePrintPage({ searchParams }: Props) 
       <Card className="border bg-white shadow-none">
         <CardContent className="space-y-4 p-6">
           <header className="text-center">
-            <p className="text-sm">โรงเรียนนาจานศึกษา</p>
+            <p className="text-sm">{school.nameTh}</p>
             <h1 className="text-xl font-semibold">รายงานการมาปฏิบัติงานบุคลากร</h1>
             <p className="text-sm">{view === "daily" ? formatThaiDate(date) : `เดือน ${month}`}</p>
           </header>

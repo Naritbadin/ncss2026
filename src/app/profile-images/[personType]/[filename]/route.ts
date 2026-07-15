@@ -3,8 +3,10 @@ import { extname, join, parse } from "node:path";
 
 import { NextResponse } from "next/server";
 
+import { getCurrentUser } from "@/lib/auth";
+
 const allowedTypes = new Set(["staff", "students"]);
-const allowedExtensions = ["jpg", "png", "webp"] as const;
+const allowedExtensions = ["webp", "jpg", "png"] as const;
 const contentTypes: Record<string, string> = {
   jpg: "image/jpeg",
   png: "image/png",
@@ -21,13 +23,22 @@ export async function GET(
   _request: Request,
   { params }: { params: Promise<Params> },
 ) {
+  const user = await getCurrentUser();
+
+  if (!user) {
+    return new NextResponse("Unauthorized", {
+      headers: { "Cache-Control": "private, no-store" },
+      status: 401,
+    });
+  }
+
   const { filename, personType } = await params;
 
   if (!allowedTypes.has(personType)) {
     return new NextResponse("Not found", { status: 404 });
   }
 
-  const publicDir = join(process.cwd(), "public", "profile-images");
+  const privateDir = join(process.cwd(), "assets", "profile-images");
   const parsed = parse(filename);
   const requestedExtension = extname(filename).replace(".", "").toLowerCase();
   const baseName = parsed.name.replace(/[^a-zA-Z0-9_-]/g, "");
@@ -37,14 +48,23 @@ export async function GET(
     return new NextResponse("Not found", { status: 404 });
   }
 
+  if (
+    user.accountType === "student" &&
+    (personType !== "students" || baseName.toLowerCase() !== user.username.trim().toLowerCase())
+  ) {
+    return new NextResponse("Not found", { status: 404 });
+  }
+
   for (const candidate of baseNameCandidates) {
     for (const extension of allowedExtensions) {
       try {
-        const bytes = await readFile(join(publicDir, personType, `${candidate}.${extension}`));
+        const bytes = await readFile(join(privateDir, personType, `${candidate}.${extension}`));
         return new NextResponse(bytes, {
           headers: {
-            "Cache-Control": "public, max-age=60",
+            "Cache-Control": "private, max-age=3600, stale-while-revalidate=86400",
             "Content-Type": contentTypes[extension],
+            "Vary": "Cookie",
+            "X-Content-Type-Options": "nosniff",
           },
         });
       } catch {
@@ -53,11 +73,13 @@ export async function GET(
     }
   }
 
-  const fallback = await readFile(join(publicDir, "default-profile.svg"));
+  const fallback = await readFile(join(privateDir, "default-profile.svg"));
   return new NextResponse(fallback, {
     headers: {
-      "Cache-Control": "public, max-age=60",
+      "Cache-Control": "private, max-age=3600, stale-while-revalidate=86400",
       "Content-Type": contentTypes.svg,
+      "Vary": "Cookie",
+      "X-Content-Type-Options": "nosniff",
     },
   });
 }

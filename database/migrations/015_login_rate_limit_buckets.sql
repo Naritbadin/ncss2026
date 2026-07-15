@@ -1,0 +1,2 @@
+-- Applied by database/scripts/apply-login-rate-limit-buckets.mjs.
+-- The legacy login_attempts table remains during the staged rollout so an older deployment can still authenticate.

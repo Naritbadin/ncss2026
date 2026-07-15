@@ -1,8 +1,9 @@
 import type { RowDataPacket } from "mysql2";
 
 import { requireRole } from "@/lib/auth";
+import { csvDownloadResponse, toCsv } from "@/lib/csv";
 import { db } from "@/lib/db";
-import { bangkokNow, monthRange } from "@/lib/school-time";
+import { bangkokNow, monthRange, normalizeDateInput, normalizeMonthInput } from "@/lib/school-time";
 
 type Row = RowDataPacket & {
   classroom_name: string;
@@ -17,17 +18,12 @@ type Row = RowDataPacket & {
   total_count: number;
 };
 
-function csvCell(value: unknown) {
-  const text = String(value ?? "");
-  return `"${text.replaceAll('"', '""')}"`;
-}
-
 function validDate(value: string | null) {
-  return /^\d{4}-\d{2}-\d{2}$/.test(value ?? "") ? String(value) : bangkokNow().date;
+  return normalizeDateInput(value) ?? bangkokNow().date;
 }
 
 function validMonth(value: string | null) {
-  return /^\d{4}-\d{2}$/.test(value ?? "") ? String(value) : bangkokNow().date.slice(0, 7);
+  return normalizeMonthInput(value) ?? bangkokNow().date.slice(0, 7);
 }
 
 export async function GET(request: Request) {
@@ -91,12 +87,7 @@ export async function GET(request: Request) {
     view === "daily"
       ? [row.classroom_name, row.student_number, row.student_code, row.fullname, row.status ?? "ยังไม่ยืนยัน"]
       : [row.classroom_name, row.student_number, row.student_code, row.fullname, row.present_count, row.late_count, row.leave_count, row.absent_count, row.total_count]
-  ).map(csvCell).join(","));
-  const csv = `\uFEFF${[header.join(","), ...body].join("\r\n")}`;
-  return new Response(csv, {
-    headers: {
-      "Content-Disposition": `attachment; filename=student-attendance-${view === "daily" ? date : month}.csv`,
-      "Content-Type": "text/csv; charset=utf-8",
-    },
-  });
+  ));
+  const csv = toCsv(header, body);
+  return csvDownloadResponse(csv, `student-attendance-${view === "daily" ? date : month}.csv`);
 }

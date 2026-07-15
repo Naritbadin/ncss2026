@@ -11,6 +11,9 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { clampPage, pageOffset } from "@/lib/pagination";
+import { BANGKOK_DATE_SQL } from "@/lib/school-time";
+import { selectVisibleSdqRound } from "@/lib/sdq-round-selection";
 
 type StudentStatusRow = RowDataPacket & {
   student_id: number;
@@ -32,8 +35,19 @@ type ClassroomFilterRow = RowDataPacket & {
   name: string;
 };
 
+type RoundFilterRow = RowDataPacket & {
+  academic_year_id: number;
+  academic_year_name: string;
+  ends_on: string;
+  id: number;
+  is_current: number;
+  name: string;
+  starts_on: string;
+  status: string;
+};
+
 type TeacherSdqPageProps = {
-  searchParams?: Promise<{ classroomId?: string; page?: string; q?: string; status?: string }>;
+  searchParams?: Promise<{ classroomId?: string; page?: string; q?: string; roundId?: string; status?: string }>;
 };
 
 const PAGE_SIZE = 25;
@@ -67,28 +81,71 @@ function statusHaving(status: string) {
 export default async function TeacherSdqPage({ searchParams }: TeacherSdqPageProps) {
   const user = await requireRole(["admin", "teacher"]);
   const params = await searchParams;
-  const page = pageParam(params?.page);
-  const classroomId = numberParam(params?.classroomId);
+  const requestedPage = pageParam(params?.page);
+  const requestedClassroomId = numberParam(params?.classroomId);
+  const requestedRoundId = numberParam(params?.roundId);
   const q = textParam(params?.q);
   const status = statusOptions.some((option) => option.value === params?.status) ? String(params?.status ?? "") : "";
   const search = `%${q}%`;
-  const offset = (page - 1) * PAGE_SIZE;
-  const queryParams = { classroomId, isAdmin: user.role === "admin", search, userId: user.id };
-  const [classrooms] = await db.execute<ClassroomFilterRow[]>(
-    `SELECT c.id,c.name
-     FROM classrooms c
-     INNER JOIN academic_years ay ON ay.id = c.academic_year_id AND ay.is_active = TRUE
-     WHERE :isAdmin = TRUE OR EXISTS (
-      SELECT 1
-      FROM classroom_advisors ca
-      WHERE ca.classroom_id = c.id
-       AND ca.teacher_user_id = :userId
-     )
-     ORDER BY c.class_level, c.room`,
+  const isAdmin = user.role === "admin";
+  const [roundRows] = await db.execute<RoundFilterRow[]>(
+    `SELECT r.id,r.academic_year_id,r.name,r.status,
+            DATE_FORMAT(r.starts_on,'%Y-%m-%d') starts_on,
+            DATE_FORMAT(r.ends_on,'%Y-%m-%d') ends_on,
+            ay.name academic_year_name,
+            (r.status='open' AND r.starts_on<=${BANGKOK_DATE_SQL}
+             AND r.ends_on>=${BANGKOK_DATE_SQL}) is_current
+     FROM sdq_rounds r
+     INNER JOIN academic_years ay ON ay.id=r.academic_year_id
+     WHERE r.status IN ('open','closed','archived')
+      AND (:isAdmin=TRUE OR EXISTS (
+        SELECT 1 FROM classrooms visible_c
+        INNER JOIN classroom_advisors visible_ca ON visible_ca.classroom_id=visible_c.id
+        WHERE visible_c.academic_year_id=r.academic_year_id
+         AND visible_ca.teacher_user_id=:userId
+      ))
+     ORDER BY r.starts_on DESC,r.id DESC`,
     { isAdmin: user.role === "admin", userId: user.id },
   );
+  const rounds = roundRows.map((round) => ({
+    academicYearId: Number(round.academic_year_id),
+    academicYearName: String(round.academic_year_name),
+    endsOn: String(round.ends_on),
+    id: Number(round.id),
+    isCurrent: Number(round.is_current) === 1,
+    name: String(round.name),
+    startsOn: String(round.starts_on),
+    status: String(round.status),
+  }));
+  const selectedRound = selectVisibleSdqRound(rounds, requestedRoundId);
+  const [classrooms] = selectedRound
+    ? await db.execute<ClassroomFilterRow[]>(
+        `SELECT c.id,c.name
+         FROM classrooms c
+         WHERE c.academic_year_id=:academicYearId
+          AND (:isAdmin=TRUE OR EXISTS (
+            SELECT 1 FROM classroom_advisors ca
+            WHERE ca.classroom_id=c.id AND ca.teacher_user_id=:userId
+          ))
+         ORDER BY c.class_level,c.room`,
+        { academicYearId: selectedRound.academicYearId, isAdmin, userId: user.id },
+      )
+    : [[] as ClassroomFilterRow[], []];
+  const classroomId = classrooms.some((classroom) => Number(classroom.id) === requestedClassroomId)
+    ? requestedClassroomId
+    : null;
+  const queryParams = {
+    academicYearId: selectedRound?.academicYearId ?? 0,
+    classroomId,
+    isAdmin,
+    roundId: selectedRound?.id ?? 0,
+    search,
+    userId: user.id,
+  };
   const conditions = [
     "s.deleted_at IS NULL",
+    "se.academic_year_id = :academicYearId",
+    "se.status = 'กำลังศึกษา'",
     classroomId ? "c.id = :classroomId" : "",
     q ? `(
       s.student_code LIKE :search
@@ -111,14 +168,9 @@ export default async function TeacherSdqPage({ searchParams }: TeacherSdqPagePro
       FROM students s
       INNER JOIN student_enrollments se ON se.student_id = s.id
       INNER JOIN classrooms c ON c.id = se.classroom_id
-      INNER JOIN academic_years ay ON ay.id = c.academic_year_id AND ay.is_active = TRUE
-      LEFT JOIN sdq_rounds r
-       ON r.status = 'open'
-       AND r.starts_on <= CURRENT_DATE()
-       AND r.ends_on >= CURRENT_DATE()
       LEFT JOIN sdq_assessments a
        ON a.student_id = s.id
-       AND a.round_id = r.id
+       AND a.round_id = :roundId
        AND a.status = 'submitted'
       WHERE ${conditions}
       GROUP BY s.id
@@ -126,14 +178,9 @@ export default async function TeacherSdqPage({ searchParams }: TeacherSdqPagePro
   const baseQuery = `FROM students s
      INNER JOIN student_enrollments se ON se.student_id = s.id
      INNER JOIN classrooms c ON c.id = se.classroom_id
-     INNER JOIN academic_years ay ON ay.id = c.academic_year_id AND ay.is_active = TRUE
-     LEFT JOIN sdq_rounds r
-      ON r.status = 'open'
-      AND r.starts_on <= CURRENT_DATE()
-      AND r.ends_on >= CURRENT_DATE()
      LEFT JOIN sdq_assessments a
       ON a.student_id = s.id
-      AND a.round_id = r.id
+      AND a.round_id = :roundId
       AND a.status = 'submitted'
      WHERE ${conditions}`;
   const [summaryRows] = await db.execute<SummaryRow[]>(
@@ -144,6 +191,9 @@ export default async function TeacherSdqPage({ searchParams }: TeacherSdqPagePro
      ) status_rows`,
     queryParams,
   );
+  const total = Number(summaryRows[0]?.total ?? 0);
+  const page = clampPage(requestedPage, total, PAGE_SIZE);
+  const offset = pageOffset(page, PAGE_SIZE);
   const [rows] = await db.execute<StudentStatusRow[]>(
     `SELECT s.id student_id,
             s.student_code,
@@ -159,7 +209,6 @@ export default async function TeacherSdqPage({ searchParams }: TeacherSdqPagePro
      LIMIT ${PAGE_SIZE} OFFSET ${offset}`,
     queryParams,
   );
-  const total = Number(summaryRows[0]?.total ?? 0);
   const completed = Number(summaryRows[0]?.completed ?? 0);
 
   return (
@@ -167,7 +216,11 @@ export default async function TeacherSdqPage({ searchParams }: TeacherSdqPagePro
       <section>
         <p className="text-sm font-medium text-brand">แบบประเมิน SDQ</p>
         <h1 className="mt-1 text-2xl font-semibold tracking-normal">ครูประเมินนักเรียนที่ปรึกษา</h1>
-        <p className="mt-1 text-sm text-muted-foreground">ติดตามสถานะการประเมิน 3 บทบาท และประเมินนักเรียนในห้องที่รับผิดชอบ</p>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {selectedRound
+            ? `${selectedRound.name} · ${selectedRound.academicYearName}`
+            : "ยังไม่มีรอบประเมินที่เปิดเผยผลหรือประวัติให้ดู"}
+        </p>
       </section>
 
       <div className="grid gap-4 md:grid-cols-3">
@@ -184,8 +237,23 @@ export default async function TeacherSdqPage({ searchParams }: TeacherSdqPagePro
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <form className="grid gap-3 lg:grid-cols-[1fr_220px_220px_auto]">
+          <form className="grid gap-3 xl:grid-cols-[260px_minmax(240px,1fr)_200px_200px_auto]">
             <input name="page" type="hidden" value="1" />
+            <label className="space-y-1.5 text-sm font-medium">
+              <span>รอบประเมิน</span>
+              <Select
+                defaultValue={selectedRound ? String(selectedRound.id) : ""}
+                disabled={rounds.length === 0}
+                name="roundId"
+              >
+                {rounds.length === 0 ? <option value="">ยังไม่มีรอบประเมิน</option> : null}
+                {rounds.map((round) => (
+                  <option key={round.id} value={round.id}>
+                    {round.name} · {round.academicYearName} ({round.status})
+                  </option>
+                ))}
+              </Select>
+            </label>
             <label className="space-y-1.5 text-sm font-medium">
               <span>ค้นหานักเรียนหรือห้อง</span>
               <Input
@@ -255,20 +323,27 @@ export default async function TeacherSdqPage({ searchParams }: TeacherSdqPagePro
                     <Done done={Boolean(row.teacher_done)} />
                   </div>
                 </div>
-                <div className="mt-4 grid gap-2 sm:grid-cols-2">
+                <div className={selectedRound?.isCurrent ? "mt-4 grid gap-2 sm:grid-cols-2" : "mt-4 grid gap-2"}>
                   <Button asChild className="min-h-11 w-full" variant="outline">
                     <Link href={`/sdq/teacher/students/${row.student_id}`}>
                       ดูผล
                     </Link>
                   </Button>
-                  <Button asChild className="min-h-11 w-full" variant={row.teacher_done ? "outline" : "default"}>
-                    <Link href={`/sdq/teacher/assess/${row.student_id}`}>
-                      {row.teacher_done ? "ดูสถานะ" : "ประเมิน"}
-                    </Link>
-                  </Button>
+                  {selectedRound?.isCurrent ? (
+                    <Button asChild className="min-h-11 w-full" variant={row.teacher_done ? "outline" : "default"}>
+                      <Link href={`/sdq/teacher/assess/${row.student_id}`}>
+                        {row.teacher_done ? "ดูสถานะ" : "ประเมิน"}
+                      </Link>
+                    </Button>
+                  ) : null}
                 </div>
               </div>
             ))}
+            {rows.length === 0 ? (
+              <p className="rounded-md border p-4 text-sm text-muted-foreground">
+                ไม่พบนักเรียนตามรอบ ห้องเรียน และตัวกรองที่เลือก
+              </p>
+            ) : null}
           </div>
           <div className="hidden overflow-x-auto md:block">
             <Table>
@@ -299,15 +374,24 @@ export default async function TeacherSdqPage({ searchParams }: TeacherSdqPagePro
                             ดูผล
                           </Link>
                         </Button>
-                        <Button asChild size="sm" variant={row.teacher_done ? "outline" : "default"}>
-                          <Link href={`/sdq/teacher/assess/${row.student_id}`}>
-                            {row.teacher_done ? "ดูสถานะ" : "ประเมิน"}
-                          </Link>
-                        </Button>
+                        {selectedRound?.isCurrent ? (
+                          <Button asChild size="sm" variant={row.teacher_done ? "outline" : "default"}>
+                            <Link href={`/sdq/teacher/assess/${row.student_id}`}>
+                              {row.teacher_done ? "ดูสถานะ" : "ประเมิน"}
+                            </Link>
+                          </Button>
+                        ) : null}
                       </div>
                     </TableCell>
                   </TableRow>
                 ))}
+                {rows.length === 0 ? (
+                  <TableRow>
+                    <TableCell className="text-muted-foreground" colSpan={7}>
+                      ไม่พบนักเรียนตามรอบ ห้องเรียน และตัวกรองที่เลือก
+                    </TableCell>
+                  </TableRow>
+                ) : null}
               </TableBody>
             </Table>
           </div>

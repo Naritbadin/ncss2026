@@ -2,38 +2,48 @@ import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { pageCount } from "@/lib/pagination";
+
+export { pageParam } from "@/lib/pagination";
 
 type SearchParams = Record<string, string | undefined>;
 
 type PaginationControlsProps = {
   currentPage: number;
+  pageParamName?: string;
   pageSize?: number;
   params?: SearchParams;
   pathname: string;
   total: number;
 };
 
-function pageHref(pathname: string, params: SearchParams | undefined, page: number) {
+function pageHref(
+  pathname: string,
+  params: SearchParams | undefined,
+  page: number,
+  pageParamName: string,
+) {
   const search = new URLSearchParams();
 
   for (const [key, value] of Object.entries(params ?? {})) {
-    if (key === "page" || value === undefined || value === "") continue;
+    if (key === pageParamName || value === undefined || value === "") continue;
     search.set(key, value);
   }
 
-  if (page > 1) search.set("page", String(page));
+  if (page > 1) search.set(pageParamName, String(page));
   const query = search.toString();
   return query ? `${pathname}?${query}` : pathname;
 }
 
 export function PaginationControls({
   currentPage,
+  pageParamName = "page",
   pageSize = 25,
   params,
   pathname,
   total,
 }: PaginationControlsProps) {
-  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const totalPages = pageCount(total, pageSize);
   const safePage = Math.min(Math.max(1, currentPage), totalPages);
   const rangeStart = total === 0 ? 0 : (safePage - 1) * pageSize + 1;
   const rangeEnd = Math.min(safePage * pageSize, total);
@@ -49,7 +59,7 @@ export function PaginationControls({
       <div className="flex items-center gap-2">
         {hasPrevious ? (
           <Button asChild size="sm" variant="outline">
-            <Link href={pageHref(pathname, params, safePage - 1)}>
+            <Link href={pageHref(pathname, params, safePage - 1, pageParamName)}>
               <ChevronLeft className="h-4 w-4" />
               ก่อนหน้า
             </Link>
@@ -65,7 +75,7 @@ export function PaginationControls({
         </span>
         {hasNext ? (
           <Button asChild size="sm" variant="outline">
-            <Link href={pageHref(pathname, params, safePage + 1)}>
+            <Link href={pageHref(pathname, params, safePage + 1, pageParamName)}>
               ถัดไป
               <ChevronRight className="h-4 w-4" />
             </Link>
@@ -79,9 +89,4 @@ export function PaginationControls({
       </div>
     </div>
   );
-}
-
-export function pageParam(value?: string) {
-  const page = Number(value ?? 1);
-  return Number.isInteger(page) && page > 0 ? page : 1;
 }

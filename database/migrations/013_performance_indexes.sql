@@ -1,0 +1,2 @@
+-- Applied by database/scripts/apply-performance-indexes.mjs.
+-- The runner checks information_schema before adding every index so this migration is safe on existing databases.

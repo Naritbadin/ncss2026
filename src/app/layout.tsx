@@ -1,8 +1,10 @@
 import type { Metadata, Viewport } from "next";
 import { Kanit } from "next/font/google";
 import { ServiceWorkerRegister } from "@/components/service-worker-register";
+import { SkipToContentLink } from "@/components/skip-to-content-link";
 import { Toaster } from "@/components/ui/toaster";
 import { WebVitalsReporter } from "@/components/web-vitals-reporter";
+import { DEFAULT_SCHOOL_PROFILE } from "@/lib/school-profile";
 import "./globals.css";
 
 const kanit = Kanit({
@@ -13,7 +15,7 @@ const kanit = Kanit({
 
 export const metadata: Metadata = {
   title: "NCSS 2026",
-  description: "ระบบบันทึกเวลาปฏิบัติงานและเช็คชื่อนักเรียน โรงเรียนนาจานศึกษา",
+  description: `ระบบบันทึกเวลาปฏิบัติงานและเช็คชื่อนักเรียน ${DEFAULT_SCHOOL_PROFILE.nameTh}`,
   applicationName: "NCSS 2026",
   appleWebApp: {
     capable: true,
@@ -42,6 +44,7 @@ export default function RootLayout({
         <meta name="apple-mobile-web-app-capable" content="yes" />
       </head>
       <body className="min-h-full bg-background text-foreground">
+        <SkipToContentLink />
         {children}
         <ServiceWorkerRegister />
         <WebVitalsReporter />

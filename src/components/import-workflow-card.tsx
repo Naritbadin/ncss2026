@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { AlertCircle, CheckCircle2, FileSpreadsheet, LoaderCircle, Upload } from "lucide-react";
 import { useFormStatus } from "react-dom";
 
@@ -31,7 +31,28 @@ export function ImportWorkflowCard({
   title: string;
 }) {
   const [state, formAction] = useActionState(importWorkflowAction, { ...initialState, kind });
+  const [csvInput, setCsvInput] = useState(sampleCsv);
+  const [reasonInput, setReasonInput] = useState("");
+  const [fileError, setFileError] = useState("");
+  const [isReadingFile, setIsReadingFile] = useState(false);
   const summary = state.summary;
+
+  function submitPreview(formData: FormData) {
+    formData.set("kind", kind);
+    formData.set("intent", "preview");
+    formData.set("csv", csvInput);
+    formData.set("reason", reasonInput);
+    formAction(formData);
+  }
+
+  function submitCommit(formData: FormData) {
+    formData.set("kind", kind);
+    formData.set("intent", "commit");
+    formData.set("csv", csvInput);
+    formData.set("reason", reasonInput);
+    formData.set("previewToken", state.previewToken ?? "");
+    formAction(formData);
+  }
 
   return (
     <Card>
@@ -52,28 +73,22 @@ export function ImportWorkflowCard({
       </CardHeader>
       <CardContent className="space-y-4">
         {state.status === "success" && summary ? (
-          <ResultPanel created={summary.created} total={summary.total} updated={summary.updated} />
+          <ResultPanel created={summary.created} kind={kind} total={summary.total} updated={summary.updated} />
         ) : null}
 
         {state.errors.length ? <ErrorPanel errors={state.errors} /> : null}
 
-        {state.status === "preview" && summary ? (
+        {state.status === "preview" && summary && state.previewToken ? (
           <PreviewPanel
-            csv={state.csv ?? ""}
-            kind={kind}
             previewRows={state.previewRows}
-            reason={state.reason ?? ""}
             total={summary.total}
             created={summary.created}
             updated={summary.updated}
-            formAction={formAction}
+            formAction={submitCommit}
           />
         ) : null}
 
-        <form action={formAction} className="space-y-4">
-          <input name="kind" type="hidden" value={kind} />
-          <input name="intent" type="hidden" value="preview" />
-
+        <form action={submitPreview} className="space-y-4">
           <div className="rounded-md border bg-muted/40 p-4 text-sm">
             <p className="font-medium">คอลัมน์ที่รองรับ</p>
             <p className="mt-1 break-words text-muted-foreground">{supportedColumns}</p>
@@ -81,39 +96,58 @@ export function ImportWorkflowCard({
 
           <label className="space-y-1.5 text-sm font-medium">
             <span>ไฟล์ CSV UTF-8</span>
-            <Input accept=".csv,text/csv" name="csvFile" type="file" />
+            <Input
+              accept=".csv,text/csv"
+              onChange={async (event) => {
+                const file = event.currentTarget.files?.[0];
+                if (!file) return;
+                setFileError("");
+                setIsReadingFile(true);
+                try {
+                  setCsvInput(await file.text());
+                } catch {
+                  setFileError("ไม่สามารถอ่านไฟล์นี้ได้ กรุณาเลือกไฟล์ CSV ใหม่");
+                } finally {
+                  setIsReadingFile(false);
+                }
+              }}
+              type="file"
+            />
+            {fileError ? <span className="block text-sm text-red-700">{fileError}</span> : null}
           </label>
 
           <label className="space-y-1.5 text-sm font-medium">
             <span>หรือวางข้อมูล CSV</span>
             <textarea
               className="min-h-44 w-full rounded-md border border-input bg-white px-3 py-2 text-sm shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              defaultValue={state.csv || sampleCsv}
               name="csv"
+              onChange={(event) => setCsvInput(event.currentTarget.value)}
+              value={csvInput}
             />
           </label>
 
           <label className="space-y-1.5 text-sm font-medium">
             <span>เหตุผลการนำเข้า</span>
             <Input
-              defaultValue={state.reason ?? ""}
               name="reason"
+              onChange={(event) => setReasonInput(event.currentTarget.value)}
               placeholder="เช่น นำเข้าข้อมูลจากทะเบียนกลางรอบต้นปีการศึกษา"
               required
+              value={reasonInput}
             />
           </label>
 
-          <PreviewButton />
+          <PreviewButton disabled={isReadingFile} />
         </form>
       </CardContent>
     </Card>
   );
 }
 
-function PreviewButton() {
+function PreviewButton({ disabled = false }: { disabled?: boolean }) {
   const { pending } = useFormStatus();
   return (
-    <Button disabled={pending} type="submit" variant="outline">
+    <Button disabled={disabled || pending} type="submit" variant="outline">
       {pending ? (
         <>
           <LoaderCircle className="h-5 w-5 animate-spin" />
@@ -169,7 +203,17 @@ function ErrorPanel({ errors }: { errors: ImportWorkflowState["errors"] }) {
   );
 }
 
-function ResultPanel({ created, total, updated }: { created: number; total: number; updated: number }) {
+function ResultPanel({
+  created,
+  kind,
+  total,
+  updated,
+}: {
+  created: number;
+  kind: ImportKind;
+  total: number;
+  updated: number;
+}) {
   return (
     <section className="rounded-md border border-emerald-200 bg-emerald-50/70 p-4 text-sm">
       <div className="flex items-start gap-3">
@@ -179,6 +223,11 @@ function ResultPanel({ created, total, updated }: { created: number; total: numb
           <p className="mt-1 text-emerald-900">
             ทั้งหมด {total} รายการ · เพิ่มใหม่ {created} รายการ · อัปเดต {updated} รายการ
           </p>
+          {kind === "staff" && created > 0 ? (
+            <p className="mt-1 text-emerald-900">
+              บัญชีใหม่ยังเข้าสู่ระบบไม่ได้จนกว่าผู้ดูแลจะตั้งรหัสผ่านจากเมนูรีเซ็ตรหัสผ่าน
+            </p>
+          ) : null}
         </div>
       </div>
     </section>
@@ -187,20 +236,14 @@ function ResultPanel({ created, total, updated }: { created: number; total: numb
 
 function PreviewPanel({
   created,
-  csv,
   formAction,
-  kind,
   previewRows,
-  reason,
   total,
   updated,
 }: {
   created: number;
-  csv: string;
   formAction: (formData: FormData) => void;
-  kind: ImportKind;
   previewRows: ImportWorkflowState["previewRows"];
-  reason: string;
   total: number;
   updated: number;
 }) {
@@ -214,10 +257,6 @@ function PreviewPanel({
           </p>
         </div>
         <form action={formAction}>
-          <input name="kind" type="hidden" value={kind} />
-          <input name="intent" type="hidden" value="commit" />
-          <input name="reason" type="hidden" value={reason} />
-          <textarea className="hidden" name="csv" readOnly value={csv} />
           <CommitButton />
         </form>
       </div>

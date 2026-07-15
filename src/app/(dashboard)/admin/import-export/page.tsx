@@ -5,14 +5,23 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { requireRole } from "@/lib/auth";
+import { toCsv } from "@/lib/csv";
+import {
+  importExampleRow,
+  staffImportColumns,
+  staffImportExample,
+  studentImportColumns,
+  studentImportExample,
+} from "@/lib/import-columns";
 
-const studentSampleCsv = `student_code,prefix,firstname,lastname,classroom_name,student_number,citizen_id
-68001,เด็กชาย,ตัวอย่าง,นักเรียน,ม.1/1,1,
-68002,เด็กหญิง,ทดลอง,ระบบ,ม.1/1,2,`;
-
-const staffSampleCsv = `employee_code,username,password,role,prefix,firstname,lastname,position_name,department_name,employment_type,phone_number,email
-T028,t028,12345678,teacher,นาย,ตัวอย่าง,บุคลากร,ครู,ภาษาไทย,civil_servant,,
-E001,exec01,12345678,executive,นาย,ผู้บริหาร,ตัวอย่าง,ผู้อำนวยการ,บริหาร,civil_servant,,`;
+const studentSampleCsv = toCsv(
+  [...studentImportColumns],
+  [importExampleRow(studentImportColumns, studentImportExample)],
+).replace(/^\uFEFF/, "");
+const staffSampleCsv = toCsv(
+  [...staffImportColumns],
+  [importExampleRow(staffImportColumns, staffImportExample)],
+).replace(/^\uFEFF/, "");
 
 export default async function ImportExportPage() {
   await requireRole(["admin"]);
@@ -31,16 +40,16 @@ export default async function ImportExportPage() {
             description="ใช้เมื่อต้องเพิ่มหรือปรับห้องเรียน/เลขที่ของนักเรียนจำนวนมากในปีการศึกษาปัจจุบัน"
             kind="students"
             sampleCsv={studentSampleCsv}
-            supportedColumns="student_code, prefix, firstname, lastname, classroom_name, student_number, citizen_id"
+            supportedColumns={studentImportColumns.join(", ")}
             templateHref="/admin/import-export/student-template.csv"
             title="Import นักเรียน"
           />
 
           <ImportWorkflowCard
-            description="ใช้เมื่อต้องเพิ่มครู/บุคลากรใหม่ หรือปรับตำแหน่ง กลุ่มสาระ เบอร์โทร และอีเมลแบบหลายรายการ"
+            description="เพิ่มหรือปรับข้อมูลบุคลากรแบบหลายรายการ โดยไม่รับรหัสผ่านผ่าน CSV บัญชีใหม่ต้องตั้งรหัสผ่านจากเมนูผู้ดูแลระบบหลังนำเข้า"
             kind="staff"
             sampleCsv={staffSampleCsv}
-            supportedColumns="employee_code, username, password, role, prefix, firstname, lastname, position_name, department_name, employment_type, phone_number, email"
+            supportedColumns={staffImportColumns.join(", ")}
             templateHref="/admin/import-export/staff-template.csv"
             title="Import บุคลากร"
           />

@@ -1,4 +1,14 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "crons": [
+    {
+      "path": "/api/maintenance/audit-retention",
+      "schedule": "0 19 * * *"
+    },
+    {
+      "path": "/api/maintenance/health-check",
+      "schedule": "30 18 * * *"
+    }
+  ],
   "regions": ["sin1"]
 }

@@ -15,7 +15,8 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { bangkokNow, formatThaiDate, monthRange } from "@/lib/school-time";
+import { clampPage, pageOffset } from "@/lib/pagination";
+import { bangkokNow, formatThaiDate, monthRange, normalizeDateInput, normalizeMonthInput } from "@/lib/school-time";
 
 export const dynamic = "force-dynamic";
 
@@ -95,12 +96,12 @@ function AttendancePersonMobileList({
 export default async function AttendanceReportPage({ searchParams }: Props) {
   const user = await requireRole(["admin", "teacher", "executive"]);
   const params = await searchParams;
-  const page = pageParam(params?.page);
+  const requestedPage = pageParam(params?.page);
   const today = bangkokNow().date;
   const view = params?.view === "monthly" ? "monthly" : "daily";
   const manageMode = user.role === "admin" && params?.mode === "manage";
-  const date = /^\d{4}-\d{2}-\d{2}$/.test(params?.date ?? "") ? String(params?.date) : today;
-  const month = /^\d{4}-\d{2}$/.test(params?.month ?? "") ? String(params?.month) : today.slice(0, 7);
+  const date = normalizeDateInput(params?.date) ?? today;
+  const month = normalizeMonthInput(params?.month) ?? today.slice(0, 7);
   const selectedMonthRange = monthRange(month)!;
   const [classrooms] = await db.execute<ClassroomRow[]>(
     user.role === "teacher"
@@ -173,7 +174,8 @@ export default async function AttendanceReportPage({ searchParams }: Props) {
       )
     : [[] as PersonRow[], []];
   const peopleTotal = people.length;
-  const peopleOffset = (page - 1) * PAGE_SIZE;
+  const page = clampPage(requestedPage, peopleTotal, PAGE_SIZE);
+  const peopleOffset = pageOffset(page, PAGE_SIZE);
   const pagedPeople = people.slice(peopleOffset, peopleOffset + PAGE_SIZE);
   const total = Object.values(counts).reduce((sum, value) => sum + Number(value), 0);
   const presentCount = Number(counts["มาเรียน"] ?? 0);

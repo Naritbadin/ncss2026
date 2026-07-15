@@ -43,7 +43,6 @@ export function ProfilePhoto({ code, name, personType, size = "sm", fit = "cover
         fill
         unoptimized
         priority={priority}
-        quality={72}
         sizes={imageSizes[size]}
         src={`/profile-images/${personType}/${photoCode}.jpg`}
       />

@@ -8,6 +8,7 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { requireStudentReady } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { clampPage, pageOffset } from "@/lib/pagination";
 import { formatThaiDate } from "@/lib/school-time";
 
 type AttendanceRow = RowDataPacket & {
@@ -26,14 +27,16 @@ const PAGE_SIZE = 25;
 export default async function StudentAttendancePage({ searchParams }: StudentAttendancePageProps) {
   const student = await requireStudentReady();
   const params = await searchParams;
-  const page = pageParam(params?.page);
-  const offset = (page - 1) * PAGE_SIZE;
+  const requestedPage = pageParam(params?.page);
   const [countRows] = await db.execute<(RowDataPacket & { total: number })[]>(
     `SELECT COUNT(*) total
      FROM student_attendance_records
      WHERE student_id = :studentId`,
     { studentId: student.studentId },
   );
+  const total = Number(countRows[0]?.total ?? 0);
+  const page = clampPage(requestedPage, total, PAGE_SIZE);
+  const offset = pageOffset(page, PAGE_SIZE);
   const [rows] = await db.execute<AttendanceRow[]>(
     `SELECT DATE_FORMAT(sas.attendance_date, '%Y-%m-%d') attendance_date,
             sar.status,
@@ -47,7 +50,6 @@ export default async function StudentAttendancePage({ searchParams }: StudentAtt
      LIMIT ${PAGE_SIZE} OFFSET ${offset}`,
     { studentId: student.studentId },
   );
-  const total = Number(countRows[0]?.total ?? 0);
 
   return (
     <div className="space-y-6">

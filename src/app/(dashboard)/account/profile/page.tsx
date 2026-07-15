@@ -13,7 +13,7 @@ import {
   UsersRound,
 } from "lucide-react";
 
-import { updateOwnStaffProfileAction } from "@/actions/people";
+import { updateOwnStaffProfileAction } from "@/actions/people-results";
 import { ActionStateForm } from "@/components/action-state-form";
 import { ProfilePhoto } from "@/components/profile-photo";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";

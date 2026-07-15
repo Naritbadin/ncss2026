@@ -1,13 +1,17 @@
 import Image from "next/image";
 import Link from "next/link";
-import type { RowDataPacket } from "mysql2";
 import { KeyRound, UserRound } from "lucide-react";
 
 import { logoutAction } from "@/actions/auth";
-import { DashboardNavLink, DashboardRouteHeader, type IconName } from "@/components/dashboard-shell-client";
+import {
+  DashboardNavLink,
+  DashboardRouteHeader,
+  MobileDashboardNavigation,
+  type IconName,
+} from "@/components/dashboard-shell-client";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { requireRole } from "@/lib/auth";
-import { db } from "@/lib/db";
+import { getSchoolProfile, schoolShortName } from "@/lib/school-profile";
 
 type UserRole = "admin" | "executive" | "teacher";
 type NavItem = {
@@ -109,6 +113,14 @@ const navItems: NavItem[] = [
   },
   {
     group: "ข้อมูล",
+    href: "/student-care",
+    label: "ดูแลช่วยเหลือนักเรียน",
+    mobileLabel: "ดูแลนักเรียน",
+    icon: "heart-handshake",
+    roles: ["admin", "executive", "teacher"],
+  },
+  {
+    group: "ข้อมูล",
     href: "/calendar",
     label: "ปฏิทินโรงเรียน",
     icon: "calendar",
@@ -133,6 +145,14 @@ const navItems: NavItem[] = [
     href: "/admin/people",
     label: "จัดการข้อมูลรายบุคคล",
     icon: "users",
+    roles: ["admin"],
+  },
+  {
+    group: "จัดการข้อมูล",
+    href: "/admin/student-care",
+    label: "จัดการดูแลนักเรียน",
+    mobileLabel: "ดูแลนักเรียน",
+    icon: "heart-handshake",
     roles: ["admin"],
   },
   {
@@ -192,22 +212,12 @@ export default async function DashboardLayout({
   children: React.ReactNode;
 }>) {
   const user = await requireRole(["admin", "teacher", "executive"]);
-  const [statusRows] = user.role === "teacher"
-    ? await db.execute<RowDataPacket[]>(
-        `SELECT employment_status FROM teachers WHERE user_id=:userId LIMIT 1`,
-        { userId: user.id },
-      )
-    : [[] as RowDataPacket[], []];
-  const inactiveTeacher = user.role === "teacher"
-    && Boolean(statusRows[0]?.employment_status)
-    && statusRows[0].employment_status !== "ปฏิบัติงาน";
-  const visibleNavItems = inactiveTeacher
-    ? []
-    : navItems.filter((item) => item.roles.includes(user.role as UserRole));
+  const school = await getSchoolProfile();
+  const visibleNavItems = navItems.filter((item) => item.roles.includes(user.role as UserRole));
   const mobileHrefs = user.role === "admin"
-    ? ["/teacher", "/homeroom", "/admin", "/sdq/teacher", "/calendar"]
+    ? ["/teacher", "/homeroom", "/admin", "/calendar"]
     : user.role === "teacher"
-      ? ["/teacher", "/homeroom", "/reports/attendance", "/sdq/teacher", "/calendar"]
+      ? ["/teacher", "/homeroom", "/sdq/teacher", "/calendar"]
       : ["/executive", "/reports/attendance", "/reports/staff", "/calendar"];
   const mobileNavItems = visibleNavItems.filter((item) => mobileHrefs.includes(item.href));
   const navGroups = Array.from(new Set(visibleNavItems.map((item) => item.group))).map((group) => ({
@@ -221,7 +231,7 @@ export default async function DashboardLayout({
         <div className="flex h-16 items-center gap-3 border-b border-brand-border/60 px-5">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-brand-border bg-brand-soft p-1.5">
             <Image
-              alt="ตราโรงเรียนนาจานศึกษา"
+              alt={`ตรา${school.nameTh}`}
               className="h-full w-full object-contain"
               height={48}
               src="/ncss-logo.png"
@@ -230,7 +240,7 @@ export default async function DashboardLayout({
           </div>
           <div>
             <p className="font-semibold">NCSS 2026</p>
-            <p className="text-xs text-muted-foreground">นาจานศึกษา</p>
+            <p className="max-w-36 truncate text-xs text-muted-foreground">{schoolShortName(school.nameTh)}</p>
           </div>
         </div>
         <nav className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-3 pb-6">
@@ -249,26 +259,24 @@ export default async function DashboardLayout({
           <div className="mx-auto flex min-h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
             <DashboardRouteHeader />
             <div className="flex items-center gap-2">
-              {!inactiveTeacher ? (
-                <div className="flex items-center gap-1">
-                  <Link
-                    className="inline-flex h-11 min-w-11 items-center justify-center gap-2 rounded-md border border-input bg-card px-2 text-sm font-medium shadow-sm transition-colors hover:border-brand-border-strong hover:bg-brand-soft sm:px-3"
-                    href="/account/profile"
-                    title="โปรไฟล์ของฉัน"
-                  >
-                    <UserRound className="h-4 w-4" aria-hidden="true" />
-                    <span className="hidden md:inline">โปรไฟล์ของฉัน</span>
-                  </Link>
-                  <Link
-                    className="inline-flex h-11 min-w-11 items-center justify-center gap-2 rounded-md border border-input bg-card px-2 text-sm font-medium shadow-sm transition-colors hover:border-brand-border-strong hover:bg-brand-soft sm:px-3"
-                    href="/account/password"
-                    title="รหัสผ่าน"
-                  >
-                    <KeyRound className="h-4 w-4" aria-hidden="true" />
-                    <span className="hidden md:inline">รหัสผ่าน</span>
-                  </Link>
-                </div>
-              ) : null}
+              <div className="flex items-center gap-1">
+                <Link
+                  className="inline-flex h-11 min-w-11 items-center justify-center gap-2 rounded-md border border-input bg-card px-2 text-sm font-medium shadow-sm transition-colors hover:border-brand-border-strong hover:bg-brand-soft sm:px-3"
+                  href="/account/profile"
+                  title="โปรไฟล์ของฉัน"
+                >
+                  <UserRound className="h-4 w-4" aria-hidden="true" />
+                  <span className="hidden md:inline">โปรไฟล์ของฉัน</span>
+                </Link>
+                <Link
+                  className="inline-flex h-11 min-w-11 items-center justify-center gap-2 rounded-md border border-input bg-card px-2 text-sm font-medium shadow-sm transition-colors hover:border-brand-border-strong hover:bg-brand-soft sm:px-3"
+                  href="/account/password"
+                  title="รหัสผ่าน"
+                >
+                  <KeyRound className="h-4 w-4" aria-hidden="true" />
+                  <span className="hidden md:inline">รหัสผ่าน</span>
+                </Link>
+              </div>
               <div className="hidden px-2 text-right text-sm sm:block">
                 <p className="font-medium">
                   {user.prefix}
@@ -283,23 +291,9 @@ export default async function DashboardLayout({
               </form>
             </div>
           </div>
-          <nav
-            className={`grid border-t border-brand-border/70 bg-surface lg:hidden ${
-              mobileNavItems.length === 5
-                ? "grid-cols-5"
-                : mobileNavItems.length === 4
-                  ? "grid-cols-4"
-                  : mobileNavItems.length === 3
-                    ? "grid-cols-3"
-                    : "grid-cols-2"
-            }`}
-          >
-            {mobileNavItems.map((item) => (
-              <DashboardNavLink href={item.href} icon={item.icon} key={item.href} label={item.mobileLabel ?? item.label} mobile />
-            ))}
-          </nav>
+          <MobileDashboardNavigation groups={navGroups} primaryItems={mobileNavItems} />
         </header>
-        <main className="mx-auto w-full max-w-7xl px-4 py-6 text-card-foreground sm:px-6 sm:py-8 lg:px-8">{children}</main>
+        <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-7xl px-4 py-6 text-card-foreground outline-none sm:px-6 sm:py-8 lg:px-8">{children}</main>
       </div>
     </div>
   );

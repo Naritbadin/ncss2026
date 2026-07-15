@@ -1,11 +1,11 @@
 import type { RowDataPacket } from "mysql2";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { updateTeacherProfileAdminAction } from "@/actions/people";
-import { ActionStateForm } from "@/components/action-state-form";
 import { StaffAttendanceEditActionForm } from "@/components/admin-attendance-forms";
 import { ProfilePhoto } from "@/components/profile-photo";
 import { PdfExportButton } from "@/components/pdf-export-button";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
@@ -13,7 +13,7 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { bangkokNow, formatThaiDate, monthRange } from "@/lib/school-time";
+import { bangkokNow, formatThaiDate, monthRange, normalizeMonthInput } from "@/lib/school-time";
 
 type Props = {
   params: Promise<{ userId: string }>;
@@ -90,7 +90,7 @@ export default async function StaffPersonPage({ params, searchParams }: Props) {
 
   if (viewer.role === "teacher" && viewer.id !== id) notFound();
 
-  const month = /^\d{4}-\d{2}$/.test(query?.month ?? "") ? String(query?.month) : bangkokNow().date.slice(0, 7);
+  const month = normalizeMonthInput(query?.month) ?? bangkokNow().date.slice(0, 7);
   const selectedMonthRange = monthRange(month)!;
   const [people] = await db.execute<RowDataPacket[]>(
     `SELECT u.id,u.username,u.prefix,u.firstname,u.lastname,
@@ -131,6 +131,11 @@ export default async function StaffPersonPage({ params, searchParams }: Props) {
           <h2 className="mt-1 text-2xl font-semibold">{person.prefix}{person.firstname} {person.lastname}</h2>
           <p className="text-muted-foreground">{person.position_name} · {person.employee_code}</p>
         </div>
+        {isAdmin ? (
+          <Button asChild className="sm:ml-auto" variant="outline">
+            <Link href={`/people/staff/${id}`}>เปิดข้อมูลบุคลากรทั้งหมด</Link>
+          </Button>
+        ) : null}
       </section>
 
       <form className="grid max-w-sm gap-2 sm:grid-cols-[1fr_auto]">
@@ -160,24 +165,6 @@ export default async function StaffPersonPage({ params, searchParams }: Props) {
           </Card>
         ))}
       </div>
-
-      {isAdmin ? (
-        <Card>
-          <CardHeader><CardTitle>แก้ไขข้อมูลบุคลากร</CardTitle></CardHeader>
-          <CardContent>
-            <ActionStateForm action={updateTeacherProfileAdminAction} className="grid gap-3 sm:grid-cols-3" feedbackClassName="sm:col-span-3">
-              <input name="userId" type="hidden" value={id} />
-              <Input defaultValue={person.prefix ?? ""} name="prefix" placeholder="คำนำหน้า" />
-              <Input defaultValue={person.firstname} name="firstname" placeholder="ชื่อ" required />
-              <Input defaultValue={person.lastname} name="lastname" placeholder="นามสกุล" required />
-              <Input defaultValue={person.position_name ?? ""} name="positionName" placeholder="ตำแหน่ง" />
-              <Input defaultValue={person.phone_number ?? ""} name="phoneNumber" placeholder="เบอร์โทร" />
-              <Input name="reason" placeholder="เหตุผลที่แก้ไข" required />
-              <SubmitButton className="w-full sm:w-fit" pendingText="กำลังบันทึก">บันทึกข้อมูล</SubmitButton>
-            </ActionStateForm>
-          </CardContent>
-        </Card>
-      ) : null}
 
       <Card>
         <CardHeader><CardTitle>ประวัติการมาปฏิบัติงาน</CardTitle></CardHeader>

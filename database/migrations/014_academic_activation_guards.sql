@@ -1,0 +1,2 @@
+-- Applied by database/scripts/apply-academic-activation-guards.mjs.
+-- Generated singleton columns and unique indexes enforce one active academic year and one active term globally.

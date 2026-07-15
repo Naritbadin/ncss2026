@@ -7,6 +7,7 @@ import {
   promoteStudentsToAcademicYear,
   rollbackPreparedAcademicYear,
 } from "@/actions/academic-year-workflow";
+import { InlineActionForm } from "@/components/inline-action-form";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ConfirmSubmitButton } from "@/components/ui/confirm-submit-button";
 import { Input } from "@/components/ui/input";
@@ -275,7 +276,13 @@ export default async function AcademicYearWorkflowPage() {
         </CardHeader>
         <CardContent>
           {activeYear ? (
-            <form action={prepareNextAcademicYear} className="grid gap-3 md:grid-cols-4 xl:grid-cols-6">
+            <InlineActionForm
+              action={prepareNextAcademicYear}
+              className="grid gap-3 md:grid-cols-4 xl:grid-cols-6"
+              errorMessage="ไม่สามารถเตรียมปีการศึกษาได้ กรุณาตรวจปีและช่วงวันที่ของปีและภาคเรียน"
+              feedbackClassName="md:col-span-4 xl:col-span-6"
+              successMessage="เตรียมปีการศึกษาเรียบร้อย"
+            >
               <input name="sourceYearId" type="hidden" value={activeYear.id} />
               <Field label="ปี พ.ศ.">
                 <Input defaultValue={nextBuddhistYear} name="buddhistYear" required type="number" />
@@ -303,12 +310,12 @@ export default async function AcademicYearWorkflowPage() {
               </Field>
               <label className="flex min-h-11 items-center gap-2 text-sm font-medium md:col-span-2">
                 <input className="h-4 w-4 rounded border-input accent-brand" defaultChecked name="copyAdvisors" type="checkbox" />
-                คัดลอกครูที่ปรึกษาจากปีเดิม
+                คัดลอกครูที่ปรึกษาไปยังระดับชั้นและห้องเดิม
               </label>
               <div className="flex items-end md:col-span-2">
                 <SubmitButton className="w-full" pendingText="กำลังเตรียมปีใหม่">เตรียมปีการศึกษาใหม่</SubmitButton>
               </div>
-            </form>
+            </InlineActionForm>
           ) : (
             <p className="text-sm text-muted-foreground">กรุณาตั้งปีการศึกษาที่ใช้งานอยู่ก่อน</p>
           )}
@@ -387,7 +394,13 @@ export default async function AcademicYearWorkflowPage() {
         </CardHeader>
         <CardContent>
           {activeYear && preparedYear ? (
-            <form action={promoteStudentsToAcademicYear} className="grid gap-3 md:grid-cols-[1fr_1fr_2fr_auto]">
+            <InlineActionForm
+              action={promoteStudentsToAcademicYear}
+              className="grid gap-3 md:grid-cols-[1fr_1fr_2fr_auto]"
+              errorMessage="ไม่สามารถเลื่อนชั้นได้ กรุณาตรวจปีเป้าหมาย ห้องเรียน และเหตุผล"
+              feedbackClassName="md:col-span-4"
+              successMessage="เลื่อนชั้นนักเรียนเรียบร้อย"
+            >
               <input name="sourceYearId" type="hidden" value={activeYear.id} />
               <input name="targetYearId" type="hidden" value={preparedYear.id} />
               <Field label="จากปี">
@@ -402,7 +415,7 @@ export default async function AcademicYearWorkflowPage() {
               <div className="flex items-end">
                 <SubmitButton className="w-full" disabled={missingTargetCount > 0} pendingText="กำลังเลื่อนชั้น">เลื่อนชั้น</SubmitButton>
               </div>
-            </form>
+            </InlineActionForm>
           ) : (
             <p className="text-sm text-muted-foreground">ต้องเตรียมปีการศึกษาใหม่ก่อน จึงจะเลื่อนชั้นได้</p>
           )}
@@ -416,7 +429,13 @@ export default async function AcademicYearWorkflowPage() {
         </CardHeader>
         <CardContent>
           {preparedYear ? (
-            <form action={activateAcademicYear} className="grid gap-3 md:grid-cols-[1fr_160px_2fr_auto]">
+            <InlineActionForm
+              action={activateAcademicYear}
+              className="grid gap-3 md:grid-cols-[1fr_160px_2fr_auto]"
+              errorMessage="ไม่สามารถเปิดใช้ปีการศึกษาได้ กรุณาตรวจปี ภาคเรียน และเหตุผล"
+              feedbackClassName="md:col-span-4"
+              successMessage="เปิดใช้ปีการศึกษาเรียบร้อย"
+            >
               <Field label="ปีที่จะใช้งาน">
                 <Select name="targetYearId" defaultValue={String(preparedYear.id)} required>
                   {years.map((year) => <option key={year.id} value={year.id}>{year.name}</option>)}
@@ -434,7 +453,7 @@ export default async function AcademicYearWorkflowPage() {
               <div className="flex items-end">
                 <SubmitButton className="w-full" pendingText="กำลังสลับปี">สลับปีใช้งาน</SubmitButton>
               </div>
-            </form>
+            </InlineActionForm>
           ) : (
             <p className="text-sm text-muted-foreground">ยังไม่มีปีถัดไปให้สลับใช้งาน</p>
           )}
@@ -532,7 +551,13 @@ export default async function AcademicYearWorkflowPage() {
         </CardHeader>
         <CardContent>
           {preparedYear && !preparedYear.is_active ? (
-            <form action={rollbackPreparedAcademicYear} className="grid gap-3 md:grid-cols-[1fr_2fr_auto]">
+            <InlineActionForm
+              action={rollbackPreparedAcademicYear}
+              className="grid gap-3 md:grid-cols-[1fr_2fr_auto]"
+              errorMessage="ไม่สามารถย้อนกลับปีเตรียมได้ ปีนี้อาจถูกเปิดใช้หรือมีข้อมูลอ้างอิงแล้ว"
+              feedbackClassName="md:col-span-3"
+              successMessage="ย้อนกลับปีเตรียมเรียบร้อย"
+            >
               <input name="targetYearId" type="hidden" value={preparedYear.id} />
               <Field label="ปีที่จะย้อนกลับ">
                 <Input disabled value={preparedYear.name} />
@@ -545,7 +570,7 @@ export default async function AcademicYearWorkflowPage() {
                   ย้อนกลับปีเตรียม
                 </ConfirmSubmitButton>
               </div>
-            </form>
+            </InlineActionForm>
           ) : (
             <p className="text-sm text-muted-foreground">ยังไม่มีปีเตรียมที่สามารถ rollback ได้ หรือปีถัดไปถูก active แล้ว</p>
           )}

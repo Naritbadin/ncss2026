@@ -1,0 +1,34 @@
+import { fileURLToPath } from "node:url";
+import { join } from "node:path";
+
+export const projectRoot = fileURLToPath(new URL("../../", import.meta.url));
+
+function migration(version, name, runnerName) {
+  return {
+    name,
+    runner: join(projectRoot, "database", "scripts", runnerName),
+    source: join(projectRoot, "database", "migrations", `${version}_${name}.sql`),
+    version,
+  };
+}
+
+export const migrations = [
+  migration("001", "sis_foundation", "apply-sis-foundation.mjs"),
+  migration("002", "auth_security", "apply-auth-security.mjs"),
+  migration("003", "attendance_completion", "apply-attendance-completion.mjs"),
+  migration("004", "school_calendar", "apply-school-calendar.mjs"),
+  migration("005", "master_data_catalog", "apply-master-data-catalog.mjs"),
+  migration("006", "staff_lifecycle", "apply-staff-lifecycle.mjs"),
+  migration("007", "long_term_sis_modules", "apply-long-term-sis-modules.mjs"),
+  migration("008", "student_full_profile", "apply-student-full-profile.mjs"),
+  migration("009", "normalize_buddhist_year_dates", "normalize-buddhist-year-dates.mjs"),
+  migration("010", "staff_full_profile", "apply-staff-full-profile.mjs"),
+  migration("011", "sdq_module", "apply-sdq-module.mjs"),
+  migration("012", "teacher_attendance_statuses", "apply-teacher-attendance-statuses.mjs"),
+  migration("013", "performance_indexes", "apply-performance-indexes.mjs"),
+  migration("014", "academic_activation_guards", "apply-academic-activation-guards.mjs"),
+  migration("015", "login_rate_limit_buckets", "apply-login-rate-limit-buckets.mjs"),
+  migration("016", "audit_privacy_retention", "apply-audit-privacy-retention.mjs"),
+  migration("017", "parent_integrity", "apply-parent-integrity.mjs"),
+  migration("018", "student_care_admin", "apply-student-care-admin.mjs"),
+];

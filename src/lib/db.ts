@@ -34,6 +34,10 @@ function getAivenCaCert() {
 
 const aivenCaCert =
   sslMode?.toUpperCase() === "REQUIRED" ? getAivenCaCert() : undefined;
+const configuredConnectTimeout = Number(process.env.MYSQL_CONNECT_TIMEOUT_MS ?? 5_000);
+const connectTimeout = Number.isFinite(configuredConnectTimeout) && configuredConnectTimeout > 0
+  ? configuredConnectTimeout
+  : 5_000;
 
 declare global {
   var mysqlPool: mysql.Pool | undefined;
@@ -43,6 +47,7 @@ const pool =
   globalThis.mysqlPool ??
   mysql.createPool({
     uri: parsedUrl.toString(),
+    connectTimeout,
     connectionLimit: Number(process.env.MYSQL_CONNECTION_LIMIT ?? 3),
     maxIdle: Number(process.env.MYSQL_MAX_IDLE ?? 3),
     idleTimeout: 60_000,

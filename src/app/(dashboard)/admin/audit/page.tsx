@@ -15,7 +15,14 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { requireRole } from "@/lib/auth";
+import {
+  auditRetentionCutoff,
+  auditRetentionDays,
+  sanitizeAuditPayload,
+} from "@/lib/audit-policy";
 import { db } from "@/lib/db";
+import { clampPage, pageOffset } from "@/lib/pagination";
+import { normalizeDateInput } from "@/lib/school-time";
 
 type Props = {
   searchParams?: Promise<{
@@ -46,14 +53,13 @@ function text(value?: string) {
 }
 
 function date(value?: string) {
-  const valueText = text(value);
-  return /^\d{4}-\d{2}-\d{2}$/.test(valueText) ? valueText : "";
+  return normalizeDateInput(value) ?? "";
 }
 
 function shortJson(value: string | null) {
   if (!value) return "-";
   try {
-    return JSON.stringify(JSON.parse(value)).slice(0, 160);
+    return JSON.stringify(sanitizeAuditPayload(JSON.parse(value))).slice(0, 160);
   } catch {
     return value.slice(0, 160);
   }
@@ -113,12 +119,13 @@ async function getAudit(params: Awaited<Props["searchParams"]>) {
   const action = text(params?.action);
   const entity = text(params?.entity);
   const from = date(params?.from);
-  const page = pageParam(params?.page);
+  const requestedPage = pageParam(params?.page);
   const to = date(params?.to);
   const q = text(params?.q);
   const search = `%${q}%`;
-  const offset = (page - 1) * PAGE_SIZE;
+  const retentionCutoff = auditRetentionCutoff().toISOString().slice(0, 19).replace("T", " ");
   const conditions = [
+    "al.created_at>=:retentionCutoff",
     action ? "al.action=:action" : "",
     entity ? "al.entity_table=:entity" : "",
     from ? "DATE(al.created_at)>=:from" : "",
@@ -131,8 +138,11 @@ async function getAudit(params: Awaited<Props["searchParams"]>) {
      FROM audit_logs al
      LEFT JOIN users u ON u.id=al.actor_user_id
      ${conditions ? `WHERE ${conditions}` : ""}`,
-    { action, entity, from, search, to },
+    { action, entity, from, retentionCutoff, search, to },
   );
+  const total = Number(countRows[0]?.total ?? 0);
+  const page = clampPage(requestedPage, total, PAGE_SIZE);
+  const offset = pageOffset(page, PAGE_SIZE);
 
   const [rows] = await db.execute<AuditRow[]>(
     `SELECT al.id,al.action,al.entity_table,al.entity_id,al.reason,
@@ -144,16 +154,18 @@ async function getAudit(params: Awaited<Props["searchParams"]>) {
      ${conditions ? `WHERE ${conditions}` : ""}
      ORDER BY al.created_at DESC,al.id DESC
      LIMIT ${PAGE_SIZE} OFFSET ${offset}`,
-    { action, entity, from, search, to },
+    { action, entity, from, retentionCutoff, search, to },
   );
 
   const [actions] = await db.execute<RowDataPacket[]>(
-    `SELECT DISTINCT action FROM audit_logs ORDER BY action`,
+    `SELECT DISTINCT action FROM audit_logs WHERE created_at>=:retentionCutoff ORDER BY action`,
+    { retentionCutoff },
   );
   const [entities] = await db.execute<RowDataPacket[]>(
-    `SELECT DISTINCT entity_table FROM audit_logs ORDER BY entity_table`,
+    `SELECT DISTINCT entity_table FROM audit_logs WHERE created_at>=:retentionCutoff ORDER BY entity_table`,
+    { retentionCutoff },
   );
-  return { actions, entities, page, rows, total: Number(countRows[0]?.total ?? 0) };
+  return { actions, entities, page, rows, total };
 }
 
 export default async function AuditPage({ searchParams }: Props) {
@@ -166,7 +178,9 @@ export default async function AuditPage({ searchParams }: Props) {
       <section>
         <p className="text-sm font-medium text-brand">ความปลอดภัยและตรวจสอบย้อนหลัง</p>
         <h2 className="mt-1 text-2xl font-semibold">Audit Log</h2>
-        <p className="mt-1 text-sm text-muted-foreground">ดูประวัติการเพิ่ม แก้ไข ลบ reset และ import ข้อมูล พร้อมเหตุผลที่ผู้ดูแลบันทึกไว้</p>
+        <p className="mt-1 text-sm text-muted-foreground">
+          ดูประวัติการเพิ่ม แก้ไข ลบ reset และ import โดยค่าข้อมูลส่วนบุคคลจะถูกปกป้อง และเก็บย้อนหลัง {auditRetentionDays().toLocaleString("th-TH")} วัน
+        </p>
       </section>
 
       <Card>

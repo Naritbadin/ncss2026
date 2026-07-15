@@ -10,7 +10,7 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { bangkokNow, formatThaiDate, isWeekend, timeToMinutes } from "@/lib/school-time";
+import { bangkokNow, formatThaiDate, isWeekend, normalizeDateInput, timeToMinutes } from "@/lib/school-time";
 
 export const dynamic = "force-dynamic";
 
@@ -22,9 +22,7 @@ export default async function HomeroomPage({ searchParams }: Props) {
   const user = await requireRole(["admin", "teacher"]);
   const params = await searchParams;
   const now = bangkokNow();
-  const attendanceDate = user.role === "admin" && /^\d{4}-\d{2}-\d{2}$/.test(params?.date ?? "")
-    ? String(params?.date)
-    : now.date;
+  const attendanceDate = user.role === "admin" ? normalizeDateInput(params?.date) ?? now.date : now.date;
 
   const [classrooms] = await db.execute<ClassroomRow[]>(
     user.role === "admin"

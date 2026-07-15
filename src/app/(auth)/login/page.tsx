@@ -3,6 +3,7 @@ import Image from "next/image";
 
 import { loginAction } from "@/actions/auth";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { getSchoolProfile } from "@/lib/school-profile";
 
 type LoginPageProps = {
   searchParams?: Promise<{
@@ -11,6 +12,7 @@ type LoginPageProps = {
 };
 
 export default async function LoginPage({ searchParams }: LoginPageProps) {
+  const school = await getSchoolProfile();
   const params = await searchParams;
   const errorMessage =
     params?.error === "missing"
@@ -24,7 +26,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
             : null;
 
   return (
-    <main className="grid min-h-dvh bg-[#f7f9fc] text-slate-900 lg:grid-cols-[1.06fr_0.94fr]">
+    <main id="main-content" tabIndex={-1} className="grid min-h-dvh bg-[#f7f9fc] text-slate-900 outline-none lg:grid-cols-[1.06fr_0.94fr]">
       <section className="relative hidden min-h-dvh overflow-hidden lg:block">
         <div className="absolute inset-0 bg-cover bg-center" style={{ backgroundImage: "url('/bg-login.jpg')" }} />
         <div className="absolute inset-0 bg-gradient-to-b from-sky-50/92 via-sky-50/48 to-slate-950/28" />
@@ -35,7 +37,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
             <div className="flex items-center gap-5">
               <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-lg bg-white/82 p-2 shadow-sm ring-1 ring-white/80 backdrop-blur-sm">
                 <Image
-                  alt="ตราโรงเรียนนาจานศึกษา"
+                  alt={`ตรา${school.nameTh}`}
                   className="h-full w-full object-contain"
                   height={80}
                   priority
@@ -44,7 +46,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
                 />
               </div>
               <div>
-                <p className="text-3xl font-semibold leading-tight text-slate-800">โรงเรียนนาจานศึกษา</p>
+                <p className="text-3xl font-semibold leading-tight text-slate-800">{school.nameTh}</p>
                 <p className="mt-1 text-base font-medium text-slate-600">ต.นาจาน อ.สีชมพู จ.ขอนแก่น</p>
               </div>
             </div>
@@ -92,7 +94,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
             <div className="flex flex-col items-center text-center">
               <div className="flex h-24 w-24 items-center justify-center rounded-full bg-white p-3 shadow-sm ring-1 ring-slate-200">
                 <Image
-                  alt="ตราโรงเรียนนาจานศึกษา"
+                  alt={`ตรา${school.nameTh}`}
                   className="h-full w-full object-contain"
                   height={96}
                   priority
@@ -105,7 +107,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
                 เข้าสู่ระบบ
               </div>
               <h2 className="mt-4 text-2xl font-semibold tracking-normal text-slate-900">
-                ระบบสารสนเทศ โรงเรียนนาจานศึกษา
+                ระบบสารสนเทศ {school.nameTh}
               </h2>
               <p className="mt-2 text-sm text-slate-500">กรุณาเข้าสู่ระบบเพื่อใช้งาน</p>
             </div>

@@ -16,6 +16,7 @@ export type CurrentUser = {
   prefix: string | null;
   firstname: string;
   lastname: string;
+  employmentStatus: string | null;
   role: StaffRole;
 };
 
@@ -35,6 +36,7 @@ export type CurrentStudent = {
 export type CurrentSessionUser = CurrentUser | CurrentStudent;
 
 type UserRow = RowDataPacket & CurrentUser & {
+  employment_status: string | null;
   session_version: number;
 };
 
@@ -130,10 +132,12 @@ function decodeSession(value?: string) {
 
 const getUserById = cache(async (userId: number) => {
   const [rows] = await db.execute<UserRow[]>(
-    `SELECT id, username, prefix, firstname, lastname, role, session_version
-     FROM users
-     WHERE id = :userId
-      AND deleted_at IS NULL
+    `SELECT u.id,u.username,u.prefix,u.firstname,u.lastname,u.role,u.session_version,
+            t.employment_status
+     FROM users u
+     LEFT JOIN teachers t ON t.user_id=u.id AND t.deleted_at IS NULL
+     WHERE u.id = :userId
+      AND u.deleted_at IS NULL
      LIMIT 1`,
     { userId },
   );
@@ -156,23 +160,15 @@ const getStudentAccountById = cache(async (accountId: number) => {
      WHERE sa.id = :accountId
       AND sa.locked_at IS NULL
       AND s.deleted_at IS NULL
+      AND (
+        s.current_status_code = 'studying'
+        OR (s.current_status_code IS NULL AND s.status = 'กำลังศึกษา')
+      )
      LIMIT 1`,
     { accountId },
   );
 
   return rows[0] ?? null;
-});
-
-const getTeacherEmploymentStatus = cache(async (userId: number) => {
-  const [rows] = await db.execute<RowDataPacket[]>(
-    `SELECT employment_status
-     FROM teachers
-     WHERE user_id=:userId
-     LIMIT 1`,
-    { userId },
-  );
-
-  return rows[0]?.employment_status ? String(rows[0].employment_status) : null;
 });
 
 export async function getCurrentUser() {
@@ -215,6 +211,7 @@ export async function getCurrentUser() {
     prefix: user.prefix,
     firstname: user.firstname,
     lastname: user.lastname,
+    employmentStatus: user.employment_status ? String(user.employment_status) : null,
     role: user.role,
   };
 }
@@ -260,11 +257,8 @@ export async function requireRole(roles: StaffRole[]) {
     redirect(user.role === "executive" ? "/reports/attendance" : "/teacher");
   }
 
-  if (user.role === "teacher") {
-    const employmentStatus = await getTeacherEmploymentStatus(user.id);
-    if (employmentStatus && employmentStatus !== "ปฏิบัติงาน") {
-      redirect("/inactive");
-    }
+  if (user.employmentStatus && user.employmentStatus !== "ปฏิบัติงาน") {
+    redirect("/inactive");
   }
 
   return user;

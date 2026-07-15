@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { clampPage, pageOffset } from "@/lib/pagination";
 
 type Props = { searchParams?: Promise<{ type?: string; q?: string; classroomId?: string; page?: string }> };
 type Classroom = RowDataPacket & { id: number; name: string };
@@ -29,8 +30,7 @@ export default async function PeoplePage({ searchParams }: Props) {
   const params = await searchParams;
   const type = params?.type === "students" ? "students" : "staff";
   const q = String(params?.q ?? "").trim();
-  const page = pageParam(params?.page);
-  const offset = (page - 1) * PAGE_SIZE;
+  const requestedPage = pageParam(params?.page);
   const isStudentSearch = type === "students" && q.length > 0;
   const search = `%${q}%`;
   const [classrooms] = type === "students"
@@ -72,6 +72,9 @@ export default async function PeoplePage({ searchParams }: Props) {
              OR s.student_code LIKE :search)`,
         { classroomId: queryClassroomId, q, search },
       );
+  const total = Number(countRows[0]?.total ?? 0);
+  const page = clampPage(requestedPage, total, PAGE_SIZE);
+  const offset = pageOffset(page, PAGE_SIZE);
   const [people] = type === "staff"
     ? await db.execute<Person[]>(
         `SELECT u.id,CONCAT(COALESCE(u.prefix,''),u.firstname,' ',u.lastname) fullname,
@@ -111,7 +114,6 @@ export default async function PeoplePage({ searchParams }: Props) {
          LIMIT ${PAGE_SIZE} OFFSET ${offset}`,
         { classroomId: queryClassroomId, q, search },
       );
-  const total = Number(countRows[0]?.total ?? 0);
 
   return (
     <div className="space-y-6">

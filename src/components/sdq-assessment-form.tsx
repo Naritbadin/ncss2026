@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { InlineActionForm } from "@/components/inline-action-form";
 import { SubmitButton } from "@/components/ui/submit-button";
 
 type Question = {
@@ -46,7 +47,7 @@ export function SdqAssessmentForm({
   const hasImpactProblem = impactProblem !== null && impactProblem > 0;
 
   return (
-    <form action={action} className="space-y-5">
+    <InlineActionForm action={action} className="space-y-5" successMessage="">
       <input name="evaluatorRole" type="hidden" value={evaluatorRole} />
       {studentId ? <input name="studentId" type="hidden" value={studentId} /> : null}
 
@@ -110,7 +111,7 @@ export function SdqAssessmentForm({
       </div>
 
       <SubmitButton pendingText="กำลังบันทึกแบบประเมิน">ส่งแบบประเมิน</SubmitButton>
-    </form>
+    </InlineActionForm>
   );
 }
 

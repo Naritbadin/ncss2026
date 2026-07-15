@@ -6,7 +6,7 @@ import type { RowDataPacket } from "mysql2";
 import type { ActionResult } from "@/actions/attendance";
 import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { normalizeDateInput } from "@/lib/school-time";
+import { optionalDate, requiredPositiveInteger, requiredText } from "@/lib/form-validation";
 
 function resetErrorMessage(error: unknown) {
   const message = error instanceof Error ? error.message : String(error);
@@ -21,10 +21,10 @@ function resetErrorMessage(error: unknown) {
 
 export async function resetClassAttendance(formData: FormData) {
   const admin = await requireRole(["admin"]);
-  const classroomId = Number(formData.get("classroomId"));
-  const date = normalizeDateInput(String(formData.get("date") ?? ""));
-  const reason = String(formData.get("reason") ?? "").trim();
-  if (!classroomId || !date || !reason) throw new Error("INVALID_RESET");
+  const classroomId = requiredPositiveInteger(formData.get("classroomId"), "CLASSROOM_ID");
+  const date = optionalDate(formData.get("date"), "ATTENDANCE_DATE");
+  const reason = requiredText(formData.get("reason"), "REASON", 255);
+  if (!date) throw new Error("INVALID_RESET");
 
   const connection = await db.getConnection();
   try {
@@ -43,12 +43,6 @@ export async function resetClassAttendance(formData: FormData) {
       { sessionId },
     );
     const ids = studentRows.map((row) => Number(row.student_id));
-    if (ids.length) {
-      await connection.query(
-        `DELETE FROM student_attendance WHERE attendance_date=? AND student_id IN (?)`,
-        [date, ids],
-      );
-    }
     await connection.execute(`DELETE FROM student_attendance_records WHERE session_id=:sessionId`, { sessionId });
     await connection.execute(`DELETE FROM student_attendance_sessions WHERE id=:sessionId`, { sessionId });
     await connection.execute(
@@ -83,9 +77,8 @@ export async function resetClassAttendanceAction(
 
 export async function resetTeacherAttendance(formData: FormData) {
   const admin = await requireRole(["admin"]);
-  const attendanceId = Number(formData.get("attendanceId"));
-  const reason = String(formData.get("reason") ?? "").trim();
-  if (!attendanceId || !reason) throw new Error("INVALID_RESET");
+  const attendanceId = requiredPositiveInteger(formData.get("attendanceId"), "ATTENDANCE_ID");
+  const reason = requiredText(formData.get("reason"), "REASON", 255);
 
   const connection = await db.getConnection();
   try {

@@ -1,8 +1,9 @@
 import type { RowDataPacket } from "mysql2";
 
 import { requireRole } from "@/lib/auth";
+import { csvDownloadResponse, toCsv } from "@/lib/csv";
 import { db } from "@/lib/db";
-import { bangkokNow, monthRange } from "@/lib/school-time";
+import { bangkokNow, monthRange, normalizeDateInput, normalizeMonthInput } from "@/lib/school-time";
 
 type DailyRow = RowDataPacket & {
   fullname: string;
@@ -23,17 +24,12 @@ type MonthlyRow = RowDataPacket & {
   total_count: number;
 };
 
-function csvCell(value: unknown) {
-  const text = String(value ?? "");
-  return `"${text.replaceAll('"', '""')}"`;
-}
-
 function validDate(value: string | null) {
-  return /^\d{4}-\d{2}-\d{2}$/.test(value ?? "") ? String(value) : bangkokNow().date;
+  return normalizeDateInput(value) ?? bangkokNow().date;
 }
 
 function validMonth(value: string | null) {
-  return /^\d{4}-\d{2}$/.test(value ?? "") ? String(value) : bangkokNow().date.slice(0, 7);
+  return normalizeMonthInput(value) ?? bangkokNow().date.slice(0, 7);
 }
 
 export async function GET(request: Request) {
@@ -97,12 +93,7 @@ export async function GET(request: Request) {
             ? `${Math.round(((Number((row as MonthlyRow).work_count) + Number((row as MonthlyRow).late_count)) / Number((row as MonthlyRow).total_count)) * 100)}%`
             : "0%",
         ]
-  ).map(csvCell).join(","));
-  const csv = `\uFEFF${[header.join(","), ...body].join("\r\n")}`;
-  return new Response(csv, {
-    headers: {
-      "Content-Disposition": `attachment; filename=staff-attendance-${view === "daily" ? date : month}.csv`,
-      "Content-Type": "text/csv; charset=utf-8",
-    },
-  });
+  ));
+  const csv = toCsv(header, body);
+  return csvDownloadResponse(csv, `staff-attendance-${view === "daily" ? date : month}.csv`);
 }

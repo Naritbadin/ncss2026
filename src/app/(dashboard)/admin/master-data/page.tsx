@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { RowDataPacket } from "mysql2";
 
 import {
@@ -7,7 +8,9 @@ import {
   saveStaffPosition,
   saveTerm,
 } from "@/actions/master-data";
+import { InlineActionForm } from "@/components/inline-action-form";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -191,15 +194,14 @@ function AcademicYearMobileList({ years }: { years: AcademicYear[] }) {
           status={<StatusBadge active={Boolean(year.is_active)} />}
           title={year.name}
         >
-          <form action={saveAcademicYear} className="grid gap-2">
+          <InlineActionForm action={saveAcademicYear} className="grid gap-2">
             <input name="id" type="hidden" value={year.id} />
             <Input name="buddhistYear" defaultValue={year.buddhist_year} required type="number" />
             <Input name="name" defaultValue={year.name} required />
             <Input name="startsOn" defaultValue={year.starts_on} required type="date" />
             <Input name="endsOn" defaultValue={year.ends_on} required type="date" />
-            <ActiveCheckbox defaultChecked={Boolean(year.is_active)} id={`year-active-mobile-${year.id}`} />
             <SubmitButton pendingText="กำลังบันทึก" variant="outline">บันทึก</SubmitButton>
-          </form>
+          </InlineActionForm>
         </MobileEditCard>
       ))}
     </div>
@@ -216,7 +218,7 @@ function TermMobileList({ academicYears, terms }: { academicYears: AcademicYear[
           status={<StatusBadge active={Boolean(term.is_active)} />}
           title={`${term.academic_year_name} เทอม ${term.term_no}`}
         >
-          <form action={saveTerm} className="grid gap-2">
+          <InlineActionForm action={saveTerm} className="grid gap-2">
             <input name="id" type="hidden" value={term.id} />
             <AcademicYearSelect academicYears={academicYears} defaultValue={term.academic_year_id} />
             <Select name="termNo" defaultValue={term.term_no} required>
@@ -226,9 +228,8 @@ function TermMobileList({ academicYears, terms }: { academicYears: AcademicYear[
             </Select>
             <Input name="startsOn" defaultValue={term.starts_on} required type="date" />
             <Input name="endsOn" defaultValue={term.ends_on} required type="date" />
-            <ActiveCheckbox defaultChecked={Boolean(term.is_active)} id={`term-active-mobile-${term.id}`} />
             <SubmitButton pendingText="กำลังบันทึก" variant="outline">บันทึก</SubmitButton>
-          </form>
+          </InlineActionForm>
         </MobileEditCard>
       ))}
     </div>
@@ -244,7 +245,7 @@ function ClassroomMobileList({ academicYears, classrooms }: { academicYears: Aca
           key={classroom.id}
           title={classroom.name}
         >
-          <form action={saveClassroom} className="grid gap-2">
+          <InlineActionForm action={saveClassroom} className="grid gap-2">
             <input name="id" type="hidden" value={classroom.id} />
             <AcademicYearSelect academicYears={academicYears} defaultValue={classroom.academic_year_id} />
             <Select name="classLevel" defaultValue={classroom.class_level} required>
@@ -253,7 +254,7 @@ function ClassroomMobileList({ academicYears, classrooms }: { academicYears: Aca
             <Input name="room" defaultValue={classroom.room} required type="number" />
             <Input name="name" defaultValue={classroom.name} required />
             <SubmitButton pendingText="กำลังบันทึก" variant="outline">บันทึก</SubmitButton>
-          </form>
+          </InlineActionForm>
         </MobileEditCard>
       ))}
     </div>
@@ -271,7 +272,7 @@ function DepartmentMobileList({ departments }: { departments: StaffDepartment[] 
           status={<StatusBadge active={Boolean(department.is_active)} />}
           title={department.name_th}
         >
-          <form action={saveStaffDepartment} className="grid gap-2">
+          <InlineActionForm action={saveStaffDepartment} className="grid gap-2">
             <input name="id" type="hidden" value={department.id} />
             <Input name="code" defaultValue={department.code ?? ""} placeholder="รหัส" />
             <Input name="nameTh" defaultValue={department.name_th} required />
@@ -279,7 +280,7 @@ function DepartmentMobileList({ departments }: { departments: StaffDepartment[] 
             <ActiveCheckbox defaultChecked={Boolean(department.is_active)} id={`dept-active-mobile-${department.id}`} />
             <Input name="description" defaultValue={department.description ?? ""} />
             <SubmitButton pendingText="กำลังบันทึก" variant="outline">บันทึก</SubmitButton>
-          </form>
+          </InlineActionForm>
         </MobileEditCard>
       ))}
     </div>
@@ -296,7 +297,7 @@ function PositionMobileList({ positions }: { positions: StaffPosition[] }) {
           status={<StatusBadge active={Boolean(position.is_active)} />}
           title={position.name_th}
         >
-          <form action={saveStaffPosition} className="grid gap-2">
+          <InlineActionForm action={saveStaffPosition} className="grid gap-2">
             <input name="id" type="hidden" value={position.id} />
             <Input name="code" defaultValue={position.code ?? ""} />
             <Input name="nameTh" defaultValue={position.name_th} required />
@@ -306,7 +307,7 @@ function PositionMobileList({ positions }: { positions: StaffPosition[] }) {
             <Input name="sortOrder" defaultValue={position.sort_order} type="number" />
             <ActiveCheckbox defaultChecked={Boolean(position.is_active)} id={`position-active-mobile-${position.id}`} />
             <SubmitButton pendingText="กำลังบันทึก" variant="outline">บันทึก</SubmitButton>
-          </form>
+          </InlineActionForm>
         </MobileEditCard>
       ))}
     </div>
@@ -365,10 +366,13 @@ export default async function MasterDataPage() {
       <Card>
         <CardHeader>
           <CardTitle>ปีการศึกษาและภาคเรียน</CardTitle>
-          <CardDescription>กำหนดปีและเทอมที่ใช้งานอยู่ ระบบจะใช้ค่านี้กับการเช็คชื่อและรายงาน</CardDescription>
+          <CardDescription>สร้างและแก้ไขชื่อหรือช่วงวันที่ ส่วนการสลับปีและภาคเรียนที่ใช้งานให้ทำผ่านเมนูปีการศึกษา</CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
-          <form action={saveAcademicYear} className="grid gap-3 rounded-md border bg-white p-4 sm:grid-cols-2 lg:grid-cols-6">
+          <Button asChild size="sm" variant="outline">
+            <Link href="/admin/academic-year">จัดการและสลับปีการศึกษา</Link>
+          </Button>
+          <InlineActionForm action={saveAcademicYear} className="grid gap-3 rounded-md border bg-white p-4 sm:grid-cols-2 lg:grid-cols-5">
             <div className="space-y-1">
               <FieldLabel htmlFor="new-year">ปี พ.ศ.</FieldLabel>
               <Input id="new-year" name="buddhistYear" placeholder="2569" required type="number" />
@@ -385,11 +389,10 @@ export default async function MasterDataPage() {
               <FieldLabel htmlFor="new-year-end">วันสิ้นสุด</FieldLabel>
               <Input id="new-year-end" name="endsOn" required type="date" />
             </div>
-            <ActiveCheckbox id="new-year-active" />
             <div className="flex items-end">
               <SubmitButton className="w-full" pendingText="กำลังบันทึก">เพิ่มปีการศึกษา</SubmitButton>
             </div>
-          </form>
+          </InlineActionForm>
 
           <AcademicYearMobileList years={academicYears} />
           <div className="hidden md:block">
@@ -409,15 +412,14 @@ export default async function MasterDataPage() {
                   <TableCell>{year.starts_on} ถึง {year.ends_on}</TableCell>
                   <TableCell><StatusBadge active={Boolean(year.is_active)} /></TableCell>
                   <TableCell>
-                    <form action={saveAcademicYear} className="grid min-w-[520px] gap-2 sm:grid-cols-6">
+                    <InlineActionForm action={saveAcademicYear} className="grid min-w-[520px] gap-2 sm:grid-cols-5">
                       <input name="id" type="hidden" value={year.id} />
                       <Input name="buddhistYear" defaultValue={year.buddhist_year} required type="number" />
                       <Input name="name" defaultValue={year.name} required />
                       <Input name="startsOn" defaultValue={year.starts_on} required type="date" />
                       <Input name="endsOn" defaultValue={year.ends_on} required type="date" />
-                      <ActiveCheckbox defaultChecked={Boolean(year.is_active)} id={`year-active-${year.id}`} />
                       <SubmitButton pendingText="กำลังบันทึก" variant="outline">บันทึก</SubmitButton>
-                    </form>
+                    </InlineActionForm>
                   </TableCell>
                 </TableRow>
               ))}
@@ -425,7 +427,7 @@ export default async function MasterDataPage() {
           </Table>
           </div>
 
-          <form action={saveTerm} className="grid gap-3 rounded-md border bg-white p-4 sm:grid-cols-2 lg:grid-cols-6">
+          <InlineActionForm action={saveTerm} className="grid gap-3 rounded-md border bg-white p-4 sm:grid-cols-2 lg:grid-cols-6">
             <div className="space-y-1 lg:col-span-2">
               <FieldLabel>ปีการศึกษา</FieldLabel>
               <AcademicYearSelect academicYears={academicYears} />
@@ -447,10 +449,9 @@ export default async function MasterDataPage() {
               <Input id="new-term-end" name="endsOn" required type="date" />
             </div>
             <div className="flex items-end gap-3">
-              <ActiveCheckbox id="new-term-active" />
               <SubmitButton className="flex-1" pendingText="กำลังบันทึก">เพิ่มเทอม</SubmitButton>
             </div>
-          </form>
+          </InlineActionForm>
 
           <TermMobileList academicYears={academicYears} terms={terms} />
           <div className="hidden md:block">
@@ -472,7 +473,7 @@ export default async function MasterDataPage() {
                   <TableCell>{term.starts_on} ถึง {term.ends_on}</TableCell>
                   <TableCell><StatusBadge active={Boolean(term.is_active)} /></TableCell>
                   <TableCell>
-                    <form action={saveTerm} className="grid min-w-[620px] gap-2 sm:grid-cols-6">
+                    <InlineActionForm action={saveTerm} className="grid min-w-[520px] gap-2 sm:grid-cols-5">
                       <input name="id" type="hidden" value={term.id} />
                       <AcademicYearSelect academicYears={academicYears} defaultValue={term.academic_year_id} />
                       <Select name="termNo" defaultValue={term.term_no} required>
@@ -482,9 +483,8 @@ export default async function MasterDataPage() {
                       </Select>
                       <Input name="startsOn" defaultValue={term.starts_on} required type="date" />
                       <Input name="endsOn" defaultValue={term.ends_on} required type="date" />
-                      <ActiveCheckbox defaultChecked={Boolean(term.is_active)} id={`term-active-${term.id}`} />
                       <SubmitButton pendingText="กำลังบันทึก" variant="outline">บันทึก</SubmitButton>
-                    </form>
+                    </InlineActionForm>
                   </TableCell>
                 </TableRow>
               ))}
@@ -500,7 +500,7 @@ export default async function MasterDataPage() {
           <CardDescription>ใช้เป็นฐานสำหรับจัดนักเรียนเข้าห้อง เช็คชื่อ และดูรายงานรายห้อง</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <form action={saveClassroom} className="grid gap-3 rounded-md border bg-white p-4 sm:grid-cols-2 lg:grid-cols-5">
+          <InlineActionForm action={saveClassroom} className="grid gap-3 rounded-md border bg-white p-4 sm:grid-cols-2 lg:grid-cols-5">
             <div className="space-y-1">
               <FieldLabel>ปีการศึกษา</FieldLabel>
               <AcademicYearSelect academicYears={academicYears} />
@@ -522,7 +522,7 @@ export default async function MasterDataPage() {
             <div className="flex items-end">
               <SubmitButton className="w-full" pendingText="กำลังบันทึก">เพิ่มห้อง</SubmitButton>
             </div>
-          </form>
+          </InlineActionForm>
 
           <ClassroomMobileList academicYears={academicYears} classrooms={classrooms} />
           <div className="hidden md:block">
@@ -540,7 +540,7 @@ export default async function MasterDataPage() {
                   <TableCell>{classroom.academic_year_name}</TableCell>
                   <TableCell className="font-medium">{classroom.name}</TableCell>
                   <TableCell>
-                    <form action={saveClassroom} className="grid min-w-[480px] gap-2 sm:grid-cols-5">
+                    <InlineActionForm action={saveClassroom} className="grid min-w-[480px] gap-2 sm:grid-cols-5">
                       <input name="id" type="hidden" value={classroom.id} />
                       <AcademicYearSelect academicYears={academicYears} defaultValue={classroom.academic_year_id} />
                       <Select name="classLevel" defaultValue={classroom.class_level} required>
@@ -549,7 +549,7 @@ export default async function MasterDataPage() {
                       <Input name="room" defaultValue={classroom.room} required type="number" />
                       <Input name="name" defaultValue={classroom.name} required />
                       <SubmitButton pendingText="กำลังบันทึก" variant="outline">บันทึก</SubmitButton>
-                    </form>
+                    </InlineActionForm>
                   </TableCell>
                 </TableRow>
               ))}
@@ -566,7 +566,7 @@ export default async function MasterDataPage() {
             <CardDescription>เช่น กลุ่มบริหารวิชาการ กลุ่มบริหารงานบุคคล หรือกลุ่มสาระ</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <form action={saveStaffDepartment} className="grid gap-3 rounded-md border bg-white p-4 md:grid-cols-5">
+            <InlineActionForm action={saveStaffDepartment} className="grid gap-3 rounded-md border bg-white p-4 md:grid-cols-5">
               <Input name="code" placeholder="รหัส" />
               <Input className="md:col-span-2" name="nameTh" placeholder="ชื่อหน่วยงาน" required />
               <Input name="sortOrder" placeholder="ลำดับ" type="number" />
@@ -575,7 +575,7 @@ export default async function MasterDataPage() {
                 <SubmitButton className="flex-1" pendingText="กำลังบันทึก">เพิ่ม</SubmitButton>
               </div>
               <Input className="md:col-span-5" name="description" placeholder="คำอธิบาย" />
-            </form>
+            </InlineActionForm>
 
             <DepartmentMobileList departments={departments} />
             <div className="hidden md:block">
@@ -596,7 +596,7 @@ export default async function MasterDataPage() {
                     </TableCell>
                     <TableCell><StatusBadge active={Boolean(department.is_active)} /></TableCell>
                     <TableCell>
-                      <form action={saveStaffDepartment} className="grid min-w-[520px] gap-2 md:grid-cols-6">
+                      <InlineActionForm action={saveStaffDepartment} className="grid min-w-[520px] gap-2 md:grid-cols-6">
                         <input name="id" type="hidden" value={department.id} />
                         <Input name="code" defaultValue={department.code ?? ""} placeholder="รหัส" />
                         <Input className="md:col-span-2" name="nameTh" defaultValue={department.name_th} required />
@@ -604,7 +604,7 @@ export default async function MasterDataPage() {
                         <ActiveCheckbox defaultChecked={Boolean(department.is_active)} id={`dept-active-${department.id}`} />
                         <SubmitButton pendingText="กำลังบันทึก" variant="outline">บันทึก</SubmitButton>
                         <Input className="md:col-span-6" name="description" defaultValue={department.description ?? ""} />
-                      </form>
+                      </InlineActionForm>
                     </TableCell>
                   </TableRow>
                 ))}
@@ -620,7 +620,7 @@ export default async function MasterDataPage() {
             <CardDescription>ใช้จัดกลุ่มบุคลากรและเตรียมเชื่อมกับข้อมูลครูแบบละเอียด</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <form action={saveStaffPosition} className="grid gap-3 rounded-md border bg-white p-4 md:grid-cols-5">
+            <InlineActionForm action={saveStaffPosition} className="grid gap-3 rounded-md border bg-white p-4 md:grid-cols-5">
               <Input name="code" placeholder="รหัส" />
               <Input name="nameTh" placeholder="ชื่อตำแหน่ง" required />
               <Select name="positionGroup" required>
@@ -631,7 +631,7 @@ export default async function MasterDataPage() {
                 <ActiveCheckbox id="new-position-active" />
                 <SubmitButton className="flex-1" pendingText="กำลังบันทึก">เพิ่ม</SubmitButton>
               </div>
-            </form>
+            </InlineActionForm>
 
             <PositionMobileList positions={positions} />
             <div className="hidden md:block">
@@ -652,7 +652,7 @@ export default async function MasterDataPage() {
                     </TableCell>
                     <TableCell><StatusBadge active={Boolean(position.is_active)} /></TableCell>
                     <TableCell>
-                      <form action={saveStaffPosition} className="grid min-w-[520px] gap-2 md:grid-cols-6">
+                      <InlineActionForm action={saveStaffPosition} className="grid min-w-[520px] gap-2 md:grid-cols-6">
                         <input name="id" type="hidden" value={position.id} />
                         <Input name="code" defaultValue={position.code ?? ""} />
                         <Input className="md:col-span-2" name="nameTh" defaultValue={position.name_th} required />
@@ -662,7 +662,7 @@ export default async function MasterDataPage() {
                         <Input name="sortOrder" defaultValue={position.sort_order} type="number" />
                         <ActiveCheckbox defaultChecked={Boolean(position.is_active)} id={`position-active-${position.id}`} />
                         <SubmitButton className="md:col-span-6" pendingText="กำลังบันทึก" variant="outline">บันทึก</SubmitButton>
-                      </form>
+                      </InlineActionForm>
                     </TableCell>
                   </TableRow>
                 ))}

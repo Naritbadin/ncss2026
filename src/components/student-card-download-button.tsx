@@ -14,6 +14,8 @@ type StudentCardDownloadButtonProps = {
   fullname: string;
   issueDate: string;
   photoSrc: string;
+  schoolNameEn: string;
+  schoolNameTh: string;
   studentCode: string;
   studentNumber: string;
 };
@@ -131,12 +133,14 @@ export function StudentCardDownloadButton(props: StudentCardDownloadButtonProps)
       ctx.drawImage(logo, 88, 26, 140, 140);
       ctx.fillStyle = "#ffffff";
       ctx.font = "700 44px Kanit, sans-serif";
-      ctx.fillText("โรงเรียนนาจานศึกษา", 250, 74);
+      fitText(ctx, props.schoolNameTh, 540, "700 44px Kanit, sans-serif");
+      ctx.fillText(props.schoolNameTh, 250, 74);
       ctx.fillStyle = "rgba(255,255,255,0.92)";
       ctx.fillRect(250, 104, 532, 2);
       ctx.fillStyle = "rgba(255,255,255,0.92)";
       ctx.font = "600 24px Kanit, sans-serif";
-      ctx.fillText("Najan Suksa School", 250, 134);
+      fitText(ctx, props.schoolNameEn, 540, "600 24px Kanit, sans-serif");
+      ctx.fillText(props.schoolNameEn, 250, 134);
 
       drawRoundRect(ctx, 52, 230, 278, 340, 18);
       ctx.fillStyle = "#ffffff";

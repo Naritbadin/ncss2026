@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useRef, useState } from "react";
 import {
   BarChart3,
   BriefcaseBusiness,
@@ -13,12 +14,16 @@ import {
   Database,
   DatabaseZap,
   GraduationCap,
+  HeartHandshake,
+  KeyRound,
   LayoutDashboard,
+  Menu,
   Settings,
   ShieldCheck,
   Upload,
   UserPlus,
   UsersRound,
+  X,
   type LucideIcon,
 } from "lucide-react";
 
@@ -29,6 +34,19 @@ type NavLinkProps = {
   icon: IconName;
   label: string;
   mobile?: boolean;
+  onNavigate?: () => void;
+};
+
+export type MobileNavigationItem = {
+  href: string;
+  icon: IconName;
+  label: string;
+  mobileLabel?: string;
+};
+
+type MobileNavigationGroup = {
+  group: string;
+  items: MobileNavigationItem[];
 };
 
 export type IconName =
@@ -40,6 +58,7 @@ export type IconName =
   | "database"
   | "database-zap"
   | "graduation"
+  | "heart-handshake"
   | "help"
   | "layout"
   | "settings"
@@ -57,6 +76,7 @@ const icons: Record<IconName, LucideIcon> = {
   database: Database,
   "database-zap": DatabaseZap,
   graduation: GraduationCap,
+  "heart-handshake": HeartHandshake,
   help: CircleHelp,
   layout: LayoutDashboard,
   settings: Settings,
@@ -70,7 +90,10 @@ const routeMeta = [
   { href: "/teacher", section: "งานของฉัน", title: "งานวันนี้" },
   { href: "/homeroom", section: "งานของฉัน", title: "เช็คชื่อนักเรียน" },
   { href: "/sdq/teacher", section: "งานของฉัน", title: "แบบประเมิน SDQ" },
+  { href: "/student-care", section: "ข้อมูล", title: "ระบบดูแลช่วยเหลือนักเรียน" },
+  { href: "/admin/student-care", section: "จัดการข้อมูล", title: "จัดการระบบดูแลช่วยเหลือนักเรียน" },
   { href: "/admin/academic-year", section: "จัดการข้อมูล", title: "ปีการศึกษาและเลื่อนชั้น" },
+  { href: "/admin/lifecycle/history", section: "จัดการข้อมูล", title: "ประวัติการเปลี่ยนสถานะ" },
   { href: "/admin/lifecycle", section: "จัดการข้อมูล", title: "รับเข้า/ย้ายออก/จบ" },
   { href: "/admin/import-export", section: "จัดการข้อมูล", title: "นำเข้า/ส่งออกข้อมูล" },
   { href: "/admin/people", section: "จัดการข้อมูล", title: "จัดการข้อมูลรายบุคคล" },
@@ -118,7 +141,7 @@ export function DashboardRouteHeader() {
   );
 }
 
-export function DashboardNavLink({ href, icon: Icon, label, mobile = false }: NavLinkProps) {
+export function DashboardNavLink({ href, icon: Icon, label, mobile = false, onNavigate }: NavLinkProps) {
   const pathname = usePathname();
   const active = isActive(pathname, href);
   const IconComponent = icons[Icon];
@@ -134,6 +157,7 @@ export function DashboardNavLink({ href, icon: Icon, label, mobile = false }: Na
             : "text-muted-foreground hover:bg-muted hover:text-card-foreground",
         )}
         href={href}
+        onClick={onNavigate}
       >
         <IconComponent className="h-5 w-5 shrink-0" aria-hidden="true" />
         <span className="max-w-full truncate">{label}</span>
@@ -151,9 +175,128 @@ export function DashboardNavLink({ href, icon: Icon, label, mobile = false }: Na
           : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
       )}
       href={href}
+      onClick={onNavigate}
     >
       <IconComponent className="h-5 w-5 shrink-0" aria-hidden="true" />
       <span className="truncate">{label}</span>
     </Link>
+  );
+}
+
+export function MobileDashboardNavigation({
+  groups,
+  primaryItems,
+}: {
+  groups: MobileNavigationGroup[];
+  primaryItems: MobileNavigationItem[];
+}) {
+  const pathname = usePathname();
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const [open, setOpen] = useState(false);
+  const primaryRouteActive = primaryItems.some((item) => isActive(pathname, item.href));
+
+  function openMenu() {
+    if (!dialogRef.current?.open) dialogRef.current?.showModal();
+    setOpen(true);
+  }
+
+  function closeMenu() {
+    dialogRef.current?.close();
+  }
+
+  return (
+    <>
+      <nav aria-label="เมนูลัด" className="grid grid-cols-5 border-t border-brand-border/70 bg-surface lg:hidden">
+        {primaryItems.map((item) => (
+          <DashboardNavLink
+            href={item.href}
+            icon={item.icon}
+            key={item.href}
+            label={item.mobileLabel ?? item.label}
+            mobile
+          />
+        ))}
+        <button
+          aria-expanded={open}
+          aria-haspopup="dialog"
+          className={cn(
+            "flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 px-1 text-center text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/40",
+            open || !primaryRouteActive
+              ? "bg-brand-soft text-brand-foreground"
+              : "text-muted-foreground hover:bg-muted hover:text-card-foreground",
+          )}
+          onClick={openMenu}
+          type="button"
+        >
+          <Menu className="h-5 w-5" aria-hidden="true" />
+          <span>เมนูทั้งหมด</span>
+        </button>
+      </nav>
+
+      <dialog
+        aria-labelledby="mobile-navigation-title"
+        className="fixed inset-0 m-0 ml-auto h-dvh max-h-none w-[min(22rem,calc(100vw-1.5rem))] max-w-none overflow-hidden border-0 bg-surface p-0 text-card-foreground backdrop:bg-black/35 lg:hidden"
+        onClose={() => setOpen(false)}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") {
+            event.preventDefault();
+            closeMenu();
+          }
+        }}
+        ref={dialogRef}
+      >
+        <div className="flex h-full min-h-0 flex-col">
+          <div className="flex min-h-16 items-center justify-between gap-3 border-b px-4">
+            <div>
+              <p className="text-xs text-muted-foreground">NCSS 2026</p>
+              <h2 className="font-semibold" id="mobile-navigation-title">เมนูทั้งหมด</h2>
+            </div>
+            <button
+              aria-label="ปิดเมนู"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-md border bg-card text-foreground hover:bg-muted"
+              onClick={closeMenu}
+              type="button"
+            >
+              <X className="h-5 w-5" aria-hidden="true" />
+            </button>
+          </div>
+          <nav aria-label="เมนูหลัก" className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain p-4 pb-8">
+            {groups.map((group) => (
+              <section key={group.group}>
+                <h3 className="mb-1 px-3 text-xs font-semibold text-muted-foreground">
+                  {group.group}
+                </h3>
+                <div className="space-y-1">
+                  {group.items.map((item) => (
+                    <DashboardNavLink
+                      href={item.href}
+                      icon={item.icon}
+                      key={item.href}
+                      label={item.label}
+                      onNavigate={closeMenu}
+                    />
+                  ))}
+                </div>
+              </section>
+            ))}
+            <section aria-labelledby="mobile-nav-account">
+              <h3 className="mb-1 px-3 text-xs font-semibold text-muted-foreground" id="mobile-nav-account">
+                บัญชีของฉัน
+              </h3>
+              <div className="space-y-1">
+                <Link className="flex min-h-11 items-center gap-3 rounded-md px-3 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-accent-foreground" href="/account/profile" onClick={closeMenu}>
+                  <UsersRound className="h-5 w-5" aria-hidden="true" />
+                  โปรไฟล์ของฉัน
+                </Link>
+                <Link className="flex min-h-11 items-center gap-3 rounded-md px-3 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-accent-foreground" href="/account/password" onClick={closeMenu}>
+                  <KeyRound className="h-5 w-5" aria-hidden="true" />
+                  เปลี่ยนรหัสผ่าน
+                </Link>
+              </div>
+            </section>
+          </nav>
+        </div>
+      </dialog>
+    </>
   );
 }

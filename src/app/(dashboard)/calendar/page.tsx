@@ -3,6 +3,7 @@ import type { RowDataPacket } from "mysql2";
 import { CalendarDays, MapPin, Pencil, Trash2 } from "lucide-react";
 
 import { createCalendarEvent, deleteCalendarEvent, deleteSchoolCalendarDay } from "@/actions/calendar";
+import { InlineActionForm } from "@/components/inline-action-form";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -11,7 +12,7 @@ import { Select } from "@/components/ui/select";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { bangkokNow, isWeekend } from "@/lib/school-time";
+import { bangkokNow, isWeekend, monthRange } from "@/lib/school-time";
 
 export const dynamic = "force-dynamic";
 
@@ -52,23 +53,24 @@ export default async function CalendarPage({ searchParams }: Props) {
   const user = await requireRole(["admin", "teacher", "executive"]);
   const params = await searchParams;
   const current = bangkokNow().date.slice(0, 7);
-  const month = /^2026-(0[1-9]|1[0-2])$/.test(params?.month ?? "") ? String(params?.month) : current;
-  const first = `${month}-01`;
-  const lastDay = new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0).getDate();
-  const last = `${month}-${String(lastDay).padStart(2, "0")}`;
+  const selectedRange = monthRange(params?.month);
+  const selectedMonth = selectedRange ? String(params?.month) : current;
+  const range = selectedRange ?? monthRange(current);
+  if (!range) throw new Error("INVALID_CURRENT_MONTH");
+  const month = selectedMonth;
 
   const [events] = await db.execute<EventRow[]>(
     `SELECT e.id,DATE_FORMAT(e.event_date,'%Y-%m-%d') event_date,e.start_time,e.end_time,
      e.title,e.description,e.location,e.event_type,e.created_by_user_id,
      CONCAT(u.prefix,u.firstname,' ',u.lastname) creator_name
      FROM school_calendar_events e INNER JOIN users u ON u.id=e.created_by_user_id
-     WHERE e.event_date BETWEEN :first AND :last ORDER BY e.event_date,e.start_time,e.id`,
-    { first, last },
+     WHERE e.event_date>=:start AND e.event_date<:end ORDER BY e.event_date,e.start_time,e.id`,
+    range,
   );
   const [days] = await db.execute<DayRow[]>(
     `SELECT DATE_FORMAT(calendar_date,'%Y-%m-%d') calendar_date,day_type,title
-     FROM school_calendar WHERE calendar_date BETWEEN :first AND :last`,
-    { first, last },
+     FROM school_calendar WHERE calendar_date>=:start AND calendar_date<:end`,
+    range,
   );
 
   const cells = monthCells(month);
@@ -109,7 +111,7 @@ export default async function CalendarPage({ searchParams }: Props) {
           <p className="mt-1 text-muted-foreground">กิจกรรม งาน วันเรียน และวันหยุดของโรงเรียน</p>
         </div>
         <form className="grid gap-2 sm:grid-cols-[1fr_auto]">
-          <Input aria-label="เลือกเดือน" defaultValue={month} max="2026-12" min="2026-01" name="month" type="month" />
+          <Input aria-label="เลือกเดือน" defaultValue={month} name="month" type="month" />
           <SubmitButton className="w-full sm:w-auto" pendingText="กำลังเปิด" variant="outline">เปิดเดือน</SubmitButton>
         </form>
       </section>
@@ -124,21 +126,26 @@ export default async function CalendarPage({ searchParams }: Props) {
         <Card>
           <CardHeader><CardTitle>เพิ่มกิจกรรม</CardTitle></CardHeader>
           <CardContent>
-            <form action={createCalendarEvent} className="grid gap-4 sm:grid-cols-2">
+            <InlineActionForm
+              action={createCalendarEvent}
+              className="grid gap-4 sm:grid-cols-2"
+              errorMessage="ไม่สามารถบันทึกกิจกรรมได้ กรุณาตรวจสอบวันที่ เวลา และรายละเอียด"
+              feedbackClassName="sm:col-span-2"
+            >
               <label className="space-y-1.5 text-sm font-medium">
                 <span>วันที่จัดกิจกรรม</span>
-                <Input max="2026-12-31" min="2026-01-01" name="eventDate" required type="date" />
+                <Input name="eventDate" required type="date" />
               </label>
               <div className="grid grid-cols-2 gap-3">
                 <label className="space-y-1.5 text-sm font-medium"><span>เวลาเริ่ม</span><Input name="startTime" type="time" /></label>
                 <label className="space-y-1.5 text-sm font-medium"><span>เวลาสิ้นสุด</span><Input name="endTime" type="time" /></label>
               </div>
               <label className="space-y-1.5 text-sm font-medium sm:col-span-2"><span>ชื่อกิจกรรมหรืองาน</span><Input maxLength={180} name="title" required /></label>
-              <label className="space-y-1.5 text-sm font-medium"><span>สถานที่</span><Input name="location" /></label>
+              <label className="space-y-1.5 text-sm font-medium"><span>สถานที่</span><Input maxLength={180} name="location" /></label>
               <label className="space-y-1.5 text-sm font-medium"><span>ประเภท</span><Select name="eventType"><option value="activity">กิจกรรม</option><option value="work">งาน</option><option value="meeting">ประชุม</option><option value="other">อื่น ๆ</option></Select></label>
-              <label className="space-y-1.5 text-sm font-medium sm:col-span-2"><span>รายละเอียดโดยย่อ</span><textarea className="min-h-24 w-full rounded-md border bg-white p-3 text-sm outline-none focus:ring-2 focus:ring-ring/35" name="description" /></label>
+              <label className="space-y-1.5 text-sm font-medium sm:col-span-2"><span>รายละเอียดโดยย่อ</span><textarea className="min-h-24 w-full rounded-md border bg-white p-3 text-sm outline-none focus:ring-2 focus:ring-ring/35" maxLength={2000} name="description" /></label>
               <SubmitButton className="w-full sm:w-fit" pendingText="กำลังบันทึก">บันทึกกิจกรรม</SubmitButton>
-            </form>
+            </InlineActionForm>
           </CardContent>
         </Card>
       ) : null}
@@ -158,7 +165,7 @@ export default async function CalendarPage({ searchParams }: Props) {
                 {user.role === "admin" || user.id === Number(event.created_by_user_id) ? (
                   <div className="flex gap-2">
                     <Button asChild size="icon" variant="outline"><Link aria-label="แก้ไขกิจกรรม" href={`/calendar/events/${event.id}/edit`}><Pencil className="h-4 w-4" /></Link></Button>
-                    <form action={deleteCalendarEvent}><input name="eventId" type="hidden" value={event.id} /><SubmitButton aria-label="ลบกิจกรรม" pendingText="..." size="icon" variant="destructive"><Trash2 className="h-4 w-4" /></SubmitButton></form>
+                    <InlineActionForm action={deleteCalendarEvent} errorMessage="ไม่สามารถลบกิจกรรมได้" successMessage=""><input name="eventId" type="hidden" value={event.id} /><SubmitButton aria-label="ลบกิจกรรม" pendingText="..." size="icon" variant="destructive"><Trash2 className="h-4 w-4" /></SubmitButton></InlineActionForm>
                   </div>
                 ) : null}
               </div>
@@ -175,7 +182,7 @@ export default async function CalendarPage({ searchParams }: Props) {
               {days.map((day) => (
                 <div className="flex flex-col gap-3 rounded-md border p-3 sm:flex-row sm:items-center sm:justify-between" key={day.calendar_date}>
                   <div><p className="font-medium">{day.calendar_date} · {day.day_type === "holiday" ? "วันหยุด" : "วันเรียน"}</p><p className="text-sm text-muted-foreground">{day.title ?? "-"}</p></div>
-                  <form action={deleteSchoolCalendarDay} className="self-start sm:self-auto"><input name="date" type="hidden" value={day.calendar_date} /><SubmitButton aria-label="ลบวันจากปฏิทิน" pendingText="..." size="icon" variant="destructive"><Trash2 className="h-4 w-4" /></SubmitButton></form>
+                  <InlineActionForm action={deleteSchoolCalendarDay} className="self-start sm:self-auto" errorMessage="ไม่สามารถลบวันจากปฏิทินได้" successMessage=""><input name="date" type="hidden" value={day.calendar_date} /><SubmitButton aria-label="ลบวันจากปฏิทิน" pendingText="..." size="icon" variant="destructive"><Trash2 className="h-4 w-4" /></SubmitButton></InlineActionForm>
                 </div>
               ))}
             </div>

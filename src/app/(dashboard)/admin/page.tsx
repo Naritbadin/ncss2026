@@ -3,6 +3,7 @@ import { AlertCircle, CalendarDays, CheckCircle2, ClipboardCheck, ExternalLink, 
 import Link from "next/link";
 
 import { verifyTeacherAttendanceFromForm } from "@/actions/attendance";
+import { InlineActionForm } from "@/components/inline-action-form";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -254,12 +255,12 @@ function StaffVerificationMobileList({ teachers }: { teachers: TeacherAttendance
               ตรวจสอบแล้ว
             </div>
           ) : teacher.attendance_id ? (
-            <form action={verifyTeacherAttendanceFromForm}>
+            <InlineActionForm action={verifyTeacherAttendanceFromForm} successMessage="">
               <input name="attendanceId" type="hidden" value={teacher.attendance_id} />
               <SubmitButton className="w-full" pendingText="กำลังตรวจสอบ" size="sm">
                 ตรวจสอบแล้ว
               </SubmitButton>
-            </form>
+            </InlineActionForm>
           ) : (
             <StatusBadge status="ยังไม่ลงเวลา" />
           )}
@@ -294,6 +295,7 @@ export default async function AdminPage() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <Button asChild variant="outline"><Link href="/admin/student-care">จัดการดูแลนักเรียน</Link></Button>
           <Button asChild variant="outline"><Link href="/admin/data-health">ตรวจสุขภาพข้อมูล</Link></Button>
           <Button asChild variant="outline"><Link href="/admin/passwords">รีเซ็ตรหัสผ่านครู</Link></Button>
         </div>
@@ -476,12 +478,12 @@ export default async function AdminPage() {
                             ตรวจสอบแล้ว
                           </span>
                         ) : teacher.attendance_id ? (
-                          <form action={verifyTeacherAttendanceFromForm}>
+                          <InlineActionForm action={verifyTeacherAttendanceFromForm} successMessage="">
                             <input name="attendanceId" type="hidden" value={teacher.attendance_id} />
                             <SubmitButton pendingText="กำลังตรวจสอบ" size="sm">
                               ตรวจสอบแล้ว
                             </SubmitButton>
-                          </form>
+                          </InlineActionForm>
                         ) : (
                           <StatusBadge status="ยังไม่ลงเวลา" />
                         )}

@@ -1,10 +1,11 @@
 import type { MetadataRoute } from "next";
+import { DEFAULT_SCHOOL_PROFILE } from "@/lib/school-profile";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "NCSS 2026",
     short_name: "NCSS 2026",
-    description: "ระบบสารสนเทศโรงเรียนนาจานศึกษา",
+    description: `ระบบสารสนเทศ${DEFAULT_SCHOOL_PROFILE.nameTh}`,
     start_url: "/login",
     scope: "/",
     display: "standalone",

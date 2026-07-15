@@ -4,32 +4,30 @@ import { revalidatePath } from "next/cache";
 import type { ResultSetHeader, RowDataPacket } from "mysql2";
 
 import { requireRole } from "@/lib/auth";
+import { isAcademicPreparationRangeValid } from "@/lib/academic-calendar";
 import { db } from "@/lib/db";
-import { normalizeDateInput } from "@/lib/school-time";
+import {
+  optionalDate,
+  optionalInteger,
+  requiredPositiveInteger,
+  requiredText,
+} from "@/lib/form-validation";
+import { BANGKOK_DATE_SQL } from "@/lib/school-time";
 
 const workflowPath = "/admin/academic-year";
 
 function requiredId(value: FormDataEntryValue | null, field: string) {
-  const id = Number(value);
-  if (!Number.isInteger(id) || id <= 0) throw new Error(`INVALID_${field}`);
-  return id;
+  return requiredPositiveInteger(value, field);
 }
 
-function requiredInt(value: FormDataEntryValue | null, field: string) {
-  const number = Number(value);
-  if (!Number.isInteger(number)) throw new Error(`INVALID_${field}`);
+function requiredInt(value: FormDataEntryValue | null, field: string, min: number, max: number) {
+  const number = optionalInteger(value, field, { min, max });
+  if (number === null) throw new Error(`INVALID_${field}`);
   return number;
 }
 
-function requiredText(value: FormDataEntryValue | null, field: string) {
-  const text = String(value ?? "").trim();
-  if (!text) throw new Error(`INVALID_${field}`);
-  return text;
-}
-
 function dateValue(value: FormDataEntryValue | null, field: string) {
-  const text = String(value ?? "");
-  const normalized = normalizeDateInput(text);
+  const normalized = optionalDate(value, field);
   if (!normalized) throw new Error(`INVALID_${field}`);
   return normalized;
 }
@@ -68,8 +66,8 @@ async function audit(
 export async function prepareNextAcademicYear(formData: FormData) {
   const admin = await requireRole(["admin"]);
   const sourceYearId = requiredId(formData.get("sourceYearId"), "SOURCE_YEAR");
-  const buddhistYear = requiredInt(formData.get("buddhistYear"), "BUDDHIST_YEAR");
-  const name = requiredText(formData.get("name"), "ACADEMIC_YEAR_NAME");
+  const buddhistYear = requiredInt(formData.get("buddhistYear"), "BUDDHIST_YEAR", 2400, 3000);
+  const name = requiredText(formData.get("name"), "ACADEMIC_YEAR_NAME", 20);
   const startsOn = dateValue(formData.get("startsOn"), "STARTS_ON");
   const endsOn = dateValue(formData.get("endsOn"), "ENDS_ON");
   const term1StartsOn = dateValue(formData.get("term1StartsOn"), "TERM1_STARTS_ON");
@@ -78,7 +76,14 @@ export async function prepareNextAcademicYear(formData: FormData) {
   const term2EndsOn = dateValue(formData.get("term2EndsOn"), "TERM2_ENDS_ON");
   const copyAdvisors = checked(formData, "copyAdvisors");
 
-  if (endsOn < startsOn || term1EndsOn < term1StartsOn || term2EndsOn < term2StartsOn) {
+  if (!isAcademicPreparationRangeValid({
+    endsOn,
+    startsOn,
+    term1EndsOn,
+    term1StartsOn,
+    term2EndsOn,
+    term2StartsOn,
+  })) {
     throw new Error("INVALID_ACADEMIC_YEAR_RANGE");
   }
 
@@ -92,14 +97,29 @@ export async function prepareNextAcademicYear(formData: FormData) {
     );
     if (!sourceYears[0]) throw new Error("SOURCE_YEAR_NOT_FOUND");
 
-    const [yearResult] = await connection.execute<ResultSetHeader>(
-      `INSERT INTO academic_years(buddhist_year,name,starts_on,ends_on,is_active)
-       VALUES(:buddhistYear,:name,:startsOn,:endsOn,FALSE)
-       ON DUPLICATE KEY UPDATE id=LAST_INSERT_ID(id),
-         name=VALUES(name),starts_on=VALUES(starts_on),ends_on=VALUES(ends_on),is_active=FALSE`,
-      { buddhistYear, endsOn, name, startsOn },
+    const [targetYears] = await connection.execute<RowDataPacket[]>(
+      `SELECT id,is_active FROM academic_years WHERE buddhist_year=:buddhistYear FOR UPDATE`,
+      { buddhistYear },
     );
-    targetYearId = Number(yearResult.insertId);
+    if (targetYears[0]) {
+      targetYearId = Number(targetYears[0].id);
+      if (targetYearId === sourceYearId || Number(targetYears[0].is_active) === 1) {
+        throw new Error("TARGET_YEAR_ALREADY_ACTIVE");
+      }
+      await connection.execute(
+        `UPDATE academic_years
+         SET name=:name,starts_on=:startsOn,ends_on=:endsOn
+         WHERE id=:targetYearId`,
+        { endsOn, name, startsOn, targetYearId },
+      );
+    } else {
+      const [yearResult] = await connection.execute<ResultSetHeader>(
+        `INSERT INTO academic_years(buddhist_year,name,starts_on,ends_on,is_active)
+         VALUES(:buddhistYear,:name,:startsOn,:endsOn,FALSE)`,
+        { buddhistYear, endsOn, name, startsOn },
+      );
+      targetYearId = Number(yearResult.insertId);
+    }
 
     await connection.execute(
       `INSERT INTO terms(academic_year_id,term_no,starts_on,ends_on,is_active)
@@ -166,24 +186,6 @@ export async function prepareNextAcademicYear(formData: FormData) {
          WHERE source_c.academic_year_id=:sourceYearId`,
         { sourceYearId, targetYearId },
       );
-      await connection.execute(
-        `INSERT IGNORE INTO classroom_advisors(classroom_id,teacher_user_id,is_primary)
-         SELECT target_c.id,ca.teacher_user_id,ca.is_primary
-         FROM classroom_advisors ca
-         INNER JOIN classrooms source_c ON source_c.id=ca.classroom_id
-         INNER JOIN classrooms target_c ON target_c.academic_year_id=:targetYearId
-           AND target_c.class_level=CASE source_c.class_level
-             WHEN 'ม.1' THEN 'ม.2'
-             WHEN 'ม.2' THEN 'ม.3'
-             WHEN 'ม.3' THEN 'ม.4'
-             WHEN 'ม.4' THEN 'ม.5'
-             WHEN 'ม.5' THEN 'ม.6'
-           END
-           AND target_c.room=source_c.room
-         WHERE source_c.academic_year_id=:sourceYearId
-           AND source_c.class_level IN ('ม.1','ม.2','ม.3','ม.4','ม.5')`,
-        { sourceYearId, targetYearId },
-      );
     }
 
     await audit(connection, admin.id, "prepare_next_academic_year", targetYearId, {
@@ -211,7 +213,7 @@ export async function promoteStudentsToAcademicYear(formData: FormData) {
   const admin = await requireRole(["admin"]);
   const sourceYearId = requiredId(formData.get("sourceYearId"), "SOURCE_YEAR");
   const targetYearId = requiredId(formData.get("targetYearId"), "TARGET_YEAR");
-  const reason = requiredText(formData.get("reason"), "REASON");
+  const reason = requiredText(formData.get("reason"), "REASON", 255);
   if (sourceYearId === targetYearId) throw new Error("INVALID_TARGET_YEAR");
 
   const connection = await db.getConnection();
@@ -268,7 +270,7 @@ export async function promoteStudentsToAcademicYear(formData: FormData) {
 
       await connection.execute(
         `INSERT INTO student_enrollments(academic_year_id,student_id,classroom_id,student_number,status,enrolled_at)
-         VALUES(:targetYearId,:studentId,:classroomId,:studentNumber,'กำลังศึกษา',CURDATE())
+         VALUES(:targetYearId,:studentId,:classroomId,:studentNumber,'กำลังศึกษา',${BANGKOK_DATE_SQL})
          ON DUPLICATE KEY UPDATE classroom_id=VALUES(classroom_id),
            student_number=VALUES(student_number),status=VALUES(status),exited_at=NULL`,
         { classroomId: targetClassroom.id, studentId, studentNumber, targetYearId },
@@ -300,7 +302,7 @@ export async function promoteStudentsToAcademicYear(formData: FormData) {
 export async function rollbackPreparedAcademicYear(formData: FormData) {
   const admin = await requireRole(["admin"]);
   const targetYearId = requiredId(formData.get("targetYearId"), "TARGET_YEAR");
-  const reason = requiredText(formData.get("reason"), "REASON");
+  const reason = requiredText(formData.get("reason"), "REASON", 255);
 
   const connection = await db.getConnection();
   try {
@@ -370,9 +372,8 @@ export async function rollbackPreparedAcademicYear(formData: FormData) {
 export async function activateAcademicYear(formData: FormData) {
   const admin = await requireRole(["admin"]);
   const targetYearId = requiredId(formData.get("targetYearId"), "TARGET_YEAR");
-  const activeTermNo = requiredInt(formData.get("activeTermNo"), "ACTIVE_TERM");
-  const reason = requiredText(formData.get("reason"), "REASON");
-  if (![1, 2, 3].includes(activeTermNo)) throw new Error("INVALID_ACTIVE_TERM");
+  const activeTermNo = requiredInt(formData.get("activeTermNo"), "ACTIVE_TERM", 1, 3);
+  const reason = requiredText(formData.get("reason"), "REASON", 255);
 
   const connection = await db.getConnection();
   try {
@@ -381,7 +382,7 @@ export async function activateAcademicYear(formData: FormData) {
       `SELECT id,DATE_FORMAT(ends_on,'%Y-%m-%d') ends_on
        FROM academic_years
        WHERE is_active=TRUE
-       LIMIT 1
+       ORDER BY id DESC
        FOR UPDATE`,
     );
     const currentYear = currentYears[0] ?? null;
@@ -390,12 +391,27 @@ export async function activateAcademicYear(formData: FormData) {
       { targetYearId },
     );
     if (!years[0]) throw new Error("TARGET_YEAR_NOT_FOUND");
+    await connection.execute(`SELECT id FROM terms WHERE is_active=TRUE FOR UPDATE`);
     const [terms] = await connection.execute<RowDataPacket[]>(
-      `SELECT id FROM terms WHERE academic_year_id=:targetYearId AND term_no=:activeTermNo LIMIT 1`,
+      `SELECT id FROM terms
+       WHERE academic_year_id=:targetYearId AND term_no=:activeTermNo
+       LIMIT 1 FOR UPDATE`,
       { activeTermNo, targetYearId },
     );
     if (!terms[0]) throw new Error("ACTIVE_TERM_NOT_FOUND");
 
+    await connection.execute(
+      `INSERT INTO student_status_history
+        (student_id,academic_year_id,old_status_code,new_status_code,changed_on,reason,actor_user_id)
+       SELECT s.id,:targetYearId,
+              COALESCE(s.current_status_code,IF(s.status='กำลังศึกษา','studying','inactive')),
+              'studying',${BANGKOK_DATE_SQL},:reason,:adminId
+       FROM students s
+       INNER JOIN student_enrollments se ON se.student_id=s.id AND se.academic_year_id=:targetYearId
+       WHERE s.deleted_at IS NULL AND se.status='กำลังศึกษา'
+         AND COALESCE(s.current_status_code,IF(s.status='กำลังศึกษา','studying','inactive'))<>'studying'`,
+      { adminId: admin.id, reason, targetYearId },
+    );
     await connection.execute(
       `UPDATE students s
        INNER JOIN student_enrollments se ON se.student_id=s.id AND se.academic_year_id=:targetYearId
@@ -407,8 +423,41 @@ export async function activateAcademicYear(formData: FormData) {
        WHERE s.deleted_at IS NULL AND se.status='กำลังศึกษา'`,
       { targetYearId },
     );
+    await connection.execute(
+      `UPDATE student_accounts sa
+       INNER JOIN student_enrollments se
+         ON se.student_id=sa.student_id AND se.academic_year_id=:targetYearId
+       SET sa.locked_at=NULL,sa.session_version=sa.session_version+1
+       WHERE se.status='กำลังศึกษา'`,
+      { targetYearId },
+    );
 
     if (currentYear && Number(currentYear.id) !== targetYearId) {
+      await connection.execute(
+        `INSERT INTO student_status_history
+          (student_id,academic_year_id,old_status_code,new_status_code,changed_on,reason,actor_user_id)
+         SELECT s.id,:currentYearId,
+                COALESCE(s.current_status_code,IF(s.status='กำลังศึกษา','studying','inactive')),
+                'graduated',COALESCE(:graduationDate,${BANGKOK_DATE_SQL}),:reason,:adminId
+         FROM students s
+         INNER JOIN student_enrollments old_se
+           ON old_se.student_id=s.id AND old_se.academic_year_id=:currentYearId
+         INNER JOIN classrooms old_c ON old_c.id=old_se.classroom_id
+         LEFT JOIN student_enrollments new_se
+           ON new_se.student_id=s.id AND new_se.academic_year_id=:targetYearId
+         WHERE old_c.class_level='ม.6'
+           AND old_se.status='กำลังศึกษา'
+           AND new_se.id IS NULL
+           AND s.deleted_at IS NULL
+           AND (s.current_status_code='studying' OR (s.current_status_code IS NULL AND s.status='กำลังศึกษา'))`,
+        {
+          adminId: admin.id,
+          currentYearId: currentYear.id,
+          graduationDate: currentYear.ends_on,
+          reason,
+          targetYearId,
+        },
+      );
       await connection.execute(
         `UPDATE students s
          INNER JOIN student_enrollments old_se ON old_se.student_id=s.id AND old_se.academic_year_id=:currentYearId
@@ -425,6 +474,21 @@ export async function activateAcademicYear(formData: FormData) {
            AND s.deleted_at IS NULL
            AND (s.current_status_code='studying' OR (s.current_status_code IS NULL AND s.status='กำลังศึกษา'))`,
         { currentYearId: currentYear.id, graduationDate: currentYear.ends_on, targetYearId },
+      );
+      await connection.execute(
+        `UPDATE student_accounts sa
+         INNER JOIN students s ON s.id=sa.student_id
+         INNER JOIN student_enrollments old_se
+           ON old_se.student_id=s.id AND old_se.academic_year_id=:currentYearId
+         INNER JOIN classrooms old_c ON old_c.id=old_se.classroom_id
+         LEFT JOIN student_enrollments new_se
+           ON new_se.student_id=s.id AND new_se.academic_year_id=:targetYearId
+         SET sa.locked_at=COALESCE(sa.locked_at,NOW()),
+             sa.session_version=sa.session_version+1
+         WHERE old_c.class_level='ม.6'
+           AND old_se.status='กำลังศึกษา'
+           AND new_se.id IS NULL`,
+        { currentYearId: currentYear.id, targetYearId },
       );
     }
 

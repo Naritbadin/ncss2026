@@ -3,6 +3,7 @@ import type { RowDataPacket } from "mysql2";
 import { ClipboardList } from "lucide-react";
 
 import { voidSdqAssessmentAction } from "@/actions/sdq";
+import { InlineActionForm } from "@/components/inline-action-form";
 import { pageParam, PaginationControls } from "@/components/pagination-controls";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -11,6 +12,7 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { clampPage, pageOffset } from "@/lib/pagination";
 import { formatThaiDate } from "@/lib/school-time";
 
 type AssessmentRow = RowDataPacket & {
@@ -32,13 +34,15 @@ const PAGE_SIZE = 25;
 export default async function AdminSdqPage({ searchParams }: AdminSdqPageProps) {
   await requireRole(["admin"]);
   const params = await searchParams;
-  const page = pageParam(params?.page);
-  const offset = (page - 1) * PAGE_SIZE;
+  const requestedPage = pageParam(params?.page);
   const [countRows] = await db.execute<(RowDataPacket & { total: number })[]>(
     `SELECT COUNT(*) total
      FROM sdq_assessments
      WHERE status = 'submitted'`,
   );
+  const total = Number(countRows[0]?.total ?? 0);
+  const page = clampPage(requestedPage, total, PAGE_SIZE);
+  const offset = pageOffset(page, PAGE_SIZE);
   const [assessments] = await db.execute<AssessmentRow[]>(
     `SELECT a.id,
             r.name round_name,
@@ -54,7 +58,6 @@ export default async function AdminSdqPage({ searchParams }: AdminSdqPageProps) 
      ORDER BY a.submitted_at DESC
      LIMIT ${PAGE_SIZE} OFFSET ${offset}`,
   );
-  const total = Number(countRows[0]?.total ?? 0);
 
   return (
     <div className="space-y-6">
@@ -94,11 +97,11 @@ export default async function AdminSdqPage({ searchParams }: AdminSdqPageProps) 
                   <p className="mt-1 text-sm text-muted-foreground">{row.evaluator_role} · {formatThaiDate(row.submitted_date)}</p>
                   <p className="mt-2 text-sm font-medium">ผลรวม: {row.total_difficulties_result ?? "-"}</p>
                 </div>
-                <form action={voidSdqAssessmentAction} className="grid gap-2">
+                <InlineActionForm action={voidSdqAssessmentAction} className="grid gap-2" successMessage="">
                   <input name="assessmentId" type="hidden" value={row.id} />
                   <Input name="reason" placeholder="เหตุผลที่เปิดให้ประเมินใหม่" required />
                   <SubmitButton pendingText="กำลังเปิดใหม่" size="sm" variant="outline">เปิดให้ประเมินใหม่</SubmitButton>
-                </form>
+                </InlineActionForm>
               </article>
             ))}
           </div>
@@ -123,11 +126,16 @@ export default async function AdminSdqPage({ searchParams }: AdminSdqPageProps) 
                     <TableCell>{formatThaiDate(row.submitted_date)}</TableCell>
                     <TableCell>{row.total_difficulties_result ?? "-"}</TableCell>
                     <TableCell>
-                      <form action={voidSdqAssessmentAction} className="flex min-w-72 gap-2">
+                      <InlineActionForm
+                        action={voidSdqAssessmentAction}
+                        className="flex min-w-72 flex-wrap gap-2"
+                        feedbackClassName="w-full"
+                        successMessage=""
+                      >
                         <input name="assessmentId" type="hidden" value={row.id} />
                         <Input name="reason" placeholder="เหตุผล" required />
                         <SubmitButton pendingText="กำลังเปิดใหม่" size="sm" variant="outline">เปิดใหม่</SubmitButton>
-                      </form>
+                      </InlineActionForm>
                     </TableCell>
                   </TableRow>
                 ))}

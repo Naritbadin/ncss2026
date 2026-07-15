@@ -113,7 +113,7 @@ export async function loginAction(formData: FormData) {
   const password = String(formData.get("password") ?? "");
   const normalizedPassword = normalizeStudentPasswordInput(password);
 
-  if (!username || !password) {
+  if (!username || username.length > 50 || !password || password.length > 256) {
     redirect("/login?error=missing");
   }
 
@@ -143,12 +143,7 @@ export async function loginAction(formData: FormData) {
   }
   const user = rows[0];
 
-  if (user) {
-    if (!verifyPassword(password, user.password_hash)) {
-      await recordLoginFailure(identifierHash);
-      redirect("/login?error=invalid");
-    }
-
+  if (user && verifyPassword(password, user.password_hash)) {
     await clearLoginFailures(identifierHash);
     await setSession(user.id, user.session_version);
     redirect(user.role === "executive" ? "/executive" : "/teacher");
@@ -169,7 +164,11 @@ export async function loginAction(formData: FormData) {
        LEFT JOIN student_accounts sa
         ON sa.student_id = s.id
        WHERE TRIM(s.student_code) = :username
-        AND s.deleted_at IS NULL
+         AND s.deleted_at IS NULL
+         AND (
+           s.current_status_code = 'studying'
+           OR (s.current_status_code IS NULL AND s.status = 'กำลังศึกษา')
+         )
        LIMIT 1`,
       { username },
     );
@@ -182,15 +181,15 @@ export async function loginAction(formData: FormData) {
 
   const student = studentRows[0];
 
-  if (!student || student.locked_at || studentBirthDatePassword(student.birth_date) !== normalizedPassword) {
-    await recordLoginFailure(identifierHash);
-    redirect("/login?error=invalid");
+  if (student && !student.locked_at && studentBirthDatePassword(student.birth_date) === normalizedPassword) {
+    await clearLoginFailures(identifierHash);
+    const account = await ensureStudentAccount(student);
+    await setSession(account.accountId, account.sessionVersion, "student");
+    redirect("/student");
   }
 
-  await clearLoginFailures(identifierHash);
-  const account = await ensureStudentAccount(student);
-  await setSession(account.accountId, account.sessionVersion, "student");
-  redirect("/student");
+  await recordLoginFailure(identifierHash);
+  redirect("/login?error=invalid");
 }
 
 export async function changePasswordAction(formData: FormData) {
@@ -259,13 +258,13 @@ export async function changePasswordAction(formData: FormData) {
   redirect("/account/password?success=changed");
 }
 
-export async function resetTeacherPasswordAction(formData: FormData) {
+export async function resetStaffPasswordAction(formData: FormData) {
   const admin = await requireRole(["admin"]);
-  const teacherId = Number(formData.get("teacherId"));
+  const staffId = Number(formData.get("staffId"));
   const newPassword = String(formData.get("newPassword") ?? "");
   const confirmation = String(formData.get("confirmPassword") ?? "");
 
-  if (!Number.isInteger(teacherId) || !validNewPassword(newPassword, confirmation)) {
+  if (!Number.isSafeInteger(staffId) || staffId <= 0 || !validNewPassword(newPassword, confirmation)) {
     redirect("/admin/passwords?error=invalid");
   }
 
@@ -277,21 +276,21 @@ export async function resetTeacherPasswordAction(formData: FormData) {
       `UPDATE users
        SET password_hash = :passwordHash,
            session_version = session_version + 1
-       WHERE id = :teacherId
-        AND role = 'teacher'
-        AND deleted_at IS NULL`,
-      { passwordHash: hashPassword(newPassword), teacherId },
+       WHERE id = :staffId
+         AND role IN ('admin','teacher','executive')
+         AND deleted_at IS NULL`,
+      { passwordHash: hashPassword(newPassword), staffId },
     );
 
     if (!("affectedRows" in result) || result.affectedRows !== 1) {
-      redirect("/admin/passwords?error=teacher");
+      redirect("/admin/passwords?error=staff");
     }
 
     await connection.execute(
       `INSERT INTO audit_logs
         (actor_user_id, action, entity_table, entity_id, reason)
-       VALUES (:adminId, 'password_reset', 'users', :teacherId, 'admin reset')`,
-      { adminId: admin.id, teacherId },
+       VALUES (:adminId, 'password_reset', 'users', :staffId, 'admin reset')`,
+      { adminId: admin.id, staffId },
     );
     await connection.commit();
   } catch (error) {

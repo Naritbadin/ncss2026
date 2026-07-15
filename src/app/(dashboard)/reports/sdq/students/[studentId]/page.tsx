@@ -7,6 +7,7 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { clampPage, pageOffset } from "@/lib/pagination";
 import { formatThaiDate } from "@/lib/school-time";
 
 type PageProps = {
@@ -47,14 +48,13 @@ export default async function SdqStudentReportPage({ params, searchParams }: Pag
   const { studentId: studentIdParam } = await params;
   const query = await searchParams;
   const studentId = Number(studentIdParam);
-  const page = pageParam(query?.page);
-  const offset = (page - 1) * PAGE_SIZE;
+  const requestedPage = pageParam(query?.page);
 
   if (!Number.isInteger(studentId)) {
     notFound();
   }
 
-  const [[studentRows], [countRows], [assessments]] = await Promise.all([
+  const [[studentRows], [countRows]] = await Promise.all([
     db.execute<StudentRow[]>(
       `SELECT CONCAT(COALESCE(prefix,''), firstname, ' ', lastname) fullname, student_code
        FROM students
@@ -69,34 +69,37 @@ export default async function SdqStudentReportPage({ params, searchParams }: Pag
         AND status = 'submitted'`,
       { studentId },
     ),
-    db.execute<AssessmentRow[]>(
-      `SELECT a.id,
-              r.name round_name,
-              a.evaluator_role,
-              DATE_FORMAT(a.submitted_at, '%Y-%m-%d') submitted_date,
-              a.emotional_result,
-              a.conduct_result,
-              a.hyperactivity_result,
-              a.peer_result,
-              a.prosocial_result,
-              a.total_difficulties_score,
-              a.total_difficulties_result,
-              a.impact_result
-       FROM sdq_assessments a
-       INNER JOIN sdq_rounds r ON r.id = a.round_id
-       WHERE a.student_id = :studentId
-        AND a.status = 'submitted'
-       ORDER BY r.starts_on DESC, a.submitted_at DESC
-       LIMIT ${PAGE_SIZE} OFFSET ${offset}`,
-      { studentId },
-    ),
   ]);
   const student = studentRows[0];
   const total = Number(countRows[0]?.total ?? 0);
+  const page = clampPage(requestedPage, total, PAGE_SIZE);
+  const offset = pageOffset(page, PAGE_SIZE);
 
   if (!student) {
     notFound();
   }
+
+  const [assessments] = await db.execute<AssessmentRow[]>(
+    `SELECT a.id,
+            r.name round_name,
+            a.evaluator_role,
+            DATE_FORMAT(a.submitted_at, '%Y-%m-%d') submitted_date,
+            a.emotional_result,
+            a.conduct_result,
+            a.hyperactivity_result,
+            a.peer_result,
+            a.prosocial_result,
+            a.total_difficulties_score,
+            a.total_difficulties_result,
+            a.impact_result
+     FROM sdq_assessments a
+     INNER JOIN sdq_rounds r ON r.id = a.round_id
+     WHERE a.student_id = :studentId
+      AND a.status = 'submitted'
+     ORDER BY r.starts_on DESC, a.submitted_at DESC
+     LIMIT ${PAGE_SIZE} OFFSET ${offset}`,
+    { studentId },
+  );
 
   return (
     <div className="space-y-6">

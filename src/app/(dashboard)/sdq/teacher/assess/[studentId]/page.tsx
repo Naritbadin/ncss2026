@@ -6,6 +6,7 @@ import { SdqAssessmentForm } from "@/components/sdq-assessment-form";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { BANGKOK_DATE_SQL } from "@/lib/school-time";
 
 type AssessPageProps = {
   params: Promise<{ studentId: string }>;
@@ -49,9 +50,10 @@ export default async function TeacherSdqAssessPage({ params, searchParams }: Ass
        INNER JOIN classrooms c ON c.id = se.classroom_id
        INNER JOIN academic_years ay ON ay.id = c.academic_year_id AND ay.is_active = TRUE
        LEFT JOIN sdq_rounds r
-        ON r.status = 'open'
-        AND r.starts_on <= CURRENT_DATE()
-        AND r.ends_on >= CURRENT_DATE()
+        ON r.academic_year_id = ay.id
+        AND r.status = 'open'
+        AND r.starts_on <= ${BANGKOK_DATE_SQL}
+        AND r.ends_on >= ${BANGKOK_DATE_SQL}
        LEFT JOIN sdq_assessments a
         ON a.student_id = s.id
         AND a.round_id = r.id
@@ -59,6 +61,7 @@ export default async function TeacherSdqAssessPage({ params, searchParams }: Ass
         AND a.status = 'submitted'
        WHERE s.id = :studentId
         AND s.deleted_at IS NULL
+        AND se.status = 'กำลังศึกษา'
         AND (:isAdmin = TRUE OR EXISTS (
           SELECT 1
           FROM classroom_advisors ca

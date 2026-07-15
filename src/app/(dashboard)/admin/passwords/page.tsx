@@ -1,7 +1,7 @@
 import type { RowDataPacket } from "mysql2";
 import { UserRoundCog } from "lucide-react";
 
-import { resetTeacherPasswordAction } from "@/actions/auth";
+import { resetStaffPasswordAction } from "@/actions/auth";
 import {
   Card,
   CardContent,
@@ -15,12 +15,13 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
 
-type TeacherRow = RowDataPacket & {
+type StaffRow = RowDataPacket & {
   id: number;
   username: string;
   prefix: string | null;
   firstname: string;
   lastname: string;
+  role: "admin" | "executive" | "teacher";
 };
 
 type AdminPasswordsPageProps = {
@@ -32,26 +33,26 @@ export default async function AdminPasswordsPage({
 }: AdminPasswordsPageProps) {
   await requireRole(["admin"]);
   const params = await searchParams;
-  const [teachers] = await db.execute<TeacherRow[]>(
-    `SELECT id, username, prefix, firstname, lastname
+  const [staff] = await db.execute<StaffRow[]>(
+    `SELECT id,username,prefix,firstname,lastname,role
      FROM users
-     WHERE role = 'teacher' AND deleted_at IS NULL
-     ORDER BY firstname, lastname`,
+     WHERE role IN ('admin','teacher','executive') AND deleted_at IS NULL
+     ORDER BY FIELD(role,'admin','executive','teacher'),firstname,lastname`,
   );
   const errorMessage =
-    params?.error === "teacher"
-      ? "ไม่พบบัญชีครูที่เลือก"
+    params?.error === "staff"
+      ? "ไม่พบบัญชีบุคลากรที่เลือก"
       : params?.error === "invalid"
-        ? "กรุณาเลือกครูและกำหนดรหัสผ่าน 8-128 ตัวอักษรให้ตรงกัน"
+        ? "กรุณาเลือกบุคลากรและกำหนดรหัสผ่าน 8-128 ตัวอักษรให้ตรงกัน"
         : null;
 
   return (
     <div className="max-w-2xl space-y-6">
       <section>
         <p className="text-sm font-medium text-brand">ผู้ดูแลระบบ</p>
-        <h2 className="mt-1 text-2xl font-semibold">รีเซ็ตรหัสผ่านครู</h2>
+        <h2 className="mt-1 text-2xl font-semibold">รีเซ็ตรหัสผ่านบุคลากร</h2>
         <p className="mt-1 text-muted-foreground">
-          เมื่อรีเซ็ตแล้ว ระบบจะยกเลิก session เดิมของครูทันที
+          ใช้ตั้งรหัสผ่านให้บัญชีใหม่หรือรีเซ็ตรหัสเดิม ระบบจะยกเลิก session เดิมของบัญชีนั้นทันที
         </p>
       </section>
 
@@ -59,24 +60,24 @@ export default async function AdminPasswordsPage({
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <UserRoundCog className="h-5 w-5" aria-hidden="true" />
-            เลือกบัญชีครู
+            เลือกบัญชีบุคลากร
           </CardTitle>
           <CardDescription>การดำเนินการนี้จะถูกบันทึกใน Audit log</CardDescription>
         </CardHeader>
         <CardContent>
-          <form action={resetTeacherPasswordAction} className="space-y-4">
+          <form action={resetStaffPasswordAction} className="space-y-4">
             <div className="space-y-2">
-              <label className="text-sm font-medium" htmlFor="teacherId">
-                ครูผู้ใช้งาน
+              <label className="text-sm font-medium" htmlFor="staffId">
+                บัญชีผู้ใช้งาน
               </label>
-              <Select id="teacherId" name="teacherId" required defaultValue="">
+              <Select id="staffId" name="staffId" required defaultValue="">
                 <option disabled value="">
-                  เลือกครู
+                  เลือกบุคลากร
                 </option>
-                {teachers.map((teacher) => (
-                  <option key={teacher.id} value={teacher.id}>
-                    {teacher.prefix}
-                    {teacher.firstname} {teacher.lastname} ({teacher.username})
+                {staff.map((person) => (
+                  <option key={person.id} value={person.id}>
+                    {person.prefix}
+                    {person.firstname} {person.lastname} ({person.username} · {person.role})
                   </option>
                 ))}
               </Select>
@@ -116,7 +117,7 @@ export default async function AdminPasswordsPage({
             ) : null}
             {params?.success === "reset" ? (
               <p className="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">
-                รีเซ็ตรหัสผ่านครูเรียบร้อยแล้ว
+                รีเซ็ตรหัสผ่านบุคลากรเรียบร้อยแล้ว
               </p>
             ) : null}
             <SubmitButton pendingText="กำลังรีเซ็ตรหัสผ่าน">

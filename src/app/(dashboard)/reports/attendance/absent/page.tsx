@@ -14,7 +14,8 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { bangkokNow, formatThaiDate } from "@/lib/school-time";
+import { clampPage, pageOffset } from "@/lib/pagination";
+import { bangkokNow, formatThaiDate, normalizeDateInput } from "@/lib/school-time";
 
 export const dynamic = "force-dynamic";
 
@@ -38,10 +39,8 @@ type AttendanceException = RowDataPacket & {
 export default async function StudentAttendanceAbsentPage({ searchParams }: Props) {
   const user = await requireRole(["admin", "teacher", "executive"]);
   const params = await searchParams;
-  const page = pageParam(params?.page);
-  const date = /^\d{4}-\d{2}-\d{2}$/.test(params?.date ?? "")
-    ? String(params?.date)
-    : bangkokNow().date;
+  const requestedPage = pageParam(params?.page);
+  const date = normalizeDateInput(params?.date) ?? bangkokNow().date;
   const statusFilter = FILTERS.includes(params?.status as (typeof FILTERS)[number])
     ? String(params?.status)
     : "all";
@@ -73,7 +72,8 @@ export default async function StudentAttendanceAbsentPage({ searchParams }: Prop
      ORDER BY c.class_level,c.room,se.student_number,s.firstname,s.lastname`,
     { date, userId: user.id },
   );
-  const offset = (page - 1) * PAGE_SIZE;
+  const page = clampPage(requestedPage, rows.length, PAGE_SIZE);
+  const offset = pageOffset(page, PAGE_SIZE);
   const pagedRows = rows.slice(offset, offset + PAGE_SIZE);
   const count = (statuses: string[]) => rows.filter((row) => statuses.includes(row.status)).length;
 
