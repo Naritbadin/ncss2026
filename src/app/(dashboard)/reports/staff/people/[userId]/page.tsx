@@ -6,8 +6,10 @@ import { StaffAttendanceEditActionForm } from "@/components/admin-attendance-for
 import { ProfilePhoto } from "@/components/profile-photo";
 import { PdfExportButton } from "@/components/pdf-export-button";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { FilterToolbar } from "@/components/ui/filter-toolbar";
 import { Input } from "@/components/ui/input";
+import { MetricStrip } from "@/components/ui/metric-strip";
+import { PageHeader } from "@/components/ui/page-header";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -47,9 +49,9 @@ function StaffHistoryMobileList({
   }
 
   return (
-    <div className="grid gap-3 md:hidden">
+    <div className="divide-y overflow-hidden rounded-lg border bg-card md:hidden">
       {history.map((item) => (
-        <div className="rounded-md border bg-surface p-4" key={item.id}>
+        <div className="p-3 sm:p-4" key={item.id}>
           <div className="flex items-start justify-between gap-3">
             <div>
               <p className="font-semibold">{formatThaiDate(item.attendance_date)}</p>
@@ -124,54 +126,56 @@ export default async function StaffPersonPage({ params, searchParams }: Props) {
 
   return (
     <div className="space-y-6">
-      <section className="flex flex-col gap-4 sm:flex-row sm:items-center">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
         <ProfilePhoto code={person.employee_code} name={`${person.prefix ?? ""}${person.firstname} ${person.lastname}`} personType="staff" size="lg" fit="contain" priority />
-        <div>
-          <p className="text-sm font-medium text-brand">ประวัติบุคลากรรายบุคคล</p>
-          <h2 className="mt-1 text-2xl font-semibold">{person.prefix}{person.firstname} {person.lastname}</h2>
-          <p className="text-muted-foreground">{person.position_name} · {person.employee_code}</p>
-        </div>
-        {isAdmin ? (
-          <Button asChild className="sm:ml-auto" variant="outline">
-            <Link href={`/people/staff/${id}`}>เปิดข้อมูลบุคลากรทั้งหมด</Link>
-          </Button>
-        ) : null}
-      </section>
-
-      <form className="grid max-w-sm gap-2 sm:grid-cols-[1fr_auto]">
-        <Input defaultValue={month} name="month" type="month" />
-        <SubmitButton className="w-full" pendingText="กำลังเปิด" variant="outline">เปิดเดือน</SubmitButton>
-      </form>
-      <div className="flex flex-wrap gap-2">
-        <PdfExportButton params={{ month, userId: id }} report="staffPersonal" />
+        <PageHeader
+          actions={(
+            <>
+              <PdfExportButton params={{ month, userId: id }} report="staffPersonal" />
+              {isAdmin ? (
+                <Button asChild variant="outline">
+                  <Link href={`/people/staff/${id}`}>เปิดข้อมูลบุคลากรทั้งหมด</Link>
+                </Button>
+              ) : null}
+            </>
+          )}
+          className="min-w-0 flex-1"
+          description={`${person.position_name} · ${person.employee_code}`}
+          eyebrow="ประวัติบุคลากรรายบุคคล"
+          title={`${person.prefix ?? ""}${person.firstname} ${person.lastname}`}
+        />
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {[
-          ["บันทึก", history.length],
-          ["มาทำงาน", count(["มาปฏิบัติงาน"])],
-          ["สาย", count(["สาย"])],
-          ["ลา", count(["ลากิจ", "ลาป่วย", "ลาคลอด", "ลาอุปสมบท"])],
-          ["ไปราชการ", count(["ไปราชการ"])],
-          ["ขาด", count(["ขาด"])],
-          ["ไม่ทราบสาเหตุ", count(["ไม่ทราบสาเหตุ"])],
-          ["ร้อยละมาปฏิบัติงาน", `${attendanceRate}%`],
-        ].map(([label, value]) => (
-          <Card key={String(label)}>
-            <CardContent className="p-4 sm:p-4">
-              <p className="text-sm text-muted-foreground">{label}</p>
-              <p className="text-2xl font-semibold">{value}</p>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
+      <FilterToolbar label="เลือกเดือนประวัติการมาปฏิบัติงาน">
+        <form className="grid gap-2 sm:max-w-md sm:grid-cols-[1fr_auto]">
+          <label className="sr-only" htmlFor="staff-person-month">เดือนที่ต้องการดู</label>
+          <Input defaultValue={month} id="staff-person-month" name="month" type="month" />
+          <SubmitButton className="w-full" pendingText="กำลังเปิด" variant="outline">เปิดเดือน</SubmitButton>
+        </form>
+      </FilterToolbar>
 
-      <Card>
-        <CardHeader><CardTitle>ประวัติการมาปฏิบัติงาน</CardTitle></CardHeader>
-        <CardContent>
+      <MetricStrip
+        className="sm:grid-cols-2 lg:grid-cols-4"
+        items={[
+          { label: "บันทึก", value: history.length },
+          { label: "มาทำงาน", value: count(["มาปฏิบัติงาน"]) },
+          { label: "สาย", value: count(["สาย"]) },
+          { label: "ลา", value: count(["ลากิจ", "ลาป่วย", "ลาคลอด", "ลาอุปสมบท"]) },
+          { label: "ไปราชการ", value: count(["ไปราชการ"]) },
+          { label: "ขาด", value: count(["ขาด"]) },
+          { label: "ไม่ทราบสาเหตุ", value: count(["ไม่ทราบสาเหตุ"]) },
+          { label: "ร้อยละมาปฏิบัติงาน", value: `${attendanceRate}%` },
+        ]}
+      />
+
+      <section aria-labelledby="staff-history-heading" className="space-y-4">
+          <div>
+            <h2 className="text-lg font-semibold" id="staff-history-heading">ประวัติการมาปฏิบัติงาน</h2>
+            <p className="mt-1 text-sm text-muted-foreground">เวลาเข้า ออก สถานะ และหมายเหตุประจำเดือน {month}</p>
+          </div>
           <StaffHistoryMobileList history={history} isAdmin={isAdmin} teacherId={id} />
-          <div className="hidden overflow-x-auto rounded-md border md:block">
-            <Table className="min-w-[900px]">
+          <div className="hidden md:block">
+            <Table className="min-w-[900px]" scrollLabel={`ประวัติการมาปฏิบัติงานของ ${person.firstname} เดือน ${month}`}>
               <TableHeader>
                 <TableRow>
                   <TableHead>วันที่</TableHead>
@@ -207,8 +211,7 @@ export default async function StaffPersonPage({ params, searchParams }: Props) {
               </TableBody>
             </Table>
           </div>
-        </CardContent>
-      </Card>
+      </section>
     </div>
   );
 }

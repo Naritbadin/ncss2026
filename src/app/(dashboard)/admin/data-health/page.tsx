@@ -6,6 +6,8 @@ import { pageParam, PaginationControls } from "@/components/pagination-controls"
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
+import { MetricStrip } from "@/components/ui/metric-strip";
+import { PageHeader } from "@/components/ui/page-header";
 import {
   Table,
   TableBody,
@@ -332,38 +334,25 @@ export default async function DataHealthPage({ searchParams }: DataHealthPagePro
 
   return (
     <div className="space-y-6">
-      <section className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <p className="text-sm font-medium text-brand">คุณภาพข้อมูล</p>
-          <h2 className="mt-1 text-2xl font-semibold">ตรวจสุขภาพข้อมูล</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            ปีที่ตรวจ: {activeYearName} · ใช้เช็คก่อนเปิดใช้งานรายวันหรือก่อนสรุปรายงานผู้บริหาร
-          </p>
-        </div>
-        <Button asChild variant="outline">
-          <Link href="/admin/people">เปิดทะเบียนกลาง</Link>
-        </Button>
-      </section>
+      <PageHeader
+        actions={
+          <Button asChild variant="outline">
+            <Link href="/admin/people">เปิดทะเบียนกลาง</Link>
+          </Button>
+        }
+        description={`ปีที่ตรวจ: ${activeYearName} · ใช้เช็คก่อนเปิดใช้งานรายวันหรือก่อนสรุปรายงานผู้บริหาร`}
+        eyebrow="คุณภาพข้อมูล"
+        title="ตรวจสุขภาพข้อมูล"
+      />
 
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
-        {metrics.map((metric) => (
-          <Card key={metric.label}>
-            <CardContent className="flex items-center gap-4 pt-5 sm:pt-6">
-              {metric.tone === "danger" ? (
-                <ShieldAlert className="h-8 w-8 text-red-600" />
-              ) : metric.tone === "warning" ? (
-                <AlertTriangle className="h-8 w-8 text-amber-600" />
-              ) : (
-                <CheckCircle2 className="h-8 w-8 text-brand" />
-              )}
-              <div>
-                <p className="text-2xl font-semibold tabular-nums">{metric.count}</p>
-                <p className="text-sm text-muted-foreground">{metric.label}</p>
-              </div>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
+      <MetricStrip
+        className="lg:grid-cols-5"
+        items={metrics.map((metric) => ({
+          icon: metric.tone === "danger" ? ShieldAlert : metric.tone === "warning" ? AlertTriangle : CheckCircle2,
+          label: metric.label,
+          value: metric.count,
+        }))}
+      />
 
       <Card>
         <CardHeader className="border-b">
@@ -377,8 +366,8 @@ export default async function DataHealthPage({ searchParams }: DataHealthPagePro
         </CardHeader>
         <CardContent className="p-0 sm:p-0">
           <IssueMobileList issues={issues} />
-          <div className="hidden overflow-x-auto md:block">
-            <Table className="min-w-[980px]">
+          <div className="hidden md:block">
+            <Table className="min-w-[980px]" scrollLabel="รายการปัญหาคุณภาพข้อมูล">
               <TableHeader>
                 <TableRow>
                   <TableHead>ระดับ</TableHead>

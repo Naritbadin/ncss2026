@@ -4,16 +4,17 @@ import Link from "next/link";
 
 import { pageParam, PaginationControls } from "@/components/pagination-controls";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
+import { FilterToolbar } from "@/components/ui/filter-toolbar";
 import { Input } from "@/components/ui/input";
+import { MetricStrip } from "@/components/ui/metric-strip";
+import { PageHeader } from "@/components/ui/page-header";
 import { Select } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { clampPage, pageOffset } from "@/lib/pagination";
 import { formatThaiDate } from "@/lib/school-time";
-import { studentCareScope } from "@/lib/student-care-access";
 
 export const dynamic = "force-dynamic";
 
@@ -98,8 +99,7 @@ function StudentCareMobileList({ rows }: { rows: StudentCareRow[] }) {
 }
 
 export default async function StudentCarePage({ searchParams }: Props) {
-  const viewer = await requireRole(["admin", "teacher", "executive"]);
-  const careScope = studentCareScope(viewer.role);
+  await requireRole(["admin", "teacher", "executive"]);
   const params = await searchParams;
   const q = String(params?.q ?? "").trim().slice(0, 100);
   const requestedClassroomId = Number(params?.classroomId ?? 0);
@@ -121,10 +121,6 @@ export default async function StudentCarePage({ searchParams }: Props) {
     );
   }
 
-  const advisorJoin = careScope === "advisee"
-    ? `INNER JOIN classroom_advisors ca
-         ON ca.classroom_id=se.classroom_id AND ca.teacher_user_id=:viewerId`
-    : "";
   const filters = [
     classroomId ? "se.classroom_id=:classroomId" : "",
     q
@@ -137,15 +133,11 @@ export default async function StudentCarePage({ searchParams }: Props) {
     activeYearId: activeYear.id,
     classroomId,
     qLike: `%${q}%`,
-    viewerId: viewer.id,
   };
 
   const [classrooms] = await db.execute<ClassroomRow[]>(
     `SELECT c.id,c.name
      FROM classrooms c
-     ${careScope === "advisee"
-       ? "INNER JOIN classroom_advisors ca ON ca.classroom_id=c.id AND ca.teacher_user_id=:viewerId"
-       : ""}
      WHERE c.academic_year_id=:activeYearId
      ORDER BY c.class_level,c.room`,
     queryValues,
@@ -178,7 +170,6 @@ export default async function StudentCarePage({ searchParams }: Props) {
        FROM students s
        INNER JOIN student_enrollments se
          ON se.student_id=s.id AND se.academic_year_id=:activeYearId
-       ${advisorJoin}
        WHERE s.deleted_at IS NULL ${filterSql}
      ) scope`,
     queryValues,
@@ -220,7 +211,6 @@ export default async function StudentCarePage({ searchParams }: Props) {
      INNER JOIN student_enrollments se
        ON se.student_id=s.id AND se.academic_year_id=:activeYearId
      INNER JOIN classrooms c ON c.id=se.classroom_id
-     ${advisorJoin}
      WHERE s.deleted_at IS NULL ${filterSql}
      ORDER BY c.class_level,c.room,se.student_number,s.firstname,s.lastname
      LIMIT ${PAGE_SIZE} OFFSET ${offset}`,
@@ -234,46 +224,46 @@ export default async function StudentCarePage({ searchParams }: Props) {
 
   return (
     <div className="space-y-6">
-      <section>
-        <p className="text-sm font-medium text-brand">ระบบดูแลช่วยเหลือนักเรียน</p>
-        <h2 className="mt-1 text-2xl font-semibold">ภาพรวมการดูแล ปีการศึกษา {activeYear.name}</h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {careScope === "advisee" ? "แสดงเฉพาะนักเรียนในห้องที่ปรึกษาของคุณ" : "แสดงนักเรียนในปีการศึกษาปัจจุบัน"}
-        </p>
-      </section>
+      <PageHeader
+        description="แสดงนักเรียนทุกห้องในปีการศึกษาปัจจุบัน พร้อมสถานะสุขภาพ เยี่ยมบ้าน และเคสช่วยเหลือ"
+        eyebrow="ระบบดูแลช่วยเหลือนักเรียน"
+        title={`ภาพรวมการดูแล ปีการศึกษา ${activeYear.name}`}
+      />
 
-      <form className="flex flex-col gap-3 rounded-md border bg-card p-4 sm:flex-row">
-        <label className="relative min-w-0 flex-1">
-          <span className="sr-only">ค้นหานักเรียน</span>
-          <Search className="pointer-events-none absolute left-3 top-3.5 h-4 w-4 text-muted-foreground" aria-hidden="true" />
-          <Input className="pl-9" defaultValue={q} name="q" placeholder="ค้นหารหัส ชื่อ หรือนามสกุล" />
-        </label>
-        <Select className="sm:w-52" defaultValue={classroomId || ""} name="classroomId">
-          <option value="">ทุกห้องเรียน</option>
-          {classrooms.map((classroom) => (
-            <option key={classroom.id} value={classroom.id}>{classroom.name}</option>
-          ))}
-        </Select>
-        <Button type="submit">ค้นหา</Button>
-      </form>
+      <FilterToolbar>
+        <form className="flex flex-col gap-3 sm:flex-row">
+          <label className="relative min-w-0 flex-1">
+            <span className="sr-only">ค้นหานักเรียน</span>
+            <Search className="pointer-events-none absolute left-3 top-3.5 h-4 w-4 text-muted-foreground" aria-hidden="true" />
+            <Input className="pl-9" defaultValue={q} name="q" placeholder="ค้นหารหัส ชื่อ หรือนามสกุล" />
+          </label>
+          <Select aria-label="กรองตามห้องเรียน" className="sm:w-52" defaultValue={classroomId || ""} name="classroomId">
+            <option value="">ทุกห้องเรียน</option>
+            {classrooms.map((classroom) => (
+              <option key={classroom.id} value={classroom.id}>{classroom.name}</option>
+            ))}
+          </Select>
+          <Button type="submit">ค้นหา</Button>
+        </form>
+      </FilterToolbar>
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Metric icon={HeartHandshake} label="นักเรียนในขอบเขต" value={total} />
-        <Metric icon={ShieldAlert} label="มีเคสเปิดอยู่" value={Number(metrics.open_case_students ?? 0)} tone="danger" />
-        <Metric icon={Home} label="พบความเสี่ยงสูง" value={Number(metrics.high_risk_students ?? 0)} tone="warning" />
-        <Metric icon={Stethoscope} label="ยังไม่มีข้อมูลสุขภาพปีนี้" value={Number(metrics.missing_health_students ?? 0)} />
-      </div>
+      <MetricStrip items={[
+        { icon: HeartHandshake, label: "นักเรียนในขอบเขต", value: total.toLocaleString("th-TH") },
+        { icon: ShieldAlert, label: "มีเคสเปิดอยู่", value: Number(metrics.open_case_students ?? 0).toLocaleString("th-TH") },
+        { icon: Home, label: "พบความเสี่ยงสูง", value: Number(metrics.high_risk_students ?? 0).toLocaleString("th-TH") },
+        { icon: Stethoscope, label: "ยังไม่มีข้อมูลสุขภาพปีนี้", value: Number(metrics.missing_health_students ?? 0).toLocaleString("th-TH") },
+      ]} />
 
-      <Card>
-        <CardHeader>
-          <CardTitle>รายชื่อนักเรียน</CardTitle>
-        </CardHeader>
-        <CardContent className="pt-0">
+      <section className="space-y-4" aria-labelledby="student-care-list-title">
+        <header>
+          <h2 className="font-semibold" id="student-care-list-title">รายชื่อนักเรียน</h2>
+          <p className="mt-1 text-sm text-muted-foreground">พบ {total.toLocaleString("th-TH")} คน แสดงหน้าละ {PAGE_SIZE} รายการ</p>
+        </header>
           {rows.length ? (
             <>
               <StudentCareMobileList rows={rows} />
-              <div className="hidden overflow-x-auto rounded-md border lg:block">
-                <Table className="min-w-[960px]">
+              <div className="hidden rounded-md border lg:block">
+                <Table className="min-w-[960px]" scrollLabel="ตารางรายชื่อนักเรียนในระบบดูแลช่วยเหลือ">
                   <TableHeader>
                     <TableRow>
                       <TableHead>เลขที่</TableHead>
@@ -328,7 +318,6 @@ export default async function StudentCarePage({ searchParams }: Props) {
               description="ลองเปลี่ยนคำค้นหรือเลือกห้องเรียนอื่น"
             />
           )}
-        </CardContent>
         <PaginationControls
           currentPage={page}
           pageSize={PAGE_SIZE}
@@ -336,36 +325,7 @@ export default async function StudentCarePage({ searchParams }: Props) {
           pathname="/student-care"
           total={total}
         />
-      </Card>
+      </section>
     </div>
-  );
-}
-
-function Metric({
-  icon: Icon,
-  label,
-  tone = "default",
-  value,
-}: {
-  icon: typeof HeartHandshake;
-  label: string;
-  tone?: "danger" | "default" | "warning";
-  value: number;
-}) {
-  const toneClass = tone === "danger"
-    ? "text-red-700"
-    : tone === "warning"
-      ? "text-amber-700"
-      : "text-brand";
-  return (
-    <Card>
-      <CardContent className="flex items-center gap-3 p-4 sm:p-4">
-        <Icon className={`h-5 w-5 shrink-0 ${toneClass}`} aria-hidden="true" />
-        <div>
-          <p className="text-sm text-muted-foreground">{label}</p>
-          <p className="text-2xl font-semibold tabular-nums">{value.toLocaleString("th-TH")}</p>
-        </div>
-      </CardContent>
-    </Card>
   );
 }

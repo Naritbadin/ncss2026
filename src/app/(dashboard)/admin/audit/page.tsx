@@ -5,6 +5,7 @@ import { pageParam, PaginationControls } from "@/components/pagination-controls"
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { PageHeader } from "@/components/ui/page-header";
 import { Select } from "@/components/ui/select";
 import {
   Table,
@@ -175,13 +176,11 @@ export default async function AuditPage({ searchParams }: Props) {
 
   return (
     <div className="space-y-6">
-      <section>
-        <p className="text-sm font-medium text-brand">ความปลอดภัยและตรวจสอบย้อนหลัง</p>
-        <h2 className="mt-1 text-2xl font-semibold">Audit Log</h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          ดูประวัติการเพิ่ม แก้ไข ลบ reset และ import โดยค่าข้อมูลส่วนบุคคลจะถูกปกป้อง และเก็บย้อนหลัง {auditRetentionDays().toLocaleString("th-TH")} วัน
-        </p>
-      </section>
+      <PageHeader
+        description={<>ดูประวัติการเพิ่ม แก้ไข ลบ reset และ import โดยค่าข้อมูลส่วนบุคคลจะถูกปกป้อง และเก็บย้อนหลัง {auditRetentionDays().toLocaleString("th-TH")} วัน</>}
+        eyebrow="ความปลอดภัยและตรวจสอบย้อนหลัง"
+        title="Audit Log"
+      />
 
       <Card>
         <CardHeader>

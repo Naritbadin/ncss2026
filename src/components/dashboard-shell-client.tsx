@@ -91,6 +91,7 @@ const routeMeta = [
   { href: "/homeroom", section: "งานของฉัน", title: "เช็คชื่อนักเรียน" },
   { href: "/sdq/teacher", section: "งานของฉัน", title: "แบบประเมิน SDQ" },
   { href: "/student-care", section: "ข้อมูล", title: "ระบบดูแลช่วยเหลือนักเรียน" },
+  { href: "/information", section: "ข้อมูล", title: "สารสนเทศนักเรียน" },
   { href: "/admin/student-care", section: "จัดการข้อมูล", title: "จัดการระบบดูแลช่วยเหลือนักเรียน" },
   { href: "/admin/academic-year", section: "จัดการข้อมูล", title: "ปีการศึกษาและเลื่อนชั้น" },
   { href: "/admin/lifecycle/history", section: "จัดการข้อมูล", title: "ประวัติการเปลี่ยนสถานะ" },
@@ -136,7 +137,6 @@ export function DashboardRouteHeader() {
         <ChevronRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
         <span className="truncate font-medium text-brand">{route.section}</span>
       </div>
-      <h1 className="truncate font-semibold">{route.title}</h1>
     </div>
   );
 }

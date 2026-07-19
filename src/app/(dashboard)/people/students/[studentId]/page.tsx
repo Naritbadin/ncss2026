@@ -1,6 +1,8 @@
 import type { RowDataPacket } from "mysql2";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
+  BarChart3,
   CalendarDays,
   Droplets,
   Hash,
@@ -13,10 +15,15 @@ import {
 
 import { updateStudentEnrollmentAdminAction, updateStudentProfileDetailsAdminAction } from "@/actions/people-results";
 import { ActionStateForm } from "@/components/action-state-form";
+import { DashboardBreadcrumbs } from "@/components/dashboard-breadcrumbs";
 import { DetailsToggleButton } from "@/components/details-toggle-button";
+import { ProfileEditPanel } from "@/components/profile-edit-panel";
 import { ProfilePhoto } from "@/components/profile-photo";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { PageHeader } from "@/components/ui/page-header";
+import { SectionNav } from "@/components/ui/section-nav";
 import { Select } from "@/components/ui/select";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { requireRole } from "@/lib/auth";
@@ -210,46 +217,71 @@ export default async function StudentBasicProfilePage({ params }: Props) {
 
   return (
     <div className="space-y-6">
-      <section className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <p className="text-sm font-medium text-brand">แฟ้มนักเรียน</p>
-          <h2 className="mt-1 text-2xl font-semibold">ข้อมูลนักเรียนรายบุคคล</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            แสดงข้อมูลทะเบียน สุขภาพ ที่อยู่ ครอบครัว และข้อมูลติดต่อของนักเรียนคนนี้
-          </p>
-        </div>
-        {viewer.role === "admin" ? (
-          <DetailsToggleButton targetId="student-profile-form">แก้ไขข้อมูล</DetailsToggleButton>
-        ) : null}
-      </section>
+      <DashboardBreadcrumbs
+        items={[
+          { href: "/people?type=students", label: "ข้อมูลนักเรียน" },
+          { label: fullname },
+        ]}
+      />
+      <PageHeader
+        actions={(
+          <>
+            <Button asChild variant="outline">
+              <Link href={`/information/students/${student.id}`}>
+                <BarChart3 className="h-4 w-4" />
+                Dashboard นักเรียน
+              </Link>
+            </Button>
+            {viewer.role === "admin" ? (
+              <DetailsToggleButton targetId="student-profile-form">แก้ไขข้อมูล</DetailsToggleButton>
+            ) : null}
+          </>
+        )}
+        description="ข้อมูลทะเบียน สุขภาพ ที่อยู่ ครอบครัว และข้อมูลติดต่อ"
+        eyebrow="แฟ้มนักเรียน"
+        title="ข้อมูลนักเรียนรายบุคคล"
+      />
 
       <Card>
-        <CardContent className="flex flex-col gap-6 pt-5 sm:flex-row sm:items-start sm:p-6">
-          <ProfilePhoto code={student.student_code} name={fullname} personType="students" size="lg" fit="contain" priority />
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-col gap-2 lg:flex-row lg:items-start lg:justify-between">
-              <div>
-                <h3 className="text-xl font-semibold">{fullname}</h3>
-                <p className="mt-1 text-muted-foreground">
-                  {student.classroom_name ? `ชั้น ${student.class_level ?? "-"} ห้อง ${student.room ?? "-"} (${student.classroom_name})` : "ยังไม่มีห้องเรียนปัจจุบัน"}
-                  {" · "}เลขที่ {student.student_number ?? "-"}
-                </p>
+        <CardContent className="p-5 sm:p-6">
+          <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
+            <ProfilePhoto code={student.student_code} name={fullname} personType="students" size="lg" fit="contain" priority />
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+                <div>
+                  <h3 className="text-2xl font-semibold">{fullname}</h3>
+                  <p className="mt-1 text-muted-foreground">
+                    {student.classroom_name ? `ชั้น ${student.class_level ?? "-"} ห้อง ${student.room ?? "-"} (${student.classroom_name})` : "ยังไม่มีห้องเรียนปัจจุบัน"}
+                    {" · "}เลขที่ {student.student_number ?? "-"}
+                  </p>
+                </div>
+                <span className="w-fit rounded-md border border-brand-border bg-brand-soft px-3 py-1 text-sm font-medium text-brand-foreground">
+                  {statusName}
+                </span>
               </div>
-              <span className="w-fit rounded-md border border-brand-border bg-brand-soft px-3 py-1 text-sm font-medium text-brand-foreground">
-                {statusName}
-              </span>
             </div>
-            <div className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          </div>
+          <div className="mt-5 grid gap-x-6 gap-y-4 border-t pt-5 sm:grid-cols-2 xl:grid-cols-4">
               <SummaryItem icon={Hash} label="รหัสนักเรียน" value={student.student_code} />
               <SummaryItem icon={Phone} label="เบอร์นักเรียน" value={student.primary_phone_number ?? "-"} />
               <SummaryItem icon={CalendarDays} label="วันเกิด" value={student.birth_date ? formatThaiDate(student.birth_date) : "-"} />
               <SummaryItem icon={HeartPulse} label="BMI" value={bmi ?? "-"} />
-            </div>
           </div>
         </CardContent>
       </Card>
 
-      <ProfileSection icon={IdCard} title="ข้อมูลทะเบียนนักเรียน">
+      <SectionNav
+        items={[
+          { href: "#registration", label: "ทะเบียน" },
+          { href: "#health", label: "สุขภาพและติดต่อ" },
+          { href: "#addresses", label: "ที่อยู่" },
+          { href: "#family", label: "ครอบครัว" },
+          { href: "#parents", label: "ผู้ปกครอง" },
+        ]}
+        label="หมวดข้อมูลนักเรียน"
+      />
+
+      <ProfileSection icon={IdCard} id="registration" title="ข้อมูลทะเบียนนักเรียน">
         <DefinitionList
           items={[
             ["รหัสประจำตัวนักเรียน", student.student_code],
@@ -274,7 +306,7 @@ export default async function StudentBasicProfilePage({ params }: Props) {
         />
       </ProfileSection>
 
-      <ProfileSection icon={Droplets} title="สุขภาพและการติดต่อ">
+      <ProfileSection icon={Droplets} id="health" title="สุขภาพและการติดต่อ">
         <DefinitionList
           items={[
             ["กลุ่มเลือด", student.blood_type ?? "-"],
@@ -289,12 +321,12 @@ export default async function StudentBasicProfilePage({ params }: Props) {
         />
       </ProfileSection>
 
-      <div className="grid gap-6 xl:grid-cols-2">
+      <div className="grid scroll-mt-24 gap-6 xl:grid-cols-2" id="addresses">
         <AddressSection address={registeredAddress} title="ที่อยู่ตามทะเบียนบ้าน" />
         <AddressSection address={currentAddress} title="ที่อยู่ปัจจุบัน" showTravel />
       </div>
 
-      <ProfileSection icon={UsersRound} title="ครอบครัวและพี่น้อง">
+      <ProfileSection icon={UsersRound} id="family" title="ครอบครัวและพี่น้อง">
         <DefinitionList
           items={[
             ["จำนวนพี่ชาย", numberText(student.older_brother_count)],
@@ -309,27 +341,29 @@ export default async function StudentBasicProfilePage({ params }: Props) {
         />
       </ProfileSection>
 
-      <div className="grid gap-6 xl:grid-cols-3">
+      <div className="grid scroll-mt-24 gap-6 xl:grid-cols-3" id="parents">
         <ParentSection parent={father} title="ข้อมูลบิดา" />
         <ParentSection parent={mother} title="ข้อมูลมารดา" />
         <ParentSection parent={guardian} title="ข้อมูลผู้ปกครอง" showRelationship />
       </div>
 
       {viewer.role === "admin" ? (
-        <details className="group overflow-hidden rounded-lg border bg-card [&:not([open])>div]:hidden" id="student-profile-form">
-          <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-6 py-4 transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
-            <div>
-              <h3 className="font-semibold">แก้ไขแฟ้มนักเรียน</h3>
-              <p className="mt-1 text-sm text-muted-foreground">กดเมื่อต้องการเปิดฟอร์ม ข้อมูลทั้งหมดนี้จะบันทึกพร้อมเหตุผลเพื่อใช้ตรวจสอบย้อนหลัง</p>
-            </div>
-            <span className="shrink-0 rounded-md bg-brand px-4 py-2 text-sm font-medium text-brand-foreground group-open:hidden">แก้ไขข้อมูล</span>
-            <span className="hidden shrink-0 rounded-md border px-4 py-2 text-sm font-medium group-open:inline">ซ่อนฟอร์ม</span>
-          </summary>
-          <div className="border-t p-6">
+        <ProfileEditPanel
+          description="เลือกแก้ไขทีละหมวด ข้อมูลจะบันทึกพร้อมเหตุผลเพื่อใช้ตรวจสอบย้อนหลัง"
+          id="student-profile-form"
+          sections={[
+            { id: "registration", label: "ทะเบียน" },
+            { id: "health", label: "สุขภาพและติดต่อ" },
+            { id: "addresses", label: "ที่อยู่" },
+            { id: "family", label: "ครอบครัว" },
+            { id: "parents", label: "ผู้ปกครอง" },
+          ]}
+          title="แก้ไขแฟ้มนักเรียน"
+        >
             <ActionStateForm action={updateStudentProfileDetailsAdminAction} className="grid gap-6">
               <input name="studentId" type="hidden" value={student.id} />
 
-              <FormGroup title="ข้อมูลทะเบียน">
+              <FormGroup id="registration" title="ข้อมูลทะเบียน">
                 <Field label="รหัสนักเรียน"><Input defaultValue={student.student_code} name="studentCode" required /></Field>
                 <Field label="เลขประจำตัวประชาชน"><Input defaultValue={student.citizen_id ?? ""} maxLength={13} name="citizenId" /></Field>
                 <Field label="คำนำหน้า"><Select defaultValue={student.prefix_id ? String(student.prefix_id) : ""} name="prefixId" required><option value="">เลือกจากข้อมูลหลัก</option>{prefixes.map((prefix) => <option key={prefix.id} value={prefix.id}>{prefix.name_th}</option>)}</Select></Field>
@@ -352,7 +386,7 @@ export default async function StudentBasicProfilePage({ params }: Props) {
                 <Field className="md:col-span-2" label="เหตุผลการออก/ย้าย"><Input defaultValue={student.exit_reason ?? ""} name="exitReason" /></Field>
               </FormGroup>
 
-              <FormGroup title="สุขภาพ การติดต่อ และความสามารถ">
+              <FormGroup id="health" title="สุขภาพ การติดต่อ และความสามารถ">
                 <Field label="กลุ่มเลือด"><Select defaultValue={student.blood_type ?? ""} name="bloodType"><option value="">ไม่ระบุ</option>{bloodTypes.map((item) => <option key={item.code} value={item.code}>{item.code}</option>)}</Select></Field>
                 <Field label="น้ำหนัก (กก.)"><Input defaultValue={student.weight_kg ?? ""} min={0} name="weightKg" step="0.01" type="number" /></Field>
                 <Field label="ส่วนสูง (ซม.)"><Input defaultValue={student.height_cm ?? ""} min={0} name="heightCm" step="0.01" type="number" /></Field>
@@ -365,7 +399,7 @@ export default async function StudentBasicProfilePage({ params }: Props) {
               <AddressForm address={registeredAddress} districts={districts} prefix="registered" provinces={provinces} subdistricts={subdistricts} title="ที่อยู่ตามทะเบียนบ้าน" />
               <AddressForm address={currentAddress} districts={districts} prefix="current" provinces={provinces} subdistricts={subdistricts} title="ที่อยู่ปัจจุบันและการเดินทาง" travel />
 
-              <FormGroup title="ครอบครัวและพี่น้อง">
+              <FormGroup id="family" title="ครอบครัวและพี่น้อง">
                 <Field label="จำนวนพี่ชาย"><Input defaultValue={student.older_brother_count ?? ""} min={0} name="olderBrotherCount" type="number" /></Field>
                 <Field label="จำนวนน้องชาย"><Input defaultValue={student.younger_brother_count ?? ""} min={0} name="youngerBrotherCount" type="number" /></Field>
                 <Field label="จำนวนพี่สาว"><Input defaultValue={student.older_sister_count ?? ""} min={0} name="olderSisterCount" type="number" /></Field>
@@ -380,28 +414,23 @@ export default async function StudentBasicProfilePage({ params }: Props) {
               <ParentForm parent={mother} prefix="mother" title="มารดา" />
               <ParentForm parent={guardian} prefix="guardian" title="ผู้ปกครอง" />
 
-              <div className="grid gap-3 md:grid-cols-[1fr_auto]">
+              <div className="sticky bottom-0 grid gap-3 border-t bg-card/95 py-4 backdrop-blur-sm md:grid-cols-[1fr_auto]">
                 <Field label="เหตุผลที่แก้ไข"><Input name="reason" placeholder="เช่น แก้ไขตามเอกสารทะเบียนนักเรียน" required /></Field>
                 <div className="flex items-end">
                   <SubmitButton pendingText="กำลังบันทึก">บันทึกแฟ้มนักเรียน</SubmitButton>
                 </div>
               </div>
             </ActionStateForm>
-          </div>
-        </details>
+        </ProfileEditPanel>
       ) : null}
 
       {viewer.role === "admin" ? (
-        <details className="group overflow-hidden rounded-lg border bg-card [&:not([open])>div]:hidden" id="student-classroom-form">
-          <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-6 py-4 transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
-            <div>
-              <h3 className="font-semibold">จัดการห้องเรียนและเลขที่ปีปัจจุบัน</h3>
-              <p className="mt-1 text-sm text-muted-foreground">กดเมื่อต้องการเปลี่ยนห้อง เลขที่ หรือถอดนักเรียนออกจากห้องปัจจุบัน</p>
-            </div>
-            <span className="shrink-0 rounded-md bg-brand px-4 py-2 text-sm font-medium text-brand-foreground group-open:hidden">แก้ไขห้อง/เลขที่</span>
-            <span className="hidden shrink-0 rounded-md border px-4 py-2 text-sm font-medium group-open:inline">ซ่อนฟอร์ม</span>
-          </summary>
-          <div className="border-t p-6">
+        <ProfileEditPanel
+          description="เปลี่ยนห้อง เลขที่ หรือถอดนักเรียนออกจากห้องปัจจุบัน"
+          id="student-classroom-form"
+          sections={[{ id: "assignment", label: "ห้องเรียนปัจจุบัน" }]}
+          title="จัดการห้องเรียนและเลขที่ปีปัจจุบัน"
+        >
             <ActionStateForm action={updateStudentEnrollmentAdminAction} className="grid gap-3 md:grid-cols-[1fr_160px_1fr_auto]" feedbackClassName="md:col-span-4">
               <input name="studentId" type="hidden" value={student.id} />
               <Field label="ระดับชั้น/ห้อง"><Select defaultValue={student.classroom_id ? String(student.classroom_id) : ""} name="classroomId"><option value="">ไม่มีระดับชั้น/ห้อง</option>{classrooms.map((classroom) => <option key={classroom.id} value={classroom.id}>{classroom.name}</option>)}</Select></Field>
@@ -410,8 +439,7 @@ export default async function StudentBasicProfilePage({ params }: Props) {
               <div className="flex items-end"><SubmitButton pendingText="กำลังบันทึก">บันทึกห้อง/เลขที่</SubmitButton></div>
             </ActionStateForm>
             <p className="mt-3 text-sm text-muted-foreground">หากนักเรียนไม่ได้อยู่ในสถานะกำลังศึกษา ให้เลือกไม่มีระดับชั้น/ห้อง เพื่อไม่ให้แสดงในรายชื่อห้องปัจจุบัน</p>
-          </div>
-        </details>
+        </ProfileEditPanel>
       ) : null}
     </div>
   );
@@ -419,7 +447,7 @@ export default async function StudentBasicProfilePage({ params }: Props) {
 
 function SummaryItem({ icon: Icon, label, value }: { icon: typeof Hash; label: string; value: string }) {
   return (
-    <div className="flex min-w-0 gap-3 rounded-md border bg-white p-3">
+    <div className="flex min-w-0 gap-3">
       <Icon className="mt-0.5 h-5 w-5 shrink-0 text-brand" />
       <div className="min-w-0">
         <p className="text-sm text-muted-foreground">{label}</p>
@@ -429,22 +457,39 @@ function SummaryItem({ icon: Icon, label, value }: { icon: typeof Hash; label: s
   );
 }
 
-function ProfileSection({ children, icon: Icon, title }: { children: React.ReactNode; icon: typeof Hash; title: string }) {
+function ProfileSection({
+  children,
+  icon: Icon,
+  id,
+  title,
+}: {
+  children: React.ReactNode;
+  icon: typeof Hash;
+  id?: string;
+  title: string;
+}) {
   return (
-    <Card>
-      <CardHeader className="border-b py-4">
-        <CardTitle className="flex items-center gap-2 text-lg"><Icon className="h-5 w-5 text-brand" />{title}</CardTitle>
-      </CardHeader>
-      <CardContent className="pt-4">{children}</CardContent>
-    </Card>
+    <section className="scroll-mt-24 space-y-3" id={id}>
+      <h2 className="flex items-center gap-2 text-lg font-semibold"><Icon className="h-5 w-5 text-brand" />{title}</h2>
+      {children}
+    </section>
   );
 }
 
-function DefinitionList({ items }: { items: [string, string][] }) {
+function DefinitionList({
+  columns = "two",
+  items,
+}: {
+  columns?: "one" | "two";
+  items: [string, string][];
+}) {
   return (
-    <dl className="divide-y overflow-hidden rounded-md border bg-white">
+    <dl className={`overflow-hidden rounded-md border bg-card ${columns === "two" ? "grid md:grid-cols-2" : ""}`}>
       {items.map(([label, value]) => (
-        <div className="grid gap-1 px-4 py-4 sm:grid-cols-[220px_1fr] sm:gap-4" key={label}>
+        <div
+          className="grid min-h-14 gap-1 border-b px-5 py-3.5 sm:grid-cols-[minmax(120px,0.85fr)_minmax(0,1.15fr)] sm:gap-4 sm:px-6"
+          key={label}
+        >
           <dt className="text-sm text-muted-foreground">{label}</dt>
           <dd className="break-words font-medium">{value}</dd>
         </div>
@@ -457,6 +502,7 @@ function AddressSection({ address, showTravel = false, title }: { address: Addre
   return (
     <ProfileSection icon={Home} title={title}>
       <DefinitionList
+        columns="one"
         items={[
           ["รหัสประจำบ้าน", address?.house_registration_code ?? "-"],
           ["ที่อยู่", address ? formatAddress(address) : "-"],
@@ -484,6 +530,7 @@ function ParentSection({ parent, showRelationship = false, title }: { parent: Pa
   return (
     <ProfileSection icon={UsersRound} title={title}>
       <DefinitionList
+        columns="one"
         items={[
           [`ชื่อ${title.replace("ข้อมูล", "")}`, parent ? parentName(parent) : "-"],
           [`เลขประชาชน${title.replace("ข้อมูล", "")}`, parent?.citizen_id ?? "-"],
@@ -497,11 +544,11 @@ function ParentSection({ parent, showRelationship = false, title }: { parent: Pa
   );
 }
 
-function FormGroup({ children, title }: { children: React.ReactNode; title: string }) {
+function FormGroup({ children, id, title }: { children: React.ReactNode; id: string; title: string }) {
   return (
-    <section className="space-y-3 rounded-md border p-4">
+    <section className="space-y-4" data-editor-section={id}>
       <h3 className="font-semibold">{title}</h3>
-      <div className="grid gap-3 md:grid-cols-4">{children}</div>
+      <div className="grid gap-4 md:grid-cols-4">{children}</div>
     </section>
   );
 }
@@ -524,7 +571,7 @@ function AddressForm({
   travel?: boolean;
 }) {
   return (
-    <FormGroup title={title}>
+    <FormGroup id="addresses" title={title}>
       <Field label="รหัสประจำบ้าน"><Input defaultValue={address?.house_registration_code ?? ""} name={`${prefix}HouseRegistrationCode`} /></Field>
       <Field label="บ้านเลขที่"><Input defaultValue={address?.house_no ?? ""} name={`${prefix}HouseNo`} /></Field>
       <Field label="หมู่"><Input defaultValue={address?.moo ?? ""} name={`${prefix}Moo`} /></Field>
@@ -551,7 +598,7 @@ function AddressForm({
 
 function ParentForm({ parent, prefix, title }: { parent: Parent | null; prefix: "father" | "mother" | "guardian"; title: string }) {
   return (
-    <FormGroup title={`ข้อมูล${title}`}>
+    <FormGroup id="parents" title={`ข้อมูล${title}`}>
       <Field label={`ชื่อ${title}`}><Input defaultValue={parent ? parentName(parent) : ""} name={`${prefix}Name`} /></Field>
       <Field label={`เลขประชาชน${title}`}><Input defaultValue={parent?.citizen_id ?? ""} maxLength={13} name={`${prefix}CitizenId`} /></Field>
       <Field label={`รายได้${title}`}><Input defaultValue={parent?.monthly_income ?? ""} min={0} name={`${prefix}MonthlyIncome`} step="0.01" type="number" /></Field>

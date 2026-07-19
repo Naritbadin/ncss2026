@@ -2,9 +2,27 @@ import * as React from "react";
 
 import { cn } from "@/lib/utils";
 
-export function Table({ className, ...props }: React.ComponentProps<"table">) {
+type TableProps = React.ComponentProps<"table"> & {
+  containerClassName?: string;
+  scrollLabel?: string;
+};
+
+export function Table({
+  className,
+  containerClassName,
+  scrollLabel = "ตารางข้อมูล",
+  ...props
+}: TableProps) {
   return (
-    <div className="w-full overflow-x-auto rounded-md">
+    <div
+      aria-label={scrollLabel}
+      className={cn(
+        "w-full overflow-x-auto rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40",
+        containerClassName,
+      )}
+      role="region"
+      tabIndex={0}
+    >
       <table className={cn("w-full caption-bottom text-sm", className)} {...props} />
     </div>
   );
@@ -45,6 +63,7 @@ export function TableHead({ className, ...props }: React.ComponentProps<"th">) {
         "h-11 whitespace-nowrap px-4 text-left align-middle font-medium text-muted-foreground",
         className,
       )}
+      scope="col"
       {...props}
     />
   );

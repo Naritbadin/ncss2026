@@ -124,6 +124,7 @@ export default async function StudentDigitalCardPage() {
             className="object-cover opacity-15"
             fill
             priority
+            sizes="(max-width: 1024px) 100vw, 1024px"
             src="/bg-login.jpg"
           />
           <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(255,250,243,0.66),rgba(255,239,222,0.92))]" />
@@ -134,7 +135,13 @@ export default async function StudentDigitalCardPage() {
 
           <div className="absolute left-[8%] top-[4.5%] z-10 flex w-[68%] items-center gap-[3%] text-white">
             <div className="relative h-[12cqw] w-[12cqw] max-h-28 max-w-28 shrink-0 rounded-full bg-white p-[1.1%] shadow-sm">
-              <Image alt={`ตรา${school.nameTh}`} className="object-contain" fill src="/ncss-logo.png" />
+              <Image
+                alt={`ตรา${school.nameTh}`}
+                className="object-contain"
+                fill
+                sizes="112px"
+                src="/ncss-logo.png"
+              />
             </div>
             <div className="min-w-0 flex-1">
               <p className="text-nowrap text-[clamp(0.78rem,4.45cqw,2.05rem)] font-semibold leading-none">{school.nameTh}</p>
@@ -149,6 +156,7 @@ export default async function StudentDigitalCardPage() {
               className="object-cover object-top"
               fill
               priority
+              sizes="(max-width: 640px) 24vw, 240px"
               src={photoSrc}
               unoptimized
             />

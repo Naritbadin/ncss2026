@@ -1,14 +1,13 @@
-import Link from "next/link";
 import type { RowDataPacket } from "mysql2";
-import { CalendarDays, MapPin, Pencil, Trash2 } from "lucide-react";
+import { CalendarDays, MapPin, Trash2 } from "lucide-react";
 
-import { createCalendarEvent, deleteCalendarEvent, deleteSchoolCalendarDay } from "@/actions/calendar";
+import { deleteCalendarEvent, deleteSchoolCalendarDay } from "@/actions/calendar";
+import { CalendarEventDrawer } from "@/components/calendar-event-drawer";
 import { InlineActionForm } from "@/components/inline-action-form";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { PageHeader } from "@/components/ui/page-header";
 import { SchoolCalendarGrid, type CalendarGridDay, type CalendarGridEvent } from "@/components/school-calendar-grid";
-import { Select } from "@/components/ui/select";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -101,20 +100,24 @@ export default async function CalendarPage({ searchParams }: Props) {
     year: "numeric",
     timeZone: "Asia/Bangkok",
   }).format(new Date(`${month}-01T00:00:00+07:00`));
+  const defaultEventDate = month === current ? bangkokNow().date : `${month}-01`;
 
   return (
     <div className="space-y-6">
-      <section className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-sm font-medium text-brand">ปฏิทินโรงเรียน</p>
-          <h2 className="mt-1 text-2xl font-semibold">{monthLabel}</h2>
-          <p className="mt-1 text-muted-foreground">กิจกรรม งาน วันเรียน และวันหยุดของโรงเรียน</p>
-        </div>
-        <form className="grid gap-2 sm:grid-cols-[1fr_auto]">
-          <Input aria-label="เลือกเดือน" defaultValue={month} name="month" type="month" />
-          <SubmitButton className="w-full sm:w-auto" pendingText="กำลังเปิด" variant="outline">เปิดเดือน</SubmitButton>
-        </form>
-      </section>
+      <PageHeader
+        actions={
+          <>
+            <form className="grid w-full grid-cols-[1fr_auto] gap-2 sm:w-auto">
+              <Input aria-label="เลือกเดือน" defaultValue={month} name="month" type="month" />
+              <SubmitButton pendingText="กำลังเปิด" variant="outline">เปิดเดือน</SubmitButton>
+            </form>
+            {user.role !== "executive" ? <CalendarEventDrawer defaultDate={defaultEventDate} /> : null}
+          </>
+        }
+        description={`${monthLabel} · กิจกรรม งาน วันเรียน และวันหยุดของโรงเรียน`}
+        eyebrow="ปฏิทินโรงเรียน"
+        title="ภาพรวมปฏิทิน"
+      />
 
       <Card>
         <CardContent className="p-3 sm:p-4">
@@ -122,41 +125,15 @@ export default async function CalendarPage({ searchParams }: Props) {
         </CardContent>
       </Card>
 
-      {user.role !== "executive" ? (
-        <Card>
-          <CardHeader><CardTitle>เพิ่มกิจกรรม</CardTitle></CardHeader>
-          <CardContent>
-            <InlineActionForm
-              action={createCalendarEvent}
-              className="grid gap-4 sm:grid-cols-2"
-              errorMessage="ไม่สามารถบันทึกกิจกรรมได้ กรุณาตรวจสอบวันที่ เวลา และรายละเอียด"
-              feedbackClassName="sm:col-span-2"
-            >
-              <label className="space-y-1.5 text-sm font-medium">
-                <span>วันที่จัดกิจกรรม</span>
-                <Input name="eventDate" required type="date" />
-              </label>
-              <div className="grid grid-cols-2 gap-3">
-                <label className="space-y-1.5 text-sm font-medium"><span>เวลาเริ่ม</span><Input name="startTime" type="time" /></label>
-                <label className="space-y-1.5 text-sm font-medium"><span>เวลาสิ้นสุด</span><Input name="endTime" type="time" /></label>
-              </div>
-              <label className="space-y-1.5 text-sm font-medium sm:col-span-2"><span>ชื่อกิจกรรมหรืองาน</span><Input maxLength={180} name="title" required /></label>
-              <label className="space-y-1.5 text-sm font-medium"><span>สถานที่</span><Input maxLength={180} name="location" /></label>
-              <label className="space-y-1.5 text-sm font-medium"><span>ประเภท</span><Select name="eventType"><option value="activity">กิจกรรม</option><option value="work">งาน</option><option value="meeting">ประชุม</option><option value="other">อื่น ๆ</option></Select></label>
-              <label className="space-y-1.5 text-sm font-medium sm:col-span-2"><span>รายละเอียดโดยย่อ</span><textarea className="min-h-24 w-full rounded-md border bg-white p-3 text-sm outline-none focus:ring-2 focus:ring-ring/35" maxLength={2000} name="description" /></label>
-              <SubmitButton className="w-full sm:w-fit" pendingText="กำลังบันทึก">บันทึกกิจกรรม</SubmitButton>
-            </InlineActionForm>
-          </CardContent>
-        </Card>
-      ) : null}
-
-      <Card>
-        <CardHeader><CardTitle className="flex items-center gap-2"><CalendarDays className="h-5 w-5" />รายการเดือนนี้</CardTitle></CardHeader>
-        <CardContent>
-          <div className="space-y-3">
+      <section className="space-y-4" aria-labelledby="calendar-events-title">
+        <header>
+          <h2 className="flex items-center gap-2 font-semibold" id="calendar-events-title"><CalendarDays className="h-5 w-5" />รายการเดือนนี้</h2>
+          <p className="mt-1 text-sm text-muted-foreground">เรียงตามวันที่และเวลา รวม {events.length} รายการ</p>
+        </header>
+          <div className="divide-y rounded-md border bg-card px-4">
             {events.length ? events.map((event) => (
-              <div className="flex flex-col gap-3 rounded-md border p-4 sm:flex-row sm:items-start sm:justify-between" key={event.id}>
-                <div>
+              <div className="flex flex-col gap-3 py-4 sm:flex-row sm:items-start sm:justify-between" key={event.id}>
+                <div className="min-w-0">
                   <p className="font-medium">{event.title}</p>
                   <p className="text-sm text-muted-foreground">{event.event_date} {event.start_time?.slice(0, 5) ?? ""} · โดย {event.creator_name}</p>
                   {event.location ? <p className="mt-1 flex items-center gap-1 text-sm text-muted-foreground"><MapPin className="h-4 w-4" />{event.location}</p> : null}
@@ -164,30 +141,43 @@ export default async function CalendarPage({ searchParams }: Props) {
                 </div>
                 {user.role === "admin" || user.id === Number(event.created_by_user_id) ? (
                   <div className="flex gap-2">
-                    <Button asChild size="icon" variant="outline"><Link aria-label="แก้ไขกิจกรรม" href={`/calendar/events/${event.id}/edit`}><Pencil className="h-4 w-4" /></Link></Button>
+                    <CalendarEventDrawer
+                      defaultDate={event.event_date}
+                      event={{
+                        description: event.description,
+                        endTime: event.end_time,
+                        eventDate: event.event_date,
+                        eventType: event.event_type,
+                        id: event.id,
+                        location: event.location,
+                        startTime: event.start_time,
+                        title: event.title,
+                      }}
+                      iconOnly
+                    />
                     <InlineActionForm action={deleteCalendarEvent} errorMessage="ไม่สามารถลบกิจกรรมได้" successMessage=""><input name="eventId" type="hidden" value={event.id} /><SubmitButton aria-label="ลบกิจกรรม" pendingText="..." size="icon" variant="destructive"><Trash2 className="h-4 w-4" /></SubmitButton></InlineActionForm>
                   </div>
                 ) : null}
               </div>
-            )) : <p className="text-sm text-muted-foreground">ยังไม่มีกิจกรรมในเดือนนี้</p>}
+            )) : <p className="py-8 text-center text-sm text-muted-foreground">ยังไม่มีกิจกรรมในเดือนนี้</p>}
           </div>
-        </CardContent>
-      </Card>
+      </section>
 
       {user.role === "admin" && days.length ? (
-        <Card>
-          <CardHeader><CardTitle>จัดการวันหยุดและวันเรียนชดเชย</CardTitle></CardHeader>
-          <CardContent>
-            <div className="space-y-2">
+        <section className="space-y-4" aria-labelledby="calendar-days-title">
+          <header>
+            <h2 className="font-semibold" id="calendar-days-title">จัดการวันหยุดและวันเรียนชดเชย</h2>
+            <p className="mt-1 text-sm text-muted-foreground">รายการวันที่ถูกกำหนดต่างจากปฏิทินปกติ</p>
+          </header>
+            <div className="divide-y rounded-md border bg-card px-4">
               {days.map((day) => (
-                <div className="flex flex-col gap-3 rounded-md border p-3 sm:flex-row sm:items-center sm:justify-between" key={day.calendar_date}>
+                <div className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between" key={day.calendar_date}>
                   <div><p className="font-medium">{day.calendar_date} · {day.day_type === "holiday" ? "วันหยุด" : "วันเรียน"}</p><p className="text-sm text-muted-foreground">{day.title ?? "-"}</p></div>
                   <InlineActionForm action={deleteSchoolCalendarDay} className="self-start sm:self-auto" errorMessage="ไม่สามารถลบวันจากปฏิทินได้" successMessage=""><input name="date" type="hidden" value={day.calendar_date} /><SubmitButton aria-label="ลบวันจากปฏิทิน" pendingText="..." size="icon" variant="destructive"><Trash2 className="h-4 w-4" /></SubmitButton></InlineActionForm>
                 </div>
               ))}
             </div>
-          </CardContent>
-        </Card>
+        </section>
       ) : null}
     </div>
   );

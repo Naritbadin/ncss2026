@@ -15,9 +15,13 @@ import {
 
 import { updateOwnStaffProfileAction } from "@/actions/people-results";
 import { ActionStateForm } from "@/components/action-state-form";
+import { DetailsToggleButton } from "@/components/details-toggle-button";
+import { ProfileEditPanel } from "@/components/profile-edit-panel";
 import { ProfilePhoto } from "@/components/profile-photo";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { PageHeader } from "@/components/ui/page-header";
+import { SectionNav } from "@/components/ui/section-nav";
 import { Select } from "@/components/ui/select";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { requireRole } from "@/lib/auth";
@@ -173,15 +177,12 @@ export default async function AccountProfilePage() {
 
   return (
     <div className="space-y-6">
-      <section className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <p className="text-sm font-medium text-brand">บัญชีของฉัน</p>
-          <h2 className="mt-1 text-2xl font-semibold">โปรไฟล์ของฉัน</h2>
-          <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
-            ตรวจสอบและอัปเดตข้อมูลบุคลากรของตนเอง ข้อมูลที่บันทึกจะใช้กับแฟ้มบุคลากรและประวัติการทำงานในระบบ
-          </p>
-        </div>
-      </section>
+      <PageHeader
+        actions={<DetailsToggleButton targetId="profile-form">แก้ไขข้อมูล</DetailsToggleButton>}
+        description="ตรวจสอบและอัปเดตข้อมูลบุคลากรของตนเอง ข้อมูลที่บันทึกจะใช้กับแฟ้มบุคลากรและประวัติการทำงานในระบบ"
+        eyebrow="บัญชีของฉัน"
+        title="โปรไฟล์ของฉัน"
+      />
 
       <Card>
         <CardContent className="flex flex-col gap-6 pt-5 sm:flex-row sm:items-start sm:p-6">
@@ -196,7 +197,7 @@ export default async function AccountProfilePage() {
                 {profile.employment_status ?? "ปฏิบัติงาน"}
               </span>
             </div>
-            <div className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+            <div className="mt-6 grid gap-x-6 gap-y-4 border-t pt-5 sm:grid-cols-2 xl:grid-cols-5">
               <SummaryItem icon={BadgeCheck} label="รหัสบุคลากร" value={employeeCode} />
               <SummaryItem icon={BriefcaseBusiness} label="ตำแหน่ง" value={profile.resolved_position_name} />
               <SummaryItem icon={Phone} label="เบอร์มือถือ" value={profile.phone_number ?? "-"} />
@@ -207,8 +208,20 @@ export default async function AccountProfilePage() {
         </CardContent>
       </Card>
 
+      <SectionNav
+        items={[
+          { href: "#personal", label: "ข้อมูลส่วนตัว" },
+          { href: "#work", label: "ตำแหน่งงาน" },
+          { href: "#education", label: "การศึกษา" },
+          { href: "#contact", label: "การติดต่อ" },
+          { href: "#family", label: "ครอบครัว" },
+          { href: "#advisor", label: "ที่ปรึกษา" },
+        ]}
+        label="หมวดข้อมูลโปรไฟล์"
+      />
+
       <div className="grid gap-6 xl:grid-cols-2">
-        <ProfileSection icon={IdCard} title="ข้อมูลส่วนตัว">
+        <ProfileSection icon={IdCard} id="personal" title="ข้อมูลส่วนตัว">
           <DefinitionList items={[
             ["รหัสบุคลากร", employeeCode],
             ["เลขประจำตัวประชาชน", profile.citizen_id ?? "-"],
@@ -223,7 +236,7 @@ export default async function AccountProfilePage() {
             ["กลุ่มเลือด", profile.blood_type ?? "-"],
           ]} />
         </ProfileSection>
-        <ProfileSection icon={BriefcaseBusiness} title="ข้อมูลตำแหน่งงาน">
+        <ProfileSection icon={BriefcaseBusiness} id="work" title="ข้อมูลตำแหน่งงาน">
           <DefinitionList items={[
             ["เลขประจำตำแหน่ง", profile.position_number ?? "-"],
             ["ประเภทบุคลากร", profile.personnel_type ?? "-"],
@@ -243,7 +256,7 @@ export default async function AccountProfilePage() {
       </div>
 
       <div className="grid gap-6 xl:grid-cols-2">
-        <ProfileSection icon={GraduationCap} title="ข้อมูลการศึกษา">
+        <ProfileSection icon={GraduationCap} id="education" title="ข้อมูลการศึกษา">
           <DefinitionList items={[
             ["ระดับการศึกษา", profile.education_level ?? "-"],
             ["วุฒิการศึกษา สูงสุด", profile.highest_qualification ?? "-"],
@@ -253,7 +266,7 @@ export default async function AccountProfilePage() {
             ["วันที่สำเร็จการศึกษา", profile.education_graduation_date ? formatThaiDate(profile.education_graduation_date) : "-"],
           ]} />
         </ProfileSection>
-        <ProfileSection icon={Home} title="ที่อยู่และการติดต่อ">
+        <ProfileSection icon={Home} id="contact" title="ที่อยู่และการติดต่อ">
           <DefinitionList items={[
             ["ที่อยู่ปัจจุบัน", profile.current_address ?? "-"],
             ["บ้านเลขที่", profile.house_no ?? "-"],
@@ -266,7 +279,7 @@ export default async function AccountProfilePage() {
       </div>
 
       <div className="grid gap-6 xl:grid-cols-2">
-        <ProfileSection icon={UsersRound} title="ข้อมูลครอบครัว">
+        <ProfileSection icon={UsersRound} id="family" title="ข้อมูลครอบครัว">
           <DefinitionList items={[
             ["สถานภาพสมรส", profile.marital_status ?? "-"],
             ["ชื่อคู่สมรส", profile.spouse_name ?? "-"],
@@ -276,7 +289,7 @@ export default async function AccountProfilePage() {
             ["ชื่อมารดา", profile.mother_name ?? "-"],
           ]} />
         </ProfileSection>
-        <ProfileSection icon={School} title="ห้องที่ปรึกษา">
+        <ProfileSection icon={School} id="advisor" title="ห้องที่ปรึกษา">
           <DefinitionList items={[
             ["ระดับชั้น", advisorAssignment?.class_level ?? "-"],
             ["ห้อง", advisorAssignment?.room ? String(advisorAssignment.room) : "-"],
@@ -285,18 +298,20 @@ export default async function AccountProfilePage() {
         </ProfileSection>
       </div>
 
-      <details className="group overflow-hidden rounded-lg border bg-card [&:not([open])>div]:hidden" id="profile-form">
-        <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-6 py-4 transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
-          <div>
-            <h3 className="font-semibold">แก้ไขข้อมูลโปรไฟล์ของฉัน</h3>
-            <p className="mt-1 text-sm text-muted-foreground">กดเมื่อต้องการอัปเดตข้อมูล ระบบจะบันทึกประวัติการแก้ไขเป็นรายการ self-service</p>
-          </div>
-          <span className="shrink-0 rounded-md bg-brand px-4 py-2 text-sm font-medium text-brand-foreground group-open:hidden">แก้ไขข้อมูล</span>
-          <span className="hidden shrink-0 rounded-md border px-4 py-2 text-sm font-medium group-open:inline">ซ่อนฟอร์ม</span>
-        </summary>
-        <div className="border-t p-6">
+      <ProfileEditPanel
+        description="เลือกแก้ไขทีละหมวด ระบบจะบันทึกประวัติการแก้ไขเป็นรายการ self-service"
+        id="profile-form"
+        sections={[
+          { id: "personal", label: "ข้อมูลส่วนตัว" },
+          { id: "work", label: "ตำแหน่งงาน" },
+          { id: "education", label: "การศึกษา" },
+          { id: "contact", label: "การติดต่อ" },
+          { id: "family", label: "ครอบครัว" },
+        ]}
+        title="แก้ไขข้อมูลโปรไฟล์ของฉัน"
+      >
           <ActionStateForm action={updateOwnStaffProfileAction} className="grid gap-6">
-            <FormGroup title="ข้อมูลส่วนตัว">
+            <FormGroup id="personal" title="ข้อมูลส่วนตัว">
               <Field label="เลขประจำตัวประชาชน"><Input defaultValue={profile.citizen_id ?? ""} maxLength={13} name="citizenId" /></Field>
               <Field label="คำนำหน้าชื่อ"><Select defaultValue={profile.prefix_id ? String(profile.prefix_id) : ""} name="prefixId" required><option value="">เลือกคำนำหน้า</option>{prefixes.map((prefix) => <option key={prefix.id} value={prefix.id}>{prefix.name_th}</option>)}</Select></Field>
               <Field label="ชื่อ"><Input defaultValue={profile.firstname} name="firstname" required /></Field>
@@ -310,7 +325,7 @@ export default async function AccountProfilePage() {
               <Field label="กลุ่มเลือด"><Select defaultValue={profile.blood_type ?? ""} name="bloodType"><option value="">ไม่ระบุ</option>{bloodTypes.map((item) => <option key={item.code} value={item.code}>{item.code}</option>)}</Select></Field>
             </FormGroup>
 
-            <FormGroup title="ข้อมูลตำแหน่งงาน">
+            <FormGroup id="work" title="ข้อมูลตำแหน่งงาน">
               <Field label="รหัสบุคลากร"><Input defaultValue={employeeCode} name="employeeCode" /></Field>
               <Field label="เลขประจำตำแหน่ง"><Input defaultValue={profile.position_number ?? ""} name="positionNumber" /></Field>
               <Field label="ประเภทบุคลากร"><Input defaultValue={profile.personnel_type ?? ""} name="personnelType" /></Field>
@@ -328,7 +343,7 @@ export default async function AccountProfilePage() {
               <input name="retireDate" type="hidden" value={dateInputValue(profile.retire_date)} />
             </FormGroup>
 
-            <FormGroup title="ข้อมูลการศึกษา">
+            <FormGroup id="education" title="ข้อมูลการศึกษา">
               <Field label="ระดับการศึกษา"><Input defaultValue={profile.education_level ?? ""} name="educationLevel" /></Field>
               <Field label="วุฒิการศึกษา สูงสุด"><Input defaultValue={profile.highest_qualification ?? ""} name="highestQualification" /></Field>
               <Field label="วิชาเอก"><Input defaultValue={profile.major ?? ""} name="major" /></Field>
@@ -337,7 +352,7 @@ export default async function AccountProfilePage() {
               <Field label="วันที่สำเร็จการศึกษา"><Input defaultValue={dateInputValue(profile.education_graduation_date)} name="educationGraduationDate" type="date" /></Field>
             </FormGroup>
 
-            <FormGroup title="ที่อยู่และการติดต่อ">
+            <FormGroup id="contact" title="ที่อยู่และการติดต่อ">
               <Field className="md:col-span-3" label="ที่อยู่ปัจจุบัน"><Input defaultValue={profile.current_address ?? ""} name="currentAddress" /></Field>
               <Field label="บ้านเลขที่"><Input defaultValue={profile.house_no ?? ""} name="houseNo" /></Field>
               <Field label="เบอร์มือถือ"><Input defaultValue={profile.phone_number ?? ""} name="phoneNumber" /></Field>
@@ -346,7 +361,7 @@ export default async function AccountProfilePage() {
               <Field label="Line ID"><Input defaultValue={profile.line_id ?? ""} name="lineId" /></Field>
             </FormGroup>
 
-            <FormGroup title="ข้อมูลครอบครัว">
+            <FormGroup id="family" title="ข้อมูลครอบครัว">
               <Field label="สถานภาพสมรส"><Input defaultValue={profile.marital_status ?? ""} name="maritalStatus" /></Field>
               <Field label="ชื่อคู่สมรส"><Input defaultValue={profile.spouse_name ?? ""} name="spouseName" /></Field>
               <Field label="อาชีพของคู่สมรส"><Input defaultValue={profile.spouse_occupation ?? ""} name="spouseOccupation" /></Field>
@@ -355,30 +370,29 @@ export default async function AccountProfilePage() {
               <Field label="ชื่อมารดา"><Input defaultValue={profile.mother_name ?? ""} name="motherName" /></Field>
             </FormGroup>
 
-            <div className="flex justify-end">
+            <div className="sticky bottom-0 flex justify-end border-t bg-card/95 py-4 backdrop-blur-sm">
               <SubmitButton pendingText="กำลังบันทึก">บันทึกโปรไฟล์ของฉัน</SubmitButton>
             </div>
           </ActionStateForm>
-        </div>
-      </details>
+      </ProfileEditPanel>
     </div>
   );
 }
 
 function SummaryItem({ icon: Icon, label, value }: { icon: typeof Hash; label: string; value: string }) {
-  return <div className="flex min-w-0 gap-3 rounded-md border bg-white p-3"><Icon className="mt-0.5 h-5 w-5 shrink-0 text-brand" /><div className="min-w-0"><p className="text-sm text-muted-foreground">{label}</p><p className="truncate font-medium">{value}</p></div></div>;
+  return <div className="flex min-w-0 gap-3"><Icon className="mt-0.5 h-5 w-5 shrink-0 text-brand" /><div className="min-w-0"><p className="text-sm text-muted-foreground">{label}</p><p className="truncate font-medium">{value}</p></div></div>;
 }
 
-function ProfileSection({ children, icon: Icon, title }: { children: React.ReactNode; icon: typeof Hash; title: string }) {
-  return <Card><CardHeader className="border-b py-4"><CardTitle className="flex items-center gap-2 text-lg"><Icon className="h-5 w-5 text-brand" />{title}</CardTitle></CardHeader><CardContent className="pt-4">{children}</CardContent></Card>;
+function ProfileSection({ children, icon: Icon, id, title }: { children: React.ReactNode; icon: typeof Hash; id: string; title: string }) {
+  return <section className="scroll-mt-24 space-y-3" id={id}><h2 className="flex items-center gap-2 text-lg font-semibold"><Icon className="h-5 w-5 text-brand" />{title}</h2>{children}</section>;
 }
 
 function DefinitionList({ items }: { items: [string, string][] }) {
   return <dl className="divide-y overflow-hidden rounded-md border bg-white">{items.map(([label, value]) => <div className="grid gap-1 px-4 py-4 sm:grid-cols-[220px_1fr] sm:gap-4" key={label}><dt className="text-sm text-muted-foreground">{label}</dt><dd className="break-words font-medium">{value}</dd></div>)}</dl>;
 }
 
-function FormGroup({ children, title }: { children: React.ReactNode; title: string }) {
-  return <section className="space-y-3 rounded-md border p-4"><h3 className="font-semibold">{title}</h3><div className="grid gap-3 md:grid-cols-4">{children}</div></section>;
+function FormGroup({ children, id, title }: { children: React.ReactNode; id: string; title: string }) {
+  return <section className="space-y-4" data-editor-section={id}><h3 className="font-semibold">{title}</h3><div className="grid gap-4 md:grid-cols-4">{children}</div></section>;
 }
 
 function Field({ children, className = "", label }: { children: React.ReactNode; className?: string; label: string }) {

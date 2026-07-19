@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
 
 test("login remains usable on desktop and mobile widths", async ({ page }) => {
   await page.goto("/login");
@@ -12,6 +13,14 @@ test("login remains usable on desktop and mobile widths", async ({ page }) => {
     () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
   );
   expect(hasHorizontalOverflow).toBe(false);
+
+  const accessibility = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+    .analyze();
+  const seriousOrCritical = accessibility.violations.filter(
+    (violation) => violation.impact === "serious" || violation.impact === "critical",
+  );
+  expect(seriousOrCritical).toEqual([]);
 });
 
 test("unauthenticated dashboard requests redirect to login", async ({ request }) => {

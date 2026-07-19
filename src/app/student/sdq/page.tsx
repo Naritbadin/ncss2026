@@ -1,8 +1,7 @@
 import Link from "next/link";
-import { BarChart3, ClipboardCheck, UsersRound } from "lucide-react";
+import { BarChart3, ChevronRight, ClipboardCheck, UsersRound } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { PageHeader } from "@/components/ui/page-header";
 import { requireStudentReady } from "@/lib/auth";
 
 export default async function StudentSdqPage() {
@@ -10,17 +9,17 @@ export default async function StudentSdqPage() {
 
   return (
     <div className="space-y-6">
-      <section>
-        <p className="text-sm font-medium text-brand">แบบประเมิน SDQ</p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-normal">เมนูแบบประเมิน</h1>
-        <p className="mt-1 text-sm text-muted-foreground">เลือกแบบประเมินที่ต้องการทำหรือดูผลย้อนหลัง</p>
-      </section>
+      <PageHeader
+        description="เลือกแบบประเมินที่ต้องการทำหรือดูผลย้อนหลัง"
+        eyebrow="แบบประเมิน SDQ"
+        title="เมนูแบบประเมิน"
+      />
 
-      <div className="grid gap-4 md:grid-cols-3">
+      <nav aria-label="เมนูแบบประเมิน SDQ" className="grid gap-3 md:grid-cols-3">
         <SdqAction href="/student/sdq/self" icon={ClipboardCheck} title="นักเรียนประเมินตนเอง" description="ตอบแบบประเมิน SDQ ในส่วนของนักเรียน" />
         <SdqAction href="/student/sdq/parent" icon={UsersRound} title="ผู้ปกครองประเมินนักเรียน" description="ให้ผู้ปกครองประเมินผ่านบัญชีนักเรียน" />
         <SdqAction href="/student/sdq/results" icon={BarChart3} title="ผลการประเมิน SDQ" description="ดูผลแปลคะแนนและประวัติย้อนหลัง" />
-      </div>
+      </nav>
     </div>
   );
 }
@@ -37,19 +36,18 @@ function SdqAction({
   title: string;
 }) {
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-base">
+    <Link
+      className="group flex min-h-28 items-center gap-4 rounded-lg border bg-card p-4 transition-colors hover:border-brand-border hover:bg-brand-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+      href={href}
+    >
+      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md bg-brand-soft text-brand-foreground">
           <Icon className="h-5 w-5 text-brand" aria-hidden="true" />
-          {title}
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <p className="text-sm text-muted-foreground">{description}</p>
-        <Button asChild className="w-full">
-          <Link href={href}>เปิด</Link>
-        </Button>
-      </CardContent>
-    </Card>
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-semibold">{title}</span>
+        <span className="mt-1 block text-sm text-muted-foreground">{description}</span>
+      </span>
+      <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+    </Link>
   );
 }

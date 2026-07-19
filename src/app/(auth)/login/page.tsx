@@ -153,7 +153,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
               ) : null}
 
               <SubmitButton
-                className="w-full border-orange-600 bg-orange-600 text-white hover:border-orange-700 hover:bg-orange-700 focus-visible:ring-orange-500"
+                className="w-full border-brand bg-brand text-brand-solid-foreground hover:border-primary hover:bg-primary"
                 pendingText="กำลังเข้าสู่ระบบ"
                 size="lg"
               >

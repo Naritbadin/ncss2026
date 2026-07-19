@@ -9,7 +9,9 @@ import {
 } from "@/actions/settings";
 import { InlineActionForm } from "@/components/inline-action-form";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
+import { PageHeader } from "@/components/ui/page-header";
 import { Select } from "@/components/ui/select";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -89,13 +91,11 @@ export default async function SettingsPage() {
 
   return (
     <div className="space-y-6">
-      <section>
-        <p className="text-sm font-medium text-brand">ผู้ดูแลระบบ</p>
-        <h2 className="mt-1 text-2xl font-semibold">ตั้งค่าระบบ</h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          กำหนดเวลาตัดรอบ วันหยุด วันเรียนชดเชย และบัญชีผู้บริหารที่ใช้ดูรายงาน
-        </p>
-      </section>
+      <PageHeader
+        description="กำหนดเวลาตัดรอบ วันหยุด วันเรียนชดเชย และบัญชีผู้บริหารที่ใช้ดูรายงาน"
+        eyebrow="ผู้ดูแลระบบ"
+        title="ตั้งค่าระบบ"
+      />
 
       <Card>
         <CardHeader>
@@ -114,18 +114,15 @@ export default async function SettingsPage() {
             feedbackClassName="sm:col-span-3"
             successMessage="บันทึกข้อมูลโรงเรียนเรียบร้อย"
           >
-            <label className="space-y-1.5 text-sm font-medium">
-              <span>รหัสโรงเรียน</span>
+            <FormField label="รหัสโรงเรียน">
               <Input defaultValue={school?.school_code ?? ""} name="schoolCode" />
-            </label>
-            <label className="space-y-1.5 text-sm font-medium">
-              <span>ชื่อโรงเรียนภาษาไทย</span>
+            </FormField>
+            <FormField label="ชื่อโรงเรียนภาษาไทย" required>
               <Input defaultValue={school?.name_th ?? "โรงเรียนนาจานศึกษา"} name="nameTh" required />
-            </label>
-            <label className="space-y-1.5 text-sm font-medium">
-              <span>ชื่อโรงเรียนภาษาอังกฤษ</span>
+            </FormField>
+            <FormField label="ชื่อโรงเรียนภาษาอังกฤษ">
               <Input defaultValue={school?.name_en ?? "Najan Suksa School"} name="nameEn" />
-            </label>
+            </FormField>
             <SubmitButton className="w-full sm:w-fit" pendingText="กำลังบันทึก">
               บันทึกข้อมูลโรงเรียน
             </SubmitButton>
@@ -146,14 +143,12 @@ export default async function SettingsPage() {
               feedbackClassName="sm:col-span-2"
               successMessage="บันทึกเวลาและกฎการบันทึกเรียบร้อย"
             >
-              <label className="space-y-1.5 text-sm font-medium">
-                <span>ปิดแก้ไขการมาเรียน</span>
+              <FormField label="ปิดแก้ไขการมาเรียน">
                 <Input name="cutoff" type="time" defaultValue={values.student_attendance_edit_cutoff ?? "12:00"} />
-              </label>
-              <label className="space-y-1.5 text-sm font-medium">
-                <span>ถือว่ามาปฏิบัติงานสายหลัง</span>
+              </FormField>
+              <FormField label="ถือว่ามาปฏิบัติงานสายหลัง">
                 <Input name="lateAfter" type="time" defaultValue={values.teacher_late_after ?? "08:30"} />
-              </label>
+              </FormField>
               <SubmitButton className="w-full sm:w-fit" pendingText="กำลังบันทึก">บันทึกการตั้งค่า</SubmitButton>
             </InlineActionForm>
           </CardContent>
@@ -171,12 +166,18 @@ export default async function SettingsPage() {
               feedbackClassName="sm:col-span-2"
               successMessage="บันทึกวันในปฏิทินเรียบร้อย"
             >
-              <Input aria-label="วันที่" name="date" type="date" required />
-              <Select name="dayType">
-                <option value="holiday">วันหยุด</option>
-                <option value="school_day">วันเรียน</option>
-              </Select>
-              <Input className="sm:col-span-2" name="title" placeholder="ชื่อวันหยุดหรือหมายเหตุ" />
+              <FormField label="วันที่" required>
+                <Input name="date" type="date" required />
+              </FormField>
+              <FormField label="ประเภทวัน" required>
+                <Select name="dayType">
+                  <option value="holiday">วันหยุด</option>
+                  <option value="school_day">วันเรียน</option>
+                </Select>
+              </FormField>
+              <FormField className="sm:col-span-2" label="ชื่อวันหรือหมายเหตุ">
+                <Input name="title" placeholder="เช่น วันมาฆบูชา หรือเรียนชดเชย" />
+              </FormField>
               <SubmitButton className="w-full sm:w-fit" pendingText="กำลังบันทึก">บันทึกปฏิทิน</SubmitButton>
             </InlineActionForm>
           </CardContent>
@@ -196,12 +197,22 @@ export default async function SettingsPage() {
             feedbackClassName="sm:col-span-2 lg:col-span-6"
             successMessage="สร้างบัญชีผู้บริหารเรียบร้อย"
           >
-            <Input name="username" placeholder="Username" required />
-            <Input name="prefix" placeholder="คำนำหน้า" />
-            <Input name="firstname" placeholder="ชื่อ" required />
-            <Input name="lastname" placeholder="นามสกุล" required />
-            <Input name="password" type="password" minLength={8} placeholder="รหัสผ่านเริ่มต้น" required />
-            <SubmitButton className="w-full" pendingText="กำลังสร้าง">สร้างบัญชี</SubmitButton>
+            <FormField label="ชื่อผู้ใช้งาน" required>
+              <Input autoComplete="username" name="username" placeholder="Username" required />
+            </FormField>
+            <FormField label="คำนำหน้า">
+              <Input name="prefix" placeholder="เช่น นาย" />
+            </FormField>
+            <FormField label="ชื่อ" required>
+              <Input name="firstname" required />
+            </FormField>
+            <FormField label="นามสกุล" required>
+              <Input name="lastname" required />
+            </FormField>
+            <FormField label="รหัสผ่านเริ่มต้น" required>
+              <Input autoComplete="new-password" name="password" type="password" minLength={8} required />
+            </FormField>
+            <SubmitButton className="w-full lg:self-end" pendingText="กำลังสร้าง">สร้างบัญชี</SubmitButton>
           </InlineActionForm>
           <div className="rounded-md border bg-muted/40 p-4 text-sm">
             <p className="font-medium">บัญชีผู้บริหารปัจจุบัน: {executives.length} บัญชี</p>
@@ -225,7 +236,7 @@ export default async function SettingsPage() {
           <CardContent>
             <CalendarDayMobileList days={days} />
             <div className="hidden md:block">
-              <Table>
+              <Table scrollLabel="รายการวันหยุดและวันเรียนชดเชย">
                 <TableHeader>
                   <TableRow>
                     <TableHead>วันที่</TableHead>

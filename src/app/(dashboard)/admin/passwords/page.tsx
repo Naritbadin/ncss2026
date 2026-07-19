@@ -10,6 +10,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { PageHeader } from "@/components/ui/page-header";
 import { Select } from "@/components/ui/select";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { requireRole } from "@/lib/auth";
@@ -48,13 +49,11 @@ export default async function AdminPasswordsPage({
 
   return (
     <div className="max-w-2xl space-y-6">
-      <section>
-        <p className="text-sm font-medium text-brand">ผู้ดูแลระบบ</p>
-        <h2 className="mt-1 text-2xl font-semibold">รีเซ็ตรหัสผ่านบุคลากร</h2>
-        <p className="mt-1 text-muted-foreground">
-          ใช้ตั้งรหัสผ่านให้บัญชีใหม่หรือรีเซ็ตรหัสเดิม ระบบจะยกเลิก session เดิมของบัญชีนั้นทันที
-        </p>
-      </section>
+      <PageHeader
+        description="ใช้ตั้งรหัสผ่านให้บัญชีใหม่หรือรีเซ็ตรหัสเดิม ระบบจะยกเลิก session เดิมของบัญชีนั้นทันที"
+        eyebrow="ผู้ดูแลระบบ"
+        title="รีเซ็ตรหัสผ่านบุคลากร"
+      />
 
       <Card>
         <CardHeader>

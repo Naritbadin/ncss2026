@@ -3,7 +3,7 @@ import type { RowDataPacket } from "mysql2";
 
 import { submitTeacherSdqAction } from "@/actions/sdq";
 import { SdqAssessmentForm } from "@/components/sdq-assessment-form";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { PageHeader } from "@/components/ui/page-header";
 import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { BANGKOK_DATE_SQL } from "@/lib/school-time";
@@ -86,11 +86,11 @@ export default async function TeacherSdqAssessPage({ params, searchParams }: Ass
 
   return (
     <div className="space-y-6">
-      <section>
-        <p className="text-sm font-medium text-brand">ครูประเมินนักเรียน</p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-normal">{student.fullname}</h1>
-        <p className="mt-1 text-sm text-muted-foreground">{student.classroom_name} · รหัส {student.student_code}</p>
-      </section>
+      <PageHeader
+        description={`${student.classroom_name} · รหัส ${student.student_code}`}
+        eyebrow="ครูประเมินนักเรียน"
+        title={student.fullname}
+      />
 
       {search?.error === "answers" ? (
         <Notice title="คำตอบยังไม่ครบ" description="กรุณาตรวจสอบคำตอบ SDQ และแบบประเมินด้านหลังให้ครบก่อนส่งอีกครั้ง" />
@@ -100,11 +100,7 @@ export default async function TeacherSdqAssessPage({ params, searchParams }: Ass
       ) : student.teacher_assessment_id ? (
         <Notice title="ประเมินนักเรียนคนนี้แล้ว" description="รอบปัจจุบันมีผลประเมินจากครูแล้ว หากต้องการประเมินใหม่ต้องให้ admin เปิดใหม่" />
       ) : (
-        <Card>
-          <CardContent className="pt-6">
-            <SdqAssessmentForm action={submitTeacherSdqAction} evaluatorRole="teacher" questions={questions} studentId={student.id} />
-          </CardContent>
-        </Card>
+        <SdqAssessmentForm action={submitTeacherSdqAction} evaluatorRole="teacher" questions={questions} studentId={student.id} />
       )}
     </div>
   );
@@ -112,13 +108,9 @@ export default async function TeacherSdqAssessPage({ params, searchParams }: Ass
 
 function Notice({ description, title }: { description: string; title: string }) {
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{title}</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <p className="text-sm text-muted-foreground">{description}</p>
-      </CardContent>
-    </Card>
+    <section className="rounded-md border bg-muted/30 px-4 py-5" role="status">
+      <h2 className="font-semibold">{title}</h2>
+      <p className="mt-1 text-sm text-muted-foreground">{description}</p>
+    </section>
   );
 }

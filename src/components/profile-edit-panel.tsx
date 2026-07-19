@@ -1,0 +1,126 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { Pencil, X } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+
+export const OPEN_PROFILE_EDITOR_EVENT = "ncss:open-profile-editor";
+
+type EditorSection = {
+  id: string;
+  label: string;
+};
+
+export function ProfileEditPanel({
+  children,
+  description,
+  id,
+  sections,
+  title,
+}: {
+  children: React.ReactNode;
+  description: string;
+  id: string;
+  sections: EditorSection[];
+  title: string;
+}) {
+  const panelRef = useRef<HTMLElement>(null);
+  const [activeSection, setActiveSection] = useState(sections[0]?.id ?? "");
+  const [dirty, setDirty] = useState(false);
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    function handleOpen(event: Event) {
+      if (!(event instanceof CustomEvent) || event.detail !== id) return;
+      setOpen(true);
+    }
+
+    window.addEventListener(OPEN_PROFILE_EDITOR_EVENT, handleOpen);
+    return () => window.removeEventListener(OPEN_PROFILE_EDITOR_EVENT, handleOpen);
+  }, [id]);
+
+  useEffect(() => {
+    if (!open) return;
+    const panel = panelRef.current;
+    if (!panel) return;
+    for (const section of panel.querySelectorAll<HTMLElement>("[data-editor-section]")) {
+      section.hidden = section.dataset.editorSection !== activeSection;
+    }
+  }, [activeSection, open]);
+
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+
+  function closeEditor() {
+    if (dirty && !window.confirm("มีข้อมูลที่ยังไม่ได้บันทึก ต้องการออกจากโหมดแก้ไขหรือไม่")) return;
+    setDirty(false);
+    setOpen(false);
+  }
+
+  if (!open) {
+    return (
+      <section className="scroll-mt-24 border-t pt-5" id={id} ref={panelRef}>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="font-semibold">{title}</h2>
+            <p className="mt-1 text-sm text-muted-foreground">{description}</p>
+          </div>
+          <Button className="self-start sm:self-auto" onClick={() => setOpen(true)} type="button" variant="outline">
+            <Pencil className="h-4 w-4" aria-hidden="true" />
+            แก้ไขข้อมูล
+          </Button>
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <section
+      className="scroll-mt-24 overflow-clip rounded-lg border bg-card"
+      id={id}
+      onChange={() => setDirty(true)}
+      onInput={() => setDirty(true)}
+      ref={panelRef}
+    >
+      <header className="sticky top-16 z-20 border-b bg-card/95 px-4 py-4 backdrop-blur-sm sm:px-6">
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <p className="text-xs font-medium text-brand">โหมดแก้ไข</p>
+            <h2 className="mt-1 font-semibold" data-profile-editor-heading tabIndex={-1}>{title}</h2>
+            <p className="mt-1 text-sm text-muted-foreground">{description}</p>
+          </div>
+          <Button aria-label="ปิดโหมดแก้ไข" onClick={closeEditor} size="icon" type="button" variant="outline">
+            <X className="h-5 w-5" aria-hidden="true" />
+          </Button>
+        </div>
+        {sections.length > 1 ? (
+          <nav aria-label="หมวดที่กำลังแก้ไข" className="mt-4 flex gap-1 overflow-x-auto">
+            {sections.map((section) => (
+              <button
+                aria-current={activeSection === section.id ? "step" : undefined}
+                className={cn(
+                  "min-h-10 shrink-0 rounded-md px-3 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40",
+                  activeSection === section.id
+                    ? "bg-brand-soft text-brand-foreground"
+                    : "text-muted-foreground hover:bg-muted hover:text-card-foreground",
+                )}
+                key={section.id}
+                onClick={() => setActiveSection(section.id)}
+                type="button"
+              >
+                {section.label}
+              </button>
+            ))}
+          </nav>
+        ) : null}
+      </header>
+      <div className="p-4 sm:p-6">{children}</div>
+    </section>
+  );
+}

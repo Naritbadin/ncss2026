@@ -14,7 +14,7 @@ import {
   requiredText,
 } from "@/lib/form-validation";
 import { normalizeDateInput } from "@/lib/school-time";
-import { studentCareScope } from "@/lib/student-care-access";
+import { studentCareWriteScope } from "@/lib/student-care-access";
 
 type ActiveYearRow = RowDataPacket & { id: number };
 type CareActor = Awaited<ReturnType<typeof requireRole>>;
@@ -45,7 +45,7 @@ async function assertStudentCareAccess(
   academicYearId: number,
   studentId: number,
 ) {
-  const advisorJoin = studentCareScope(actor.role) === "advisee"
+  const advisorJoin = studentCareWriteScope(actor.role) === "advisee"
     ? `INNER JOIN classroom_advisors ca
          ON ca.classroom_id=se.classroom_id AND ca.teacher_user_id=:actorId`
     : "";

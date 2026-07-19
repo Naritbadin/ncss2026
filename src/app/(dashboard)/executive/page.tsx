@@ -1,6 +1,5 @@
 import Link from "next/link";
 import type { RowDataPacket } from "mysql2";
-import type { LucideIcon } from "lucide-react";
 import {
   AlertTriangle,
   BarChart3,
@@ -19,6 +18,8 @@ import {
 } from "@/components/executive-dashboard-charts";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { MetricStrip } from "@/components/ui/metric-strip";
+import { PageHeader } from "@/components/ui/page-header";
 import {
   Table,
   TableBody,
@@ -203,54 +204,54 @@ export default async function ExecutiveDashboardPage() {
   await requireRole(["admin", "executive"]);
   const { classrooms, events, month, roomChart, staff, staffIssues, stats, today, trendChart } = await getDashboardData();
   const uncheckedRooms = Math.max(stats.totalRooms - stats.checkedRooms, 0);
-  const roomsNeedAction = classrooms.filter((room) => !room.session_id || Number(room.absent_count) > 0 || Number(room.late_count) > 0);
+  const allRoomsNeedAction = classrooms.filter((room) => !room.session_id || Number(room.absent_count) > 0 || Number(room.late_count) > 0);
+  const roomsNeedAction = allRoomsNeedAction.slice(0, 8);
   const attentionCount = uncheckedRooms + stats.absent + Number(staff.absent_or_missing);
   const dayHealth = attentionCount === 0 ? "เรียบร้อย" : attentionCount <= 5 ? "ควรติดตาม" : "ต้องเร่งติดตาม";
 
   return (
     <div className="space-y-6">
-      <section className="grid gap-4 lg:grid-cols-[1fr_auto] lg:items-end">
-        <div>
-          <p className="text-sm font-medium text-brand">ผู้บริหาร</p>
-          <h2 className="mt-1 text-2xl font-semibold">Dashboard ภาพรวมโรงเรียน</h2>
-          <p className="mt-1 text-sm text-muted-foreground">{formatThaiDate(today)} · เดือน {month}</p>
-        </div>
-        <div className="grid gap-2 sm:grid-cols-2">
-          <Button asChild className="w-full" variant="outline">
-            <Link href={`/reports/attendance?view=daily&date=${today}`}>รายงานนักเรียน</Link>
-          </Button>
-          <Button asChild className="w-full" variant="outline">
-            <Link href={`/reports/staff?view=daily&date=${today}`}>รายงานบุคลากร</Link>
-          </Button>
-        </div>
-      </section>
+      <PageHeader
+        actions={
+          <>
+            <Button asChild variant="outline">
+              <Link href={`/reports/attendance?view=daily&date=${today}`}>รายงานนักเรียน</Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link href={`/reports/staff?view=daily&date=${today}`}>รายงานบุคลากร</Link>
+            </Button>
+          </>
+        }
+        description={`${formatThaiDate(today)} · เดือน ${month}`}
+        eyebrow="ผู้บริหาร"
+        title="Dashboard ภาพรวมโรงเรียน"
+      />
 
       <section className="grid gap-4 xl:grid-cols-[0.85fr_1.15fr]">
-        <Card className="border-brand-border bg-white">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
+        <section className="rounded-lg border border-brand-border bg-brand-soft/40 p-4" aria-labelledby="executive-alert-title">
+          <header>
+            <h2 className="flex items-center gap-2 font-semibold" id="executive-alert-title">
               {attentionCount === 0 ? <CheckCircle2 className="h-5 w-5 text-brand" /> : <AlertTriangle className="h-5 w-5 text-amber-700" />}
               เริ่มใช้งานวันนี้: {dayHealth}
-            </CardTitle>
-            <CardDescription>สรุปเฉพาะเรื่องที่ผู้บริหารควรเห็นก่อนเปิดรายงานละเอียด</CardDescription>
-          </CardHeader>
-          <CardContent className="grid gap-3 sm:grid-cols-3">
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">สรุปเฉพาะเรื่องที่ผู้บริหารควรเห็นก่อนเปิดรายงานละเอียด</p>
+          </header>
+          <div className="mt-4 grid gap-3 sm:grid-cols-3">
             <AttentionTile label="ห้องยังไม่เช็คชื่อ" tone={uncheckedRooms ? "warning" : "good"} value={uncheckedRooms} />
             <AttentionTile label="นักเรียนขาด" tone={stats.absent ? "danger" : "good"} value={stats.absent} />
             <AttentionTile label="บุคลากรยังไม่ลง/ขาด" tone={Number(staff.absent_or_missing) ? "danger" : "good"} value={Number(staff.absent_or_missing)} />
-          </CardContent>
-        </Card>
+          </div>
+        </section>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>งานวันนี้ในปฏิทินโรงเรียน</CardTitle>
-            <CardDescription>ใช้ดูบริบทของตัวเลข เช่น กิจกรรมพิเศษหรือวันงานโรงเรียน</CardDescription>
-          </CardHeader>
-          <CardContent>
+        <section className="space-y-4" aria-labelledby="executive-events-title">
+          <header>
+            <h2 className="font-semibold" id="executive-events-title">งานวันนี้ในปฏิทินโรงเรียน</h2>
+            <p className="mt-1 text-sm text-muted-foreground">ใช้ดูบริบทของตัวเลข เช่น กิจกรรมพิเศษหรือวันงานโรงเรียน</p>
+          </header>
             {events.length ? (
-              <div className="grid gap-2">
+              <div className="divide-y rounded-lg border bg-card px-4">
                 {events.map((event) => (
-                  <div className="flex items-start justify-between gap-3 rounded-md border bg-muted/30 px-3 py-2" key={event.id}>
+                  <div className="flex items-start justify-between gap-3 py-3" key={event.id}>
                     <div className="min-w-0">
                       <p className="truncate font-medium">{event.title}</p>
                       <p className="text-sm text-muted-foreground">{event.location ?? "ไม่ระบุสถานที่"}</p>
@@ -264,16 +265,17 @@ export default async function ExecutiveDashboardPage() {
                 วันนี้ยังไม่มีกิจกรรมในปฏิทิน
               </div>
             )}
-          </CardContent>
-        </Card>
+        </section>
       </section>
 
-      <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <MetricCard icon={UsersRound} label="นักเรียนทั้งหมด" value={compactNumber(stats.totalStudents)} detail={`บันทึกแล้ว ${compactNumber(stats.recorded)} คน`} />
-        <MetricCard icon={ClipboardCheck} label="ห้องที่เช็คแล้ว" value={`${stats.checkedRooms}/${stats.totalRooms}`} detail={`ยังไม่เช็ค ${uncheckedRooms} ห้อง`} />
-        <MetricCard icon={BarChart3} label="มาเรียน/สาย" value={compactNumber(stats.present + stats.late)} detail={`คิดเป็น ${pct(stats.present + stats.late, stats.recorded)}`} />
-        <MetricCard icon={BriefcaseBusiness} label="บุคลากรลงเวลา" value={`${Number(staff.checked_in)}/${Number(staff.total_staff)}`} detail={`สาย ${Number(staff.late_count)} · ยังไม่ลง/ขาด ${Number(staff.absent_or_missing)}`} />
-      </section>
+      <MetricStrip
+        items={[
+          { detail: `บันทึกแล้ว ${compactNumber(stats.recorded)} คน`, icon: UsersRound, label: "นักเรียนทั้งหมด", value: compactNumber(stats.totalStudents) },
+          { detail: `ยังไม่เช็ค ${uncheckedRooms} ห้อง`, icon: ClipboardCheck, label: "ห้องที่เช็คแล้ว", value: `${stats.checkedRooms}/${stats.totalRooms}` },
+          { detail: `คิดเป็น ${pct(stats.present + stats.late, stats.recorded)}`, icon: BarChart3, label: "มาเรียน/สาย", value: compactNumber(stats.present + stats.late) },
+          { detail: `สาย ${Number(staff.late_count)} · ยังไม่ลง/ขาด ${Number(staff.absent_or_missing)}`, icon: BriefcaseBusiness, label: "บุคลากรลงเวลา", value: `${Number(staff.checked_in)}/${Number(staff.total_staff)}` },
+        ]}
+      />
 
       <section className="grid gap-6 xl:grid-cols-[1.15fr_0.85fr]">
         <Card>
@@ -297,16 +299,22 @@ export default async function ExecutiveDashboardPage() {
         </Card>
       </section>
 
-      <section className="grid gap-6 xl:grid-cols-[1.25fr_0.75fr]">
-        <Card>
-          <CardHeader>
-            <CardTitle>รายการห้องที่ควรติดตามวันนี้</CardTitle>
-            <CardDescription>แสดงเฉพาะห้องที่ยังไม่เช็คชื่อ หรือมีนักเรียนสาย/ขาด</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <RoomsNeedActionMobileList rooms={roomsNeedAction} today={today} />
-            <div className="hidden overflow-x-auto rounded-md border md:block">
-              <Table>
+      <section className="grid gap-8 xl:grid-cols-[1.25fr_0.75fr]">
+        <section className="space-y-4" aria-labelledby="rooms-follow-up-title">
+          <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <h2 className="font-semibold" id="rooms-follow-up-title">รายการห้องที่ควรติดตามวันนี้</h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                แสดง {roomsNeedAction.length} จาก {allRoomsNeedAction.length} ห้องที่ยังไม่เช็คชื่อ หรือมีนักเรียนสาย/ขาด
+              </p>
+            </div>
+            <Button asChild className="self-start sm:self-auto" size="sm" variant="outline">
+              <Link href={`/reports/attendance?view=daily&date=${today}`}>ดูรายงานทั้งหมด</Link>
+            </Button>
+          </header>
+          <RoomsNeedActionMobileList rooms={roomsNeedAction} today={today} />
+          <div className="hidden rounded-md border md:block">
+              <Table scrollLabel="ตารางห้องที่ควรติดตามวันนี้">
                 <TableHeader>
                   <TableRow>
                     <TableHead>ห้อง</TableHead>
@@ -345,39 +353,41 @@ export default async function ExecutiveDashboardPage() {
                   ) : null}
                 </TableBody>
               </Table>
-            </div>
-          </CardContent>
-        </Card>
+          </div>
+        </section>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>บุคลากรที่ควรติดตาม</CardTitle>
-            <CardDescription>แสดงเฉพาะคนที่ยังไม่ลงเวลา สาย หรือขาด</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {staffIssues.length ? (
-              <div className="divide-y rounded-md border">
-                {staffIssues.map((person) => (
-                  <Link
-                    className="flex items-start justify-between gap-3 p-3 transition-colors hover:bg-muted"
-                    href={`/reports/staff/people/${person.user_id}`}
-                    key={person.user_id}
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate font-medium">{person.fullname}</p>
-                      <p className="text-sm text-muted-foreground">{person.employee_code} · เข้า {person.time_in ?? "-"}</p>
-                    </div>
-                    <span className="shrink-0 rounded-full bg-amber-50 px-2 py-1 text-xs font-medium text-amber-800">{person.status}</span>
-                  </Link>
-                ))}
-              </div>
-            ) : (
-              <div className="rounded-md border bg-muted/30 px-4 py-6 text-center text-sm text-muted-foreground">
-                ไม่พบบุคลากรที่ต้องติดตามในวันนี้
-              </div>
-            )}
-          </CardContent>
-        </Card>
+        <section className="space-y-4" aria-labelledby="staff-follow-up-title">
+          <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <h2 className="font-semibold" id="staff-follow-up-title">บุคลากรที่ควรติดตาม</h2>
+              <p className="mt-1 text-sm text-muted-foreground">แสดงสูงสุด 8 คนที่ยังไม่ลงเวลา สาย หรือขาด</p>
+            </div>
+            <Button asChild className="self-start sm:self-auto" size="sm" variant="outline">
+              <Link href={`/reports/staff?view=daily&date=${today}`}>ดูทั้งหมด</Link>
+            </Button>
+          </header>
+          {staffIssues.length ? (
+            <div className="divide-y rounded-md border bg-card px-3">
+              {staffIssues.map((person) => (
+                <Link
+                  className="flex min-h-14 items-start justify-between gap-3 py-3 transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+                  href={`/reports/staff/people/${person.user_id}`}
+                  key={person.user_id}
+                >
+                  <div className="min-w-0">
+                    <p className="truncate font-medium">{person.fullname}</p>
+                    <p className="text-sm text-muted-foreground">{person.employee_code} · เข้า {person.time_in ?? "-"}</p>
+                  </div>
+                  <span className="shrink-0 rounded-full bg-amber-50 px-2 py-1 text-xs font-medium text-amber-800">{person.status}</span>
+                </Link>
+              ))}
+            </div>
+          ) : (
+            <div className="rounded-md border bg-muted/30 px-4 py-6 text-center text-sm text-muted-foreground">
+              ไม่พบบุคลากรที่ต้องติดตามในวันนี้
+            </div>
+          )}
+        </section>
       </section>
     </div>
   );
@@ -399,9 +409,9 @@ function RoomsNeedActionMobileList({
   }
 
   return (
-    <div className="grid gap-3 md:hidden">
+    <div className="divide-y rounded-md border bg-card px-3 md:hidden">
       {rooms.map((room) => (
-        <div className="rounded-md border bg-surface p-4" key={room.id}>
+        <div className="py-4" key={room.id}>
           <div className="flex items-start justify-between gap-3">
             <div>
               <p className="font-semibold">{room.name}</p>
@@ -437,43 +447,16 @@ function AttentionTile({
   value: number;
 }) {
   const toneClass = {
-    danger: "border-red-200 bg-red-50 text-red-800",
-    good: "border-emerald-200 bg-emerald-50 text-emerald-800",
-    warning: "border-amber-200 bg-amber-50 text-amber-800",
+    danger: "border-red-300 text-red-800",
+    good: "border-emerald-300 text-emerald-800",
+    warning: "border-amber-300 text-amber-800",
   }[tone];
 
   return (
-    <div className={`rounded-md border px-4 py-3 ${toneClass}`}>
+    <div className={`border-l-2 px-3 py-1 ${toneClass}`}>
       <p className="text-sm font-medium">{label}</p>
       <p className="mt-1 text-2xl font-semibold tabular-nums">{value}</p>
     </div>
-  );
-}
-
-function MetricCard({
-  detail,
-  icon: Icon,
-  label,
-  value,
-}: {
-  detail: string;
-  icon: LucideIcon;
-  label: string;
-  value: number | string;
-}) {
-  return (
-    <Card>
-      <CardContent className="flex items-center gap-4 pt-5 sm:pt-6">
-        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md bg-accent text-accent-foreground">
-          <Icon className="h-5 w-5" />
-        </div>
-        <div className="min-w-0">
-          <p className="truncate text-sm text-muted-foreground">{label}</p>
-          <p className="text-2xl font-semibold tabular-nums">{value}</p>
-          <p className="truncate text-xs text-muted-foreground">{detail}</p>
-        </div>
-      </CardContent>
-    </Card>
   );
 }
 

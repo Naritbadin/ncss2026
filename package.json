@@ -38,6 +38,7 @@
     "test:unit": "node --no-warnings --test \"src/**/*.test.ts\" \"database/**/*.test.mjs\"",
     "test:integration": "node database/scripts/integration-smoke.mjs",
     "test:e2e": "playwright test",
+    "test:ux:roles": "node scripts/qa-ui-roles.mjs",
     "test:migrations": "node database/scripts/check-migrations.mjs",
     "test:image-assets": "node scripts/check-profile-image-assets.mjs",
     "test:sdq": "node --no-warnings --test src/lib/sdq.test.ts",
@@ -64,6 +65,7 @@
     }
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.12.1",
     "@playwright/test": "^1.61.1",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",

@@ -1,0 +1,258 @@
+import { ArrowRight, UsersRound } from "lucide-react";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+
+import {
+  AttendanceCompositionChart,
+  AttendanceTrendChart,
+  type AttendanceChartItem,
+} from "@/components/information-dashboard-charts";
+import { DashboardBreadcrumbs } from "@/components/dashboard-breadcrumbs";
+import { pageParam, PaginationControls } from "@/components/pagination-controls";
+import { ProfilePhoto } from "@/components/profile-photo";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { PageHeader } from "@/components/ui/page-header";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { requireRole } from "@/lib/auth";
+import {
+  attendanceRate,
+  getAcademicYearSelection,
+  getClassroomStudents,
+  getClassroomTrend,
+  getInformationRooms,
+  informationHref,
+} from "@/lib/information-dashboard";
+
+export const dynamic = "force-dynamic";
+
+type Props = {
+  params: Promise<{ classroomId: string }>;
+  searchParams?: Promise<{ academicYearId?: string; page?: string }>;
+};
+
+const PAGE_SIZE = 25;
+
+function number(value: number) {
+  return value.toLocaleString("th-TH");
+}
+
+function rateLabel(value: number | null) {
+  return value === null ? "ยังไม่มีข้อมูล" : `${value.toLocaleString("th-TH", { maximumFractionDigits: 1 })}%`;
+}
+
+function genderLabel(gender: "M" | "F" | null) {
+  if (gender === "M") return "ชาย";
+  if (gender === "F") return "หญิง";
+  return "ยังไม่ระบุ";
+}
+
+export default async function ClassroomInformationPage({ params, searchParams }: Props) {
+  await requireRole(["admin", "teacher", "executive"]);
+  const route = await params;
+  const query = await searchParams;
+  const classroomId = Number(route.classroomId);
+  if (!Number.isSafeInteger(classroomId) || classroomId < 1) notFound();
+
+  const { selected } = await getAcademicYearSelection(query?.academicYearId);
+  if (!selected) notFound();
+  const rooms = await getInformationRooms(selected.id);
+  const room = rooms.find((item) => item.id === classroomId);
+  if (!room) notFound();
+
+  const [studentResult, trend] = await Promise.all([
+    getClassroomStudents({
+      academicYearId: selected.id,
+      classroomId,
+      page: pageParam(query?.page),
+      pageSize: PAGE_SIZE,
+    }),
+    getClassroomTrend(selected.id, classroomId),
+  ]);
+  const attendanceChart: AttendanceChartItem[] = [
+    { color: "#2f855a", name: "มาเรียน", value: room.present },
+    { color: "#c7360a", name: "สาย", value: room.late },
+    { color: "#2c6f86", name: "ลา", value: room.leave },
+    { color: "#9b0f06", name: "ขาด", value: room.absent },
+  ];
+  const trendChart = trend.map((item) => ({
+    absent: item.absent,
+    date: item.date.slice(5).split("-").reverse().join("/"),
+    late: item.late,
+    leave: item.leave,
+    present: item.present,
+  }));
+  const rootHref = informationHref("/information", selected.id);
+  const levelHref = informationHref(
+    `/information/levels/${encodeURIComponent(room.classLevel)}`,
+    selected.id,
+  );
+
+  return (
+    <div className="space-y-6">
+      <DashboardBreadcrumbs
+        items={[
+          { href: rootHref, label: "สารสนเทศ" },
+          { href: levelHref, label: `ระดับชั้น ${room.classLevel}` },
+          { label: `ห้อง ${room.name}` },
+        ]}
+      />
+      <PageHeader
+        actions={<Button asChild variant="outline"><Link href={levelHref}>กลับระดับชั้น {room.classLevel}</Link></Button>}
+        description={`ครูที่ปรึกษา: ${room.advisorNames ?? "ยังไม่กำหนด"} · ปีการศึกษา ${selected.name}`}
+        eyebrow="Dashboard รายห้อง"
+        title={`ห้อง ${room.name}`}
+      />
+
+      <section className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        <Metric label="นักเรียนทั้งหมด" value={`${number(room.studentCount)} คน`} />
+        <Metric
+          label="ชาย / หญิง / ไม่ระบุ"
+          value={`${number(room.maleCount)} / ${number(room.femaleCount)} / ${number(room.unknownGenderCount)}`}
+        />
+        <Metric label="อัตรามาเรียนสะสม" value={rateLabel(attendanceRate(room))} />
+        <Metric label="บันทึกการมาเรียน" value={`${number(room.recorded)} รายการ`} />
+      </section>
+
+      {room.recorded ? (
+        <section className="grid gap-6 xl:grid-cols-[1.15fr_0.85fr]">
+          <Card>
+            <CardHeader>
+              <CardTitle>แนวโน้ม 12 วันที่บันทึกล่าสุด</CardTitle>
+              <CardDescription>ใช้สังเกตวันที่มีนักเรียนสาย ลา หรือขาดมากกว่าปกติ</CardDescription>
+            </CardHeader>
+            <CardContent><AttendanceTrendChart data={trendChart} /></CardContent>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle>สัดส่วนการมาเรียนสะสม</CardTitle>
+              <CardDescription>รวมสถานะจากปีการศึกษาที่เลือก</CardDescription>
+            </CardHeader>
+            <CardContent><AttendanceCompositionChart data={attendanceChart} /></CardContent>
+          </Card>
+        </section>
+      ) : (
+        <div className="rounded-md border bg-card px-5 py-6 text-center">
+          <p className="font-medium">ยังไม่มีข้อมูลการมาเรียนของห้อง {room.name}</p>
+          <p className="mt-1 text-sm text-muted-foreground">กราฟแนวโน้มและสัดส่วนจะแสดงเมื่อมีการบันทึกการมาเรียน</p>
+        </div>
+      )}
+
+      <Card>
+        <CardHeader>
+          <CardTitle>รายชื่อนักเรียน</CardTitle>
+          <CardDescription>
+            แสดงตามเลขที่ ครั้งละ {PAGE_SIZE} รายการ และสามารถเปิด Dashboard รายบุคคลได้
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="pt-0">
+          {studentResult.students.length ? (
+            <>
+              <div className="divide-y lg:hidden">
+                {studentResult.students.map((student) => (
+                  <article className="space-y-3 py-4" key={student.id}>
+                    <div className="flex items-start gap-3">
+                      <ProfilePhoto
+                        code={student.studentCode}
+                        name={`${student.prefix}${student.firstname} ${student.lastname}`}
+                        personType="students"
+                        size="sm"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <h3 className="font-semibold">{student.prefix}{student.firstname} {student.lastname}</h3>
+                        <p className="text-sm text-muted-foreground">
+                          เลขที่ {student.studentNumber ?? "-"} · {student.studentCode} · {genderLabel(student.gender)}
+                        </p>
+                      </div>
+                      <StatusBadge status={student.todayStatus ?? "ยังไม่ยืนยัน"} />
+                    </div>
+                    <dl className="grid grid-cols-3 gap-2 text-sm">
+                      <div><dt className="text-muted-foreground">มาเรียน</dt><dd className="font-medium">{number(student.present)}</dd></div>
+                      <div><dt className="text-muted-foreground">ขาด</dt><dd className="font-medium">{number(student.absent)}</dd></div>
+                      <div><dt className="text-muted-foreground">อัตรารวม</dt><dd className="font-medium">{rateLabel(attendanceRate(student))}</dd></div>
+                    </dl>
+                    <Button asChild className="w-full" variant="outline">
+                      <Link href={informationHref(`/information/students/${student.id}`, selected.id)}>
+                        เปิด Dashboard นักเรียน <ArrowRight className="h-4 w-4" />
+                      </Link>
+                    </Button>
+                  </article>
+                ))}
+              </div>
+
+              <div className="hidden overflow-x-auto rounded-md border lg:block">
+                <Table className="min-w-[920px]">
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>เลขที่</TableHead>
+                      <TableHead>นักเรียน</TableHead>
+                      <TableHead>เพศ</TableHead>
+                      <TableHead>สถานะวันนี้</TableHead>
+                      <TableHead>มา/สาย</TableHead>
+                      <TableHead>ขาด</TableHead>
+                      <TableHead>อัตรามาเรียน</TableHead>
+                      <TableHead className="text-right">รายละเอียด</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {studentResult.students.map((student) => (
+                      <TableRow key={student.id}>
+                        <TableCell>{student.studentNumber ?? "-"}</TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-3">
+                            <ProfilePhoto
+                              code={student.studentCode}
+                              name={`${student.prefix}${student.firstname} ${student.lastname}`}
+                              personType="students"
+                              size="sm"
+                            />
+                            <div>
+                              <p className="font-medium">{student.prefix}{student.firstname} {student.lastname}</p>
+                              <p className="text-xs text-muted-foreground">{student.studentCode}</p>
+                            </div>
+                          </div>
+                        </TableCell>
+                        <TableCell>{genderLabel(student.gender)}</TableCell>
+                        <TableCell><StatusBadge status={student.todayStatus ?? "ยังไม่ยืนยัน"} /></TableCell>
+                        <TableCell>{number(student.present + student.late)}</TableCell>
+                        <TableCell>{number(student.absent)}</TableCell>
+                        <TableCell>{rateLabel(attendanceRate(student))}</TableCell>
+                        <TableCell className="text-right">
+                          <Button asChild size="sm" variant="outline">
+                            <Link href={informationHref(`/information/students/${student.id}`, selected.id)}>
+                              เปิดดู <ArrowRight className="h-4 w-4" />
+                            </Link>
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            </>
+          ) : (
+            <EmptyState icon={UsersRound} title="ยังไม่มีนักเรียน" description="ห้องนี้ยังไม่มีนักเรียนที่กำลังศึกษาในปีการศึกษาที่เลือก" />
+          )}
+        </CardContent>
+        <PaginationControls
+          currentPage={studentResult.page}
+          pageSize={PAGE_SIZE}
+          params={{ academicYearId: String(selected.id) }}
+          pathname={`/information/classrooms/${classroomId}`}
+          total={studentResult.total}
+        />
+      </Card>
+    </div>
+  );
+}
+
+function Metric({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="min-h-24 rounded-lg border bg-card px-4 py-3">
+      <p className="text-sm text-muted-foreground">{label}</p>
+      <p className="mt-1 text-2xl font-semibold tabular-nums">{value}</p>
+    </div>
+  );
+}

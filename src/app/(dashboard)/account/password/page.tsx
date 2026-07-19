@@ -9,6 +9,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { PageHeader } from "@/components/ui/page-header";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { requireRole } from "@/lib/auth";
 
@@ -30,13 +31,11 @@ export default async function PasswordPage({ searchParams }: PasswordPageProps) 
 
   return (
     <div className="max-w-2xl space-y-6">
-      <section>
-        <p className="text-sm font-medium text-brand">บัญชีผู้ใช้</p>
-        <h2 className="mt-1 text-2xl font-semibold">เปลี่ยนรหัสผ่าน</h2>
-        <p className="mt-1 text-muted-foreground">
-          เปลี่ยนรหัสผ่านสำหรับบัญชีที่กำลังเข้าสู่ระบบ
-        </p>
-      </section>
+      <PageHeader
+        description="เปลี่ยนรหัสผ่านสำหรับบัญชีที่กำลังเข้าสู่ระบบ"
+        eyebrow="บัญชีผู้ใช้"
+        title="เปลี่ยนรหัสผ่าน"
+      />
 
       <Card>
         <CardHeader>

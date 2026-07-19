@@ -6,7 +6,11 @@ import { pageParam, PaginationControls } from "@/components/pagination-controls"
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
+import { FilterToolbar } from "@/components/ui/filter-toolbar";
 import { Input } from "@/components/ui/input";
+import { MetricStrip } from "@/components/ui/metric-strip";
+import { PageHeader } from "@/components/ui/page-header";
+import { SectionNav } from "@/components/ui/section-nav";
 import { Select } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { requireRole } from "@/lib/auth";
@@ -99,8 +103,8 @@ export default async function AdminStudentCarePage({ searchParams }: Props) {
   const q = String(params?.q ?? "").trim().slice(0, 100);
   const requestedType = String(params?.recordType ?? "");
   const recordType = isStudentCareRecordType(requestedType) ? requestedType : "";
-  const visibility = ["active", "deleted", "all"].includes(String(params?.visibility))
-    ? String(params?.visibility)
+  const visibility: "active" | "all" | "deleted" = ["active", "deleted", "all"].includes(String(params?.visibility))
+    ? String(params?.visibility) as "active" | "all" | "deleted"
     : "active";
 
   const [years] = await db.execute<AcademicYearRow[]>(
@@ -171,27 +175,55 @@ export default async function AdminStudentCarePage({ searchParams }: Props) {
     recordType: recordType || undefined,
     visibility,
   };
+  const visibilityHref = (nextVisibility: "active" | "all" | "deleted") => {
+    const search = new URLSearchParams({
+      academicYearId: String(selectedYear.id),
+      visibility: nextVisibility,
+    });
+    if (classroomId) search.set("classroomId", String(classroomId));
+    if (q) search.set("q", q);
+    if (recordType) search.set("recordType", recordType);
+    return `/admin/student-care?${search.toString()}`;
+  };
 
   return (
     <div className="space-y-6">
-      <section className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-sm font-medium text-brand">สำหรับผู้ดูแลระบบ</p>
-          <h2 className="mt-1 text-2xl font-semibold">จัดการระบบดูแลช่วยเหลือนักเรียน</h2>
-          <p className="mt-1 text-sm text-muted-foreground">ตรวจสอบ แก้ไข ลบแบบเก็บประวัติ และกู้คืนข้อมูลจากจุดเดียว</p>
-        </div>
-        <Button asChild>
-          <Link href="/student-care"><Plus className="h-4 w-4" />เพิ่มบันทึกผ่านรายชื่อนักเรียน</Link>
-        </Button>
-      </section>
+      <PageHeader
+        actions={
+          <Button asChild>
+            <Link href="/student-care">
+              <Plus aria-hidden="true" className="h-4 w-4" />
+              เพิ่มบันทึกผ่านรายชื่อนักเรียน
+            </Link>
+          </Button>
+        }
+        description="ตรวจสอบ แก้ไข ลบแบบเก็บประวัติ และกู้คืนข้อมูลจากจุดเดียว"
+        eyebrow="สำหรับผู้ดูแลระบบ"
+        title="จัดการระบบดูแลช่วยเหลือนักเรียน"
+      />
 
-      <div className="grid gap-3 sm:grid-cols-3">
-        <Metric label="บันทึกสุขภาพ" value={Number(metric?.health ?? 0)} />
-        <Metric label="บันทึกเยี่ยมบ้าน" value={Number(metric?.home_visits ?? 0)} />
-        <Metric label="เคสช่วยเหลือ" value={Number(metric?.cases ?? 0)} />
-      </div>
+      <MetricStrip
+        className="lg:grid-cols-3"
+        items={[
+          { label: "บันทึกสุขภาพ", value: Number(metric?.health ?? 0) },
+          { label: "บันทึกเยี่ยมบ้าน", value: Number(metric?.home_visits ?? 0) },
+          { label: "เคสช่วยเหลือ", value: Number(metric?.cases ?? 0) },
+        ]}
+      />
 
-      <form className="grid gap-3 rounded-md border bg-card p-4 md:grid-cols-2 xl:grid-cols-[minmax(220px,1fr)_180px_180px_170px_150px_auto]">
+      <SectionNav
+        activeHref={visibilityHref(visibility)}
+        items={[
+          { href: visibilityHref("active"), label: "รายการปัจจุบัน" },
+          { href: visibilityHref("deleted"), label: "ถังขยะ" },
+          { href: visibilityHref("all"), label: "ทั้งหมด" },
+        ]}
+        label="สถานะข้อมูลดูแลช่วยเหลือนักเรียน"
+      />
+
+      <FilterToolbar>
+      <form className="grid gap-3 md:grid-cols-2 xl:grid-cols-[minmax(220px,1fr)_180px_180px_170px_auto]">
+        <input name="visibility" type="hidden" value={visibility} />
         <label className="relative">
           <span className="sr-only">ค้นหา</span>
           <Search className="pointer-events-none absolute left-3 top-3.5 h-4 w-4 text-muted-foreground" />
@@ -210,13 +242,9 @@ export default async function AdminStudentCarePage({ searchParams }: Props) {
           <option value="home-visit">บันทึกเยี่ยมบ้าน</option>
           <option value="case">เคสช่วยเหลือ</option>
         </Select>
-        <Select defaultValue={visibility} name="visibility" aria-label="สถานะรายการ">
-          <option value="active">รายการที่ใช้งาน</option>
-          <option value="deleted">ถังขยะ</option>
-          <option value="all">ทั้งหมด</option>
-        </Select>
         <Button type="submit">ค้นหา</Button>
       </form>
+      </FilterToolbar>
 
       <Card>
         <CardHeader><CardTitle>รายการข้อมูล</CardTitle></CardHeader>
@@ -226,8 +254,8 @@ export default async function AdminStudentCarePage({ searchParams }: Props) {
               <div className="divide-y lg:hidden">
                 {records.map((record) => <RecordMobile key={`${record.record_type}-${record.record_id}`} record={record} />)}
               </div>
-              <div className="hidden overflow-x-auto rounded-md border lg:block">
-                <Table className="min-w-[920px]">
+              <div className="hidden overflow-hidden rounded-md border lg:block">
+                <Table className="min-w-[920px]" scrollLabel="รายการข้อมูลดูแลช่วยเหลือนักเรียน">
                   <TableHeader><TableRow>
                     <TableHead>วันที่</TableHead><TableHead>นักเรียน</TableHead><TableHead>ห้อง</TableHead>
                     <TableHead>ประเภท</TableHead><TableHead>รายละเอียด</TableHead><TableHead className="text-right">จัดการ</TableHead>
@@ -253,10 +281,6 @@ export default async function AdminStudentCarePage({ searchParams }: Props) {
       </Card>
     </div>
   );
-}
-
-function Metric({ label, value }: { label: string; value: number }) {
-  return <div className="rounded-md border bg-card px-4 py-3"><p className="text-sm text-muted-foreground">{label}</p><p className="mt-1 text-2xl font-semibold tabular-nums">{value.toLocaleString("th-TH")}</p></div>;
 }
 
 function RecordBadge({ record }: { record: CareRecord }) {

@@ -1,9 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
-import { CalendarDays, Clock3, MapPin, Pencil, X } from "lucide-react";
+import { CalendarDays, Clock3, MapPin, X } from "lucide-react";
 
+import { CalendarEventDrawer } from "@/components/calendar-event-drawer";
 import { Button } from "@/components/ui/button";
 
 export type CalendarGridEvent = {
@@ -114,7 +114,23 @@ export function SchoolCalendarGrid({ cells, days, events }: Props) {
               {selected.description ? <p className="rounded-md bg-muted p-3 leading-6">{selected.description}</p> : <p className="text-muted-foreground">ไม่มีรายละเอียดเพิ่มเติม</p>}
               <p className="text-xs text-muted-foreground">บันทึกโดย {selected.creatorName}</p>
             </div>
-            {selected.canEdit ? <Button asChild className="mt-5" variant="outline"><Link href={`/calendar/events/${selected.id}/edit`}><Pencil className="h-4 w-4" />แก้ไขกิจกรรม</Link></Button> : null}
+            {selected.canEdit ? (
+              <div className="mt-5">
+                <CalendarEventDrawer
+                  defaultDate={selected.eventDate}
+                  event={{
+                    description: selected.description,
+                    endTime: selected.endTime,
+                    eventDate: selected.eventDate,
+                    eventType: selected.eventType,
+                    id: selected.id,
+                    location: selected.location,
+                    startTime: selected.startTime,
+                    title: selected.title,
+                  }}
+                />
+              </div>
+            ) : null}
           </div>
         </div>
       ) : null}

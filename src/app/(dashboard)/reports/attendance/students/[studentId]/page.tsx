@@ -5,8 +5,10 @@ import { notFound } from "next/navigation";
 import { StudentAttendanceEditActionForm } from "@/components/admin-attendance-forms";
 import { ProfilePhoto } from "@/components/profile-photo";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { FilterToolbar } from "@/components/ui/filter-toolbar";
 import { Input } from "@/components/ui/input";
+import { MetricStrip } from "@/components/ui/metric-strip";
+import { PageHeader } from "@/components/ui/page-header";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -36,9 +38,9 @@ function HistoryMobileList({ history, isAdmin }: { history: History[]; isAdmin: 
   }
 
   return (
-    <div className="grid gap-3 md:hidden">
+    <div className="divide-y overflow-hidden rounded-lg border bg-card md:hidden">
       {history.map((item) => (
-        <div className="rounded-md border bg-surface p-4" key={item.id}>
+        <div className="p-3 sm:p-4" key={item.id}>
           <div className="flex items-start justify-between gap-3">
             <div>
               <p className="font-semibold">{formatThaiDate(item.attendance_date)}</p>
@@ -129,49 +131,49 @@ export default async function StudentAttendancePage({ params, searchParams }: Pr
 
   return (
     <div className="space-y-6">
-      <section className="flex flex-col gap-4 sm:flex-row sm:items-center">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
         <ProfilePhoto code={student.student_code} name={`${student.prefix}${student.firstname} ${student.lastname}`} personType="students" size="lg" fit="contain" priority />
-        <div>
-          <p className="text-sm font-medium text-brand">ประวัตินักเรียนรายบุคคล</p>
-          <h2 className="mt-1 text-2xl font-semibold">{student.prefix}{student.firstname} {student.lastname}</h2>
-          <p className="text-muted-foreground">เลขประจำตัว {student.student_code} · ห้อง {student.classroom_name}</p>
-        </div>
-        {isAdmin ? (
-          <Button asChild className="sm:ml-auto" variant="outline">
-            <Link href={`/people/students/${id}`}>เปิดข้อมูลนักเรียนทั้งหมด</Link>
-          </Button>
-        ) : null}
-      </section>
-
-      <form className="grid max-w-sm gap-2 sm:grid-cols-[1fr_auto]">
-        <input name="classroomId" type="hidden" value={classroomId} />
-        <Input defaultValue={month} name="month" type="month" />
-        <SubmitButton className="w-full" pendingText="กำลังเปิด" variant="outline">เปิดเดือน</SubmitButton>
-      </form>
-
-      <div className="grid gap-3 sm:grid-cols-5">
-        {[
-          ["บันทึก", history.length],
-          ["มาเรียน", count(["มาเรียน"])],
-          ["สาย", count(["สาย"])],
-          ["ลา", count(["ลาป่วย", "ลากิจ"])],
-          ["อัตรามาเรียน", `${rate}%`],
-        ].map(([label, value]) => (
-          <Card key={String(label)}>
-            <CardContent className="p-4 sm:p-4">
-              <p className="text-sm text-muted-foreground">{label}</p>
-              <p className="text-2xl font-semibold">{value}</p>
-            </CardContent>
-          </Card>
-        ))}
+        <PageHeader
+          actions={isAdmin ? (
+            <Button asChild variant="outline">
+              <Link href={`/people/students/${id}`}>เปิดข้อมูลนักเรียนทั้งหมด</Link>
+            </Button>
+          ) : undefined}
+          className="min-w-0 flex-1"
+          description={`เลขประจำตัว ${student.student_code} · ห้อง ${student.classroom_name}`}
+          eyebrow="ประวัตินักเรียนรายบุคคล"
+          title={`${student.prefix}${student.firstname} ${student.lastname}`}
+        />
       </div>
 
-      <Card>
-        <CardHeader><CardTitle>ประวัติการมาเรียน</CardTitle></CardHeader>
-        <CardContent>
+      <FilterToolbar label="เลือกเดือนประวัติการมาเรียน">
+        <form className="grid gap-2 sm:max-w-md sm:grid-cols-[1fr_auto]">
+          <input name="classroomId" type="hidden" value={classroomId} />
+          <label className="sr-only" htmlFor="student-attendance-month">เดือนที่ต้องการดู</label>
+          <Input defaultValue={month} id="student-attendance-month" name="month" type="month" />
+          <SubmitButton className="w-full" pendingText="กำลังเปิด" variant="outline">เปิดเดือน</SubmitButton>
+        </form>
+      </FilterToolbar>
+
+      <MetricStrip
+        className="sm:grid-cols-3 xl:grid-cols-5"
+        items={[
+          { label: "บันทึก", value: history.length },
+          { label: "มาเรียน", value: count(["มาเรียน"]) },
+          { label: "สาย", value: count(["สาย"]) },
+          { label: "ลา", value: count(["ลาป่วย", "ลากิจ"]) },
+          { label: "อัตรามาเรียน", value: `${rate}%` },
+        ]}
+      />
+
+      <section aria-labelledby="attendance-history-heading" className="space-y-4">
+          <div>
+            <h2 className="text-lg font-semibold" id="attendance-history-heading">ประวัติการมาเรียน</h2>
+            <p className="mt-1 text-sm text-muted-foreground">รายละเอียดสถานะและหมายเหตุประจำเดือน {month}</p>
+          </div>
           <HistoryMobileList history={history} isAdmin={isAdmin} />
-          <div className="hidden overflow-x-auto rounded-md border md:block">
-            <Table className="min-w-[760px]">
+          <div className="hidden md:block">
+            <Table className="min-w-[760px]" scrollLabel={`ประวัติการมาเรียนของ ${student.firstname} เดือน ${month}`}>
               <TableHeader>
                 <TableRow>
                   <TableHead>วันที่</TableHead>
@@ -184,7 +186,7 @@ export default async function StudentAttendancePage({ params, searchParams }: Pr
                 {history.map((item) => (
                   <TableRow key={item.id}>
                     <TableCell>{formatThaiDate(item.attendance_date)}</TableCell>
-                    <TableCell>{item.status}</TableCell>
+                    <TableCell><StatusBadge status={item.status} /></TableCell>
                     <TableCell>{item.note ?? "-"}</TableCell>
                     {isAdmin ? (
                       <TableCell>
@@ -200,8 +202,7 @@ export default async function StudentAttendancePage({ params, searchParams }: Pr
               </TableBody>
             </Table>
           </div>
-        </CardContent>
-      </Card>
+      </section>
     </div>
   );
 }

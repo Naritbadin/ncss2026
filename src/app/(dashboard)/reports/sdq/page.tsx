@@ -1,14 +1,16 @@
 import Link from "next/link";
 import type { RowDataPacket } from "mysql2";
-import { BarChart3 } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
+import { pageParam, PaginationControls } from "@/components/pagination-controls";
+import { ReportHeader } from "@/components/report-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { MetricStrip } from "@/components/ui/metric-strip";
 import { SdqCompletionChartLazy, SdqRiskChartLazy } from "@/components/sdq-report-charts-lazy";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { clampPage, pageOffset } from "@/lib/pagination";
 import { BANGKOK_DATE_SQL } from "@/lib/school-time";
 
 type SummaryRow = RowDataPacket & {
@@ -29,8 +31,14 @@ type ClassroomRow = RowDataPacket & {
   problem_count: number;
 };
 
-export default async function SdqReportPage() {
+type Props = { searchParams?: Promise<{ page?: string }> };
+
+const PAGE_SIZE = 25;
+
+export default async function SdqReportPage({ searchParams }: Props) {
   await requireRole(["admin", "executive"]);
+  const params = await searchParams;
+  const requestedPage = pageParam(params?.page);
   const [[summaryRows], [classrooms]] = await Promise.all([
     db.execute<SummaryRow[]>(
       `SELECT
@@ -107,21 +115,24 @@ export default async function SdqReportPage() {
     teacherDone: Number(row.teacher_done ?? 0),
     totalStudents: Number(row.total_students ?? 0),
   }));
+  const page = clampPage(requestedPage, classrooms.length, PAGE_SIZE);
+  const pagedClassrooms = classrooms.slice(pageOffset(page, PAGE_SIZE), pageOffset(page, PAGE_SIZE) + PAGE_SIZE);
 
   return (
     <div className="space-y-6">
-      <section>
-        <p className="text-sm font-medium text-brand">รายงาน SDQ</p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-normal">ภาพรวมทั้งโรงเรียน</h1>
-        <p className="mt-1 text-sm text-muted-foreground">ดูภาพรวมก่อน แล้วเจาะลงรายห้องและรายบุคคล</p>
-      </section>
+      <ReportHeader
+        description="ดูภาพรวมก่อน แล้วเจาะลงรายห้องและรายบุคคล"
+        title="ภาพรวม SDQ ทั้งโรงเรียน"
+      />
 
-      <div className="grid gap-4 md:grid-cols-4">
-        <Metric label="นักเรียนทั้งหมด" value={Number(summary?.total_students ?? 0)} />
-        <Metric label="ผลประเมินที่ส่งแล้ว" value={Number(summary?.submitted_assessments ?? 0)} />
-        <Metric label="กลุ่มเสี่ยง" value={Number(summary?.risk_count ?? 0)} />
-        <Metric label="มีปัญหา" value={Number(summary?.problem_count ?? 0)} />
-      </div>
+      <MetricStrip
+        items={[
+          { label: "นักเรียนทั้งหมด", value: Number(summary?.total_students ?? 0) },
+          { label: "ผลประเมินที่ส่งแล้ว", value: Number(summary?.submitted_assessments ?? 0) },
+          { label: "กลุ่มเสี่ยง", value: Number(summary?.risk_count ?? 0) },
+          { label: "มีปัญหา", value: Number(summary?.problem_count ?? 0) },
+        ]}
+      />
 
       <div className="grid gap-4 xl:grid-cols-2">
         <Card>
@@ -142,25 +153,20 @@ export default async function SdqReportPage() {
         </Card>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <BarChart3 className="h-5 w-5" aria-hidden="true" />
-            สรุปรายห้อง
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="grid gap-3 md:hidden">
-            {classrooms.map((row) => (
-              <article className="rounded-md border bg-white p-4" key={row.classroom_id}>
+      <section aria-labelledby="classroom-summary-heading" className="space-y-4">
+        <div>
+          <h2 className="text-lg font-semibold" id="classroom-summary-heading">สรุปรายห้อง</h2>
+          <p className="mt-1 text-sm text-muted-foreground">แสดง {classrooms.length} ห้องเรียน กดชื่อห้องเพื่อดูผลรายบุคคล</p>
+        </div>
+          <div className="divide-y overflow-hidden rounded-lg border bg-card md:hidden">
+            {pagedClassrooms.map((row) => (
+              <article className="p-3 sm:p-4" key={row.classroom_id}>
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <p className="text-sm text-muted-foreground">ห้องเรียน</p>
-                    <h3 className="text-lg font-semibold">{row.classroom_name}</h3>
+                    <h3 className="text-base font-semibold">{row.classroom_name}</h3>
                   </div>
-                  <Button asChild size="sm" variant="outline">
-                    <Link href={`/reports/sdq/classrooms/${row.classroom_id}`}>เปิด</Link>
-                  </Button>
+                  <Link className="inline-flex min-h-11 items-center text-sm font-medium text-brand hover:underline" href={`/reports/sdq/classrooms/${row.classroom_id}`}>ดูรายห้อง</Link>
                 </div>
                 <div className="mt-4 grid grid-cols-2 gap-2 text-sm">
                   <MobileStat label="นักเรียน" value={row.total_students} />
@@ -176,10 +182,10 @@ export default async function SdqReportPage() {
             ))}
           </div>
           <div className="hidden md:block">
-            <Table>
+            <Table className="min-w-[840px]" scrollLabel="สรุปผล SDQ เปรียบเทียบรายห้อง">
               <TableHeader>
                 <TableRow>
-                  <TableHead>ห้อง</TableHead>
+                  <TableHead className="sticky left-0 z-20 bg-table-header">ห้อง</TableHead>
                   <TableHead>นักเรียน</TableHead>
                   <TableHead>นักเรียนส่ง</TableHead>
                   <TableHead>ผู้ปกครองส่ง</TableHead>
@@ -189,9 +195,9 @@ export default async function SdqReportPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {classrooms.map((row) => (
+                {pagedClassrooms.map((row) => (
                   <TableRow key={row.classroom_id}>
-                    <TableCell>{row.classroom_name}</TableCell>
+                    <TableCell className="sticky left-0 z-10 bg-card font-medium group-hover:bg-table-row-hover">{row.classroom_name}</TableCell>
                     <TableCell>{row.total_students}</TableCell>
                     <TableCell>{row.student_done}</TableCell>
                     <TableCell>{row.parent_done}</TableCell>
@@ -203,29 +209,22 @@ export default async function SdqReportPage() {
                       </div>
                     </TableCell>
                     <TableCell>
-                      <Button asChild size="sm" variant="outline">
-                        <Link href={`/reports/sdq/classrooms/${row.classroom_id}`}>เปิดรายห้อง</Link>
-                      </Button>
+                      <Link className="inline-flex min-h-11 items-center font-medium text-brand hover:underline" href={`/reports/sdq/classrooms/${row.classroom_id}`}>เปิดรายห้อง</Link>
                     </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
             </Table>
           </div>
-        </CardContent>
-      </Card>
+        <PaginationControls
+          currentPage={page}
+          pageSize={PAGE_SIZE}
+          params={params}
+          pathname="/reports/sdq"
+          total={classrooms.length}
+        />
+      </section>
     </div>
-  );
-}
-
-function Metric({ label, value }: { label: string; value: number }) {
-  return (
-    <Card>
-      <CardContent className="pt-6">
-        <p className="text-sm text-muted-foreground">{label}</p>
-        <p className="mt-2 text-3xl font-semibold tabular-nums">{value}</p>
-      </CardContent>
-    </Card>
   );
 }
 

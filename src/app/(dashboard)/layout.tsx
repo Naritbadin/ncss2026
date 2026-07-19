@@ -113,6 +113,14 @@ const navItems: NavItem[] = [
   },
   {
     group: "ข้อมูล",
+    href: "/information",
+    label: "สารสนเทศ",
+    mobileLabel: "สารสนเทศ",
+    icon: "bar-chart",
+    roles: ["admin", "executive", "teacher"],
+  },
+  {
+    group: "ข้อมูล",
     href: "/student-care",
     label: "ดูแลช่วยเหลือนักเรียน",
     mobileLabel: "ดูแลนักเรียน",
@@ -215,10 +223,10 @@ export default async function DashboardLayout({
   const school = await getSchoolProfile();
   const visibleNavItems = navItems.filter((item) => item.roles.includes(user.role as UserRole));
   const mobileHrefs = user.role === "admin"
-    ? ["/teacher", "/homeroom", "/admin", "/calendar"]
+    ? ["/teacher", "/homeroom", "/admin", "/information"]
     : user.role === "teacher"
-      ? ["/teacher", "/homeroom", "/sdq/teacher", "/calendar"]
-      : ["/executive", "/reports/attendance", "/reports/staff", "/calendar"];
+      ? ["/teacher", "/homeroom", "/information", "/calendar"]
+      : ["/executive", "/information", "/reports/attendance", "/calendar"];
   const mobileNavItems = visibleNavItems.filter((item) => mobileHrefs.includes(item.href));
   const navGroups = Array.from(new Set(visibleNavItems.map((item) => item.group))).map((group) => ({
     group,

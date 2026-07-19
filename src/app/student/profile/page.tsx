@@ -2,9 +2,13 @@ import type { RowDataPacket } from "mysql2";
 import { UserRound } from "lucide-react";
 
 import { updateStudentSelfProfileAction } from "@/actions/student";
+import { DetailsToggleButton } from "@/components/details-toggle-button";
 import { InlineActionForm } from "@/components/inline-action-form";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ProfileEditPanel } from "@/components/profile-edit-panel";
+import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { PageHeader } from "@/components/ui/page-header";
+import { SectionNav } from "@/components/ui/section-nav";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { requireStudentReady } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -42,32 +46,54 @@ export default async function StudentProfilePage({ searchParams }: StudentProfil
 
   return (
     <div className="max-w-4xl space-y-6">
-      <section>
-        <p className="text-sm font-medium text-brand">โปรไฟล์นักเรียน</p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-normal">ข้อมูลของฉัน</h1>
-        <p className="mt-1 text-sm text-muted-foreground">ตรวจสอบข้อมูลหลักและอัปเดตข้อมูลติดต่อที่โรงเรียนอนุญาตให้แก้ไขเอง</p>
-      </section>
+      <PageHeader
+        actions={<DetailsToggleButton targetId="student-self-profile-form">แก้ไขข้อมูล</DetailsToggleButton>}
+        description="ตรวจสอบข้อมูลหลักและอัปเดตข้อมูลติดต่อที่โรงเรียนอนุญาตให้แก้ไขเอง"
+        eyebrow="โปรไฟล์นักเรียน"
+        title="ข้อมูลของฉัน"
+      />
 
       <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <UserRound className="h-5 w-5" aria-hidden="true" />
-            ข้อมูลหลัก
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="grid gap-3 sm:grid-cols-2">
+        <CardContent className="grid gap-x-6 gap-y-4 p-5 sm:grid-cols-2 sm:p-6">
+          <div className="flex items-center gap-2 font-semibold sm:col-span-2">
+            <UserRound className="h-5 w-5 text-brand" aria-hidden="true" />
+            {`${profile?.prefix ?? ""}${profile?.firstname ?? ""} ${profile?.lastname ?? ""}`}
+          </div>
           <Info label="รหัสนักเรียน" value={profile?.student_code} />
-          <Info label="ชื่อ-สกุล" value={`${profile?.prefix ?? ""}${profile?.firstname ?? ""} ${profile?.lastname ?? ""}`} />
           <Info label="ชั้น" value={profile?.class_level} />
           <Info label="ห้อง" value={profile?.room ? String(profile.room) : null} />
+          <Info label="ชื่อเล่น" value={profile?.nickname} />
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>ข้อมูลที่แก้ไขได้</CardTitle>
-        </CardHeader>
-        <CardContent>
+      <SectionNav
+        items={[
+          { href: "#contact", label: "ข้อมูลติดต่อ" },
+          { href: "#talent", label: "ความสามารถ" },
+        ]}
+        label="หมวดข้อมูลนักเรียน"
+      />
+
+      <section className="scroll-mt-24 space-y-3" id="contact">
+        <h2 className="font-semibold">ข้อมูลติดต่อ</h2>
+        <div className="overflow-hidden rounded-md border bg-card sm:grid sm:grid-cols-2">
+          <Info label="เบอร์โทร" value={profile?.primary_phone_number} />
+          <Info label="E-mail" value={profile?.email} />
+          <Info label="LINE ID" value={profile?.line_id} />
+        </div>
+      </section>
+
+      <section className="scroll-mt-24 space-y-3" id="talent">
+        <h2 className="font-semibold">ความสามารถพิเศษ</h2>
+        <p className="min-h-16 rounded-md border bg-card px-4 py-4 leading-7">{profile?.talent || "-"}</p>
+      </section>
+
+      <ProfileEditPanel
+        description="แก้ไขได้เฉพาะข้อมูลที่โรงเรียนอนุญาต เมื่อบันทึกแล้วข้อมูลจะอัปเดตในแฟ้มนักเรียน"
+        id="student-self-profile-form"
+        sections={[{ id: "editable", label: "ข้อมูลที่แก้ไขได้" }]}
+        title="แก้ไขข้อมูลของฉัน"
+      >
           <InlineActionForm
             action={updateStudentSelfProfileAction}
             className="grid gap-4 sm:grid-cols-2"
@@ -83,12 +109,11 @@ export default async function StudentProfilePage({ searchParams }: StudentProfil
               <Input defaultValue={profile?.talent ?? ""} id="talent" name="talent" />
             </div>
             {params?.success === "updated" ? <p className="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700 sm:col-span-2">บันทึกข้อมูลเรียบร้อยแล้ว</p> : null}
-            <div className="sm:col-span-2">
+            <div className="sticky bottom-0 border-t bg-card/95 py-4 sm:col-span-2">
               <SubmitButton pendingText="กำลังบันทึก">บันทึกข้อมูล</SubmitButton>
             </div>
           </InlineActionForm>
-        </CardContent>
-      </Card>
+      </ProfileEditPanel>
     </div>
   );
 }
@@ -114,9 +139,9 @@ function Field({
 
 function Info({ label, value }: { label: string; value?: string | null }) {
   return (
-    <div className="rounded-md border bg-surface-strong px-3 py-2">
+    <div className="min-w-0 border-b px-4 py-3.5">
       <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="mt-1 font-medium">{value || "-"}</p>
+      <p className="mt-1 break-words font-medium">{value || "-"}</p>
     </div>
   );
 }

@@ -1,13 +1,14 @@
 import Link from "next/link";
 import type { RowDataPacket } from "mysql2";
-import { ArrowLeft, CalendarDays, FileWarning } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 
 import { pageParam, PaginationControls } from "@/components/pagination-controls";
 import { PdfExportButton } from "@/components/pdf-export-button";
+import { ReportHeader } from "@/components/report-header";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { FilterToolbar } from "@/components/ui/filter-toolbar";
 import { Input } from "@/components/ui/input";
-import { PageHeader } from "@/components/ui/page-header";
+import { MetricStrip } from "@/components/ui/metric-strip";
 import { Select } from "@/components/ui/select";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { SubmitButton } from "@/components/ui/submit-button";
@@ -79,28 +80,23 @@ export default async function StudentAttendanceAbsentPage({ searchParams }: Prop
 
   return (
     <div className="space-y-6">
-      <PageHeader
+      <ReportHeader
         actions={(
-          <Button asChild variant="outline">
-            <Link href={`/reports/attendance?view=daily&date=${date}`}>
-              <ArrowLeft className="h-4 w-4" />
-              กลับรายงานการมาเรียน
-            </Link>
-          </Button>
+          <>
+            <Button asChild variant="outline">
+              <Link href={`/reports/attendance?view=daily&date=${date}`}>
+                <ArrowLeft className="h-4 w-4" />
+                กลับรายงานการมาเรียน
+              </Link>
+            </Button>
+            <PdfExportButton params={{ date, status: statusFilter }} report="studentAbsent" />
+          </>
         )}
         description={`${formatThaiDate(date)} · แสดงเฉพาะนักเรียนที่ต้องติดตาม`}
-        eyebrow="รายงานการมาเรียน"
         title="นักเรียนสาย ลา และขาด"
       />
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <CalendarDays className="h-5 w-5" />
-            เลือกวันที่และสถานะ
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
+      <FilterToolbar label="เลือกวันที่และสถานะ">
           <form className="grid gap-3 sm:grid-cols-[180px_180px_auto]">
             <label className="space-y-1.5 text-sm font-medium">
               <span>วันที่</span>
@@ -119,33 +115,27 @@ export default async function StudentAttendanceAbsentPage({ searchParams }: Prop
               เปิดรายงาน
             </SubmitButton>
           </form>
-        </CardContent>
-      </Card>
+      </FilterToolbar>
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Summary label="ทั้งหมด" value={rows.length} />
-        <Summary label="สาย" value={count(["สาย"])} />
-        <Summary label="ลา" value={count(["ลาป่วย", "ลากิจ"])} />
-        <Summary label="ขาด" value={count(["ขาด"])} />
-      </div>
+      <MetricStrip
+        items={[
+          { label: "ทั้งหมด", value: rows.length },
+          { label: "สาย", value: count(["สาย"]) },
+          { label: "ลา", value: count(["ลาป่วย", "ลากิจ"]) },
+          { label: "ขาด", value: count(["ขาด"]) },
+        ]}
+      />
 
-      <div className="flex flex-wrap gap-2">
-        <PdfExportButton params={{ date, status: statusFilter }} report="studentAbsent" />
-      </div>
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <FileWarning className="h-5 w-5" />
-            รายชื่อนักเรียน
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
+      <section aria-labelledby="absent-students-heading" className="space-y-4">
+          <div>
+            <h2 className="text-lg font-semibold" id="absent-students-heading">รายชื่อนักเรียน</h2>
+            <p className="mt-1 text-sm text-muted-foreground">เรียงตามระดับชั้น ห้อง และเลขที่</p>
+          </div>
           {pagedRows.length ? (
             <>
-              <div className="grid gap-3 md:hidden">
+              <div className="divide-y overflow-hidden rounded-lg border bg-card md:hidden">
                 {pagedRows.map((row) => (
-                  <article className="rounded-md border bg-white p-4" key={row.id}>
+                  <article className="p-3 sm:p-4" key={row.id}>
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
                         <p className="font-semibold">{row.fullname}</p>
@@ -159,8 +149,8 @@ export default async function StudentAttendanceAbsentPage({ searchParams }: Prop
                   </article>
                 ))}
               </div>
-              <div className="hidden overflow-x-auto rounded-md border md:block">
-                <Table>
+              <div className="hidden md:block">
+                <Table scrollLabel="รายชื่อนักเรียนสาย ลา และขาด">
                   <TableHeader>
                     <TableRow>
                       <TableHead>ลำดับ</TableHead>
@@ -198,17 +188,7 @@ export default async function StudentAttendanceAbsentPage({ searchParams }: Prop
               ไม่พบนักเรียนตามวันที่และสถานะที่เลือก
             </div>
           )}
-        </CardContent>
-      </Card>
-    </div>
-  );
-}
-
-function Summary({ label, value }: { label: string; value: number }) {
-  return (
-    <div className="rounded-md border bg-white px-4 py-3">
-      <p className="text-sm text-muted-foreground">{label}</p>
-      <p className="mt-1 text-2xl font-semibold tabular-nums">{value}</p>
+      </section>
     </div>
   );
 }

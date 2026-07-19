@@ -13,6 +13,8 @@ import { pageParam, PaginationControls } from "@/components/pagination-controls"
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { PageHeader } from "@/components/ui/page-header";
+import { SectionNav } from "@/components/ui/section-nav";
 import { Select } from "@/components/ui/select";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { requireRole } from "@/lib/auth";
@@ -31,11 +33,29 @@ type SearchParams = {
   staffQ?: string;
   studentPage?: string;
   studentQ?: string;
+  target?: string;
+  task?: string;
 };
 
 type Props = { searchParams?: Promise<SearchParams> };
 
 const PAGE_SIZE = 25;
+const LIFECYCLE_PATH = "/admin/lifecycle";
+
+type LifecycleTask = "admit" | "staff" | "status";
+type StatusTarget = "students" | "staff";
+
+const lifecycleTasks: Array<{ key: LifecycleTask; label: string }> = [
+  { key: "admit", label: "รับนักเรียน" },
+  { key: "staff", label: "เพิ่มบุคลากร" },
+  { key: "status", label: "เปลี่ยนสถานะ" },
+];
+
+function lifecycleHref(task: LifecycleTask, target?: StatusTarget) {
+  const params = new URLSearchParams({ task });
+  if (task === "status" && target) params.set("target", target);
+  return `${LIFECYCLE_PATH}?${params.toString()}`;
+}
 
 function queryText(value?: string) {
   return String(value ?? "").trim().slice(0, 80);
@@ -134,6 +154,10 @@ async function getData(params: SearchParams) {
 export default async function LifecyclePage({ searchParams }: Props) {
   await requireRole(["admin"]);
   const params = await searchParams ?? {};
+  const activeTask: LifecycleTask = lifecycleTasks.some((item) => item.key === params.task)
+    ? params.task as LifecycleTask
+    : "admit";
+  const statusTarget: StatusTarget = params.target === "staff" ? "staff" : "students";
   const {
     classrooms,
     departments,
@@ -153,20 +177,30 @@ export default async function LifecyclePage({ searchParams }: Props) {
 
   return (
     <div className="space-y-6">
-      <section className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <p className="text-sm font-medium text-brand">งานทะเบียนประจำปี</p>
-          <h2 className="mt-1 text-2xl font-semibold">รับเข้า ย้ายเข้า และจัดการสถานะ</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            ใช้สำหรับเปิดปีการศึกษาใหม่ รับนักเรียนใหม่ เพิ่มบุคลากร และปรับสถานะคนที่ย้ายออก ลาออก พักการเรียน หรือเกษียณ
-          </p>
-        </div>
-        <Button asChild variant="outline">
-          <Link href="/admin/lifecycle/history"><History className="h-4 w-4" />ดูประวัติสถานะ</Link>
-        </Button>
-      </section>
+      <PageHeader
+        actions={
+          <Button asChild variant="outline">
+            <Link href="/admin/lifecycle/history">
+              <History aria-hidden="true" className="h-4 w-4" />
+              ดูประวัติสถานะ
+            </Link>
+          </Button>
+        }
+        description="รับนักเรียนใหม่ เพิ่มบุคลากร และปรับสถานะคนที่ย้ายออก ลาออก พักการเรียน หรือเกษียณ"
+        eyebrow="งานทะเบียนประจำปี"
+        title="รับเข้า ย้ายเข้า และจัดการสถานะ"
+      />
 
-      <div className="grid gap-6 xl:grid-cols-2">
+      <SectionNav
+        activeHref={lifecycleHref(activeTask, activeTask === "status" ? statusTarget : undefined)}
+        items={lifecycleTasks.map((item) => ({
+          href: lifecycleHref(item.key, item.key === "status" ? statusTarget : undefined),
+          label: item.label,
+        }))}
+        label="งานทะเบียนและสถานะ"
+      />
+
+      {activeTask === "admit" ? (
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2"><GraduationCap className="h-5 w-5" />รับนักเรียนเข้าใหม่/ย้ายเข้า</CardTitle>
@@ -203,7 +237,9 @@ export default async function LifecyclePage({ searchParams }: Props) {
             </InlineActionForm>
           </CardContent>
         </Card>
+      ) : null}
 
+      {activeTask === "staff" ? (
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2"><UserPlus className="h-5 w-5" />เพิ่มบุคลากรใหม่</CardTitle>
@@ -263,9 +299,29 @@ export default async function LifecyclePage({ searchParams }: Props) {
             </InlineActionForm>
           </CardContent>
         </Card>
-      </div>
+      ) : null}
 
-      <div className="grid gap-6 xl:grid-cols-2">
+      {activeTask === "status" ? (
+        <section className="space-y-4" aria-labelledby="lifecycle-status-title">
+          <div>
+            <h2 className="text-lg font-semibold" id="lifecycle-status-title">
+              เปลี่ยนสถานะบุคคล
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              เลือกประเภทบุคคล ค้นหารายการ แล้วระบุเหตุผลทุกครั้งเพื่อเก็บประวัติการเปลี่ยนแปลง
+            </p>
+          </div>
+          <SectionNav
+            activeHref={lifecycleHref("status", statusTarget)}
+            className="static w-fit max-w-full shadow-none"
+            items={[
+              { href: lifecycleHref("status", "students"), label: "นักเรียน" },
+              { href: lifecycleHref("status", "staff"), label: "บุคลากร" },
+            ]}
+            label="ประเภทบุคคลที่ต้องการเปลี่ยนสถานะ"
+          />
+
+          {statusTarget === "students" ? (
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2"><UsersRound className="h-5 w-5" />เปลี่ยนสถานะนักเรียน</CardTitle>
@@ -273,9 +329,14 @@ export default async function LifecyclePage({ searchParams }: Props) {
           </CardHeader>
           <CardContent>
             <form className="mb-4 flex flex-col gap-2 sm:flex-row">
-              {staffQ ? <input name="staffQ" type="hidden" value={staffQ} /> : null}
-              {staffPage > 1 ? <input name="staffPage" type="hidden" value={staffPage} /> : null}
-              <Input defaultValue={studentQ} name="studentQ" placeholder="รหัส ชื่อ นามสกุล หรือสถานะ" />
+              <input name="task" type="hidden" value="status" />
+              <input name="target" type="hidden" value="students" />
+              <Input
+                aria-label="ค้นหานักเรียนจากรหัส ชื่อ นามสกุล หรือสถานะ"
+                defaultValue={studentQ}
+                name="studentQ"
+                placeholder="รหัส ชื่อ นามสกุล หรือสถานะ"
+              />
               <SubmitButton pendingText="กำลังค้นหา" variant="outline">
                 <Search className="h-4 w-4" />ค้นหา
               </SubmitButton>
@@ -313,14 +374,16 @@ export default async function LifecyclePage({ searchParams }: Props) {
                 currentPage={studentPage}
                 pageParamName="studentPage"
                 pageSize={PAGE_SIZE}
-                params={{ ...params, staffQ, studentQ }}
-                pathname="/admin/lifecycle"
+                params={{ studentQ, target: "students", task: "status" }}
+                pathname={LIFECYCLE_PATH}
                 total={studentTotal}
               />
             </div>
           </CardContent>
         </Card>
+          ) : null}
 
+          {statusTarget === "staff" ? (
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2"><UserRound className="h-5 w-5" />เปลี่ยนสถานะบุคลากร</CardTitle>
@@ -328,9 +391,14 @@ export default async function LifecyclePage({ searchParams }: Props) {
           </CardHeader>
           <CardContent>
             <form className="mb-4 flex flex-col gap-2 sm:flex-row">
-              {studentQ ? <input name="studentQ" type="hidden" value={studentQ} /> : null}
-              {studentPage > 1 ? <input name="studentPage" type="hidden" value={studentPage} /> : null}
-              <Input defaultValue={staffQ} name="staffQ" placeholder="รหัส Username ชื่อ หรือสถานะ" />
+              <input name="task" type="hidden" value="status" />
+              <input name="target" type="hidden" value="staff" />
+              <Input
+                aria-label="ค้นหาบุคลากรจากรหัส ชื่อผู้ใช้ ชื่อ หรือสถานะ"
+                defaultValue={staffQ}
+                name="staffQ"
+                placeholder="รหัส Username ชื่อ หรือสถานะ"
+              />
               <SubmitButton pendingText="กำลังค้นหา" variant="outline">
                 <Search className="h-4 w-4" />ค้นหา
               </SubmitButton>
@@ -367,14 +435,16 @@ export default async function LifecyclePage({ searchParams }: Props) {
                 currentPage={staffPage}
                 pageParamName="staffPage"
                 pageSize={PAGE_SIZE}
-                params={{ ...params, staffQ, studentQ }}
-                pathname="/admin/lifecycle"
+                params={{ staffQ, target: "staff", task: "status" }}
+                pathname={LIFECYCLE_PATH}
                 total={staffTotal}
               />
             </div>
           </CardContent>
         </Card>
-      </div>
+          ) : null}
+        </section>
+      ) : null}
     </div>
   );
 }

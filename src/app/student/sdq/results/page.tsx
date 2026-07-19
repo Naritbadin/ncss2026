@@ -1,14 +1,11 @@
 import type { RowDataPacket } from "mysql2";
-import { BarChart3 } from "lucide-react";
 
 import { pageParam, PaginationControls } from "@/components/pagination-controls";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { StatusBadge } from "@/components/ui/status-badge";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { SdqResultList } from "@/components/sdq-result-list";
+import { PageHeader } from "@/components/ui/page-header";
 import { requireStudentReady } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { clampPage, pageOffset } from "@/lib/pagination";
-import { formatThaiDate } from "@/lib/school-time";
 
 type AssessmentRow = RowDataPacket & {
   id: number;
@@ -24,12 +21,6 @@ type AssessmentRow = RowDataPacket & {
   total_difficulties_result: string | null;
   impact_result: string | null;
   total_difficulties_score: number | null;
-};
-
-const roleLabels = {
-  parent: "ผู้ปกครอง",
-  student: "นักเรียน",
-  teacher: "ครู",
 };
 
 type StudentSdqResultsPageProps = {
@@ -77,67 +68,25 @@ export default async function StudentSdqResultsPage({ searchParams }: StudentSdq
 
   return (
     <div className="space-y-6">
-      <section>
-        <p className="text-sm font-medium text-brand">ผลการประเมิน SDQ</p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-normal">ประวัติผลการประเมินของฉัน</h1>
-        <p className="mt-1 text-sm text-muted-foreground">จะแสดงผลแปลคะแนนของนักเรียน ผู้ปกครอง และครู เมื่อมีการส่งแบบประเมินในแต่ละรอบ</p>
+      <PageHeader
+        description="ผลแปลคะแนนจากนักเรียน ผู้ปกครอง และครู พร้อมประวัติในแต่ละรอบ"
+        eyebrow="ผลการประเมิน SDQ"
+        title="ประวัติผลการประเมินของฉัน"
+      />
+      <section className="space-y-4" aria-labelledby="student-sdq-results-title">
+        <header>
+          <h2 className="font-semibold" id="student-sdq-results-title">ผลประเมินย้อนหลัง</h2>
+          <p className="mt-1 text-sm text-muted-foreground">กดแต่ละรายการเพื่อดูผลด้านย่อย</p>
+        </header>
+        <SdqResultList items={rows} />
+        <PaginationControls
+          currentPage={page}
+          pageSize={PAGE_SIZE}
+          params={params}
+          pathname="/student/sdq/results"
+          total={total}
+        />
       </section>
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <BarChart3 className="h-5 w-5" aria-hidden="true" />
-            ผลประเมินย้อนหลัง
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          {rows.length ? (
-            <>
-              <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>รอบ</TableHead>
-                      <TableHead>ผู้ประเมิน</TableHead>
-                      <TableHead>วันที่ส่ง</TableHead>
-                      <TableHead>รวมปัญหา</TableHead>
-                      <TableHead>ผลกระทบ</TableHead>
-                      <TableHead>รายละเอียดด้าน</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {rows.map((row) => (
-                      <TableRow key={row.id}>
-                        <TableCell>{row.round_name}</TableCell>
-                        <TableCell>{roleLabels[row.evaluator_role]}</TableCell>
-                        <TableCell>{formatThaiDate(row.submitted_date)}</TableCell>
-                        <TableCell>
-                          <div className="space-y-1">
-                            <StatusBadge status={row.total_difficulties_result ?? "-"} />
-                            <p className="text-xs text-muted-foreground">คะแนน {row.total_difficulties_score ?? "-"}</p>
-                          </div>
-                        </TableCell>
-                        <TableCell><StatusBadge status={row.impact_result ?? "-"} /></TableCell>
-                        <TableCell className="min-w-72 text-sm">
-                          อารมณ์: {row.emotional_result ?? "-"} · ความประพฤติ: {row.conduct_result ?? "-"} · สมาธิ: {row.hyperactivity_result ?? "-"} · เพื่อน: {row.peer_result ?? "-"} · สังคม: {row.prosocial_result ?? "-"}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-            <PaginationControls
-              currentPage={page}
-              pageSize={PAGE_SIZE}
-              params={params}
-              pathname="/student/sdq/results"
-              total={total}
-            />
-            </>
-          ) : (
-            <p className="text-sm text-muted-foreground">ยังไม่มีข้อมูลผลประเมินในระบบ</p>
-          )}
-        </CardContent>
-      </Card>
     </div>
   );
 }

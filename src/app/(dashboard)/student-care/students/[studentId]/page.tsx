@@ -1,5 +1,5 @@
 import type { RowDataPacket } from "mysql2";
-import { FileText, HeartPulse, Home, Phone, ShieldAlert, UserRound } from "lucide-react";
+import { FileText, HeartPulse, Home, Phone, ShieldAlert, ShieldCheck, UserRound } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
@@ -15,26 +15,31 @@ import { ProfilePhoto } from "@/components/profile-photo";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
+import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
+import { MetricStrip } from "@/components/ui/metric-strip";
+import { PageHeader } from "@/components/ui/page-header";
+import { SectionNav } from "@/components/ui/section-nav";
 import { Select } from "@/components/ui/select";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { clampPage, pageOffset } from "@/lib/pagination";
 import { bangkokNow, formatThaiDate } from "@/lib/school-time";
-import { canWriteStudentCare, studentCareScope } from "@/lib/student-care-access";
+import { canWriteStudentCare } from "@/lib/student-care-access";
 
 export const dynamic = "force-dynamic";
 
 type Props = {
   params: Promise<{ studentId: string }>;
-  searchParams?: Promise<{ page?: string }>;
+  searchParams?: Promise<{ page?: string; view?: string }>;
 };
 
 type StudentRow = RowDataPacket & {
   classroom_name: string;
   firstname: string;
   id: number;
+  is_advisee: number;
   lastname: string;
   prefix: string;
   student_code: string;
@@ -103,26 +108,25 @@ function EventIcon({ type }: { type: CareEventRow["event_type"] }) {
 
 export default async function StudentCareDetailPage({ params, searchParams }: Props) {
   const viewer = await requireRole(["admin", "teacher", "executive"]);
-  const careScope = studentCareScope(viewer.role);
   const { studentId: rawStudentId } = await params;
   const query = await searchParams;
   const studentId = Number(rawStudentId);
   if (!Number.isInteger(studentId) || studentId <= 0) notFound();
 
-  const advisorJoin = careScope === "advisee"
-    ? `INNER JOIN classroom_advisors ca
-         ON ca.classroom_id=se.classroom_id AND ca.teacher_user_id=:viewerId`
-    : "";
   const [studentRows] = await db.execute<StudentRow[]>(
     `SELECT s.id,s.student_code,s.prefix,s.firstname,s.lastname,
             se.student_number,c.name classroom_name,
-            ay.id year_id,ay.name year_name
+            ay.id year_id,ay.name year_name,
+            EXISTS(
+              SELECT 1 FROM classroom_advisors ca
+              WHERE ca.classroom_id=se.classroom_id
+                AND ca.teacher_user_id=:viewerId
+            ) is_advisee
      FROM students s
      INNER JOIN academic_years ay ON ay.is_active=TRUE
      INNER JOIN student_enrollments se
        ON se.student_id=s.id AND se.academic_year_id=ay.id
      INNER JOIN classrooms c ON c.id=se.classroom_id
-     ${advisorJoin}
      WHERE s.id=:studentId AND s.deleted_at IS NULL
      LIMIT 1`,
     { studentId, viewerId: viewer.id },
@@ -224,55 +228,73 @@ export default async function StudentCareDetailPage({ params, searchParams }: Pr
   const activeTerm = terms[0];
   const latestHealth = healthRows[0];
   const latestVisit = visitRows[0];
-  const canWrite = canWriteStudentCare(viewer.role);
+  const canWrite = canWriteStudentCare(viewer.role, Boolean(student.is_advisee));
+  const view = canWrite && query?.view === "record" ? "record" : "history";
 
   return (
     <div className="space-y-6">
-      <section className="flex flex-col gap-4 sm:flex-row sm:items-center">
-        <ProfilePhoto
-          code={student.student_code}
-          fit="contain"
-          name={`${student.prefix}${student.firstname} ${student.lastname}`}
-          personType="students"
-          priority
-          size="lg"
-        />
-        <div className="min-w-0">
-          <p className="text-sm font-medium text-brand">ระบบดูแลช่วยเหลือนักเรียน</p>
-          <h2 className="mt-1 text-2xl font-semibold">{student.prefix}{student.firstname} {student.lastname}</h2>
-          <p className="text-muted-foreground">
-            {student.student_code} · {student.classroom_name} · เลขที่ {student.student_number ?? "-"}
-          </p>
+      <PageHeader
+        actions={<Button asChild variant="outline"><Link href={`/people/students/${student.id}`}>เปิดข้อมูลนักเรียนทั้งหมด</Link></Button>}
+        description={`${student.student_code} · ${student.classroom_name} · เลขที่ ${student.student_number ?? "-"}`}
+        eyebrow="ระบบดูแลช่วยเหลือนักเรียน"
+        title={`${student.prefix}${student.firstname} ${student.lastname}`}
+      />
+
+      <Card>
+        <CardContent className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:p-6">
+          <ProfilePhoto
+            code={student.student_code}
+            fit="contain"
+            name={`${student.prefix}${student.firstname} ${student.lastname}`}
+            personType="students"
+            priority
+            size="lg"
+          />
+          <div className="min-w-0">
+            <p className="font-semibold">แฟ้มการดูแล ปีการศึกษา {student.year_name}</p>
+            <p className="mt-1 text-sm text-muted-foreground">รวมประวัติ {totalEvents.toLocaleString("th-TH")} รายการ</p>
+          </div>
+        </CardContent>
+      </Card>
+
+      <MetricStrip className="lg:grid-cols-3" items={[
+        {
+          detail: latestHealth ? `ภาคเรียน ${latestHealth.term_no} · ${formatThaiDate(latestHealth.recorded_at)}` : undefined,
+          icon: HeartPulse,
+          label: "สุขภาพล่าสุด",
+          value: latestHealth ? `${latestHealth.weight_kg ?? "-"} กก. / ${latestHealth.height_cm ?? "-"} ซม.` : "ยังไม่มีข้อมูล",
+        },
+        {
+          detail: latestVisit ? formatThaiDate(latestVisit.visit_date) : undefined,
+          icon: Home,
+          label: "เยี่ยมบ้านล่าสุด",
+          value: latestVisit ? statusLabels[latestVisit.risk_level] ?? latestVisit.risk_level : "ยังไม่มีข้อมูล",
+        },
+        {
+          detail: contacts[0]?.phone_number,
+          icon: Phone,
+          label: "ผู้ติดต่อฉุกเฉิน",
+          value: contacts[0]?.contact_name ?? "ยังไม่มีข้อมูล",
+        },
+      ]} />
+
+      {viewer.role === "teacher" && !student.is_advisee ? (
+        <div className="flex items-start gap-3 rounded-md border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-950">
+          <ShieldCheck aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-sky-700" />
+          <p>คุณสามารถดูประวัติการดูแลของนักเรียนคนนี้ได้ การเพิ่มหรือแก้ไขบันทึกสงวนไว้สำหรับครูที่ปรึกษาและ Admin</p>
         </div>
-        <Button asChild className="sm:ml-auto" variant="outline">
-          <Link href={`/people/students/${student.id}`}>เปิดข้อมูลนักเรียนทั้งหมด</Link>
-        </Button>
-      </section>
+      ) : null}
 
-      <div className="grid gap-4 md:grid-cols-3">
-        <Summary
-          icon={HeartPulse}
-          label="สุขภาพล่าสุด"
-          value={latestHealth
-            ? `${latestHealth.weight_kg ?? "-"} กก. / ${latestHealth.height_cm ?? "-"} ซม.`
-            : "ยังไม่มีข้อมูล"}
-          note={latestHealth ? `ภาคเรียน ${latestHealth.term_no} · ${formatThaiDate(latestHealth.recorded_at)}` : undefined}
-        />
-        <Summary
-          icon={Home}
-          label="เยี่ยมบ้านล่าสุด"
-          value={latestVisit ? statusLabels[latestVisit.risk_level] ?? latestVisit.risk_level : "ยังไม่มีข้อมูล"}
-          note={latestVisit ? formatThaiDate(latestVisit.visit_date) : undefined}
-        />
-        <Summary
-          icon={Phone}
-          label="ผู้ติดต่อฉุกเฉิน"
-          value={contacts[0]?.contact_name ?? "ยังไม่มีข้อมูล"}
-          note={contacts[0]?.phone_number}
-        />
-      </div>
+      <SectionNav
+        activeHref={view === "record" ? "?view=record" : "?view=history"}
+        items={[
+          { href: "?view=history", label: "ประวัติการดูแล" },
+          ...(canWrite ? [{ href: "?view=record", label: "เพิ่มบันทึก" }] : []),
+        ]}
+        label="มุมมองแฟ้มการดูแล"
+      />
 
-      {canWrite ? (
+      {canWrite && view === "record" ? (
         <div className="grid gap-5 xl:grid-cols-3">
           <Card>
             <CardHeader>
@@ -335,12 +357,20 @@ export default async function StudentCareDetailPage({ params, searchParams }: Pr
                     <option value="high">สูง</option>
                   </Select>
                 </label>
-                <Input maxLength={120} name="livingCondition" placeholder="สภาพความเป็นอยู่" />
+                <FormField label="สภาพความเป็นอยู่">
+                  <Input maxLength={120} name="livingCondition" />
+                </FormField>
                 <div className="grid grid-cols-2 gap-3">
-                  <Input inputMode="decimal" max={90} min={-90} name="latitude" placeholder="ละติจูด" step="0.0000001" type="number" />
-                  <Input inputMode="decimal" max={180} min={-180} name="longitude" placeholder="ลองจิจูด" step="0.0000001" type="number" />
+                  <FormField label="ละติจูด">
+                    <Input inputMode="decimal" max={90} min={-90} name="latitude" step="0.0000001" type="number" />
+                  </FormField>
+                  <FormField label="ลองจิจูด">
+                    <Input inputMode="decimal" max={180} min={-180} name="longitude" step="0.0000001" type="number" />
+                  </FormField>
                 </div>
-                <textarea className="min-h-24 rounded-md border border-input bg-card px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/35" maxLength={5000} name="familyNote" placeholder="บันทึกครอบครัว" />
+                <FormField label="บันทึกครอบครัว">
+                  <textarea className="min-h-24 rounded-md border border-input bg-card px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/35" maxLength={5000} name="familyNote" />
+                </FormField>
                 <SubmitButton pendingText="กำลังบันทึก">บันทึกเยี่ยมบ้าน</SubmitButton>
               </InlineActionForm>
             </CardContent>
@@ -359,15 +389,23 @@ export default async function StudentCareDetailPage({ params, searchParams }: Pr
                 successMessage="เปิดเคสช่วยเหลือเรียบร้อย"
               >
                 <input name="studentId" type="hidden" value={student.id} />
-                <Input maxLength={80} name="caseType" placeholder="ประเภทเคส" required />
-                <Select name="priority" defaultValue="normal">
-                  <option value="low">ต่ำ</option>
-                  <option value="normal">ปกติ</option>
-                  <option value="high">สูง</option>
-                  <option value="urgent">เร่งด่วน</option>
-                </Select>
-                <Input maxLength={180} name="title" placeholder="หัวข้อ" required />
-                <textarea className="min-h-24 rounded-md border border-input bg-card px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/35" maxLength={5000} name="detail" placeholder="รายละเอียด" />
+                <FormField label="ประเภทเคส" required>
+                  <Input maxLength={80} name="caseType" required />
+                </FormField>
+                <FormField label="ระดับความสำคัญ" required>
+                  <Select name="priority" defaultValue="normal">
+                    <option value="low">ต่ำ</option>
+                    <option value="normal">ปกติ</option>
+                    <option value="high">สูง</option>
+                    <option value="urgent">เร่งด่วน</option>
+                  </Select>
+                </FormField>
+                <FormField label="หัวข้อ" required>
+                  <Input maxLength={180} name="title" required />
+                </FormField>
+                <FormField label="รายละเอียด">
+                  <textarea className="min-h-24 rounded-md border border-input bg-card px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/35" maxLength={5000} name="detail" />
+                </FormField>
                 <SubmitButton pendingText="กำลังเปิดเคส">เปิดเคส</SubmitButton>
               </InlineActionForm>
             </CardContent>
@@ -375,14 +413,14 @@ export default async function StudentCareDetailPage({ params, searchParams }: Pr
         </div>
       ) : null}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>ประวัติการดูแล</CardTitle>
-          <CardDescription>สุขภาพ เยี่ยมบ้าน เคสช่วยเหลือ และเอกสาร เรียงจากรายการล่าสุด</CardDescription>
-        </CardHeader>
-        <CardContent className="pt-0">
+      {view === "history" ? (
+        <section className="space-y-4" aria-labelledby="care-history-title">
+          <header>
+            <h2 className="font-semibold" id="care-history-title">ประวัติการดูแล</h2>
+            <p className="mt-1 text-sm text-muted-foreground">สุขภาพ เยี่ยมบ้าน เคสช่วยเหลือ และเอกสาร เรียงจากรายการล่าสุด</p>
+          </header>
           {events.length ? (
-            <div className="divide-y">
+            <div className="divide-y rounded-md border bg-card px-4">
               {events.map((event) => (
                 <article className="flex gap-3 py-4" key={`${event.event_type}-${event.event_id}`}>
                   <EventIcon type={event.event_type} />
@@ -410,7 +448,7 @@ export default async function StudentCareDetailPage({ params, searchParams }: Pr
                         successMessage="อัปเดตสถานะเคสเรียบร้อย"
                       >
                         <input name="caseId" type="hidden" value={event.event_id} />
-                        <Select className="w-full sm:w-48" defaultValue={event.status ?? "open"} name="status">
+                        <Select aria-label={`สถานะเคส ${event.title}`} className="w-full sm:w-48" defaultValue={event.status ?? "open"} name="status">
                           <option value="open">เปิดเคส</option>
                           <option value="in_progress">กำลังดำเนินการ</option>
                           <option value="resolved">ช่วยเหลือแล้ว</option>
@@ -425,47 +463,20 @@ export default async function StudentCareDetailPage({ params, searchParams }: Pr
             </div>
           ) : (
             <EmptyState
-              className="border-0"
               icon={UserRound}
               title="ยังไม่มีประวัติการดูแล"
               description="เมื่อมีการบันทึกสุขภาพ เยี่ยมบ้าน หรือเปิดเคส รายการจะแสดงที่นี่"
             />
           )}
-        </CardContent>
-        <PaginationControls
-          currentPage={page}
-          pageSize={PAGE_SIZE}
-          pathname={`/student-care/students/${student.id}`}
-          total={totalEvents}
-        />
-      </Card>
+          <PaginationControls
+            currentPage={page}
+            pageSize={PAGE_SIZE}
+            params={{ view: "history" }}
+            pathname={`/student-care/students/${student.id}`}
+            total={totalEvents}
+          />
+        </section>
+      ) : null}
     </div>
-  );
-}
-
-function Summary({
-  icon: Icon,
-  label,
-  note,
-  value,
-}: {
-  icon: typeof HeartPulse;
-  label: string;
-  note?: string;
-  value: string;
-}) {
-  return (
-    <Card>
-      <CardContent className="flex items-start gap-3 p-4 sm:p-4">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-brand-soft text-brand">
-          <Icon className="h-4 w-4" aria-hidden="true" />
-        </span>
-        <div className="min-w-0">
-          <p className="text-sm text-muted-foreground">{label}</p>
-          <p className="font-medium">{value}</p>
-          {note ? <p className="mt-1 text-xs text-muted-foreground">{note}</p> : null}
-        </div>
-      </CardContent>
-    </Card>
   );
 }

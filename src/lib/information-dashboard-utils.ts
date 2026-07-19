@@ -1,0 +1,122 @@
+export type AttendanceTotals = {
+  absent: number;
+  late: number;
+  leave: number;
+  present: number;
+  recorded: number;
+};
+
+export type InformationRoom = AttendanceTotals & {
+  advisorNames: string | null;
+  classLevel: string;
+  femaleCount: number;
+  id: number;
+  maleCount: number;
+  name: string;
+  room: number;
+  studentCount: number;
+  unknownGenderCount: number;
+};
+
+export type InformationLevel = AttendanceTotals & {
+  classLevel: string;
+  classroomCount: number;
+  femaleCount: number;
+  maleCount: number;
+  studentCount: number;
+  unknownGenderCount: number;
+};
+
+const classLevelOrder = [
+  "อ.1",
+  "อ.2",
+  "อ.3",
+  "ป.1",
+  "ป.2",
+  "ป.3",
+  "ป.4",
+  "ป.5",
+  "ป.6",
+  "ม.1",
+  "ม.2",
+  "ม.3",
+  "ม.4",
+  "ม.5",
+  "ม.6",
+] as const;
+
+export const emptyAttendance = (): AttendanceTotals => ({
+  absent: 0,
+  late: 0,
+  leave: 0,
+  present: 0,
+  recorded: 0,
+});
+
+export function attendanceRate(attendance: AttendanceTotals) {
+  if (!attendance.recorded) return null;
+  return Math.round(((attendance.present + attendance.late) / attendance.recorded) * 1000) / 10;
+}
+
+export function addAttendance(target: AttendanceTotals, source: AttendanceTotals) {
+  target.absent += source.absent;
+  target.late += source.late;
+  target.leave += source.leave;
+  target.present += source.present;
+  target.recorded += source.recorded;
+  return target;
+}
+
+export function classLevelSortKey(level: string) {
+  const index = classLevelOrder.indexOf(level as (typeof classLevelOrder)[number]);
+  return index === -1 ? classLevelOrder.length : index;
+}
+
+export function sortClassLevels<T extends { classLevel: string }>(items: T[]) {
+  return [...items].sort(
+    (left, right) =>
+      classLevelSortKey(left.classLevel) - classLevelSortKey(right.classLevel) ||
+      left.classLevel.localeCompare(right.classLevel, "th"),
+  );
+}
+
+export function aggregateLevels(rooms: InformationRoom[]) {
+  const levelMap = new Map<string, InformationLevel>();
+  for (const room of rooms) {
+    const current = levelMap.get(room.classLevel) ?? {
+      ...emptyAttendance(),
+      classLevel: room.classLevel,
+      classroomCount: 0,
+      femaleCount: 0,
+      maleCount: 0,
+      studentCount: 0,
+      unknownGenderCount: 0,
+    };
+    current.classroomCount += 1;
+    current.studentCount += room.studentCount;
+    current.maleCount += room.maleCount;
+    current.femaleCount += room.femaleCount;
+    current.unknownGenderCount += room.unknownGenderCount;
+    addAttendance(current, room);
+    levelMap.set(room.classLevel, current);
+  }
+  return sortClassLevels([...levelMap.values()]);
+}
+
+export function aggregateSchool(rooms: InformationRoom[]) {
+  const attendance = rooms.reduce(
+    (total, room) => addAttendance(total, room),
+    emptyAttendance(),
+  );
+  const totalStudents = rooms.reduce((total, room) => total + room.studentCount, 0);
+  return {
+    ...attendance,
+    averageClassSize: rooms.length ? Math.round((totalStudents / rooms.length) * 10) / 10 : 0,
+    classroomCount: rooms.length,
+    femaleCount: rooms.reduce((total, room) => total + room.femaleCount, 0),
+    levelCount: new Set(rooms.map((room) => room.classLevel)).size,
+    maleCount: rooms.reduce((total, room) => total + room.maleCount, 0),
+    studentCount: totalStudents,
+    unknownGenderCount: rooms.reduce((total, room) => total + room.unknownGenderCount, 0),
+  };
+}

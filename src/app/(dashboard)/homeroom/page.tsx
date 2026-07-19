@@ -130,12 +130,12 @@ export default async function HomeroomPage({ searchParams }: Props) {
 
       {user.role === "admin" ? (
         <form className="grid gap-3 rounded-lg border bg-white p-4 sm:grid-cols-[1fr_180px_auto]">
-          <Select name="classroomId" defaultValue={String(classroomId)}>
+          <Select aria-label="ห้องเรียน" name="classroomId" defaultValue={String(classroomId)}>
             {classrooms.map((item) => (
               <option key={item.id} value={item.id}>{item.name}</option>
             ))}
           </Select>
-          <Input name="date" type="date" defaultValue={attendanceDate} />
+          <Input aria-label="วันที่เช็คชื่อ" name="date" type="date" defaultValue={attendanceDate} />
           <SubmitButton pendingText="กำลังเปิดข้อมูล" variant="outline">เปิดข้อมูล</SubmitButton>
         </form>
       ) : null}

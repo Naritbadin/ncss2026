@@ -6,6 +6,7 @@ import { pageParam, PaginationControls } from "@/components/pagination-controls"
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { PageHeader } from "@/components/ui/page-header";
 import { Select } from "@/components/ui/select";
 import {
   Table,
@@ -111,18 +112,19 @@ export default async function LifecycleHistoryPage({ searchParams }: Props) {
 
   return (
     <div className="space-y-6">
-      <section className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <p className="text-sm font-medium text-brand">งานทะเบียนและบุคลากร</p>
-          <h2 className="mt-1 text-2xl font-semibold">ประวัติการเปลี่ยนสถานะ</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            ตรวจสอบการรับเข้า ย้ายออก จบการศึกษา ลาออก และการเปลี่ยนสถานะย้อนหลัง
-          </p>
-        </div>
-        <Button asChild variant="outline">
-          <Link href="/admin/lifecycle"><ArrowLeft className="h-4 w-4" />กลับหน้าจัดการสถานะ</Link>
-        </Button>
-      </section>
+      <PageHeader
+        actions={
+          <Button asChild variant="outline">
+            <Link href="/admin/lifecycle">
+              <ArrowLeft aria-hidden="true" className="h-4 w-4" />
+              กลับหน้าจัดการสถานะ
+            </Link>
+          </Button>
+        }
+        description="ตรวจสอบการรับเข้า ย้ายออก จบการศึกษา ลาออก และการเปลี่ยนสถานะย้อนหลัง"
+        eyebrow="งานทะเบียนและบุคลากร"
+        title="ประวัติการเปลี่ยนสถานะ"
+      />
 
       <Card>
         <CardHeader><CardTitle className="flex items-center gap-2"><Search className="h-5 w-5" />ค้นหาและกรอง</CardTitle></CardHeader>
@@ -174,8 +176,8 @@ export default async function LifecycleHistoryPage({ searchParams }: Props) {
             ))}
             {!rows.length ? <p className="py-10 text-center text-sm text-muted-foreground">ไม่พบประวัติตามเงื่อนไข</p> : null}
           </div>
-          <div className="hidden overflow-x-auto md:block">
-            <Table className="min-w-[900px]">
+          <div className="hidden md:block">
+            <Table className="min-w-[900px]" scrollLabel="ประวัติการเปลี่ยนสถานะ">
               <TableHeader><TableRow><TableHead>วันที่</TableHead><TableHead>ประเภท</TableHead><TableHead>รหัส / ชื่อ</TableHead><TableHead>สถานะเดิม</TableHead><TableHead>สถานะใหม่</TableHead><TableHead>เหตุผล</TableHead><TableHead>ผู้บันทึก</TableHead></TableRow></TableHeader>
               <TableBody>
                 {rows.map((row) => (

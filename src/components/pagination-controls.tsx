@@ -65,7 +65,10 @@ export function PaginationControls({
             </Link>
           </Button>
         ) : (
-          <span className="inline-flex min-h-9 items-center gap-1 rounded-md border px-3 text-muted-foreground/60">
+          <span
+            aria-disabled="true"
+            className="inline-flex min-h-11 items-center gap-1 rounded-md border bg-muted/50 px-3 text-muted-foreground"
+          >
             <ChevronLeft className="h-4 w-4" />
             ก่อนหน้า
           </span>
@@ -81,7 +84,10 @@ export function PaginationControls({
             </Link>
           </Button>
         ) : (
-          <span className="inline-flex min-h-9 items-center gap-1 rounded-md border px-3 text-muted-foreground/60">
+          <span
+            aria-disabled="true"
+            className="inline-flex min-h-11 items-center gap-1 rounded-md border bg-muted/50 px-3 text-muted-foreground"
+          >
             ถัดไป
             <ChevronRight className="h-4 w-4" />
           </span>

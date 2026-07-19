@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
+import { MobileActionBar } from "@/components/ui/mobile-action-bar";
 import { Select } from "@/components/ui/select";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { SubmitButton } from "@/components/ui/submit-button";
@@ -190,6 +191,7 @@ export function HomeroomAttendanceForm({
             <label className="relative">
               <Search className="pointer-events-none absolute left-3 top-3 h-5 w-5 text-muted-foreground" />
               <Input
+                aria-label="ค้นหานักเรียนจากชื่อ รหัส หรือเลขที่"
                 className="pl-10"
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder="ค้นหาชื่อนักเรียน รหัส หรือเลขที่"
@@ -199,6 +201,7 @@ export function HomeroomAttendanceForm({
             <label className="relative">
               <Filter className="pointer-events-none absolute left-3 top-3 h-5 w-5 text-muted-foreground" />
               <Select
+                aria-label="กรองรายชื่อตามสถานะการมาเรียน"
                 className="pl-10"
                 onChange={(event) => setStatusFilter(event.target.value as StatusFilter)}
                 value={statusFilter}
@@ -238,8 +241,8 @@ export function HomeroomAttendanceForm({
 
           {filteredStudents.length ? (
             <>
-              <div className="hidden overflow-x-auto rounded-md border md:block">
-                <Table>
+              <div className="hidden overflow-hidden rounded-md border md:block">
+                <Table scrollLabel="รายชื่อนักเรียนสำหรับเช็คชื่อ">
                   <TableHeader>
                     <TableRow>
                       <TableHead className="w-16">เลขที่</TableHead>
@@ -270,9 +273,9 @@ export function HomeroomAttendanceForm({
                 </Table>
               </div>
 
-              <div className="grid gap-3 md:hidden">
+              <div className="divide-y md:hidden">
                 {filteredStudents.map((student) => (
-                  <article className="rounded-md border bg-white p-4" key={student.id}>
+                  <article className="py-4" key={student.id}>
                     <div className="flex items-start justify-between gap-3">
                       <div>
                         <p className="font-semibold">{student.prefix}{student.firstname} {student.lastname}</p>
@@ -289,7 +292,7 @@ export function HomeroomAttendanceForm({
                           <button
                             aria-pressed={selected}
                             className={cn(
-                              "min-h-11 rounded-md border px-3 py-2 text-sm font-medium transition-colors",
+                              "min-h-11 rounded-md border px-3 py-2 text-sm font-medium transition-colors last:col-span-2",
                               selected ? "border-brand bg-brand-soft text-brand-foreground" : "bg-white hover:bg-muted",
                               disabled && "cursor-not-allowed opacity-60",
                             )}
@@ -349,7 +352,7 @@ export function HomeroomAttendanceForm({
             </div>
           </section>
 
-          <div className="sticky bottom-3 z-20 rounded-lg border bg-white p-3 shadow-sm md:static md:border-0 md:bg-transparent md:p-0 md:shadow-none">
+          <MobileActionBar>
             <div className="mb-3 flex items-start gap-2 text-sm text-muted-foreground md:hidden">
               <ClipboardCheck className="mt-0.5 h-4 w-4 shrink-0" />
               <span>ตรวจตัวเลขสรุปด้านบนก่อนกดยืนยัน</span>
@@ -363,7 +366,7 @@ export function HomeroomAttendanceForm({
               <Save className="h-5 w-5" />
               {submitted ? "บันทึกการแก้ไขเช็คชื่อวันนี้" : "บันทึกการเช็คชื่อวันนี้"}
             </SubmitButton>
-          </div>
+          </MobileActionBar>
         </CardContent>
       </Card>
     </form>

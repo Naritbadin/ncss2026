@@ -8,9 +8,13 @@ import {
   rollbackPreparedAcademicYear,
 } from "@/actions/academic-year-workflow";
 import { InlineActionForm } from "@/components/inline-action-form";
+import { pageParam, PaginationControls } from "@/components/pagination-controls";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ConfirmSubmitButton } from "@/components/ui/confirm-submit-button";
 import { Input } from "@/components/ui/input";
+import { MetricStrip } from "@/components/ui/metric-strip";
+import { PageHeader } from "@/components/ui/page-header";
+import { SectionNav } from "@/components/ui/section-nav";
 import { Select } from "@/components/ui/select";
 import { SubmitButton } from "@/components/ui/submit-button";
 import {
@@ -23,6 +27,7 @@ import {
 } from "@/components/ui/table";
 import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { clampPage, pageOffset } from "@/lib/pagination";
 
 type Year = RowDataPacket & {
   id: number;
@@ -65,6 +70,22 @@ type TargetEnrollmentRow = RowDataPacket & {
 };
 
 const classOrder = ["ม.1", "ม.2", "ม.3", "ม.4", "ม.5", "ม.6"];
+const PREVIEW_PAGE_SIZE = 25;
+const WORKFLOW_PATH = "/admin/academic-year";
+
+type WorkflowStep = "1" | "2" | "3" | "4";
+type Props = { searchParams?: Promise<{ previewPage?: string; step?: string }> };
+
+const workflowSteps: Array<{ key: WorkflowStep; label: string }> = [
+  { key: "1", label: "1 เตรียมปีใหม่" },
+  { key: "2", label: "2 ตรวจห้อง" },
+  { key: "3", label: "3 เลื่อนชั้น" },
+  { key: "4", label: "4 เปิดใช้งาน" },
+];
+
+function workflowHref(step: WorkflowStep) {
+  return `${WORKFLOW_PATH}?step=${step}`;
+}
 
 function nextClassLevel(classLevel: string) {
   const index = classOrder.indexOf(classLevel);
@@ -173,8 +194,8 @@ async function getWorkflowData() {
          INNER JOIN students s ON s.id=se.student_id AND s.deleted_at IS NULL
          INNER JOIN classrooms c ON c.id=se.classroom_id
          WHERE se.academic_year_id=:activeYearId
-           AND se.status='à¸à¸³à¸¥à¸±à¸‡à¸¨à¸¶à¸à¸©à¸²'
-           AND (s.current_status_code='studying' OR (s.current_status_code IS NULL AND s.status='à¸à¸³à¸¥à¸±à¸‡à¸¨à¸¶à¸à¸©à¸²'))
+           AND se.status='กำลังศึกษา'
+           AND (s.current_status_code='studying' OR (s.current_status_code IS NULL AND s.status='กำลังศึกษา'))
          ORDER BY c.class_level,c.room,se.student_number,s.student_code`,
         { activeYearId: activeYear.id },
       )
@@ -196,12 +217,12 @@ async function getWorkflowData() {
     const targetEnrollment = targetEnrollmentMap.get(Number(row.student_id));
     const targetClassroomName = targetEnrollment?.classroom_name ?? classroomName(nextLevel, row.room);
     const status = !nextLevel
-      ? "à¸ˆà¸šà¸à¸²à¸£à¸¨à¸¶à¸à¸©à¸²"
+      ? "จบการศึกษา"
       : targetEnrollment
-        ? "à¸ªà¸£à¹‰à¸²à¸‡à¹à¸¥à¹‰à¸§"
+        ? "สร้างแล้ว"
         : preparedYear && targetSet.has(`${nextLevel}:${row.room}`)
-          ? "à¸£à¸­à¹€à¸¥à¸·à¹ˆà¸­à¸™à¸Šà¸±à¹‰à¸™"
-          : "à¸‚à¸²à¸”à¸«à¹‰à¸­à¸‡à¸›à¸¥à¸²à¸¢à¸—à¸²à¸‡";
+          ? "รอเลื่อนชั้น"
+          : "ขาดห้องปลายทาง";
     return {
       ...row,
       status,
@@ -213,8 +234,12 @@ async function getWorkflowData() {
   return { activeYear, graduateCount, missingTargetCount, missingTargetRows, preparedYear, previewRows, promoteCount, promotionRows, years };
 }
 
-export default async function AcademicYearWorkflowPage() {
+export default async function AcademicYearWorkflowPage({ searchParams }: Props) {
   await requireRole(["admin"]);
+  const params = (await searchParams) ?? {};
+  const activeStep: WorkflowStep = workflowSteps.some((item) => item.key === params.step)
+    ? params.step as WorkflowStep
+    : "1";
   const { activeYear, graduateCount, missingTargetCount, missingTargetRows, preparedYear, previewRows, promoteCount, promotionRows, years } = await getWorkflowData();
 
   const nextBuddhistYear = activeYear ? activeYear.buddhist_year + 1 : 0;
@@ -223,52 +248,65 @@ export default async function AcademicYearWorkflowPage() {
   const startYear = startsOn ? schoolYearStartYear(startsOn) : 0;
   const term1EndsOn = startYear ? `${startYear}-10-31` : "";
   const term2StartsOn = startYear ? `${startYear}-11-01` : "";
+  const previewPage = clampPage(
+    pageParam(params.previewPage),
+    previewRows.length,
+    PREVIEW_PAGE_SIZE,
+  );
+  const previewOffset = pageOffset(previewPage, PREVIEW_PAGE_SIZE);
+  const visiblePreviewRows = previewRows.slice(
+    previewOffset,
+    previewOffset + PREVIEW_PAGE_SIZE,
+  );
 
   return (
     <div className="space-y-6">
-      <section>
-        <p className="text-sm font-medium text-brand">งานประจำปี</p>
-        <h2 className="mt-1 text-2xl font-semibold">Academic Year Workflow</h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          เตรียมปีการศึกษาใหม่ เลื่อนชั้นนักเรียน และสลับปีใช้งานโดยไม่ทับประวัติปีเดิม
-        </p>
-      </section>
+      <PageHeader
+        description="เตรียมปีการศึกษาใหม่ เลื่อนชั้นนักเรียน และสลับปีใช้งานโดยไม่ทับประวัติปีเดิม"
+        eyebrow="งานประจำปี"
+        title="Academic Year Workflow"
+      />
 
-      <div className="grid gap-4 md:grid-cols-3">
-        <Card>
-          <CardContent className="flex items-center gap-4 pt-5 sm:pt-6">
-            <CalendarDays className="h-9 w-9 text-brand" />
-            <div>
-              <p className="text-sm text-muted-foreground">ปีที่ใช้งานอยู่</p>
-              <p className="text-xl font-semibold">{activeYear?.name ?? "-"}</p>
-              <p className="text-xs text-muted-foreground">{activeYear ? `${activeYear.starts_on} ถึง ${activeYear.ends_on}` : "ยังไม่ได้ตั้งค่า"}</p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="flex items-center gap-4 pt-5 sm:pt-6">
-            <School className="h-9 w-9 text-brand" />
-            <div>
-              <p className="text-sm text-muted-foreground">ปีถัดไป</p>
-              <p className="text-xl font-semibold">{preparedYear?.name ?? `รอเตรียมปี ${nextBuddhistYear || "-"}`}</p>
-              <p className="text-xs text-muted-foreground">{preparedYear ? `${preparedYear.classroom_count} ห้อง · ${preparedYear.enrollment_count} enrollment` : "ยังไม่สร้างโครงสร้างปีใหม่"}</p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="flex items-center gap-4 pt-5 sm:pt-6">
-            <GraduationCap className="h-9 w-9 text-brand" />
-            <div>
-              <p className="text-sm text-muted-foreground">คาดการณ์</p>
-              <p className="text-xl font-semibold">{promoteCount} เลื่อนชั้น · {graduateCount} จบ</p>
-              <p className="text-xs text-muted-foreground">
-                {!preparedYear ? "รอเตรียมปีใหม่ก่อน" : missingTargetCount ? `ยังขาดห้องปลายทาง ${missingTargetCount} รายการ` : "ห้องปลายทางพร้อม"}
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+      <MetricStrip
+        className="lg:grid-cols-3"
+        items={[
+          {
+            detail: activeYear ? `${activeYear.starts_on} - ${activeYear.ends_on}` : "ยังไม่ได้ตั้งค่า",
+            icon: CalendarDays,
+            label: "ปีที่ใช้งานอยู่",
+            value: activeYear?.name ?? "-",
+          },
+          {
+            detail: preparedYear
+              ? `${preparedYear.classroom_count} ห้อง · ${preparedYear.enrollment_count} รายชื่อ`
+              : "ยังไม่สร้างโครงสร้างปีใหม่",
+            icon: School,
+            label: "ปีถัดไป",
+            value: preparedYear?.name ?? `รอปี ${nextBuddhistYear || "-"}`,
+          },
+          {
+            detail: !preparedYear
+              ? "รอเตรียมปีใหม่ก่อน"
+              : missingTargetCount
+                ? `ขาดห้องปลายทาง ${missingTargetCount} รายการ`
+                : "ห้องปลายทางพร้อม",
+            icon: GraduationCap,
+            label: "คาดการณ์",
+            value: `${promoteCount} เลื่อนชั้น · ${graduateCount} จบ`,
+          },
+        ]}
+      />
 
+      <SectionNav
+        activeHref={workflowHref(activeStep)}
+        items={workflowSteps.map((step) => ({
+          href: workflowHref(step.key),
+          label: step.label,
+        }))}
+        label="ขั้นตอนเปลี่ยนปีการศึกษา"
+      />
+
+      {activeStep === "1" ? (
       <Card>
         <CardHeader>
           <CardTitle>1. เตรียมปีการศึกษาใหม่</CardTitle>
@@ -321,7 +359,9 @@ export default async function AcademicYearWorkflowPage() {
           )}
         </CardContent>
       </Card>
+      ) : null}
 
+      {activeStep === "2" ? (
       <Card>
         <CardHeader>
           <CardTitle>2. ตรวจห้องปลายทาง</CardTitle>
@@ -386,7 +426,9 @@ export default async function AcademicYearWorkflowPage() {
           ) : null}
         </CardContent>
       </Card>
+      ) : null}
 
+      {activeStep === "3" ? (
       <Card>
         <CardHeader>
           <CardTitle>3. เลื่อนชั้นนักเรียน</CardTitle>
@@ -421,7 +463,9 @@ export default async function AcademicYearWorkflowPage() {
           )}
         </CardContent>
       </Card>
+      ) : null}
 
+      {activeStep === "4" ? (
       <Card>
         <CardHeader>
           <CardTitle>4. สลับปีใช้งานจริง</CardTitle>
@@ -459,7 +503,9 @@ export default async function AcademicYearWorkflowPage() {
           )}
         </CardContent>
       </Card>
+      ) : null}
 
+      {activeStep === "3" || activeStep === "4" ? (
       <Card>
         <CardHeader>
           <CardTitle>Preview รายชื่อนักเรียนหลังเลื่อนชั้น</CardTitle>
@@ -468,8 +514,8 @@ export default async function AcademicYearWorkflowPage() {
         <CardContent>
           {previewRows.length ? (
             <>
-            <div className="grid max-h-[520px] gap-3 overflow-auto pr-1 md:hidden">
-              {previewRows.map((row) => (
+            <div className="grid gap-3 md:hidden">
+              {visiblePreviewRows.map((row) => (
                 <div className="rounded-md border bg-surface p-4" key={row.student_id}>
                   <div className="flex items-start justify-between gap-3">
                     <div>
@@ -501,9 +547,9 @@ export default async function AcademicYearWorkflowPage() {
                 </div>
               ))}
             </div>
-            <div className="hidden max-h-[460px] overflow-auto rounded-md border md:block">
-              <Table>
-                <TableHeader className="sticky top-0 bg-background">
+            <div className="hidden overflow-hidden rounded-md border md:block">
+              <Table scrollLabel="ตัวอย่างรายชื่อนักเรียนหลังเลื่อนชั้น">
+                <TableHeader>
                   <TableRow>
                     <TableHead>เลขที่เดิม</TableHead>
                     <TableHead>นักเรียน</TableHead>
@@ -514,7 +560,7 @@ export default async function AcademicYearWorkflowPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {previewRows.map((row) => (
+                  {visiblePreviewRows.map((row) => (
                     <TableRow key={row.student_id}>
                       <TableCell>{row.student_number ?? "-"}</TableCell>
                       <TableCell>
@@ -534,13 +580,25 @@ export default async function AcademicYearWorkflowPage() {
                 </TableBody>
               </Table>
             </div>
+            <div className="-mx-5 mt-5 -mb-5 sm:-mx-6 sm:-mb-6">
+              <PaginationControls
+                currentPage={previewPage}
+                pageParamName="previewPage"
+                pageSize={PREVIEW_PAGE_SIZE}
+                params={{ step: activeStep }}
+                pathname={WORKFLOW_PATH}
+                total={previewRows.length}
+              />
+            </div>
             </>
           ) : (
             <p className="text-sm text-muted-foreground">ยังไม่มีรายชื่อนักเรียนจากปีที่ใช้งานอยู่ให้แสดงตัวอย่าง</p>
           )}
         </CardContent>
       </Card>
+      ) : null}
 
+      {activeStep === "4" ? (
       <Card className="border-amber-200">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
@@ -576,6 +634,7 @@ export default async function AcademicYearWorkflowPage() {
           )}
         </CardContent>
       </Card>
+      ) : null}
     </div>
   );
 }

@@ -2,7 +2,7 @@ import type { RowDataPacket } from "mysql2";
 
 import { submitStudentSdqAction } from "@/actions/sdq";
 import { SdqAssessmentForm } from "@/components/sdq-assessment-form";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { PageHeader } from "@/components/ui/page-header";
 import { requireStudentReady } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { BANGKOK_DATE_SQL } from "@/lib/school-time";
@@ -51,11 +51,11 @@ export default async function StudentSdqParentPage({ searchParams }: StudentSdqP
 
   return (
     <div className="space-y-6">
-      <section>
-        <p className="text-sm font-medium text-brand">แบบประเมิน SDQ</p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-normal">ผู้ปกครองประเมินนักเรียน</h1>
-        <p className="mt-1 text-sm text-muted-foreground">ผู้ปกครองจะประเมินผ่านบัญชีนักเรียน พร้อมบันทึกชื่อและความสัมพันธ์</p>
-      </section>
+      <PageHeader
+        description="ผู้ปกครองประเมินผ่านบัญชีนักเรียน พร้อมบันทึกชื่อและความสัมพันธ์ของผู้ประเมิน"
+        eyebrow="แบบประเมิน SDQ"
+        title="ผู้ปกครองประเมินนักเรียน"
+      />
       {params?.error === "parent" ? <Notice title="ข้อมูลผู้ปกครองไม่ครบ" description="กรุณาระบุชื่อผู้ปกครองและความสัมพันธ์ก่อนส่งแบบประเมิน" /> : null}
       {params?.error === "answers" ? <Notice title="คำตอบยังไม่ครบ" description="กรุณาตรวจสอบคำตอบ SDQ และแบบประเมินด้านหลังให้ครบก่อนส่งอีกครั้ง" /> : null}
       {params?.error === "round" || !roundStatus?.round_id ? (
@@ -63,11 +63,7 @@ export default async function StudentSdqParentPage({ searchParams }: StudentSdqP
       ) : roundStatus.assessment_id ? (
         <Notice title="ส่งแบบประเมินผู้ปกครองแล้ว" description="รอบปัจจุบันมีผลประเมินผู้ปกครองแล้ว สามารถดูผลได้ที่เมนูผลการประเมิน SDQ" />
       ) : (
-        <Card>
-          <CardContent className="pt-6">
-            <SdqAssessmentForm action={submitStudentSdqAction} evaluatorRole="parent" questions={questions} />
-          </CardContent>
-        </Card>
+        <SdqAssessmentForm action={submitStudentSdqAction} evaluatorRole="parent" questions={questions} />
       )}
     </div>
   );
@@ -75,13 +71,9 @@ export default async function StudentSdqParentPage({ searchParams }: StudentSdqP
 
 function Notice({ description, title }: { description: string; title: string }) {
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{title}</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <p className="text-sm text-muted-foreground">{description}</p>
-      </CardContent>
-    </Card>
+    <section className="rounded-md border bg-muted/30 px-4 py-5" role="status">
+      <h2 className="font-semibold">{title}</h2>
+      <p className="mt-1 text-sm text-muted-foreground">{description}</p>
+    </section>
   );
 }

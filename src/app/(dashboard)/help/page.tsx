@@ -1,8 +1,7 @@
 import Link from "next/link";
-import { BarChart3, ClipboardCheck, DatabaseZap, Search, ShieldCheck, UserRoundCheck } from "lucide-react";
+import { BarChart3, ChevronRight, ClipboardCheck, DatabaseZap, Search, ShieldCheck } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { PageHeader } from "@/components/ui/page-header";
 import { requireUser } from "@/lib/auth";
 
 type HelpItem = {
@@ -81,29 +80,24 @@ export default async function HelpPage() {
 
   return (
     <div className="space-y-6">
-      <section>
-        <p className="text-sm font-medium text-brand">ช่วยเหลือ</p>
-        <h2 className="mt-1 text-2xl font-semibold">เริ่มใช้งานระบบ</h2>
-        <p className="mt-1 max-w-2xl text-muted-foreground">
-          คู่มือสั้นสำหรับงานที่ต้องทำบ่อย เลือกงานที่ต้องการ ระบบจะพาไปยังหน้าที่เกี่ยวข้องทันที
-        </p>
+      <PageHeader
+        description="คู่มือสั้นสำหรับงานที่ต้องทำบ่อย เลือกงานที่ต้องการ ระบบจะพาไปยังหน้าที่เกี่ยวข้องทันที"
+        eyebrow="ช่วยเหลือ"
+        title="เริ่มใช้งานระบบ"
+      />
+
+      <section aria-labelledby="help-frequent-heading" className="space-y-3">
+        <h2 className="text-lg font-semibold" id="help-frequent-heading">งานที่ใช้บ่อย</h2>
+        <nav aria-label="งานที่ใช้บ่อย" className="divide-y overflow-hidden rounded-lg border bg-card">
+          {items.map((item) => (
+            <HelpLink item={item} key={item.href} />
+          ))}
+        </nav>
       </section>
 
-      <Card className="border-brand-border bg-brand-soft">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <UserRoundCheck className="h-5 w-5" />
-            เริ่มใช้งานวันนี้
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="grid gap-3 md:grid-cols-3">
-          {items.map((item) => (
-            <HelpCard item={item} key={item.href} />
-          ))}
-        </CardContent>
-      </Card>
-
-      <div className="grid gap-4 lg:grid-cols-3">
+      <section aria-labelledby="help-role-heading" className="space-y-3">
+        <h2 className="text-lg font-semibold" id="help-role-heading">ขั้นตอนตามบทบาท</h2>
+        <div className="grid gap-x-8 gap-y-5 border-y py-5 lg:grid-cols-3">
         <RoleGuide
           icon={ClipboardCheck}
           title="สำหรับครู"
@@ -119,50 +113,55 @@ export default async function HelpPage() {
           title="สำหรับผู้บริหาร"
           steps={["ดูภาพรวมโรงเรียนก่อน", "เลือกดูรายงานรายวันหรือรายเดือน", "ใช้ปฏิทินโรงเรียนดูบริบทกิจกรรมของวันนั้น"]}
         />
-      </div>
+        </div>
+      </section>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <DatabaseZap className="h-5 w-5" />
+      <section aria-labelledby="help-data-heading" className="space-y-3">
+        <div>
+          <h2 className="flex items-center gap-2 text-lg font-semibold" id="help-data-heading">
+            <DatabaseZap className="h-5 w-5 text-brand" aria-hidden="true" />
             ข้อมูลผิดควรทำอย่างไร
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="grid gap-3 md:grid-cols-2">
+          </h2>
+          <p className="mt-1 text-sm text-muted-foreground">แนวทางเบื้องต้นก่อนแจ้งผู้ดูแลระบบ</p>
+        </div>
+        <dl className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
           <Hint title="ชื่อหรือห้องไม่ถูกต้อง" description="ให้ admin เปิดทะเบียนกลาง แล้วค้นหาชื่อเพื่อแก้ข้อมูลหรือย้ายห้อง พร้อมระบุเหตุผลทุกครั้ง" />
           <Hint title="ค้นหาไม่เจอ" description="ตรวจว่าบุคคลนั้นยังเป็นข้อมูลปัจจุบันหรือไม่ ถ้าย้ายออก/จบ/เกษียณ ให้ค้นหาในทะเบียนกลางแทน" />
-        </CardContent>
-      </Card>
+        </dl>
+      </section>
     </div>
   );
 }
 
-function HelpCard({ item }: { item: HelpItem }) {
+function HelpLink({ item }: { item: HelpItem }) {
   return (
-    <div className="rounded-md border bg-white p-4">
-      <p className="font-semibold">{item.title}</p>
-      <p className="mt-1 text-sm text-muted-foreground">{item.description}</p>
-      <Button asChild className="mt-4 w-full" variant="outline">
-        <Link href={item.href}>
-          <Search className="h-4 w-4" />
-          {item.label}
-        </Link>
-      </Button>
-    </div>
+    <Link
+      className="group flex min-h-20 items-center gap-4 px-4 py-3 transition-colors hover:bg-brand-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/40"
+      href={item.href}
+    >
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-brand-soft text-brand-foreground">
+        <Search className="h-5 w-5" aria-hidden="true" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-semibold">{item.title}</span>
+        <span className="mt-1 block text-sm text-muted-foreground">{item.description}</span>
+      </span>
+      <span className="hidden shrink-0 items-center gap-1 text-sm font-medium text-brand sm:inline-flex">
+        {item.label}
+        <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+      </span>
+    </Link>
   );
 }
 
 function RoleGuide({ icon: Icon, steps, title }: { icon: React.ElementType; steps: string[]; title: string }) {
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
+    <section>
+        <h3 className="flex items-center gap-2 font-semibold">
           <Icon className="h-5 w-5 text-brand" />
           {title}
-        </CardTitle>
-      </CardHeader>
-      <CardContent>
-        <ol className="space-y-2 text-sm text-muted-foreground">
+        </h3>
+        <ol className="mt-3 space-y-2 text-sm text-muted-foreground">
           {steps.map((step, index) => (
             <li className="flex gap-2" key={step}>
               <span className="font-semibold text-foreground">{index + 1}.</span>
@@ -170,16 +169,15 @@ function RoleGuide({ icon: Icon, steps, title }: { icon: React.ElementType; step
             </li>
           ))}
         </ol>
-      </CardContent>
-    </Card>
+    </section>
   );
 }
 
 function Hint({ description, title }: { description: string; title: string }) {
   return (
-    <div className="rounded-md border bg-muted/30 p-4">
-      <p className="font-semibold">{title}</p>
-      <p className="mt-1 text-sm text-muted-foreground">{description}</p>
+    <div className="border-l-2 border-brand-border pl-4">
+      <dt className="font-semibold">{title}</dt>
+      <dd className="mt-1 text-sm text-muted-foreground">{description}</dd>
     </div>
   );
 }

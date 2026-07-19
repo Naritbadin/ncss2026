@@ -1,9 +1,8 @@
 import Link from "next/link";
 import type { RowDataPacket } from "mysql2";
-import { CalendarCheck, ClipboardList, IdCard, UserRound } from "lucide-react";
+import { CalendarCheck, ChevronRight, ClipboardList, IdCard, UserRound } from "lucide-react";
 
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+import { PageHeader } from "@/components/ui/page-header";
 import { requireStudentReady } from "@/lib/auth";
 import { db } from "@/lib/db";
 
@@ -32,23 +31,18 @@ export default async function StudentHomePage() {
 
   return (
     <div className="space-y-6">
-      <section className="rounded-lg border border-brand-border bg-surface p-5">
-        <p className="text-sm font-medium text-brand">ยินดีต้อนรับ</p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-normal">
-          {student.prefix}
-          {student.firstname} {student.lastname}
-        </h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          รหัสนักเรียน {profile?.student_code ?? student.username} · {profile?.class_level ?? "-"} / {profile?.room ?? "-"} · เลขที่ {profile?.student_number ?? "-"}
-        </p>
-      </section>
+      <PageHeader
+        description={`รหัสนักเรียน ${profile?.student_code ?? student.username} · ${profile?.class_level ?? "-"} / ${profile?.room ?? "-"} · เลขที่ ${profile?.student_number ?? "-"}`}
+        eyebrow="ยินดีต้อนรับ"
+        title={`${student.prefix}${student.firstname} ${student.lastname}`}
+      />
 
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <nav aria-label="เมนูหลักของนักเรียน" className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
         <HomeAction href="/student/attendance" icon={CalendarCheck} title="การมาเรียน" description="ดูประวัติการมาเรียนของตนเอง" />
         <HomeAction href="/student/profile" icon={UserRound} title="โปรไฟล์" description="ตรวจสอบและอัปเดตข้อมูลติดต่อ" />
         <HomeAction href="/student/card" icon={IdCard} title="บัตรนักเรียนดิจิทัล" description="แสดงบัตรประจำตัวนักเรียนพร้อมรูปและข้อมูลสำคัญ" />
         <HomeAction href="/student/sdq" icon={ClipboardList} title="แบบประเมิน SDQ" description="ทำแบบประเมินตนเองและผู้ปกครอง" />
-      </div>
+      </nav>
     </div>
   );
 }
@@ -65,19 +59,18 @@ function HomeAction({
   title: string;
 }) {
   return (
-    <Card className="interactive-lift">
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-base">
+    <Link
+      className="group flex min-h-28 items-center gap-4 rounded-lg border bg-card p-4 transition-colors hover:border-brand-border hover:bg-brand-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+      href={href}
+    >
+      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md bg-brand-soft text-brand-foreground">
           <Icon className="h-5 w-5 text-brand" aria-hidden="true" />
-          {title}
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <p className="text-sm text-muted-foreground">{description}</p>
-        <Button asChild className="w-full">
-          <Link href={href}>เปิดใช้งาน</Link>
-        </Button>
-      </CardContent>
-    </Card>
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-semibold">{title}</span>
+        <span className="mt-1 block text-sm text-muted-foreground">{description}</span>
+      </span>
+      <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+    </Link>
   );
 }

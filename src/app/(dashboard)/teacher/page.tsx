@@ -96,10 +96,9 @@ export default async function TeacherPage() {
         </div>
       ) : null}
 
-      <Card className="border-brand-border bg-brand-soft">
-        <CardHeader className="gap-3 sm:flex-row sm:items-start sm:justify-between">
+      <section className="flex flex-col gap-4 rounded-lg border border-brand-border bg-brand-soft p-4 sm:flex-row sm:items-center sm:justify-between" aria-labelledby="teacher-next-action-title">
           <div>
-            <CardTitle>เริ่มใช้งานวันนี้</CardTitle>
+            <h2 className="font-semibold" id="teacher-next-action-title">เริ่มใช้งานวันนี้</h2>
             <p className="mt-1 text-sm text-muted-foreground">
               ทำตามลำดับนี้ได้เลย เสร็จแล้ว {completedTasks}/3 รายการ ระบบจะแสดงงานที่ควรทำต่อไว้ด้านบนเสมอ
             </p>
@@ -109,8 +108,7 @@ export default async function TeacherPage() {
               <Link href={nextAction.href}>{nextAction.label}</Link>
             </Button>
           ) : null}
-        </CardHeader>
-      </Card>
+      </section>
 
       <div className="grid gap-4 lg:grid-cols-3">
         <Card>
@@ -129,9 +127,9 @@ export default async function TeacherPage() {
           </CardHeader>
           <CardContent>
             {hasHomeroom ? (
-              <div className="space-y-3">
+              <div className="overflow-hidden rounded-md border bg-card">
                 {homeroomTasks.map((task) => (
-                  <div className="flex items-center justify-between gap-3 rounded-md border bg-white px-3 py-2" key={task.classroom_id}>
+                  <div className="flex items-center justify-between gap-3 border-b px-3 py-3 last:border-b-0" key={task.classroom_id}>
                     <div>
                       <p className="font-medium">ห้อง {task.classroom_name}</p>
                       <p className="text-sm text-muted-foreground">{task.submitted_at ? "บันทึกแล้ว" : "ยังไม่เช็คชื่อวันนี้"}</p>
@@ -139,7 +137,7 @@ export default async function TeacherPage() {
                     <StatusBadge status={task.submitted_at ? "ยืนยันแล้ว" : "ยังไม่ยืนยัน"} />
                   </div>
                 ))}
-                <Button asChild className="w-full" disabled={Boolean(holiday)} variant={homeroomDone ? "outline" : "default"}>
+                <Button asChild className="mx-3 mb-3 flex" disabled={Boolean(holiday)} variant={homeroomDone ? "outline" : "default"}>
                   <Link href={`/homeroom?classroomId=${homeroomTasks[0]?.classroom_id ?? ""}`}>
                     {homeroomDone ? "เปิดดูการเช็คชื่อ" : "ไปเช็คชื่อนักเรียน"}
                   </Link>
@@ -178,7 +176,7 @@ export default async function TeacherPage() {
             <>
               <TeacherHistoryMobileList history={history} />
               <div className="hidden md:block">
-                <Table>
+                <Table scrollLabel="ประวัติการลงเวลาบุคลากร 10 วันล่าสุด">
                   <TableHeader>
                     <TableRow>
                       <TableHead>วันที่</TableHead>

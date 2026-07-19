@@ -13,6 +13,13 @@ const guardedRoutes = [
   ["src/app/(dashboard)/reports/pdf/student-attendance-day/route.ts", 'requireRole(["admin", "executive"])'],
   ["src/app/(dashboard)/reports/sdq/page.tsx", 'requireRole(["admin", "executive"])'],
   ["src/app/(dashboard)/student-care/page.tsx", 'requireRole(["admin", "teacher", "executive"])'],
+  ["src/app/(dashboard)/information/page.tsx", 'requireRole(["admin", "teacher", "executive"])'],
+  ["src/app/(dashboard)/information/levels/[level]/page.tsx", 'requireRole(["admin", "teacher", "executive"])'],
+  ["src/app/(dashboard)/information/classrooms/[classroomId]/page.tsx", 'requireRole(["admin", "teacher", "executive"])'],
+  ["src/app/(dashboard)/information/students/[studentId]/page.tsx", 'requireRole(["admin", "teacher", "executive"])'],
+  ["src/app/(dashboard)/people/page.tsx", 'requireRole(["admin", "teacher", "executive"])'],
+  ["src/app/(dashboard)/people/students/[studentId]/page.tsx", 'requireRole(["admin", "teacher", "executive"])'],
+  ["src/app/(dashboard)/people/staff/[userId]/page.tsx", 'requireRole(["admin", "teacher", "executive"])'],
   ["src/actions/student-care.ts", 'requireRole(["admin", "teacher"])'],
   ["src/app/student/profile/page.tsx", "requireStudentReady()"],
 ] as const;
@@ -24,6 +31,20 @@ test("sensitive routes retain their server-side role guards", () => {
       source.includes(expectedGuard),
       true,
       `${relativePath} must include ${expectedGuard}`,
+    );
+  }
+});
+
+test("student information insights are available to every staff role", () => {
+  for (const relativePath of [
+    "src/app/(dashboard)/information/classrooms/[classroomId]/page.tsx",
+    "src/app/(dashboard)/information/students/[studentId]/page.tsx",
+  ]) {
+    const source = readFileSync(join(process.cwd(), relativePath), "utf8");
+    assert.equal(
+      source.includes("canViewClassroomInsights"),
+      false,
+      `${relativePath} must not restrict insights to classroom advisors`,
     );
   }
 });

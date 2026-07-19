@@ -1,14 +1,17 @@
 import Link from "next/link";
 import type { RowDataPacket } from "mysql2";
-import { BarChart3, CalendarRange, CalendarDays, Settings2, Users } from "lucide-react";
+import { CalendarRange, CalendarDays, Settings2, Users } from "lucide-react";
 
 import { ClassAttendanceResetActionForm } from "@/components/admin-attendance-forms";
 import { AttendanceOverviewChartLoader } from "@/components/attendance-overview-chart-loader";
 import { pageParam, PaginationControls } from "@/components/pagination-controls";
 import { PdfExportButton } from "@/components/pdf-export-button";
+import { ReportHeader } from "@/components/report-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { FilterToolbar } from "@/components/ui/filter-toolbar";
 import { Input } from "@/components/ui/input";
+import { MetricStrip } from "@/components/ui/metric-strip";
 import { Select } from "@/components/ui/select";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { SubmitButton } from "@/components/ui/submit-button";
@@ -51,14 +54,14 @@ function AttendancePersonMobileList({
   }
 
   return (
-    <div className="grid gap-3 md:hidden">
+    <div className="divide-y rounded-md border bg-card px-4 md:hidden">
       {people.map((person) => {
         const attended = Number(person.present_count) + Number(person.late_count);
         const total = Number(person.total_count);
         const attendanceRate = total ? `${Math.round((attended / total) * 100)}%` : "-";
 
         return (
-          <div className="rounded-md border bg-white p-4" key={person.id}>
+          <article className="py-4" key={person.id}>
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <Link className="inline-flex min-h-11 items-center font-semibold hover:underline" href={`/reports/attendance/students/${person.id}?classroomId=${classroomId}&month=${month}`}>
@@ -86,7 +89,7 @@ function AttendancePersonMobileList({
                 เปิดประวัติรายบุคคล
               </Link>
             </Button>
-          </div>
+          </article>
         );
       })}
     </div>
@@ -209,45 +212,27 @@ export default async function AttendanceReportPage({ searchParams }: Props) {
 
   return (
     <div className="space-y-6">
-      <section className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <p className="text-sm font-medium text-brand">รายงาน</p>
-          <h2 className="mt-1 text-2xl font-semibold">{reportTitle}</h2>
-          <p className="mt-1 text-muted-foreground">{reportDescription}</p>
-        </div>
-        <div className="grid grid-cols-2 gap-2 xl:flex">
-          <Button asChild className="w-full xl:w-auto" variant={view === "daily" ? "default" : "outline"}>
-            <Link href={`?view=daily&classroomId=${classroomId}&date=${date}${manageMode ? "&mode=manage" : ""}#school-overview`}>ภาพรวมรายวัน</Link>
-          </Button>
-          <Button asChild className="w-full xl:w-auto" variant="outline">
-            <Link href={`/reports/attendance/absent?date=${date}`}>สาย / ลา / ขาด</Link>
-          </Button>
-          <Button asChild className="w-full xl:w-auto" variant={view === "daily" ? "default" : "outline"}>
-            <Link href={`?view=daily&classroomId=${classroomId}&date=${date}${manageMode ? "&mode=manage" : ""}#room-detail`}>รายห้องรายวัน</Link>
-          </Button>
-          <Button asChild className="w-full xl:w-auto" variant={view === "monthly" ? "default" : "outline"}>
-            <Link href={`?view=monthly&classroomId=${classroomId}&month=${month}${manageMode ? "&mode=manage" : ""}#room-detail`}>รายห้องรายเดือน</Link>
-          </Button>
-        </div>
-      </section>
+      <ReportHeader
+        activeView={view === "monthly" ? `?view=monthly&classroomId=${classroomId}&month=${month}#room-detail` : `?view=daily&classroomId=${classroomId}&date=${date}#school-overview`}
+        description={reportDescription}
+        title={reportTitle}
+        views={[
+          { href: `?view=daily&classroomId=${classroomId}&date=${date}#school-overview`, label: "ภาพรวมรายวัน" },
+          { href: `?view=daily&classroomId=${classroomId}&date=${date}#room-detail`, label: "รายห้องรายวัน" },
+          { href: `?view=monthly&classroomId=${classroomId}&month=${month}#room-detail`, label: "รายห้องรายเดือน" },
+          { href: `/reports/attendance/absent?date=${date}`, label: "สาย / ลา / ขาด" },
+        ]}
+      />
 
-      <Card className="scroll-mt-24 border-brand-border bg-brand-soft" id="school-overview">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2"><BarChart3 className="h-5 w-5" />สรุปก่อนดูรายละเอียด</CardTitle>
-          <p className="text-sm text-muted-foreground">
-            {total ? `อัตรามาเรียนรวม ${attendanceRate}% จากข้อมูลที่บันทึกแล้ว ${total} รายการ` : "ยังไม่มีข้อมูลเช็คชื่อในเงื่อนไขนี้"}
-          </p>
-        </CardHeader>
-        <CardContent>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-            <SummaryMetric label="ทั้งหมด" value={total} />
-            <SummaryMetric label="มาเรียน" value={presentCount} />
-            <SummaryMetric label="สาย" value={lateCount} />
-            <SummaryMetric label="ลา" value={leaveCount} />
-            <SummaryMetric label="ขาด" value={absentCount} />
-          </div>
-        </CardContent>
-      </Card>
+      <div className="scroll-mt-24" id="school-overview">
+        <MetricStrip className="lg:grid-cols-5" items={[
+          { detail: total ? `อัตรามาเรียน ${attendanceRate}%` : "ยังไม่มีข้อมูล", label: "ทั้งหมด", value: total.toLocaleString("th-TH") },
+          { label: "มาเรียน", value: presentCount.toLocaleString("th-TH") },
+          { label: "สาย", value: lateCount.toLocaleString("th-TH") },
+          { label: "ลา", value: leaveCount.toLocaleString("th-TH") },
+          { label: "ขาด", value: absentCount.toLocaleString("th-TH") },
+        ]} />
+      </div>
 
       {overviewChart.length ? <Card><CardHeader><CardTitle>ภาพรวมทุกห้อง</CardTitle><p className="text-sm text-muted-foreground">เลื่อนเมาส์เพื่อดูตัวเลข หรือคลิกแท่งกราฟเพื่อเปิดรายละเอียดรายห้อง</p></CardHeader><CardContent><AttendanceOverviewChartLoader data={overviewChart} date={date} /></CardContent></Card>:null}
       <section className="scroll-mt-24 space-y-4" id="room-detail">
@@ -258,12 +243,11 @@ export default async function AttendanceReportPage({ searchParams }: Props) {
           <p className="text-sm text-muted-foreground">{view === "daily" ? formatThaiDate(date) : `เดือน ${month}`}</p>
         </div>
       </div>
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2"><CalendarDays className="h-5 w-5" />เลือกช่วงรายงาน</CardTitle>
-          <p className="text-sm text-muted-foreground">ค่าเริ่มต้นคือวันนี้และห้องที่เกี่ยวข้อง ผู้ใช้ทั่วไปดูข้อมูล ส่วน admin เปิดโหมดจัดการเมื่อต้องแก้หรือล้างข้อมูล</p>
-        </CardHeader>
-        <CardContent className="space-y-3">
+      <FilterToolbar className="space-y-4" label="ตัวกรองรายงานการมาเรียน">
+        <header>
+          <h2 className="flex items-center gap-2 font-semibold"><CalendarDays className="h-5 w-5" />เลือกช่วงรายงาน</h2>
+          <p className="mt-1 text-sm text-muted-foreground">เลือกห้องและช่วงเวลา ส่วน Admin เปิดโหมดจัดการเมื่อต้องแก้หรือล้างข้อมูล</p>
+        </header>
       <form className="grid gap-3 sm:grid-cols-[1fr_180px_auto]">
         <input type="hidden" name="view" value={view} />
         {manageMode ? <input type="hidden" name="mode" value="manage" /> : null}
@@ -296,8 +280,7 @@ export default async function AttendanceReportPage({ searchParams }: Props) {
           </Button>
         ) : null}
       </div>
-        </CardContent>
-      </Card>
+      </FilterToolbar>
       <div className="grid gap-2 sm:flex sm:flex-wrap">
         <Button asChild className="w-full sm:w-auto" variant="outline">
           <Link href={`/reports/export/student-attendance.csv?view=${view}&classroomId=${classroomId}&date=${date}&month=${month}`}>Export Excel</Link>
@@ -311,10 +294,17 @@ export default async function AttendanceReportPage({ searchParams }: Props) {
           <PdfExportButton params={{ classroomId, month }} report="studentRoom" />
         )}
       </div>
-      <Card><CardHeader className="gap-3 sm:flex-row sm:items-center sm:justify-between"><CardTitle className="flex items-center gap-2"><Users className="h-5 w-5" />รายบุคคล</CardTitle>{manageMode && view === "daily" ? <Button asChild className="w-full sm:w-auto" variant="outline"><Link href={`/homeroom?classroomId=${classroomId}&date=${date}`}>แก้ไขข้อมูล</Link></Button> : null}</CardHeader><CardContent>
+      <section className="space-y-4" aria-labelledby="attendance-people-title">
+        <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <h2 className="flex items-center gap-2 font-semibold" id="attendance-people-title"><Users className="h-5 w-5" />รายบุคคล</h2>
+            <p className="mt-1 text-sm text-muted-foreground">นักเรียน {peopleTotal.toLocaleString("th-TH")} คน แสดงหน้าละ {PAGE_SIZE} รายการ</p>
+          </div>
+          {manageMode && view === "daily" ? <Button asChild className="self-start sm:self-auto" variant="outline"><Link href={`/homeroom?classroomId=${classroomId}&date=${date}`}>แก้ไขข้อมูล</Link></Button> : null}
+        </header>
         <AttendancePersonMobileList classroomId={classroomId} month={month} people={pagedPeople} view={view} />
-        <div className="hidden overflow-x-auto rounded-md border md:block">
-          <Table><TableHeader><TableRow><TableHead>เลขที่</TableHead><TableHead>ชื่อ-สกุล</TableHead>{view === "daily" ? <><TableHead>สถานะ</TableHead><TableHead>หมายเหตุ</TableHead></> : <><TableHead>มา</TableHead><TableHead>สาย</TableHead><TableHead>ลา</TableHead><TableHead>ขาด</TableHead><TableHead>อัตรามาเรียน</TableHead></>}</TableRow></TableHeader><TableBody>{pagedPeople.map((person) => <TableRow key={person.id}><TableCell>{person.student_number ?? "-"}</TableCell><TableCell><Link className="inline-flex min-h-11 items-center font-medium hover:underline" href={`/reports/attendance/students/${person.id}?classroomId=${classroomId}&month=${month}`}>{person.fullname}</Link></TableCell>{view === "daily" ? <><TableCell><StatusBadge status={person.status ?? "ยังไม่ยืนยัน"} /></TableCell><TableCell>{person.note ?? "-"}</TableCell></> : <><TableCell>{person.present_count}</TableCell><TableCell>{person.late_count}</TableCell><TableCell>{person.leave_count}</TableCell><TableCell>{person.absent_count}</TableCell><TableCell>{person.total_count ? `${Math.round(((Number(person.present_count)+Number(person.late_count))/Number(person.total_count))*100)}%` : "-"}</TableCell></>}</TableRow>)}</TableBody></Table>
+        <div className="hidden rounded-md border md:block">
+          <Table scrollLabel="ตารางประวัติการมาเรียนรายบุคคล"><TableHeader><TableRow><TableHead>เลขที่</TableHead><TableHead>ชื่อ-สกุล</TableHead>{view === "daily" ? <><TableHead>สถานะ</TableHead><TableHead>หมายเหตุ</TableHead></> : <><TableHead>มา</TableHead><TableHead>สาย</TableHead><TableHead>ลา</TableHead><TableHead>ขาด</TableHead><TableHead>อัตรามาเรียน</TableHead></>}</TableRow></TableHeader><TableBody>{pagedPeople.map((person) => <TableRow key={person.id}><TableCell>{person.student_number ?? "-"}</TableCell><TableCell><Link className="inline-flex min-h-11 items-center font-medium hover:underline" href={`/reports/attendance/students/${person.id}?classroomId=${classroomId}&month=${month}`}>{person.fullname}</Link></TableCell>{view === "daily" ? <><TableCell><StatusBadge status={person.status ?? "ยังไม่ยืนยัน"} /></TableCell><TableCell>{person.note ?? "-"}</TableCell></> : <><TableCell>{person.present_count}</TableCell><TableCell>{person.late_count}</TableCell><TableCell>{person.leave_count}</TableCell><TableCell>{person.absent_count}</TableCell><TableCell>{person.total_count ? `${Math.round(((Number(person.present_count)+Number(person.late_count))/Number(person.total_count))*100)}%` : "-"}</TableCell></>}</TableRow>)}</TableBody></Table>
         </div>
         <PaginationControls
           currentPage={page}
@@ -323,7 +313,7 @@ export default async function AttendanceReportPage({ searchParams }: Props) {
           pathname="/reports/attendance"
           total={peopleTotal}
         />
-      </CardContent></Card>
+      </section>
       {manageMode && view === "daily" && total > 0 ? (
         <details className="rounded-lg border bg-white p-4">
           <summary className="cursor-pointer text-sm font-medium text-muted-foreground">
@@ -337,15 +327,6 @@ export default async function AttendanceReportPage({ searchParams }: Props) {
       ):null}
       <p className="flex items-center gap-2 text-sm text-muted-foreground"><CalendarRange className="h-4 w-4" />รายเดือนคำนวณจากรอบเช็คชื่อที่ถูกยืนยันในเดือนที่เลือก</p>
       </section>
-    </div>
-  );
-}
-
-function SummaryMetric({ label, value }: { label: string; value: number }) {
-  return (
-    <div className="rounded-md border bg-white px-4 py-3">
-      <p className="text-sm text-muted-foreground">{label}</p>
-      <p className="mt-1 text-2xl font-semibold tabular-nums">{value}</p>
     </div>
   );
 }

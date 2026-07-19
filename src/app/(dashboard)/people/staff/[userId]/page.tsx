@@ -1,4 +1,5 @@
 import type { RowDataPacket } from "mysql2";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
   BriefcaseBusiness,
@@ -9,21 +10,27 @@ import {
   IdCard,
   Phone,
   School,
+  ShieldCheck,
   UsersRound,
 } from "lucide-react";
 
 import { updateAdvisorAssignmentAdminAction, updateStaffProfileDetailsAdminAction } from "@/actions/people-results";
 import { ActionStateForm } from "@/components/action-state-form";
+import { DashboardBreadcrumbs } from "@/components/dashboard-breadcrumbs";
 import { DetailsToggleButton } from "@/components/details-toggle-button";
 import { pageParam, PaginationControls } from "@/components/pagination-controls";
+import { ProfileEditPanel } from "@/components/profile-edit-panel";
 import { ProfilePhoto } from "@/components/profile-photo";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { PageHeader } from "@/components/ui/page-header";
+import { SectionNav } from "@/components/ui/section-nav";
 import { Select } from "@/components/ui/select";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { clampPage, pageOffset } from "@/lib/pagination";
+import { resolveStaffPosition } from "@/lib/people-directory-utils";
 import { dateInputValue, formatThaiDate } from "@/lib/school-time";
 
 type Props = {
@@ -52,8 +59,8 @@ type Staff = RowDataPacket & {
   religion_name: string | null;
   blood_type: string | null;
   position_id: number | null;
+  catalog_position_name: string | null;
   position_name: string | null;
-  resolved_position_name: string;
   position_number: string | null;
   personnel_type: string | null;
   academic_standing: string | null;
@@ -132,7 +139,7 @@ export default async function StaffBasicProfilePage({ params, searchParams }: Pr
             t.prefix_id,t.nickname,DATE_FORMAT(t.birth_date,'%Y-%m-%d') birth_date,t.gender,
             t.nationality_id,rn.name_th nationality_name,t.ethnicity_id,re.name_th ethnicity_name,
             t.religion_id,rr.name_th religion_name,t.blood_type,
-            t.position_id,t.position_name,COALESCE(sp.name_th,t.position_name,'บุคลากร') resolved_position_name,
+            t.position_id,sp.name_th catalog_position_name,t.position_name,
             t.position_number,t.personnel_type,t.academic_standing,
             t.primary_department_id,sd.name_th department_name,t.employment_type,t.employment_status,
             DATE_FORMAT(t.hire_date,'%Y-%m-%d') hire_date,
@@ -193,6 +200,12 @@ export default async function StaffBasicProfilePage({ params, searchParams }: Pr
   const fullname = `${person.prefix ?? ""}${person.firstname} ${person.lastname}`;
   const employeeCode = person.employee_code ?? person.username;
   const employmentType = person.employment_type ? employmentTypeLabels[person.employment_type] ?? person.employment_type : "-";
+  const resolvedPositionName = resolveStaffPosition({
+    catalogPosition: person.catalog_position_name,
+    legacyPosition: person.position_name,
+    personnelType: person.personnel_type,
+    role: person.role,
+  });
   const isAdmin = viewer.role === "admin";
   const canViewDocuments = isAdmin || viewer.id === person.id;
   let documentPage = 1;
@@ -221,41 +234,69 @@ export default async function StaffBasicProfilePage({ params, searchParams }: Pr
 
   return (
     <div className="space-y-6">
-      <section className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <p className="text-sm font-medium text-brand">แฟ้มบุคลากร</p>
-          <h2 className="mt-1 text-2xl font-semibold">ข้อมูลบุคลากรรายบุคคล</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {isAdmin
-              ? "Admin เห็นและแก้ไขข้อมูลประวัติบุคลากรได้ทั้งหมด"
-              : "แสดงข้อมูลที่เหมาะสำหรับบุคลากรทั่วไป ข้อมูลส่วนตัวและข้อมูลอ่อนไหวถูกซ่อนไว้"}
-          </p>
-        </div>
-        {isAdmin ? <DetailsToggleButton targetId="staff-profile-form">แก้ไขข้อมูล</DetailsToggleButton> : null}
-      </section>
+      <DashboardBreadcrumbs
+        items={[
+          { href: "/people?type=staff", label: "ข้อมูลบุคลากร" },
+          { label: fullname },
+        ]}
+      />
+      <PageHeader
+        actions={isAdmin ? <DetailsToggleButton targetId="staff-profile-form">แก้ไขข้อมูล</DetailsToggleButton> : null}
+        description={isAdmin
+          ? "ข้อมูลประวัติ ตำแหน่ง การศึกษา การติดต่อ และเอกสารบุคลากร"
+          : "ข้อมูลสำหรับการติดต่อและการปฏิบัติงานภายในโรงเรียน"}
+        eyebrow="แฟ้มบุคลากร"
+        title="ข้อมูลบุคลากรรายบุคคล"
+      />
 
       <Card>
-        <CardContent className="flex flex-col gap-6 pt-5 sm:flex-row sm:items-start sm:p-6">
-          <ProfilePhoto code={employeeCode} name={fullname} personType="staff" size="lg" fit="contain" priority />
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-col gap-2 lg:flex-row lg:items-start lg:justify-between">
-              <div>
-                <h3 className="text-xl font-semibold">{fullname}</h3>
-                <p className="mt-1 text-muted-foreground">{person.resolved_position_name} · {person.department_name ?? "ยังไม่ระบุกลุ่มสาระ/หน่วยงาน"}</p>
+        <CardContent className="p-5 sm:p-6">
+          <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
+            <ProfilePhoto code={employeeCode} name={fullname} personType="staff" size="lg" fit="contain" priority />
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+                <div>
+                  <h3 className="text-2xl font-semibold">{fullname}</h3>
+                  <p className="mt-1 text-muted-foreground">{resolvedPositionName} · {person.department_name ?? "ยังไม่ระบุกลุ่มสาระ/หน่วยงาน"}</p>
+                </div>
+                <span className="w-fit rounded-md border border-brand-border bg-brand-soft px-3 py-1 text-sm font-medium text-brand-foreground">{person.employment_status ?? "ปฏิบัติงาน"}</span>
               </div>
-              <span className="w-fit rounded-md border border-brand-border bg-brand-soft px-3 py-1 text-sm font-medium text-brand-foreground">{person.employment_status ?? "ปฏิบัติงาน"}</span>
             </div>
-            <div className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-              <SummaryItem icon={Hash} label="รหัสบุคลากร" value={employeeCode} />
-              <SummaryItem icon={BriefcaseBusiness} label="ตำแหน่ง" value={person.resolved_position_name} />
-              <SummaryItem icon={Phone} label="เบอร์มือถือ" value={person.phone_number ?? "-"} />
-              <SummaryItem icon={School} label="ที่ปรึกษา" value={advisorAssignment?.classroom_name ?? "-"} />
-            </div>
+          </div>
+          <div className="mt-5 grid gap-x-6 gap-y-4 border-t pt-5 sm:grid-cols-2 xl:grid-cols-4">
+            <SummaryItem icon={Hash} label="รหัสบุคลากร" value={employeeCode} />
+            <SummaryItem icon={BriefcaseBusiness} label="ตำแหน่ง" value={resolvedPositionName} />
+            <SummaryItem icon={Phone} label="เบอร์มือถือ" value={person.phone_number ?? "-"} />
+            <SummaryItem icon={School} label="ที่ปรึกษา" value={advisorAssignment?.classroom_name ?? "-"} />
           </div>
         </CardContent>
       </Card>
 
-      <ProfileSection icon={IdCard} title="ข้อมูลส่วนตัว">
+      <SectionNav
+        items={[
+          { href: "#personal", label: "ข้อมูลส่วนตัว" },
+          { href: "#work", label: "ตำแหน่งงาน" },
+          { href: "#education", label: "การศึกษา" },
+          ...(canViewDocuments ? [{ href: "#documents", label: "เอกสาร" }] : []),
+          { href: "#contact", label: "การติดต่อ" },
+          { href: "#advisor", label: "ที่ปรึกษา" },
+        ]}
+        label="หมวดข้อมูลบุคลากร"
+      />
+
+      {!isAdmin ? (
+        <div className="flex items-start gap-3 rounded-md border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-950">
+          <ShieldCheck aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-sky-700" />
+          <p>
+            ทะเบียนบุคลากรทั่วไปซ่อนเลขประจำตัวประชาชน เงินเดือน ที่อยู่ และข้อมูลครอบครัว
+            {viewer.id === person.id ? (
+              <> · <Link className="font-medium underline" href="/account/profile">เปิดโปรไฟล์ของฉัน</Link></>
+            ) : null}
+          </p>
+        </div>
+      ) : null}
+
+      <ProfileSection icon={IdCard} id="personal" title="ข้อมูลส่วนตัว">
         <DefinitionList items={isAdmin
           ? [
               ["รหัสบุคลากร", employeeCode],
@@ -280,13 +321,13 @@ export default async function StaffBasicProfilePage({ params, searchParams }: Pr
             ]} />
       </ProfileSection>
 
-      <ProfileSection icon={BriefcaseBusiness} title="ข้อมูลตำแหน่งงาน">
+      <ProfileSection icon={BriefcaseBusiness} id="work" title="ข้อมูลตำแหน่งงาน">
         <DefinitionList items={isAdmin
           ? [
               ["เลขประจำตำแหน่ง", person.position_number ?? "-"],
               ["ประเภทบุคลากร", person.personnel_type ?? "-"],
               ["ประเภทการจ้าง", employmentType],
-              ["ตำแหน่ง", person.resolved_position_name],
+              ["ตำแหน่ง", resolvedPositionName],
               ["ระดับวิทยฐานะ", person.academic_standing ?? "-"],
               ["วันบรรจุแต่งตั้ง", person.appointed_date ? formatThaiDate(person.appointed_date) : "-"],
               ["วันเข้าทำงานที่นี่", person.school_start_date ? formatThaiDate(person.school_start_date) : person.hire_date ? formatThaiDate(person.hire_date) : "-"],
@@ -300,14 +341,14 @@ export default async function StaffBasicProfilePage({ params, searchParams }: Pr
           : [
               ["ประเภทบุคลากร", person.personnel_type ?? "-"],
               ["ประเภทการจ้าง", employmentType],
-              ["ตำแหน่ง", person.resolved_position_name],
+              ["ตำแหน่ง", resolvedPositionName],
               ["ระดับวิทยฐานะ", person.academic_standing ?? "-"],
               ["กลุ่มสาระ", person.department_name ?? "-"],
               ["สถานการปฏิบัติงาน", person.employment_status ?? "-"],
             ]} />
       </ProfileSection>
 
-      <ProfileSection icon={GraduationCap} title="ข้อมูลการศึกษา">
+      <ProfileSection icon={GraduationCap} id="education" title="ข้อมูลการศึกษา">
         <DefinitionList items={[
           ["ระดับการศึกษา", person.education_level ?? "-"],
           ["วุฒิการศึกษา สูงสุด", person.highest_qualification ?? "-"],
@@ -319,9 +360,9 @@ export default async function StaffBasicProfilePage({ params, searchParams }: Pr
       </ProfileSection>
 
       {canViewDocuments ? (
-        <ProfileSection icon={FileText} title="เอกสารบุคลากร">
+        <ProfileSection icon={FileText} id="documents" title="เอกสารบุคลากร">
           {documents.length ? (
-            <div className="divide-y overflow-hidden rounded-md border bg-white">
+            <div className="divide-y">
               {documents.map((document) => (
                 <article className="grid gap-2 px-4 py-4 sm:grid-cols-[1fr_auto] sm:items-center" key={document.id}>
                   <div>
@@ -344,14 +385,14 @@ export default async function StaffBasicProfilePage({ params, searchParams }: Pr
               />
             </div>
           ) : (
-            <p className="rounded-md border bg-white px-4 py-6 text-center text-sm text-muted-foreground">ยังไม่มีเอกสารบุคลากรในระบบ</p>
+            <p className="px-5 py-8 text-center text-sm text-muted-foreground sm:px-6">ยังไม่มีเอกสารบุคลากรในระบบ</p>
           )}
         </ProfileSection>
       ) : null}
 
-      <div className="grid gap-6 xl:grid-cols-2">
+      <div className="grid scroll-mt-24 gap-6 xl:grid-cols-2" id="contact">
         <ProfileSection icon={Home} title="ที่อยู่และการติดต่อ">
-          <DefinitionList items={isAdmin
+          <DefinitionList columns="one" items={isAdmin
             ? [
                 ["ที่อยู่ปัจจุบัน", person.current_address ?? "-"],
                 ["บ้านเลขที่", person.house_no ?? "-"],
@@ -367,7 +408,7 @@ export default async function StaffBasicProfilePage({ params, searchParams }: Pr
         </ProfileSection>
         {isAdmin ? (
           <ProfileSection icon={UsersRound} title="ข้อมูลครอบครัว">
-            <DefinitionList items={[
+            <DefinitionList columns="one" items={[
               ["สถานภาพสมรส", person.marital_status ?? "-"],
               ["ชื่อคู่สมรส", person.spouse_name ?? "-"],
               ["อาชีพของคู่สมรส", person.spouse_occupation ?? "-"],
@@ -379,7 +420,7 @@ export default async function StaffBasicProfilePage({ params, searchParams }: Pr
         ) : null}
       </div>
 
-      <ProfileSection icon={School} title="ข้อมูลที่ปรึกษา">
+      <ProfileSection icon={School} id="advisor" title="ข้อมูลที่ปรึกษา">
         <DefinitionList items={[
           ["ระดับชั้น", advisorAssignment?.class_level ?? "-"],
           ["ห้อง", advisorAssignment?.room ? String(advisorAssignment.room) : "-"],
@@ -388,21 +429,23 @@ export default async function StaffBasicProfilePage({ params, searchParams }: Pr
       </ProfileSection>
 
       {isAdmin ? (
-        <details className="group overflow-hidden rounded-lg border bg-card [&:not([open])>div]:hidden" id="staff-profile-form">
-          <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-6 py-4 transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
-            <div>
-              <h3 className="font-semibold">แก้ไขแฟ้มบุคลากร</h3>
-              <p className="mt-1 text-sm text-muted-foreground">กดเมื่อต้องการเปิดฟอร์ม ข้อมูลทั้งหมดนี้จะบันทึกพร้อมเหตุผลเพื่อใช้ตรวจสอบย้อนหลัง</p>
-            </div>
-            <span className="shrink-0 rounded-md bg-brand px-4 py-2 text-sm font-medium text-brand-foreground group-open:hidden">แก้ไขข้อมูล</span>
-            <span className="hidden shrink-0 rounded-md border px-4 py-2 text-sm font-medium group-open:inline">ซ่อนฟอร์ม</span>
-          </summary>
-          <div className="border-t p-6">
+        <ProfileEditPanel
+          description="เลือกแก้ไขทีละหมวด ข้อมูลจะบันทึกพร้อมเหตุผลเพื่อใช้ตรวจสอบย้อนหลัง"
+          id="staff-profile-form"
+          sections={[
+            { id: "personal", label: "ข้อมูลส่วนตัว" },
+            { id: "work", label: "ตำแหน่งงาน" },
+            { id: "education", label: "การศึกษา" },
+            { id: "contact", label: "การติดต่อ" },
+            { id: "family", label: "ครอบครัว" },
+          ]}
+          title="แก้ไขแฟ้มบุคลากร"
+        >
             <ActionStateForm action={updateStaffProfileDetailsAdminAction} className="grid gap-6">
               <input name="userId" type="hidden" value={person.id} />
               <input name="teacherId" type="hidden" value={person.teacher_id ?? ""} />
 
-              <FormGroup title="ข้อมูลส่วนตัว">
+              <FormGroup id="personal" title="ข้อมูลส่วนตัว">
                 <Field label="ชื่อผู้ใช้"><Input defaultValue={person.username} name="username" required /></Field>
                 <Field label="บทบาทในระบบ"><Select defaultValue={person.role} name="role" required><option value="teacher">ครู</option><option value="admin">ผู้ดูแลระบบ</option><option value="executive">ผู้บริหาร</option></Select></Field>
                 <Field label="รหัสบุคลากร"><Input defaultValue={employeeCode} name="employeeCode" /></Field>
@@ -419,7 +462,7 @@ export default async function StaffBasicProfilePage({ params, searchParams }: Pr
                 <Field label="กลุ่มเลือด"><Select defaultValue={person.blood_type ?? ""} name="bloodType"><option value="">ไม่ระบุ</option>{bloodTypes.map((item) => <option key={item.code} value={item.code}>{item.code}</option>)}</Select></Field>
               </FormGroup>
 
-              <FormGroup title="ข้อมูลตำแหน่งงาน">
+              <FormGroup id="work" title="ข้อมูลตำแหน่งงาน">
                 <Field label="เลขประจำตำแหน่ง"><Input defaultValue={person.position_number ?? ""} name="positionNumber" /></Field>
                 <Field label="ประเภทบุคลากร"><Input defaultValue={person.personnel_type ?? ""} name="personnelType" placeholder="เช่น ครูผู้สอน ผู้บริหาร เจ้าหน้าที่" /></Field>
                 <Field label="ประเภทการจ้าง"><Select defaultValue={person.employment_type ?? ""} name="employmentType"><option value="">ไม่ระบุ</option>{Object.entries(employmentTypeLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</Select></Field>
@@ -437,7 +480,7 @@ export default async function StaffBasicProfilePage({ params, searchParams }: Pr
                 <input name="retireDate" type="hidden" value={dateInputValue(person.retire_date)} />
               </FormGroup>
 
-              <FormGroup title="ข้อมูลการศึกษา">
+              <FormGroup id="education" title="ข้อมูลการศึกษา">
                 <Field label="ระดับการศึกษา"><Input defaultValue={person.education_level ?? ""} name="educationLevel" /></Field>
                 <Field label="วุฒิการศึกษา สูงสุด"><Input defaultValue={person.highest_qualification ?? ""} name="highestQualification" /></Field>
                 <Field label="วิชาเอก"><Input defaultValue={person.major ?? ""} name="major" /></Field>
@@ -446,7 +489,7 @@ export default async function StaffBasicProfilePage({ params, searchParams }: Pr
                 <Field label="วันที่สำเร็จการศึกษา"><Input defaultValue={dateInputValue(person.education_graduation_date)} name="educationGraduationDate" type="date" /></Field>
               </FormGroup>
 
-              <FormGroup title="ที่อยู่และการติดต่อ">
+              <FormGroup id="contact" title="ที่อยู่และการติดต่อ">
                 <Field className="md:col-span-3" label="ที่อยู่ปัจจุบัน"><Input defaultValue={person.current_address ?? ""} name="currentAddress" /></Field>
                 <Field label="บ้านเลขที่"><Input defaultValue={person.house_no ?? ""} name="houseNo" /></Field>
                 <Field label="เบอร์มือถือ"><Input defaultValue={person.phone_number ?? ""} name="phoneNumber" /></Field>
@@ -455,7 +498,7 @@ export default async function StaffBasicProfilePage({ params, searchParams }: Pr
                 <Field label="Line ID"><Input defaultValue={person.line_id ?? ""} name="lineId" /></Field>
               </FormGroup>
 
-              <FormGroup title="ข้อมูลครอบครัว">
+              <FormGroup id="family" title="ข้อมูลครอบครัว">
                 <Field label="สถานภาพสมรส"><Input defaultValue={person.marital_status ?? ""} name="maritalStatus" /></Field>
                 <Field label="ชื่อคู่สมรส"><Input defaultValue={person.spouse_name ?? ""} name="spouseName" /></Field>
                 <Field label="อาชีพของคู่สมรส"><Input defaultValue={person.spouse_occupation ?? ""} name="spouseOccupation" /></Field>
@@ -464,53 +507,75 @@ export default async function StaffBasicProfilePage({ params, searchParams }: Pr
                 <Field label="ชื่อมารดา"><Input defaultValue={person.mother_name ?? ""} name="motherName" /></Field>
               </FormGroup>
 
-              <div className="grid gap-3 md:grid-cols-[1fr_auto]">
+              <div className="sticky bottom-0 grid gap-3 border-t bg-card/95 py-4 backdrop-blur-sm md:grid-cols-[1fr_auto]">
                 <Field label="เหตุผลที่แก้ไข"><Input name="reason" placeholder="เช่น ปรับข้อมูลตามทะเบียนบุคลากร" required /></Field>
                 <div className="flex items-end"><SubmitButton pendingText="กำลังบันทึก">บันทึกแฟ้มบุคลากร</SubmitButton></div>
               </div>
             </ActionStateForm>
-          </div>
-        </details>
+        </ProfileEditPanel>
       ) : null}
 
       {isAdmin ? (
-        <details className="group overflow-hidden rounded-lg border bg-card [&:not([open])>div]:hidden" id="staff-advisor-form">
-          <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-6 py-4 transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
-            <div>
-              <h3 className="font-semibold">จัดการห้องที่ปรึกษา</h3>
-              <p className="mt-1 text-sm text-muted-foreground">กดเมื่อต้องการเปลี่ยนหรือถอดห้องที่ปรึกษาปีปัจจุบัน</p>
-            </div>
-            <span className="shrink-0 rounded-md bg-brand px-4 py-2 text-sm font-medium text-brand-foreground group-open:hidden">แก้ไขห้องที่ปรึกษา</span>
-            <span className="hidden shrink-0 rounded-md border px-4 py-2 text-sm font-medium group-open:inline">ซ่อนฟอร์ม</span>
-          </summary>
-          <div className="border-t p-6">
+        <ProfileEditPanel
+          description="เปลี่ยนหรือถอดห้องที่ปรึกษาในปีการศึกษาปัจจุบัน"
+          id="staff-advisor-form"
+          sections={[{ id: "advisor", label: "ห้องที่ปรึกษา" }]}
+          title="จัดการห้องที่ปรึกษา"
+        >
             <ActionStateForm action={updateAdvisorAssignmentAdminAction} className="grid gap-3 md:grid-cols-[1fr_1fr_auto]" feedbackClassName="md:col-span-3">
               <input name="teacherUserId" type="hidden" value={person.id} />
               <Field label="ห้องที่ปรึกษาปีปัจจุบัน"><Select defaultValue={advisorAssignment?.classroom_id ? String(advisorAssignment.classroom_id) : ""} name="classroomId"><option value="">ไม่มีห้องที่ปรึกษา</option>{classrooms.map((classroom) => <option key={classroom.id} value={classroom.id}>{classroom.name}</option>)}</Select></Field>
               <Field label="เหตุผลที่แก้ไข"><Input name="reason" placeholder="เช่น เปลี่ยนครูที่ปรึกษาประจำปี" required /></Field>
               <div className="flex items-end"><SubmitButton pendingText="กำลังบันทึก">บันทึกห้องที่ปรึกษา</SubmitButton></div>
             </ActionStateForm>
-          </div>
-        </details>
+        </ProfileEditPanel>
       ) : null}
     </div>
   );
 }
 
 function SummaryItem({ icon: Icon, label, value }: { icon: typeof Hash; label: string; value: string }) {
-  return <div className="flex min-w-0 gap-3 rounded-md border bg-white p-3"><Icon className="mt-0.5 h-5 w-5 shrink-0 text-brand" /><div className="min-w-0"><p className="text-sm text-muted-foreground">{label}</p><p className="truncate font-medium">{value}</p></div></div>;
+  return <div className="flex min-w-0 gap-3"><Icon className="mt-0.5 h-5 w-5 shrink-0 text-brand" /><div className="min-w-0"><p className="text-sm text-muted-foreground">{label}</p><p className="truncate font-medium">{value}</p></div></div>;
 }
 
-function ProfileSection({ children, icon: Icon, title }: { children: React.ReactNode; icon: typeof Hash; title: string }) {
-  return <Card><CardHeader className="border-b py-4"><CardTitle className="flex items-center gap-2 text-lg"><Icon className="h-5 w-5 text-brand" />{title}</CardTitle></CardHeader><CardContent className="pt-4">{children}</CardContent></Card>;
+function ProfileSection({
+  children,
+  icon: Icon,
+  id,
+  title,
+}: {
+  children: React.ReactNode;
+  icon: typeof Hash;
+  id?: string;
+  title: string;
+}) {
+  return <section className="scroll-mt-24 space-y-3" id={id}><h2 className="flex items-center gap-2 text-lg font-semibold"><Icon className="h-5 w-5 text-brand" />{title}</h2>{children}</section>;
 }
 
-function DefinitionList({ items }: { items: [string, string][] }) {
-  return <dl className="divide-y overflow-hidden rounded-md border bg-white">{items.map(([label, value]) => <div className="grid gap-1 px-4 py-4 sm:grid-cols-[240px_1fr] sm:gap-4" key={label}><dt className="text-sm text-muted-foreground">{label}</dt><dd className="break-words font-medium">{value}</dd></div>)}</dl>;
+function DefinitionList({
+  columns = "two",
+  items,
+}: {
+  columns?: "one" | "two";
+  items: [string, string][];
+}) {
+  return (
+    <dl className={`overflow-hidden rounded-md border bg-card ${columns === "two" ? "grid md:grid-cols-2" : ""}`}>
+      {items.map(([label, value]) => (
+        <div
+          className="grid min-h-14 gap-1 border-b px-5 py-3.5 sm:grid-cols-[minmax(120px,0.85fr)_minmax(0,1.15fr)] sm:gap-4 sm:px-6"
+          key={label}
+        >
+          <dt className="text-sm text-muted-foreground">{label}</dt>
+          <dd className="break-words font-medium">{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
 }
 
-function FormGroup({ children, title }: { children: React.ReactNode; title: string }) {
-  return <section className="space-y-3 rounded-md border p-4"><h3 className="font-semibold">{title}</h3><div className="grid gap-3 md:grid-cols-4">{children}</div></section>;
+function FormGroup({ children, id, title }: { children: React.ReactNode; id: string; title: string }) {
+  return <section className="space-y-4" data-editor-section={id}><h3 className="font-semibold">{title}</h3><div className="grid gap-4 md:grid-cols-4">{children}</div></section>;
 }
 
 function Field({ children, className = "", label }: { children: React.ReactNode; className?: string; label: string }) {

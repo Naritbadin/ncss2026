@@ -13,6 +13,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
+import { PageHeader } from "@/components/ui/page-header";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { SubmitButton } from "@/components/ui/submit-button";
 import {
@@ -114,6 +115,7 @@ async function getAdminDashboard() {
        WHERE u.deleted_at IS NULL
          AND u.role IN ('teacher', 'admin', 'executive')
          AND COALESCE(t.employment_status,'ปฏิบัติงาน')='ปฏิบัติงาน'
+         AND (ta.id IS NULL OR COALESCE(ta.is_verified,FALSE)=FALSE)
        ORDER BY
          CASE COALESCE(sp.position_group,'teacher')
            WHEN 'executive' THEN 1
@@ -123,7 +125,8 @@ async function getAdminDashboard() {
            ELSE 5
          END,
          COALESCE(sp.sort_order,100),
-         u.firstname,u.lastname`,
+         u.firstname,u.lastname
+       LIMIT 8`,
       { today },
     ),
     db.execute<CalendarTask[]>(
@@ -200,7 +203,7 @@ function TodayAction({
   title: string;
 }) {
   return (
-    <div className="flex flex-col gap-3 rounded-lg border bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
+    <div className="flex flex-col gap-3 border-b py-4 last:border-b-0 sm:flex-row sm:items-center sm:justify-between">
       <div className="flex items-start gap-3">
         <span className={`mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${done ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>
           {done ? <CheckCircle2 className="h-5 w-5" /> : <AlertCircle className="h-5 w-5" />}
@@ -221,7 +224,7 @@ function StaffVerificationMobileList({ teachers }: { teachers: TeacherAttendance
   if (!teachers.length) {
     return (
       <div className="rounded-md border bg-muted px-4 py-8 text-center text-sm text-muted-foreground lg:hidden">
-        ยังไม่มีข้อมูลครูหรือบุคลากรในระบบ
+        ไม่มีรายการลงเวลาที่ต้องตรวจเพิ่มเติม
       </div>
     );
   }
@@ -286,27 +289,25 @@ export default async function AdminPage() {
 
   return (
     <div className="space-y-6">
-      <section className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-sm font-medium text-brand">งานธุรการวันนี้</p>
-          <h2 className="mt-1 text-2xl font-semibold tracking-normal">ตรวจงานวันนี้</h2>
-          <p className="mt-1 text-muted-foreground">
-            {formatThaiDate(today)} · งานต่อไปที่ควรทำ: {priorityAction}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button asChild variant="outline"><Link href="/admin/student-care">จัดการดูแลนักเรียน</Link></Button>
-          <Button asChild variant="outline"><Link href="/admin/data-health">ตรวจสุขภาพข้อมูล</Link></Button>
-          <Button asChild variant="outline"><Link href="/admin/passwords">รีเซ็ตรหัสผ่านครู</Link></Button>
-        </div>
-      </section>
+      <PageHeader
+        actions={
+          <>
+            <Button asChild variant="outline"><Link href="/admin/student-care">จัดการดูแลนักเรียน</Link></Button>
+            <Button asChild variant="outline"><Link href="/admin/data-health">ตรวจสุขภาพข้อมูล</Link></Button>
+            <Button asChild variant="outline"><Link href="/admin/passwords">รีเซ็ตรหัสผ่านครู</Link></Button>
+          </>
+        }
+        description={`${formatThaiDate(today)} · งานต่อไปที่ควรทำ: ${priorityAction}`}
+        eyebrow="งานธุรการวันนี้"
+        title="ตรวจงานวันนี้"
+      />
 
-      <Card className="border-brand-border bg-brand-soft">
-        <CardHeader>
-          <CardTitle>เริ่มใช้งานวันนี้</CardTitle>
-          <CardDescription>ทำตามลำดับนี้: ตรวจห้องที่ยังไม่เช็คชื่อ ตรวจเวลาบุคลากร แล้วค่อยเปิดรายงานสรุปส่งผู้บริหาร</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-3">
+      <section className="space-y-4" aria-labelledby="today-work-title">
+        <header>
+          <h2 className="text-lg font-semibold" id="today-work-title">เริ่มใช้งานวันนี้</h2>
+          <p className="mt-1 text-sm text-muted-foreground">ตรวจห้องที่ยังไม่เช็คชื่อ ตรวจเวลาบุคลากร แล้วค่อยเปิดรายงานสรุปส่งผู้บริหาร</p>
+        </header>
+        <div className="rounded-lg border bg-card px-4">
           <TodayAction
             done={missingRooms === 0}
             href="/reports/attendance"
@@ -328,8 +329,8 @@ export default async function AdminPage() {
             title="3. ยืนยันรายการลงเวลาที่รอตรวจ"
             description={unverified ? `มี ${unverified} รายการที่รอธุรการตรวจสอบ` : "ไม่มีรายการลงเวลาที่รอการตรวจสอบ"}
           />
-        </CardContent>
-      </Card>
+        </div>
+      </section>
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         <TaskMetric
@@ -362,15 +363,14 @@ export default async function AdminPage() {
       </div>
 
       <div className="grid gap-4 xl:grid-cols-[1.2fr_0.8fr]">
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
+        <section className="space-y-4" aria-labelledby="missing-rooms-title">
+          <header>
+            <h2 className="flex items-center gap-2 text-lg font-semibold" id="missing-rooms-title">
               <ClipboardCheck className="h-5 w-5" />
               ห้องที่ยังไม่เช็คชื่อ
-            </CardTitle>
-            <CardDescription>แสดงสูงสุด 8 ห้องแรกที่ยังไม่ส่งข้อมูลวันนี้</CardDescription>
-          </CardHeader>
-          <CardContent>
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">แสดงสูงสุด 8 ห้องแรกที่ยังไม่ส่งข้อมูลวันนี้</p>
+          </header>
             {rooms.length ? (
               <div className="grid gap-3 sm:grid-cols-2">
                 {rooms.map((room) => (
@@ -394,22 +394,20 @@ export default async function AdminPage() {
                 description="วันนี้ไม่มีห้องที่ค้างการเช็คชื่อ"
               />
             )}
-          </CardContent>
-        </Card>
+        </section>
 
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
+        <section className="space-y-4" aria-labelledby="today-events-title">
+          <header>
+            <h2 className="flex items-center gap-2 text-lg font-semibold" id="today-events-title">
               <CalendarDays className="h-5 w-5" />
               กิจกรรมวันนี้
-            </CardTitle>
-            <CardDescription>ข้อมูลจากปฏิทินโรงเรียน</CardDescription>
-          </CardHeader>
-          <CardContent>
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">ข้อมูลจากปฏิทินโรงเรียน</p>
+          </header>
             {events.length ? (
-              <div className="space-y-3">
+              <div className="divide-y rounded-lg border bg-card px-4">
                 {events.map((event, index) => (
-                  <div className="rounded-md border bg-white p-3" key={`${event.title}-${index}`}>
+                  <div className="py-3" key={`${event.title}-${index}`}>
                     <p className="font-medium">{event.title}</p>
                     <p className="mt-1 text-sm text-muted-foreground">
                       {event.start_time ?? "ทั้งวัน"} · {event.event_type}
@@ -425,24 +423,28 @@ export default async function AdminPage() {
                 action={<Button asChild variant="outline"><Link href="/calendar">เปิดปฏิทิน</Link></Button>}
               />
             )}
-          </CardContent>
-        </Card>
+        </section>
       </div>
 
       <Card id="staff-verification">
         <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-lg">
-            <UserRoundCheck className="h-5 w-5" aria-hidden="true" />
-            ตรวจสอบเวลาปฏิบัติงานวันนี้
-          </CardTitle>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <CardTitle className="flex items-center gap-2 text-lg">
+              <UserRoundCheck className="h-5 w-5" aria-hidden="true" />
+              ข้อยกเว้นการลงเวลาที่ต้องตรวจ
+            </CardTitle>
+            <Button asChild size="sm" variant="outline">
+              <Link href="/reports/staff">ดูรายการทั้งหมด</Link>
+            </Button>
+          </div>
           <CardDescription>
-            ธุรการกดยืนยันหลังตรวจสอบข้อมูลการลงเวลาของแต่ละคน
+            แสดงสูงสุด 8 คนที่ยังไม่ลงเวลาหรือยังไม่ผ่านการยืนยัน
           </CardDescription>
         </CardHeader>
         <CardContent>
           <StaffVerificationMobileList teachers={teachers} />
-          <div className="hidden overflow-x-auto rounded-md border lg:block">
-            <Table className="min-w-[760px]">
+          <div className="hidden overflow-hidden rounded-md border lg:block">
+            <Table className="min-w-[760px]" scrollLabel="ข้อยกเว้นการลงเวลาบุคลากร">
               <TableHeader>
                 <TableRow>
                   <TableHead>ครู/บุคลากร</TableHead>
@@ -456,7 +458,7 @@ export default async function AdminPage() {
                 {teachers.length === 0 ? (
                   <TableRow>
                     <TableCell className="text-muted-foreground" colSpan={5}>
-                      ยังไม่มีข้อมูลครูหรือบุคลากรในระบบ
+                      ไม่มีรายการลงเวลาที่ต้องตรวจเพิ่มเติม
                     </TableCell>
                   </TableRow>
                 ) : (

@@ -8,6 +8,7 @@ import { ProfilePhoto } from "@/components/profile-photo";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { PageHeader } from "@/components/ui/page-header";
 import { Select } from "@/components/ui/select";
 import { StatusBadge } from "@/components/ui/status-badge";
 import {
@@ -305,32 +306,32 @@ export default async function AdminPeoplePage({ searchParams }: Props) {
 
   return (
     <div className="space-y-6">
-      <section className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <p className="text-sm font-medium text-brand">ระบบผู้ดูแล</p>
-          <h2 className="mt-1 text-2xl font-semibold">ทะเบียนกลาง</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            ค้นหา กรอง และจัดการข้อมูลนักเรียนหรือบุคลากรทุกสถานะ รวมถึงข้อมูลย้อนหลัง
-          </p>
-        </div>
-        <div className="grid gap-2 sm:flex sm:items-center">
-          <Button asChild variant="outline">
-            <Link href="/people">
-              <UsersRound className="h-4 w-4" />
-              ข้อมูลปัจจุบัน
-            </Link>
-          </Button>
-          <Button asChild variant="outline">
-            <Link href="/admin/import-export">
-              <FileSpreadsheet className="h-4 w-4" />
-              Import/Export
-            </Link>
-          </Button>
-        </div>
-      </section>
+      <PageHeader
+        actions={
+          <>
+            <Button asChild variant="outline">
+              <Link href="/people">
+                <UsersRound aria-hidden="true" className="h-4 w-4" />
+                ข้อมูลปัจจุบัน
+              </Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link href="/admin/import-export">
+                <FileSpreadsheet aria-hidden="true" className="h-4 w-4" />
+                Import/Export
+              </Link>
+            </Button>
+          </>
+        }
+        description="ค้นหา กรอง และจัดการข้อมูลนักเรียนหรือบุคลากรทุกสถานะ รวมถึงข้อมูลย้อนหลัง"
+        eyebrow="ระบบผู้ดูแล"
+        title="ทะเบียนกลาง"
+      />
 
-      <Card className="border-brand-border bg-brand-soft">
-        <CardContent className="grid gap-3 p-4 md:grid-cols-3">
+      <section
+        aria-label="แนวทางใช้ทะเบียนกลาง"
+        className="grid gap-3 rounded-lg border border-brand-border bg-brand-soft p-4 md:grid-cols-3"
+      >
           <RegistryGuide
             icon={ShieldCheck}
             title="ใช้เมื่อต้องจัดการข้อมูล"
@@ -346,8 +347,7 @@ export default async function AdminPeoplePage({ searchParams }: Props) {
             title="ข้อมูลปัจจุบันแยกต่างหาก"
             description="ถ้าต้องการดูเฉพาะคนที่ยังอยู่ในระบบปัจจุบัน ให้ใช้ปุ่มข้อมูลปัจจุบันด้านบน"
           />
-        </CardContent>
-      </Card>
+      </section>
 
       <div className="inline-flex rounded-md border bg-white p-1">
         <Button asChild size="sm" variant={type === "students" ? "default" : "ghost"}>
@@ -493,7 +493,7 @@ function RegistryGuide({
   title: string;
 }) {
   return (
-    <div className="flex gap-3 rounded-md border border-brand-border bg-white/70 p-3">
+    <div className="flex gap-3 p-2">
       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-white text-brand shadow-sm">
         <Icon className="h-4 w-4" />
       </span>

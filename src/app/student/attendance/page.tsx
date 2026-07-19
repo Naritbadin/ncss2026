@@ -2,8 +2,9 @@ import type { RowDataPacket } from "mysql2";
 import { CalendarCheck } from "lucide-react";
 
 import { pageParam, PaginationControls } from "@/components/pagination-controls";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
+import { MetricStrip } from "@/components/ui/metric-strip";
+import { PageHeader } from "@/components/ui/page-header";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { requireStudentReady } from "@/lib/auth";
@@ -18,6 +19,14 @@ type AttendanceRow = RowDataPacket & {
   classroom_name: string | null;
 };
 
+type SummaryRow = RowDataPacket & {
+  absent_count: number;
+  late_count: number;
+  leave_count: number;
+  present_count: number;
+  total: number;
+};
+
 type StudentAttendancePageProps = {
   searchParams?: Promise<{ page?: string }>;
 };
@@ -28,13 +37,18 @@ export default async function StudentAttendancePage({ searchParams }: StudentAtt
   const student = await requireStudentReady();
   const params = await searchParams;
   const requestedPage = pageParam(params?.page);
-  const [countRows] = await db.execute<(RowDataPacket & { total: number })[]>(
-    `SELECT COUNT(*) total
+  const [countRows] = await db.execute<SummaryRow[]>(
+    `SELECT COUNT(*) total,
+            SUM(status = 'มาเรียน') present_count,
+            SUM(status = 'สาย') late_count,
+            SUM(status IN ('ลาป่วย','ลากิจ')) leave_count,
+            SUM(status = 'ขาด') absent_count
      FROM student_attendance_records
      WHERE student_id = :studentId`,
     { studentId: student.studentId },
   );
-  const total = Number(countRows[0]?.total ?? 0);
+  const summary = countRows[0];
+  const total = Number(summary?.total ?? 0);
   const page = clampPage(requestedPage, total, PAGE_SIZE);
   const offset = pageOffset(page, PAGE_SIZE);
   const [rows] = await db.execute<AttendanceRow[]>(
@@ -53,24 +67,47 @@ export default async function StudentAttendancePage({ searchParams }: StudentAtt
 
   return (
     <div className="space-y-6">
-      <section>
-        <p className="text-sm font-medium text-brand">การมาเรียน</p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-normal">ประวัติการมาเรียนของฉัน</h1>
-        <p className="mt-1 text-sm text-muted-foreground">แสดงข้อมูลล่าสุดสูงสุด 120 รายการจากรอบเช็คชื่อของห้องเรียน</p>
-      </section>
+      <PageHeader
+        description="แสดงประวัติจากรอบเช็คชื่อของห้องเรียน ครั้งละ 25 รายการ"
+        eyebrow="การมาเรียน"
+        title="ประวัติการมาเรียนของฉัน"
+      />
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <CalendarCheck className="h-5 w-5" aria-hidden="true" />
+      <MetricStrip
+        className="sm:grid-cols-3 xl:grid-cols-5"
+        items={[
+          { label: "บันทึกทั้งหมด", value: total },
+          { label: "มาเรียน", value: Number(summary?.present_count ?? 0) },
+          { label: "สาย", value: Number(summary?.late_count ?? 0) },
+          { label: "ลา", value: Number(summary?.leave_count ?? 0) },
+          { label: "ขาด", value: Number(summary?.absent_count ?? 0) },
+        ]}
+      />
+
+      <section aria-labelledby="student-attendance-list-heading" className="space-y-4">
+        <div>
+          <h2 className="flex items-center gap-2 text-lg font-semibold" id="student-attendance-list-heading">
+            <CalendarCheck className="h-5 w-5 text-brand" aria-hidden="true" />
             รายการล่าสุด
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
+          </h2>
+          <p className="mt-1 text-sm text-muted-foreground">เรียงจากวันที่ล่าสุด กดหน้าถัดไปเพื่อดูประวัติก่อนหน้า</p>
+        </div>
           {rows.length ? (
             <>
-              <div className="overflow-x-auto">
-                <Table>
+              <div className="divide-y overflow-hidden rounded-lg border bg-card md:hidden">
+                {rows.map((row) => (
+                  <article className="flex items-start justify-between gap-3 p-3 sm:p-4" key={`${row.attendance_date}-${row.classroom_name ?? ""}`}>
+                    <div className="min-w-0">
+                      <p className="font-medium">{formatThaiDate(row.attendance_date)}</p>
+                      <p className="mt-1 text-sm text-muted-foreground">ห้อง {row.classroom_name ?? "-"}</p>
+                      {row.note ? <p className="mt-2 text-sm">{row.note}</p> : null}
+                    </div>
+                    <StatusBadge status={row.status} />
+                  </article>
+                ))}
+              </div>
+              <div className="hidden md:block">
+                <Table scrollLabel="ประวัติการมาเรียนของนักเรียน">
                   <TableHeader>
                     <TableRow>
                       <TableHead>วันที่</TableHead>
@@ -100,10 +137,9 @@ export default async function StudentAttendancePage({ searchParams }: StudentAtt
             />
             </>
           ) : (
-            <EmptyState title="ยังไม่มีประวัติการมาเรียน" description="เมื่อครูที่ปรึกษาบันทึกการมาเรียน ระบบจะแสดงรายการของคุณที่นี่" />
+            <EmptyState icon={CalendarCheck} title="ยังไม่มีประวัติการมาเรียน" description="เมื่อครูที่ปรึกษาบันทึกการมาเรียน ระบบจะแสดงรายการของคุณที่นี่" />
           )}
-        </CardContent>
-      </Card>
+      </section>
     </div>
   );
 }

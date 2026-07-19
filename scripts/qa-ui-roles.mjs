@@ -1,0 +1,357 @@
+import AxeBuilder from "@axe-core/playwright";
+import { chromium } from "@playwright/test";
+import { createHmac } from "node:crypto";
+import { mkdirSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import nextEnv from "@next/env";
+import mysql from "mysql2/promise";
+
+const { loadEnvConfig } = nextEnv;
+loadEnvConfig(process.cwd());
+
+const baseUrl = process.env.PLAYWRIGHT_BASE_URL?.trim() || "http://127.0.0.1:3000";
+const parsedBaseUrl = new URL(baseUrl);
+if (!["127.0.0.1", "localhost"].includes(parsedBaseUrl.hostname)) {
+  throw new Error("UI role QA can run against localhost only");
+}
+if (!process.env.AUTH_SECRET) {
+  throw new Error("AUTH_SECRET is required for UI role QA");
+}
+
+const databaseUrl = new URL(process.env.DATABASE_URL);
+const sslMode = databaseUrl.searchParams.get("ssl-mode");
+databaseUrl.searchParams.delete("ssl-mode");
+const inlineCert = process.env.AIVEN_CA_CERT?.replace(/\\n/g, "\n").trim();
+const certPath = process.env.AIVEN_CA_CERT_PATH?.trim();
+const ca = certPath ? readFileSync(certPath, "utf8").trim() : inlineCert;
+const pool = mysql.createPool({
+  connectionLimit: 1,
+  namedPlaceholders: true,
+  ssl: sslMode?.toUpperCase() === "REQUIRED"
+    ? { ca, minVersion: "TLSv1.2", rejectUnauthorized: true }
+    : undefined,
+  uri: databaseUrl.toString(),
+});
+
+async function first(sql, params = {}) {
+  const [rows] = await pool.execute(sql, params);
+  return rows[0] ?? null;
+}
+
+function sessionCookie(account) {
+  const payload = Buffer.from(JSON.stringify({
+    accountType: account.accountType,
+    issuedAt: Date.now(),
+    sessionVersion: Number(account.session_version),
+    userId: Number(account.id),
+  }), "utf8").toString("base64url");
+  const signature = createHmac("sha256", process.env.AUTH_SECRET).update(payload).digest("hex");
+  return `${payload}.${signature}`;
+}
+
+const activeStaffWhere = `
+  u.deleted_at IS NULL
+  AND (t.employment_status IS NULL OR t.employment_status = 'ปฏิบัติงาน')`;
+const admin = await first(
+  `SELECT u.id,u.session_version,'staff' accountType
+   FROM users u LEFT JOIN teachers t ON t.user_id=u.id AND t.deleted_at IS NULL
+   WHERE u.role='admin' AND ${activeStaffWhere} ORDER BY u.id LIMIT 1`,
+);
+const executive = await first(
+  `SELECT u.id,u.session_version,'staff' accountType
+   FROM users u LEFT JOIN teachers t ON t.user_id=u.id AND t.deleted_at IS NULL
+   WHERE u.role='executive' AND ${activeStaffWhere} ORDER BY u.id LIMIT 1`,
+);
+const teacher = await first(
+  `SELECT u.id,u.session_version,'staff' accountType,ca.classroom_id
+   FROM users u
+   INNER JOIN classroom_advisors ca ON ca.teacher_user_id=u.id
+   INNER JOIN classrooms c ON c.id=ca.classroom_id
+   INNER JOIN academic_years ay ON ay.id=c.academic_year_id AND ay.is_active=TRUE
+   LEFT JOIN teachers t ON t.user_id=u.id AND t.deleted_at IS NULL
+   WHERE u.role='teacher' AND ${activeStaffWhere}
+   ORDER BY u.id LIMIT 1`,
+);
+const fallbackTeacher = teacher ?? await first(
+  `SELECT u.id,u.session_version,'staff' accountType,NULL classroom_id
+   FROM users u LEFT JOIN teachers t ON t.user_id=u.id AND t.deleted_at IS NULL
+   WHERE u.role='teacher' AND ${activeStaffWhere} ORDER BY u.id LIMIT 1`,
+);
+const student = await first(
+  `SELECT sa.id,sa.session_version,'student' accountType,sa.student_id,se.classroom_id,s.class_level
+   FROM student_accounts sa
+   INNER JOIN students s ON s.id=sa.student_id AND s.deleted_at IS NULL
+   INNER JOIN student_enrollments se ON se.student_id=s.id AND se.status='กำลังศึกษา'
+   INNER JOIN academic_years ay ON ay.id=se.academic_year_id AND ay.is_active=TRUE
+   WHERE sa.locked_at IS NULL
+   ORDER BY sa.id LIMIT 1`,
+);
+const sampleStudent = await first(
+  `SELECT s.id,se.classroom_id,s.class_level
+   FROM students s
+   INNER JOIN student_enrollments se ON se.student_id=s.id AND se.status='กำลังศึกษา'
+   INNER JOIN academic_years ay ON ay.id=se.academic_year_id AND ay.is_active=TRUE
+   WHERE s.deleted_at IS NULL ORDER BY se.classroom_id,se.student_number,s.id LIMIT 1`,
+);
+const teacherStudent = fallbackTeacher?.classroom_id
+  ? await first(
+      `SELECT s.id,se.classroom_id,s.class_level
+       FROM student_enrollments se INNER JOIN students s ON s.id=se.student_id AND s.deleted_at IS NULL
+       WHERE se.classroom_id=:classroomId AND se.status='กำลังศึกษา'
+       ORDER BY se.student_number,s.id LIMIT 1`,
+      { classroomId: fallbackTeacher.classroom_id },
+    )
+  : null;
+const event = await first("SELECT id FROM school_calendar_events ORDER BY event_date DESC,id DESC LIMIT 1");
+const careRecord = await first(
+  `SELECT record_type,id FROM (
+     SELECT 'health' record_type,id FROM student_health_records
+     UNION ALL SELECT 'home-visit',id FROM home_visit_records
+     UNION ALL SELECT 'case',id FROM student_support_cases
+   ) records ORDER BY id LIMIT 1`,
+);
+
+if (!admin || !fallbackTeacher || !student || !sampleStudent) {
+  throw new Error("UI role QA requires representative admin, teacher, student, and active enrollment records");
+}
+
+const classroomId = Number(sampleStudent.classroom_id);
+const studentId = Number(sampleStudent.id);
+const teacherStudentId = Number(teacherStudent?.id ?? sampleStudent.id);
+const teacherClassroomId = Number(teacherStudent?.classroom_id ?? sampleStudent.classroom_id);
+const level = encodeURIComponent(String(sampleStudent.class_level));
+
+const sharedStaffRoutes = [
+  "/account/password",
+  "/account/profile",
+  "/calendar",
+  "/help",
+  "/information",
+  `/information/classrooms/${classroomId}`,
+  `/information/levels/${level}`,
+  `/information/students/${studentId}`,
+  "/people",
+  `/people/staff/${fallbackTeacher.id}`,
+  `/people/students/${studentId}`,
+  "/reports/attendance",
+  "/reports/attendance/absent",
+  "/reports/staff",
+  `/reports/staff/people/${fallbackTeacher.id}`,
+];
+
+const roleRoutes = [
+  {
+    account: admin,
+    name: "admin",
+    routes: [
+      ...sharedStaffRoutes,
+      "/admin",
+      "/admin/academic-year",
+      "/admin/audit",
+      "/admin/data-health",
+      "/admin/import-export",
+      "/admin/lifecycle",
+      "/admin/lifecycle/history",
+      "/admin/master-data",
+      "/admin/passwords",
+      "/admin/people",
+      "/admin/sdq",
+      "/admin/sdq/rounds",
+      "/admin/settings",
+      "/admin/student-care",
+      ...(careRecord ? [`/admin/student-care/${careRecord.record_type}/${careRecord.id}`] : []),
+      ...(event ? [`/calendar/events/${event.id}/edit`] : []),
+      "/executive",
+      "/homeroom",
+      `/reports/attendance/students/${studentId}?classroomId=${classroomId}`,
+      "/reports/sdq",
+      `/reports/sdq/classrooms/${classroomId}`,
+      `/reports/sdq/students/${studentId}`,
+      "/sdq/teacher",
+      `/sdq/teacher/assess/${studentId}`,
+      "/sdq/teacher/status",
+      `/sdq/teacher/students/${studentId}`,
+      "/student-care",
+      `/student-care/students/${studentId}`,
+      "/teacher",
+    ],
+  },
+  ...(executive ? [{
+    account: executive,
+    name: "executive",
+    routes: [
+      "/account/password",
+      "/account/profile",
+      "/calendar",
+      "/executive",
+      "/help",
+      "/information",
+      `/information/classrooms/${classroomId}`,
+      `/information/levels/${level}`,
+      `/information/students/${studentId}`,
+      "/people",
+      `/people/staff/${fallbackTeacher.id}`,
+      `/people/students/${studentId}`,
+      "/reports/attendance",
+      "/reports/attendance/absent",
+      `/reports/attendance/students/${studentId}?classroomId=${classroomId}`,
+      "/reports/sdq",
+      `/reports/sdq/classrooms/${classroomId}`,
+      `/reports/sdq/students/${studentId}`,
+      "/reports/staff",
+      `/reports/staff/people/${fallbackTeacher.id}`,
+    ],
+  }] : []),
+  {
+    account: fallbackTeacher,
+    name: "teacher",
+    routes: [
+      ...sharedStaffRoutes.filter((route) => !route.startsWith("/reports/staff/people/")),
+      `/reports/staff/people/${fallbackTeacher.id}`,
+      "/homeroom",
+      `/reports/attendance/students/${teacherStudentId}?classroomId=${teacherClassroomId}`,
+      "/sdq/teacher",
+      `/sdq/teacher/assess/${teacherStudentId}`,
+      "/sdq/teacher/status",
+      `/sdq/teacher/students/${teacherStudentId}`,
+      "/student-care",
+      `/student-care/students/${teacherStudentId}`,
+      "/teacher",
+    ],
+  },
+  {
+    account: student,
+    name: "student",
+    routes: [
+      "/student",
+      "/student/attendance",
+      "/student/card",
+      "/student/profile",
+      "/student/sdq",
+      "/student/sdq/parent",
+      "/student/sdq/results",
+      "/student/sdq/self",
+    ],
+  },
+];
+
+const viewports = [
+  { height: 844, name: "mobile", width: 390 },
+  { height: 1024, name: "tablet", width: 768 },
+  { height: 1000, name: "desktop", width: 1440 },
+];
+const onlyRole = process.env.QA_ROLE?.trim();
+const onlyRoute = process.env.QA_ROUTE?.trim();
+const onlyViewport = process.env.QA_VIEWPORT?.trim();
+const captureSuccessful = process.env.QA_CAPTURE === "1";
+const browser = await chromium.launch();
+const screenshotDir = join(tmpdir(), "ncss2026-ui-role-qa");
+mkdirSync(screenshotDir, { recursive: true });
+const failures = [];
+let checks = 0;
+
+for (const role of roleRoutes.filter((item) => !onlyRole || item.name === onlyRole)) {
+  for (const viewport of viewports.filter((item) => !onlyViewport || item.name === onlyViewport)) {
+    const context = await browser.newContext({ viewport });
+    await context.addCookies([{
+      name: "ncss_session",
+      url: baseUrl,
+      value: sessionCookie(role.account),
+    }]);
+
+    const routes = onlyRoute ? [onlyRoute] : [...new Set(role.routes)];
+    for (const route of routes) {
+      const page = await context.newPage();
+      const browserProblems = [];
+      page.on("console", (message) => {
+        if (["error", "warning"].includes(message.type())) {
+          const source = message.location().url;
+          browserProblems.push(`${message.type()}: ${message.text()}${source ? ` (${source})` : ""}`);
+        }
+      });
+      page.on("pageerror", (error) => browserProblems.push(`pageerror: ${error.message}`));
+      page.on("requestfailed", (request) => {
+        const failure = request.failure()?.errorText;
+        if (failure && !failure.includes("net::ERR_ABORTED")) {
+          browserProblems.push(`requestfailed: ${failure} (${request.url()})`);
+        }
+      });
+
+      try {
+        const response = await page.goto(new URL(route, baseUrl).toString(), { timeout: 60_000, waitUntil: "domcontentloaded" });
+        await page.waitForTimeout(150);
+        const finalPath = new URL(page.url()).pathname;
+        if (!response || response.status() >= 400 || finalPath === "/login" || finalPath === "/inactive") {
+          throw new Error(`unexpected response ${response?.status() ?? "none"} at ${finalPath}`);
+        }
+
+        const structure = await page.evaluate(() => ({
+          h1: document.querySelectorAll("h1").length,
+          overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+        }));
+        if (structure.h1 !== 1) throw new Error(`expected one H1, found ${structure.h1}`);
+        if (structure.overflow) {
+          const overflowDetails = await page.evaluate(() => {
+            const viewportWidth = document.documentElement.clientWidth;
+            const elements = [...document.querySelectorAll("body *")]
+              .map((element) => {
+                const rect = element.getBoundingClientRect();
+                return {
+                  className: typeof element.className === "string" ? element.className.slice(0, 160) : "",
+                  left: Math.round(rect.left),
+                  right: Math.round(rect.right),
+                  tag: element.tagName.toLowerCase(),
+                  width: Math.round(rect.width),
+                };
+              })
+              .filter((item) => item.right > viewportWidth + 1 || item.left < -1)
+              .slice(0, 8);
+            return {
+              clientWidth: viewportWidth,
+              elements,
+              scrollWidth: document.documentElement.scrollWidth,
+            };
+          });
+          throw new Error(`document has horizontal overflow: ${JSON.stringify(overflowDetails)}`);
+        }
+
+        const axe = await new AxeBuilder({ page })
+          .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+          .analyze();
+        const severe = axe.violations.filter((item) => item.impact === "serious" || item.impact === "critical");
+        if (severe.length) {
+          throw new Error(`axe: ${severe.map((item) => `${item.id}(${item.nodes.length})`).join(", ")}`);
+        }
+        if (browserProblems.length) throw new Error(browserProblems.join(" | "));
+        if (captureSuccessful) {
+          const slug = route.replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-|-$/g, "") || "home";
+          const screenshot = join(screenshotDir, `${role.name}-${viewport.name}-${slug}-passed.png`);
+          await page.screenshot({ fullPage: true, path: screenshot });
+          console.log(`captured ${screenshot}`);
+        }
+      } catch (error) {
+        const slug = route.replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-|-$/g, "") || "home";
+        const screenshot = join(screenshotDir, `${role.name}-${viewport.name}-${slug}.png`);
+        await page.screenshot({ fullPage: true, path: screenshot }).catch(() => undefined);
+        failures.push({ error: error.message, role: role.name, route, screenshot, viewport: viewport.name });
+      } finally {
+        checks += 1;
+        await page.close();
+      }
+    }
+
+    console.log(`checked ${role.name} ${viewport.name}: ${routes.length} routes`);
+    await context.close();
+  }
+}
+
+await browser.close();
+await pool.end();
+console.log(`completed ${checks} authenticated UI checks`);
+if (failures.length) {
+  console.error(JSON.stringify(failures, null, 2));
+  process.exitCode = 1;
+} else {
+  console.log("all authenticated UI checks passed");
+}

@@ -1,14 +1,15 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { RowDataPacket } from "mysql2";
 
 import { pageParam, PaginationControls } from "@/components/pagination-controls";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { StatusBadge } from "@/components/ui/status-badge";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { ReportHeader } from "@/components/report-header";
+import { SdqResultList } from "@/components/sdq-result-list";
+import { Button } from "@/components/ui/button";
+import { MetricStrip } from "@/components/ui/metric-strip";
 import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { clampPage, pageOffset } from "@/lib/pagination";
-import { formatThaiDate } from "@/lib/school-time";
 
 type PageProps = {
   params: Promise<{ studentId: string }>;
@@ -35,10 +36,11 @@ type AssessmentRow = RowDataPacket & {
   impact_result: string | null;
 };
 
-const roleLabels = {
-  parent: "ผู้ปกครอง",
-  student: "นักเรียน",
-  teacher: "ครู",
+type SummaryRow = RowDataPacket & {
+  parent_count: number;
+  student_count: number;
+  teacher_count: number;
+  total: number;
 };
 
 const PAGE_SIZE = 25;
@@ -62,8 +64,11 @@ export default async function SdqStudentReportPage({ params, searchParams }: Pag
        LIMIT 1`,
       { studentId },
     ),
-    db.execute<(RowDataPacket & { total: number })[]>(
-      `SELECT COUNT(*) total
+    db.execute<SummaryRow[]>(
+      `SELECT COUNT(*) total,
+              SUM(evaluator_role = 'student') student_count,
+              SUM(evaluator_role = 'parent') parent_count,
+              SUM(evaluator_role = 'teacher') teacher_count
        FROM sdq_assessments
        WHERE student_id = :studentId
         AND status = 'submitted'`,
@@ -71,7 +76,8 @@ export default async function SdqStudentReportPage({ params, searchParams }: Pag
     ),
   ]);
   const student = studentRows[0];
-  const total = Number(countRows[0]?.total ?? 0);
+  const summary = countRows[0];
+  const total = Number(summary?.total ?? 0);
   const page = clampPage(requestedPage, total, PAGE_SIZE);
   const offset = pageOffset(page, PAGE_SIZE);
 
@@ -103,48 +109,31 @@ export default async function SdqStudentReportPage({ params, searchParams }: Pag
 
   return (
     <div className="space-y-6">
-      <section>
-        <p className="text-sm font-medium text-brand">รายงาน SDQ รายบุคคล</p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-normal">{student.fullname}</h1>
-        <p className="mt-1 text-sm text-muted-foreground">รหัสนักเรียน {student.student_code}</p>
-      </section>
+      <ReportHeader
+        actions={(
+          <Button asChild variant="outline">
+            <Link href="/reports/sdq">กลับภาพรวม</Link>
+          </Button>
+        )}
+        description={`รหัสนักเรียน ${student.student_code}`}
+        title={student.fullname}
+      />
 
-      <Card>
-        <CardHeader><CardTitle>ประวัติผลประเมิน</CardTitle></CardHeader>
-        <CardContent>
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>รอบ</TableHead>
-                  <TableHead>ผู้ประเมิน</TableHead>
-                  <TableHead>วันที่ส่ง</TableHead>
-                  <TableHead>รวมปัญหา</TableHead>
-                  <TableHead>ผลกระทบ</TableHead>
-                  <TableHead>ด้านย่อย</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {assessments.map((row) => (
-                  <TableRow key={row.id}>
-                    <TableCell>{row.round_name}</TableCell>
-                    <TableCell>{roleLabels[row.evaluator_role]}</TableCell>
-                    <TableCell>{formatThaiDate(row.submitted_date)}</TableCell>
-                    <TableCell>
-                      <div className="space-y-1">
-                        <StatusBadge status={row.total_difficulties_result ?? "-"} />
-                        <p className="text-xs text-muted-foreground">คะแนน {row.total_difficulties_score ?? "-"}</p>
-                      </div>
-                    </TableCell>
-                    <TableCell><StatusBadge status={row.impact_result ?? "-"} /></TableCell>
-                    <TableCell className="min-w-72 text-sm">
-                      อารมณ์: {row.emotional_result ?? "-"} · ความประพฤติ: {row.conduct_result ?? "-"} · สมาธิ: {row.hyperactivity_result ?? "-"} · เพื่อน: {row.peer_result ?? "-"} · สังคม: {row.prosocial_result ?? "-"}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
+      <MetricStrip
+        items={[
+          { label: "ผลทั้งหมด", value: total },
+          { label: "นักเรียนประเมิน", value: Number(summary?.student_count ?? 0) },
+          { label: "ผู้ปกครองประเมิน", value: Number(summary?.parent_count ?? 0) },
+          { label: "ครูประเมิน", value: Number(summary?.teacher_count ?? 0) },
+        ]}
+      />
+
+      <section aria-labelledby="assessment-history-heading" className="space-y-4">
+        <div>
+          <h2 className="text-lg font-semibold" id="assessment-history-heading">ประวัติผลประเมิน</h2>
+          <p className="mt-1 text-sm text-muted-foreground">กดแต่ละรายการเพื่อดูผลด้านย่อยและผลกระทบ</p>
+        </div>
+          <SdqResultList items={assessments} />
           <PaginationControls
             currentPage={page}
             pageSize={PAGE_SIZE}
@@ -152,8 +141,7 @@ export default async function SdqStudentReportPage({ params, searchParams }: Pag
             pathname={`/reports/sdq/students/${studentId}`}
             total={total}
           />
-        </CardContent>
-      </Card>
+      </section>
     </div>
   );
 }

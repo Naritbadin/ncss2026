@@ -12,19 +12,20 @@
   --secondary: #f2f3f4;
   --secondary-foreground: #3f211d;
   --muted: #f1f3f4;
-  --muted-foreground: #61666b;
+  --muted-foreground: #52575c;
   --accent: #f5e6d0;
   --accent-foreground: #5e0006;
   --destructive: #9b0f06;
   --destructive-foreground: #ffffff;
   --border: #dfe3e6;
   --input: #cfd5d9;
-  --ring: #c7360a;
+  --ring: #b52a08;
   --radius: 0.5rem;
   --surface: #ffffff;
   --surface-strong: #f8f9fa;
-  --brand: #c7360a;
+  --brand: #b52a08;
   --brand-foreground: #5e0006;
+  --brand-solid-foreground: #ffffff;
   --brand-soft: #f8ead8;
   --brand-soft-hover: #f1d6b5;
   --brand-border: #e7bd8d;
@@ -57,6 +58,7 @@
   --color-surface-strong: var(--surface-strong);
   --color-brand: var(--brand);
   --color-brand-foreground: var(--brand-foreground);
+  --color-brand-solid-foreground: var(--brand-solid-foreground);
   --color-brand-soft: var(--brand-soft);
   --color-brand-soft-hover: var(--brand-soft-hover);
   --color-brand-border: var(--brand-border);
@@ -71,6 +73,16 @@ body {
   color: var(--foreground);
   min-height: 100dvh;
   text-rendering: optimizeLegibility;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
 }
 
 * {

@@ -1,11 +1,14 @@
 import Link from "next/link";
 import type { RowDataPacket } from "mysql2";
-import { ClipboardList, Search } from "lucide-react";
+import { CheckCircle2, ClipboardList, Clock3, Search } from "lucide-react";
 
 import { pageParam, PaginationControls } from "@/components/pagination-controls";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { FilterToolbar } from "@/components/ui/filter-toolbar";
 import { Input } from "@/components/ui/input";
+import { MetricStrip } from "@/components/ui/metric-strip";
+import { PageHeader } from "@/components/ui/page-header";
 import { Select } from "@/components/ui/select";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -213,30 +216,22 @@ export default async function TeacherSdqPage({ searchParams }: TeacherSdqPagePro
 
   return (
     <div className="space-y-6">
-      <section>
-        <p className="text-sm font-medium text-brand">แบบประเมิน SDQ</p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-normal">ครูประเมินนักเรียนที่ปรึกษา</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {selectedRound
-            ? `${selectedRound.name} · ${selectedRound.academicYearName}`
-            : "ยังไม่มีรอบประเมินที่เปิดเผยผลหรือประวัติให้ดู"}
-        </p>
-      </section>
+      <PageHeader
+        actions={<Button asChild variant="outline"><Link href="/reports/sdq">เปิด Dashboard SDQ</Link></Button>}
+        description={selectedRound
+          ? `${selectedRound.name} · ${selectedRound.academicYearName}`
+          : "ยังไม่มีรอบประเมินที่เปิดเผยผลหรือประวัติให้ดู"}
+        eyebrow="แบบประเมิน SDQ"
+        title="ครูประเมินนักเรียนที่ปรึกษา"
+      />
 
-      <div className="grid gap-4 md:grid-cols-3">
-        <Metric label="นักเรียนทั้งหมด" value={total} />
-        <Metric label="ครบ 3 บทบาท" value={completed} />
-        <Metric label="ยังไม่ครบ" value={total - completed} />
-      </div>
+      <MetricStrip className="lg:grid-cols-3" items={[
+        { icon: ClipboardList, label: "นักเรียนทั้งหมด", value: total.toLocaleString("th-TH") },
+        { icon: CheckCircle2, label: "ครบ 3 บทบาท", value: completed.toLocaleString("th-TH") },
+        { icon: Clock3, label: "ยังไม่ครบ", value: (total - completed).toLocaleString("th-TH") },
+      ]} />
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Search className="h-5 w-5" aria-hidden="true" />
-            ตัวกรองข้อมูล
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
+      <FilterToolbar>
           <form className="grid gap-3 xl:grid-cols-[260px_minmax(240px,1fr)_200px_200px_auto]">
             <input name="page" type="hidden" value="1" />
             <label className="space-y-1.5 text-sm font-medium">
@@ -289,20 +284,16 @@ export default async function TeacherSdqPage({ searchParams }: TeacherSdqPagePro
               </Button>
             </div>
           </form>
-        </CardContent>
-      </Card>
+      </FilterToolbar>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <ClipboardList className="h-5 w-5" aria-hidden="true" />
-            รายชื่อนักเรียน
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="space-y-3 md:hidden">
+      <section className="space-y-4" aria-labelledby="sdq-student-list-title">
+        <header>
+          <h2 className="flex items-center gap-2 font-semibold" id="sdq-student-list-title"><ClipboardList className="h-5 w-5" aria-hidden="true" />รายชื่อนักเรียน</h2>
+          <p className="mt-1 text-sm text-muted-foreground">แสดงสถานะนักเรียน ผู้ปกครอง และครู หน้าละ {PAGE_SIZE} รายการ</p>
+        </header>
+          <div className="divide-y rounded-md border bg-card px-4 md:hidden">
             {rows.map((row) => (
-              <div className="rounded-md border p-4" key={row.student_id}>
+              <article className="py-4" key={row.student_id}>
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="truncate font-medium">{row.fullname}</p>
@@ -337,16 +328,14 @@ export default async function TeacherSdqPage({ searchParams }: TeacherSdqPagePro
                     </Button>
                   ) : null}
                 </div>
-              </div>
+              </article>
             ))}
             {rows.length === 0 ? (
-              <p className="rounded-md border p-4 text-sm text-muted-foreground">
-                ไม่พบนักเรียนตามรอบ ห้องเรียน และตัวกรองที่เลือก
-              </p>
+              <EmptyState className="border-0" icon={Search} title="ไม่พบนักเรียน" description="ลองเปลี่ยนรอบ ห้องเรียน หรือสถานะที่เลือก" />
             ) : null}
           </div>
-          <div className="hidden overflow-x-auto md:block">
-            <Table>
+          <div className="hidden rounded-md border md:block">
+            <Table scrollLabel="ตารางสถานะการประเมิน SDQ ของนักเรียน">
               <TableHeader>
                 <TableRow>
                   <TableHead>ห้อง</TableHead>
@@ -402,20 +391,8 @@ export default async function TeacherSdqPage({ searchParams }: TeacherSdqPagePro
             pathname="/sdq/teacher"
             total={total}
           />
-        </CardContent>
-      </Card>
+      </section>
     </div>
-  );
-}
-
-function Metric({ label, value }: { label: string; value: number }) {
-  return (
-    <Card>
-      <CardContent className="pt-6">
-        <p className="text-sm text-muted-foreground">{label}</p>
-        <p className="mt-2 text-3xl font-semibold tabular-nums">{value}</p>
-      </CardContent>
-    </Card>
   );
 }
 

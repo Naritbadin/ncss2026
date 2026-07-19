@@ -13,7 +13,9 @@ import {
 import { InlineActionForm } from "@/components/inline-action-form";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { ConfirmSubmitButton } from "@/components/ui/confirm-submit-button";
 import { Input } from "@/components/ui/input";
+import { PageHeader } from "@/components/ui/page-header";
 import { Select } from "@/components/ui/select";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { requireRole } from "@/lib/auth";
@@ -124,14 +126,19 @@ export default async function AdminStudentCareRecordPage({ params }: Props) {
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
-      <section className="space-y-4">
-        <Button asChild size="sm" variant="ghost"><Link href="/admin/student-care"><ArrowLeft className="h-4 w-4" />กลับหน้าจัดการ</Link></Button>
-        <div>
-          <p className="text-sm font-medium text-brand">{studentCareRecordLabels[route.recordType]}</p>
-          <h2 className="mt-1 text-2xl font-semibold">{record.prefix}{record.firstname} {record.lastname}</h2>
-          <p className="mt-1 text-sm text-muted-foreground">{record.student_code} · {record.classroom_name ?? "ไม่พบห้องเรียน"} · ปีการศึกษา {record.academic_year_name}</p>
-        </div>
-      </section>
+      <PageHeader
+        actions={
+          <Button asChild size="sm" variant="ghost">
+            <Link href="/admin/student-care">
+              <ArrowLeft aria-hidden="true" className="h-4 w-4" />
+              กลับหน้าจัดการ
+            </Link>
+          </Button>
+        }
+        description={`${record.student_code} · ${record.classroom_name ?? "ไม่พบห้องเรียน"} · ปีการศึกษา ${record.academic_year_name}`}
+        eyebrow={studentCareRecordLabels[route.recordType]}
+        title={`${record.prefix}${record.firstname} ${record.lastname}`}
+      />
 
       {record.deleted_at ? (
         <Card>
@@ -162,8 +169,20 @@ export default async function AdminStudentCareRecordPage({ params }: Props) {
             <InlineActionForm action={deleteStudentCareRecordAdmin} className="mt-4 grid gap-3 sm:grid-cols-[1fr_auto]" errorMessage="ไม่สามารถลบรายการได้ กรุณาตรวจสอบเหตุผลแล้วลองอีกครั้ง" successMessage="ย้ายรายการไปถังขยะแล้ว">
               <input name="recordId" type="hidden" value={record.id} />
               <input name="recordType" type="hidden" value={route.recordType} />
-              <Input maxLength={255} name="deleteReason" placeholder="ระบุเหตุผลที่ลบ" required />
-              <SubmitButton pendingText="กำลังลบ" variant="destructive"><Trash2 className="h-4 w-4" />ลบรายการ</SubmitButton>
+              <Field label="เหตุผลที่ลบ" required>
+                <Input maxLength={255} name="deleteReason" placeholder="ระบุเหตุผลที่ลบ" required />
+              </Field>
+              <div className="flex items-end">
+                <ConfirmSubmitButton
+                  className="w-full"
+                  confirmMessage="ยืนยันย้ายรายการนี้ไปถังขยะใช่ไหม? Admin สามารถกู้คืนได้ภายหลัง"
+                  pendingText="กำลังลบ"
+                  variant="destructive"
+                >
+                  <Trash2 aria-hidden="true" className="h-4 w-4" />
+                  ลบรายการ
+                </ConfirmSubmitButton>
+              </div>
             </InlineActionForm>
           </section>
         </>

@@ -40,8 +40,14 @@ export function ExecutiveRoomChartPanel({ data }: { data: ExecutiveRoomChartItem
   }));
 
   return (
-    <div className="h-72 w-full">
-      <ResponsiveContainer height="100%" width="100%">
+    <div className="h-72 min-h-72 min-w-0 w-full">
+      <ResponsiveContainer
+        height="100%"
+        initialDimension={{ height: 288, width: 280 }}
+        minHeight={288}
+        minWidth={0}
+        width="100%"
+      >
         <BarChart data={chartData} layout="vertical" margin={{ bottom: 4, left: 8, right: 18, top: 4 }}>
           <CartesianGrid horizontal={false} stroke="#ead6bb" />
           <XAxis allowDecimals={false} tick={{ fill: "#61666b", fontSize: 12 }} type="number" />
@@ -80,8 +86,14 @@ export function ExecutiveTrendChartPanel({ data }: { data: ExecutiveTrendChartIt
   }
 
   return (
-    <div className="h-64 w-full">
-      <ResponsiveContainer height="100%" width="100%">
+    <div className="h-64 min-h-64 min-w-0 w-full">
+      <ResponsiveContainer
+        height="100%"
+        initialDimension={{ height: 256, width: 280 }}
+        minHeight={256}
+        minWidth={0}
+        width="100%"
+      >
         <LineChart data={data} margin={{ bottom: 4, left: -18, right: 10, top: 8 }}>
           <CartesianGrid stroke="#ead6bb" strokeDasharray="3 3" />
           <XAxis dataKey="date" tick={{ fill: "#61666b", fontSize: 12 }} />

@@ -2,7 +2,7 @@ import type { RowDataPacket } from "mysql2";
 
 import { submitStudentSdqAction } from "@/actions/sdq";
 import { SdqAssessmentForm } from "@/components/sdq-assessment-form";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { PageHeader } from "@/components/ui/page-header";
 import { requireStudentReady } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { BANGKOK_DATE_SQL } from "@/lib/school-time";
@@ -51,11 +51,11 @@ export default async function StudentSdqSelfPage({ searchParams }: StudentSdqSel
 
   return (
     <div className="space-y-6">
-      <section>
-        <p className="text-sm font-medium text-brand">แบบประเมิน SDQ</p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-normal">นักเรียนประเมินตนเอง</h1>
-        <p className="mt-1 text-sm text-muted-foreground">แบบประเมินจริงจะเปิดหลังจากระบบคะแนนและรอบประเมินพร้อมใช้งาน</p>
-      </section>
+      <PageHeader
+        description="ตอบตามพฤติกรรมในช่วงที่ผ่านมา ระบบจะแสดงผลและเก็บประวัติของแต่ละรอบให้"
+        eyebrow="แบบประเมิน SDQ"
+        title="นักเรียนประเมินตนเอง"
+      />
       {params?.error === "answers" ? (
         <Notice title="คำตอบยังไม่ครบ" description="กรุณาตรวจสอบคำตอบ SDQ และแบบประเมินด้านหลังให้ครบก่อนส่งอีกครั้ง" />
       ) : null}
@@ -64,11 +64,7 @@ export default async function StudentSdqSelfPage({ searchParams }: StudentSdqSel
       ) : roundStatus.assessment_id ? (
         <Notice title="ส่งแบบประเมินตนเองแล้ว" description="รอบปัจจุบันมีผลประเมินตนเองแล้ว สามารถดูผลได้ที่เมนูผลการประเมิน SDQ" />
       ) : (
-        <Card>
-          <CardContent className="pt-6">
-            <SdqAssessmentForm action={submitStudentSdqAction} evaluatorRole="student" questions={questions} />
-          </CardContent>
-        </Card>
+        <SdqAssessmentForm action={submitStudentSdqAction} evaluatorRole="student" questions={questions} />
       )}
     </div>
   );
@@ -76,13 +72,9 @@ export default async function StudentSdqSelfPage({ searchParams }: StudentSdqSel
 
 function Notice({ description, title }: { description: string; title: string }) {
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{title}</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <p className="text-sm text-muted-foreground">{description}</p>
-      </CardContent>
-    </Card>
+    <section className="rounded-md border bg-muted/30 px-4 py-5" role="status">
+      <h2 className="font-semibold">{title}</h2>
+      <p className="mt-1 text-sm text-muted-foreground">{description}</p>
+    </section>
   );
 }

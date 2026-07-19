@@ -2,7 +2,7 @@ import Image from "next/image";
 import { LogOut } from "lucide-react";
 
 import { logoutAction } from "@/actions/auth";
-import { StudentNavigation } from "@/components/student-navigation";
+import { StudentMobileNavigation, StudentNavigation } from "@/components/student-navigation";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { requireStudent } from "@/lib/auth";
 import { getSchoolProfile } from "@/lib/school-profile";
@@ -48,9 +48,7 @@ export default async function StudentLayout({
               </SubmitButton>
             </form>
           </div>
-          <nav aria-label="เมนูนักเรียน" className="flex gap-1 overflow-x-auto border-t border-brand-border/70 bg-surface px-2 py-1 lg:hidden">
-            <StudentNavigation mobile />
-          </nav>
+          <StudentMobileNavigation />
         </header>
         <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-7xl px-4 py-6 text-card-foreground outline-none sm:px-6 sm:py-8 lg:px-8">{children}</main>
       </div>
