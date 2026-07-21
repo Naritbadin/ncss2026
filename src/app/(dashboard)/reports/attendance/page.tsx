@@ -291,7 +291,7 @@ export default async function AttendanceReportPage({ searchParams }: Props) {
             <PdfExportButton enabled params={{ classroomId, date }} report="studentRoomDay" />
           </>
         ) : (
-          <PdfExportButton params={{ classroomId, month }} report="studentRoom" />
+          <PdfExportButton enabled params={{ classroomId, month }} report="studentRoom" />
         )}
       </div>
       <section className="space-y-4" aria-labelledby="attendance-people-title">

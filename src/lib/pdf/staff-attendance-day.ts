@@ -1,10 +1,10 @@
 import type { RowDataPacket } from "mysql2";
-import { PDFDocument, type PDFPage } from "pdf-lib";
+import { PDFDocument, rgb, type PDFPage } from "pdf-lib";
 
 import { TEACHER_ATTENDANCE_STATUSES, TEACHER_LEAVE_STATUSES } from "@/lib/attendance-status";
 import { db } from "@/lib/db";
 import { embedThaiFonts, loadPdfTemplate } from "@/lib/pdf/assets";
-import { drawTopLeftText } from "@/lib/pdf/coordinates";
+import { drawTopLeftText, pdfYFromTop } from "@/lib/pdf/coordinates";
 
 const TEMPLATE_FILE = "staff-attendance-day.pdf";
 const PAGE_ROW_LIMIT = 25;
@@ -47,7 +47,7 @@ export async function createStaffAttendanceDayPdf(date: string, userId?: number)
 
   pages.forEach((page, pageIndex) => {
     drawHeader(page, fonts.regular, dateParts);
-    drawRows(page, fonts.regular, chunks[pageIndex] ?? []);
+    drawRows(page, fonts.regular, chunks[pageIndex] ?? [], pageIndex * PAGE_ROW_LIMIT);
     drawSummary(page, fonts.regular, summary);
   });
 
@@ -104,15 +104,35 @@ function drawRows(
   page: PDFPage,
   font: Parameters<typeof drawTopLeftText>[0]["font"],
   rows: StaffAttendanceDayRow[],
+  rowOffset: number,
 ) {
   const size = DYNAMIC_TEXT_SIZE;
   rows.forEach((row, index) => {
     const y = ROW_START_Y + index * ROW_STEP_Y + (index >= 16 ? -0.3 : 0);
-    drawTopLeftText({ font, page, size, text: row.fullname, x: 71.63, y });
+    if (rowOffset) drawContinuedSequence(page, font, rowOffset + index + 1, y);
+    drawTopLeftText({ font, maxWidth: 140, page, size, text: row.fullname, x: 71.63, y });
     drawTopLeftText({ font, page, size, text: formatTime(row.time_in), x: 220.37, y });
     drawTopLeftText({ font, page, size, text: formatTime(row.time_out), x: 276.45, y });
-    drawTopLeftText({ font, page, size, text: attendanceNote(row), x: 400.81, y });
+    drawTopLeftText({ font, maxWidth: 126, page, size, text: attendanceNote(row), x: 400.81, y });
   });
+}
+
+function drawContinuedSequence(
+  page: PDFPage,
+  font: Parameters<typeof drawTopLeftText>[0]["font"],
+  sequence: number,
+  y: number,
+) {
+  page.drawRectangle({
+    color: rgb(1, 1, 1),
+    height: 14,
+    width: 17,
+    x: 45.5,
+    y: pdfYFromTop(page, y + 15.5),
+  });
+  const value = String(sequence);
+  const x = 54 - font.widthOfTextAtSize(value, DYNAMIC_TEXT_SIZE) / 2;
+  drawTopLeftText({ font, page, size: DYNAMIC_TEXT_SIZE, text: value, x, y });
 }
 
 function drawSummary(

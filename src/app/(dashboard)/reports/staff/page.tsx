@@ -67,7 +67,8 @@ export default async function StaffReport({ searchParams }: Props) {
     ? await db.execute<DailyRow[]>(
         `SELECT u.id user_id,ta.id attendance_id,CONCAT(u.prefix,u.firstname,' ',u.lastname) fullname,
          ta.time_in,ta.time_out,COALESCE(ta.status,'ยังไม่ลงเวลา') status,COALESCE(ta.is_verified,FALSE) is_verified
-         FROM users u LEFT JOIN teacher_attendance ta ON ta.teacher_id=u.id AND ta.attendance_date=:date
+         FROM users u
+         LEFT JOIN teacher_attendance ta ON ta.teacher_id=u.id AND ta.attendance_date=:date
          WHERE ${baseWhere} ORDER BY u.firstname`,
         user.role === "teacher" ? { date, userId: user.id } : { date },
       )
@@ -80,7 +81,8 @@ export default async function StaffReport({ searchParams }: Props) {
          SUM(ta.status IN ('ลากิจ','ลาป่วย','ลาคลอด','ลาอุปสมบท')) leave_count,
          SUM(ta.status='ไปราชการ') official_count,SUM(ta.status='ขาด') absent_count,
          SUM(ta.status='ไม่ทราบสาเหตุ') unknown_count,COUNT(ta.id) total_count
-         FROM users u LEFT JOIN teacher_attendance ta ON ta.teacher_id=u.id
+         FROM users u
+         LEFT JOIN teacher_attendance ta ON ta.teacher_id=u.id
            AND ta.attendance_date >= :monthStart
            AND ta.attendance_date < :monthEnd
          WHERE ${baseWhere}
@@ -147,10 +149,10 @@ export default async function StaffReport({ searchParams }: Props) {
               <Link href={`/reports/export/staff-attendance.csv?view=${view}&date=${date}&month=${month}`}>Export Excel</Link>
             </Button>
             {user.role === "teacher" ? (
-              view === "monthly" ? <PdfExportButton params={{ month, userId: user.id }} report="staffPersonal" /> : null
+              view === "monthly" ? <PdfExportButton enabled params={{ month, userId: user.id }} report="staffPersonal" /> : null
             ) : (
               <PdfExportButton
-                enabled={view === "daily"}
+                enabled
                 params={view === "daily" ? { date } : { month }}
                 report={view === "daily" ? "staffDay" : "staffMonth"}
               />

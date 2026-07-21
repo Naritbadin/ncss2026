@@ -158,6 +158,7 @@ function drawRows(page: PDFPage, font: PDFFont, rows: StudentAttendanceRoomRow[]
     drawCenteredText(page, font, attendanceRate, 407.02, y);
     drawTopLeftText({
       font,
+      maxWidth: 85,
       page,
       size: TEXT_SIZE,
       text: attendanceNote(row),

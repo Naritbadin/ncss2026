@@ -3,14 +3,13 @@ import { PDFDocument, type PDFFont, type PDFPage } from "pdf-lib";
 
 import { db } from "@/lib/db";
 import { embedThaiFonts, loadPdfTemplate } from "@/lib/pdf/assets";
-import { drawTopLeftText } from "@/lib/pdf/coordinates";
+import { drawTopLeftText, pdfYFromTop } from "@/lib/pdf/coordinates";
 
 const TEMPLATE_FILE = "student-attendance-room-day.pdf";
-const PAGE_ROW_LIMIT = 24;
+const PAGE_ROW_LIMIT = 25;
 const ROW_START_Y = 155.7;
 const ROW_STEP_Y = 19.8;
 const TEXT_SIZE = 14;
-const STATUS_MARK = "✓";
 
 type ClassroomContextRow = RowDataPacket & {
   buddhist_year: number;
@@ -154,13 +153,14 @@ function drawRows(
     const y = ROW_START_Y + index * ROW_STEP_Y;
     const sequence = row.student_number ?? rowOffset + index + 1;
     drawCenteredText(page, font, sequence, 91.74, y);
-    drawTopLeftText({ font, page, size: TEXT_SIZE, text: row.fullname, x: 117.96, y });
-    drawCenteredText(page, font, statusMark(row.attendance_status, "มาเรียน"), 259.73, y);
-    drawCenteredText(page, font, statusMark(row.attendance_status, "สาย"), 301.54, y);
-    drawCenteredText(page, font, leaveMark(row.attendance_status), 344.73, y);
-    drawCenteredText(page, font, statusMark(row.attendance_status, "ขาด"), 386.88, y);
+    drawTopLeftText({ font, maxWidth: 130, page, size: TEXT_SIZE, text: row.fullname, x: 117.96, y });
+    if (row.attendance_status === "มาเรียน") drawStatusMark(page, 259.73, y);
+    if (row.attendance_status === "สาย") drawStatusMark(page, 301.54, y);
+    if (leaveMark(row.attendance_status)) drawStatusMark(page, 344.73, y);
+    if (row.attendance_status === "ขาด") drawStatusMark(page, 386.88, y);
     drawTopLeftText({
       font,
+      maxWidth: 116,
       page,
       size: TEXT_SIZE,
       text: attendanceNote(row),
@@ -193,12 +193,22 @@ function drawCenteredText(
   drawTopLeftText({ font, page, size: TEXT_SIZE, text: value, x, y });
 }
 
-function statusMark(status: StudentAttendanceRow["attendance_status"], expected: string) {
-  return status === expected ? STATUS_MARK : "";
+function leaveMark(status: StudentAttendanceRow["attendance_status"]) {
+  return status === "ลาป่วย" || status === "ลากิจ";
 }
 
-function leaveMark(status: StudentAttendanceRow["attendance_status"]) {
-  return status === "ลาป่วย" || status === "ลากิจ" ? STATUS_MARK : "";
+function drawStatusMark(page: PDFPage, centerX: number, y: number) {
+  const centerY = pdfYFromTop(page, y + TEXT_SIZE / 2);
+  page.drawLine({
+    end: { x: centerX - 0.5, y: centerY - 3 },
+    start: { x: centerX - 4, y: centerY },
+    thickness: 1.25,
+  });
+  page.drawLine({
+    end: { x: centerX + 5, y: centerY + 4 },
+    start: { x: centerX - 0.5, y: centerY - 3 },
+    thickness: 1.25,
+  });
 }
 
 function attendanceNote(row: StudentAttendanceRow) {

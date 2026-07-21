@@ -131,7 +131,7 @@ export default async function StaffPersonPage({ params, searchParams }: Props) {
         <PageHeader
           actions={(
             <>
-              <PdfExportButton params={{ month, userId: id }} report="staffPersonal" />
+              <PdfExportButton enabled params={{ month, userId: id }} report="staffPersonal" />
               {isAdmin ? (
                 <Button asChild variant="outline">
                   <Link href={`/people/staff/${id}`}>เปิดข้อมูลบุคลากรทั้งหมด</Link>

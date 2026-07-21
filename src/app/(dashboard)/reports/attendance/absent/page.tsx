@@ -89,7 +89,7 @@ export default async function StudentAttendanceAbsentPage({ searchParams }: Prop
                 กลับรายงานการมาเรียน
               </Link>
             </Button>
-            <PdfExportButton params={{ date, status: statusFilter }} report="studentAbsent" />
+            <PdfExportButton enabled params={{ date, status: statusFilter }} report="studentAbsent" />
           </>
         )}
         description={`${formatThaiDate(date)} · แสดงเฉพาะนักเรียนที่ต้องติดตาม`}
