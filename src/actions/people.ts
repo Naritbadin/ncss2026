@@ -211,6 +211,16 @@ export async function updateStudentProfileDetailsAdmin(formData: FormData) {
       },
     );
 
+    const previousBirthDate = rows[0].birth_date ? String(rows[0].birth_date) : null;
+    if (previousBirthDate !== birthDate) {
+      await connection.execute(
+        `UPDATE student_accounts
+         SET session_version=session_version+1
+         WHERE student_id=:id`,
+        { id },
+      );
+    }
+
     const [activeTerms] = await connection.execute<RowDataPacket[]>(
       `SELECT t.id term_id,t.academic_year_id
        FROM terms t

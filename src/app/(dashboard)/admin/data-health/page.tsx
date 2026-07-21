@@ -63,7 +63,7 @@ const activeYearIssueSql = `
   SELECT 'student_without_birth_date','นักเรียน',s.id,
          CONCAT(s.student_code,' · ',s.prefix,s.firstname,' ',s.lastname),
          'ยังไม่มีวันเกิด จึงไม่สามารถใช้รหัสผ่านวันเกิดเพื่อเข้าสู่ระบบได้',
-         'danger',1,CONCAT('/admin/people?type=students&q=',s.student_code),
+         'danger',1,CONCAT('/student-access?status=missing&q=',s.student_code),
          'เพิ่มวันเกิด'
   FROM students s
   WHERE s.deleted_at IS NULL

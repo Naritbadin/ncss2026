@@ -13,6 +13,7 @@ const guardedRoutes = [
   ["src/app/(dashboard)/reports/pdf/student-attendance-day/route.ts", 'requireRole(["admin", "executive"])'],
   ["src/app/(dashboard)/reports/sdq/page.tsx", 'requireRole(["admin", "executive"])'],
   ["src/app/(dashboard)/student-care/page.tsx", 'requireRole(["admin", "teacher", "executive"])'],
+  ["src/app/(dashboard)/student-access/page.tsx", 'requireRole(["admin", "teacher"])'],
   ["src/app/(dashboard)/information/page.tsx", 'requireRole(["admin", "teacher", "executive"])'],
   ["src/app/(dashboard)/information/levels/[level]/page.tsx", 'requireRole(["admin", "teacher", "executive"])'],
   ["src/app/(dashboard)/information/classrooms/[classroomId]/page.tsx", 'requireRole(["admin", "teacher", "executive"])'],
@@ -21,6 +22,7 @@ const guardedRoutes = [
   ["src/app/(dashboard)/people/students/[studentId]/page.tsx", 'requireRole(["admin", "teacher", "executive"])'],
   ["src/app/(dashboard)/people/staff/[userId]/page.tsx", 'requireRole(["admin", "teacher", "executive"])'],
   ["src/actions/student-care.ts", 'requireRole(["admin", "teacher"])'],
+  ["src/actions/student-birthdates.ts", 'requireRole(["admin", "teacher"])'],
   ["src/app/student/profile/page.tsx", "requireStudentReady()"],
 ] as const;
 
