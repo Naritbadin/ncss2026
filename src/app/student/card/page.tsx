@@ -4,6 +4,7 @@ import { ShieldCheck } from "lucide-react";
 
 import { StudentCardDownloadButton } from "@/components/student-card-download-button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { PageHeader } from "@/components/ui/page-header";
 import { requireStudentReady } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { getSchoolProfile } from "@/lib/school-profile";
@@ -89,15 +90,8 @@ export default async function StudentDigitalCardPage() {
 
   return (
     <div className="space-y-5">
-      <section className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-sm font-medium text-brand">บัตรนักเรียนดิจิทัล</p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-normal">บัตรประจำตัวนักเรียน</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            แสดงบัตรประจำตัวนักเรียนแบบแนวนอน และบันทึกเป็นภาพลงเครื่องได้
-          </p>
-        </div>
-        <StudentCardDownloadButton
+      <PageHeader
+        actions={<StudentCardDownloadButton
           birthDate={birthDate}
           bloodType={student?.blood_type ?? "-"}
           citizenId={student?.citizen_id ?? "-"}
@@ -110,8 +104,11 @@ export default async function StudentDigitalCardPage() {
           schoolNameTh={school.nameTh}
           studentCode={code}
           studentNumber={student?.student_number ? String(student.student_number) : "-"}
-        />
-      </section>
+        />}
+        description="บัตรประจำตัวนักเรียนแบบแนวนอน พร้อมบันทึกเป็นภาพคุณภาพสูงลงอุปกรณ์"
+        eyebrow="บัตรนักเรียนดิจิทัล"
+        title="บัตรประจำตัวนักเรียน"
+      />
 
       <div className="mx-auto w-full max-w-5xl">
         <section
