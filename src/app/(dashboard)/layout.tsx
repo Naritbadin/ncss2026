@@ -40,14 +40,6 @@ const navItems: NavItem[] = [
     roles: ["admin", "teacher"],
   },
   {
-    group: "งานของฉัน",
-    href: "/student-access",
-    label: "จัดการวันเกิดนักเรียน",
-    mobileLabel: "วันเกิดนักเรียน",
-    icon: "clipboard-list",
-    roles: ["admin", "teacher"],
-  },
-  {
     group: "งานธุรการวันนี้",
     href: "/admin",
     label: "ตรวจงานวันนี้",

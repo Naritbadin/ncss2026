@@ -4,37 +4,34 @@ import type { RowDataPacket } from "mysql2";
 import { revalidatePath } from "next/cache";
 
 import {
-  lookupName,
+  nullableDate,
   nullableDecimal,
   nullableNumber,
   nullableText,
   nullableUnsignedInteger,
-  requiredNumber,
   upsertStudentAddress,
   upsertStudentParent,
 } from "@/actions/people-form";
 import { auditJson } from "@/lib/audit-policy";
-import { requireStudentReady } from "@/lib/auth";
+import { requireStudentReady, setSession } from "@/lib/auth";
 import { withTransaction } from "@/lib/db-transaction";
 import {
   optionalCitizenId,
   optionalEmail,
   optionalPhone,
-  requiredText,
 } from "@/lib/form-validation";
-import { BANGKOK_DATE_SQL } from "@/lib/school-time";
+import { bangkokNow, BANGKOK_DATE_SQL } from "@/lib/school-time";
+import { isStudentBirthDateAllowed } from "@/lib/student-birthdate-access";
 
 export async function updateStudentSelfProfileAction(formData: FormData) {
   const account = await requireStudentReady();
-  const prefixId = requiredNumber(formData.get("prefixId"), "PREFIX_ID");
   const citizenId = optionalCitizenId(formData.get("citizenId"), "STUDENT_CITIZEN_ID");
-  const firstname = requiredText(formData.get("firstname"), "STUDENT_FIRSTNAME", 100);
-  const lastname = requiredText(formData.get("lastname"), "STUDENT_LASTNAME", 100);
   const nickname = nullableText(formData.get("nickname"), "STUDENT_NICKNAME", 80);
   const prefixEn = nullableText(formData.get("prefixEn"), "STUDENT_PREFIX_EN", 20);
   const firstnameEn = nullableText(formData.get("firstnameEn"), "STUDENT_FIRSTNAME_EN", 100);
   const lastnameEn = nullableText(formData.get("lastnameEn"), "STUDENT_LASTNAME_EN", 100);
   const gender = nullableText(formData.get("gender"), "STUDENT_GENDER", 1);
+  const birthDate = nullableDate(formData.get("birthDate"), "STUDENT_BIRTH_DATE");
   const bloodType = nullableText(formData.get("bloodType"), "STUDENT_BLOOD_TYPE", 5);
   const ethnicityId = nullableNumber(formData.get("ethnicityId"), "ETHNICITY_ID");
   const nationalityId = nullableNumber(formData.get("nationalityId"), "NATIONALITY_ID");
@@ -55,11 +52,15 @@ export async function updateStudentSelfProfileAction(formData: FormData) {
   const heightCm = nullableDecimal(formData.get("heightCm"), "HEIGHT_CM", 999.99);
 
   if (gender && !["M", "F"].includes(gender)) throw new Error("INVALID_STUDENT_GENDER");
+  if (!birthDate || !isStudentBirthDateAllowed(birthDate, bangkokNow().date)) {
+    throw new Error("INVALID_STUDENT_BIRTH_DATE");
+  }
 
-  await withTransaction(async (connection) => {
+  const newSessionVersion = await withTransaction(async (connection) => {
     const [rows] = await connection.execute<RowDataPacket[]>(
       `SELECT citizen_id,prefix_id,prefix,firstname,lastname,nickname,prefix_en,firstname_en,lastname_en,
-              gender,blood_type,ethnicity_id,nationality_id,religion_id,primary_phone_number,email,line_id,
+              gender,DATE_FORMAT(birth_date,'%Y-%m-%d') birth_date,blood_type,
+              ethnicity_id,nationality_id,religion_id,primary_phone_number,email,line_id,
               talent,older_brother_count,younger_brother_count,older_sister_count,younger_sister_count,
               siblings_studying_count,sibling_order,family_monthly_income,parents_marital_status
        FROM students
@@ -69,18 +70,16 @@ export async function updateStudentSelfProfileAction(formData: FormData) {
     );
     if (!rows[0]) throw new Error("STUDENT_NOT_FOUND");
 
-    const prefix = await lookupName(connection, "ref_prefixes", prefixId);
     const newValues = {
+      birthDate,
       bloodType,
       citizenId,
       email,
       ethnicityId,
       familyMonthlyIncome,
-      firstname,
       firstnameEn,
       gender,
       heightCm,
-      lastname,
       lastnameEn,
       lineId,
       nationalityId,
@@ -89,9 +88,7 @@ export async function updateStudentSelfProfileAction(formData: FormData) {
       olderSisterCount,
       parentsMaritalStatus,
       phoneNumber,
-      prefix,
       prefixEn,
-      prefixId,
       religionId,
       siblingOrder,
       siblingsStudyingCount,
@@ -103,9 +100,10 @@ export async function updateStudentSelfProfileAction(formData: FormData) {
 
     await connection.execute(
       `UPDATE students
-       SET citizen_id=:citizenId,prefix_id=:prefixId,prefix=:prefix,firstname=:firstname,lastname=:lastname,
-           nickname=:nickname,prefix_en=:prefixEn,firstname_en=:firstnameEn,lastname_en=:lastnameEn,
-           gender=:gender,blood_type=:bloodType,ethnicity_id=:ethnicityId,nationality_id=:nationalityId,
+       SET citizen_id=:citizenId,nickname=:nickname,prefix_en=:prefixEn,
+           firstname_en=:firstnameEn,lastname_en=:lastnameEn,
+           gender=:gender,birth_date=:birthDate,blood_type=:bloodType,
+           ethnicity_id=:ethnicityId,nationality_id=:nationalityId,
            religion_id=:religionId,primary_phone_number=:phoneNumber,email=:email,line_id=:lineId,
            talent=:talent,older_brother_count=:olderBrotherCount,younger_brother_count=:youngerBrotherCount,
            older_sister_count=:olderSisterCount,younger_sister_count=:youngerSisterCount,
@@ -114,6 +112,26 @@ export async function updateStudentSelfProfileAction(formData: FormData) {
        WHERE id=:studentId AND deleted_at IS NULL`,
       { ...newValues, studentId: account.studentId },
     );
+
+    let refreshedSessionVersion: number | null = null;
+    const previousBirthDate = rows[0].birth_date ? String(rows[0].birth_date) : null;
+    if (previousBirthDate !== birthDate) {
+      await connection.execute(
+        `UPDATE student_accounts
+         SET session_version=session_version+1
+         WHERE id=:studentAccountId AND student_id=:studentId`,
+        { studentAccountId: account.id, studentId: account.studentId },
+      );
+      const [accountRows] = await connection.execute<RowDataPacket[]>(
+        `SELECT session_version
+         FROM student_accounts
+         WHERE id=:studentAccountId AND student_id=:studentId
+         LIMIT 1`,
+        { studentAccountId: account.id, studentId: account.studentId },
+      );
+      if (!accountRows[0]) throw new Error("STUDENT_ACCOUNT_NOT_FOUND");
+      refreshedSessionVersion = Number(accountRows[0].session_version);
+    }
 
     const [activeTerms] = await connection.execute<RowDataPacket[]>(
       `SELECT t.id term_id,t.academic_year_id
@@ -176,9 +194,19 @@ export async function updateStudentSelfProfileAction(formData: FormData) {
         studentId: account.studentId,
       },
     );
+
+    return refreshedSessionVersion;
   });
+
+  if (newSessionVersion !== null) {
+    await setSession(account.id, newSessionVersion, "student");
+  }
 
   revalidatePath("/student");
   revalidatePath("/student/card");
   revalidatePath("/student/profile");
+  revalidatePath("/student-access");
+  revalidatePath("/admin/data-health");
+  revalidatePath(`/people/students/${account.studentId}`);
+  revalidatePath(`/information/students/${account.studentId}`);
 }

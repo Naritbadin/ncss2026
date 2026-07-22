@@ -24,7 +24,7 @@ import { Select } from "@/components/ui/select";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { requireStudentReady } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { formatThaiDate } from "@/lib/school-time";
+import { bangkokNow, dateInputValue, formatThaiDate } from "@/lib/school-time";
 
 type StudentProfile = RowDataPacket & {
   id: number;
@@ -76,7 +76,6 @@ type StudentProfile = RowDataPacket & {
 };
 
 type Lookup = RowDataPacket & { id: number; name_th: string };
-type Prefix = Lookup;
 type BloodType = RowDataPacket & { code: string };
 type Address = RowDataPacket & {
   address_type: "ตามทะเบียนบ้าน" | "ปัจจุบัน";
@@ -118,7 +117,6 @@ export default async function StudentProfilePage() {
   const account = await requireStudentReady();
   const [
     [rows],
-    [prefixes],
     [bloodTypes],
     [ethnicities],
     [nationalities],
@@ -155,11 +153,6 @@ export default async function StudentProfilePage() {
        WHERE s.id=:studentId AND s.deleted_at IS NULL
        LIMIT 1`,
       { studentId: account.studentId },
-    ),
-    db.execute<Prefix[]>(
-      `SELECT id,name_th FROM ref_prefixes
-       WHERE is_active=TRUE AND person_type IN ('student','all')
-       ORDER BY sort_order,name_th`,
     ),
     db.execute<BloodType[]>(`SELECT code FROM ref_blood_types WHERE is_active=TRUE ORDER BY sort_order,code`),
     db.execute<Lookup[]>(`SELECT id,name_th FROM ref_ethnicities ORDER BY name_th`),
@@ -330,16 +323,28 @@ export default async function StudentProfilePage() {
         <InlineActionForm
           action={updateStudentSelfProfileAction}
           className="grid gap-6"
-          errorMessage="ไม่สามารถบันทึกข้อมูลได้ กรุณาตรวจสอบเลขประชาชน อีเมล เบอร์โทร และข้อมูลที่กรอก"
+          errorMessage="ไม่สามารถบันทึกข้อมูลได้ กรุณาตรวจสอบวันเกิด เลขประชาชน อีเมล เบอร์โทร และข้อมูลที่กรอก"
           successMessage="บันทึกข้อมูลโปรไฟล์เรียบร้อยแล้ว"
         >
           <FormGroup id="identity" title="ข้อมูลส่วนตัว">
             <Field label="เลขประจำตัวประชาชน"><Input defaultValue={profile.citizen_id ?? ""} inputMode="numeric" maxLength={13} name="citizenId" /></Field>
-            <Field label="คำนำหน้า"><Select defaultValue={profile.prefix_id ? String(profile.prefix_id) : ""} name="prefixId" required><option value="">เลือกคำนำหน้า</option>{prefixes.map((item) => <option key={item.id} value={item.id}>{item.name_th}</option>)}</Select></Field>
-            <Field label="ชื่อ"><Input defaultValue={profile.firstname} name="firstname" required /></Field>
-            <Field label="นามสกุล"><Input defaultValue={profile.lastname} name="lastname" required /></Field>
             <Field label="ชื่อเล่น"><Input defaultValue={profile.nickname ?? ""} name="nickname" /></Field>
             <Field label="เพศ"><Select defaultValue={profile.gender ?? ""} name="gender"><option value="">ไม่ระบุ</option><option value="M">ชาย</option><option value="F">หญิง</option></Select></Field>
+            <div className="space-y-1.5 text-sm font-medium md:col-span-2">
+              <label htmlFor="student-birth-date">วันเดือนปีเกิด</label>
+              <Input
+                aria-describedby="student-birth-date-help"
+                defaultValue={dateInputValue(profile.birth_date)}
+                id="student-birth-date"
+                max={bangkokNow().date}
+                name="birthDate"
+                required
+                type="date"
+              />
+              <p className="text-xs font-normal leading-5 text-muted-foreground" id="student-birth-date-help">
+                เมื่อบันทึก รหัสผ่านเข้าสู่ระบบจะเปลี่ยนตามวันเกิดใหม่ในรูปแบบ วว/ดด/พ.ศ.
+              </p>
+            </div>
             <Field label="คำนำหน้า EN"><Input defaultValue={profile.prefix_en ?? ""} name="prefixEn" /></Field>
             <Field label="ชื่อ EN"><Input defaultValue={profile.firstname_en ?? ""} name="firstnameEn" /></Field>
             <Field label="นามสกุล EN"><Input defaultValue={profile.lastname_en ?? ""} name="lastnameEn" /></Field>
@@ -348,7 +353,7 @@ export default async function StudentProfilePage() {
             <Field label="ศาสนา"><LookupSelect items={religions} name="religionId" value={profile.religion_id} /></Field>
             <div className="md:col-span-4 rounded-md border border-brand-border bg-brand-soft px-4 py-3 text-sm text-brand-foreground">
               <p className="flex items-center gap-2 font-medium"><LockKeyhole className="h-4 w-4" aria-hidden="true" />ข้อมูลที่โรงเรียนดูแล</p>
-              <p className="mt-1">รหัสนักเรียน วันเกิด ห้อง เลขที่ สถานะ และประวัติการเข้าเรียน แสดงครบด้านบน หากไม่ถูกต้องให้แจ้งครูที่ปรึกษาหรือผู้ดูแลระบบ</p>
+              <p className="mt-1">รหัสนักเรียน คำนำหน้า ชื่อ-นามสกุลภาษาไทย ระดับชั้น ห้อง เลขที่ สถานะ และประวัติการเข้าเรียน แสดงครบด้านบน หากไม่ถูกต้องให้แจ้งครูที่ปรึกษาหรือผู้ดูแลระบบ</p>
             </div>
           </FormGroup>
 

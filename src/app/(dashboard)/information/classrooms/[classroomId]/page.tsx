@@ -1,4 +1,5 @@
-import { ArrowRight, UsersRound } from "lucide-react";
+import { ArrowRight, KeyRound, UsersRound } from "lucide-react";
+import type { RowDataPacket } from "mysql2";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
@@ -17,6 +18,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { requireRole } from "@/lib/auth";
+import { db } from "@/lib/db";
 import {
   attendanceRate,
   getAcademicYearSelection,
@@ -25,6 +27,7 @@ import {
   getInformationRooms,
   informationHref,
 } from "@/lib/information-dashboard";
+import { canManageStudentBirthDate } from "@/lib/student-birthdate-access";
 
 export const dynamic = "force-dynamic";
 
@@ -50,7 +53,7 @@ function genderLabel(gender: "M" | "F" | null) {
 }
 
 export default async function ClassroomInformationPage({ params, searchParams }: Props) {
-  await requireRole(["admin", "teacher", "executive"]);
+  const viewer = await requireRole(["admin", "teacher", "executive"]);
   const route = await params;
   const query = await searchParams;
   const classroomId = Number(route.classroomId);
@@ -61,6 +64,20 @@ export default async function ClassroomInformationPage({ params, searchParams }:
   const rooms = await getInformationRooms(selected.id);
   const room = rooms.find((item) => item.id === classroomId);
   if (!room) notFound();
+
+  const [advisorRows] = viewer.role === "teacher" && selected.isActive
+    ? await db.execute<RowDataPacket[]>(
+        `SELECT 1
+         FROM classroom_advisors
+         WHERE classroom_id=:classroomId AND teacher_user_id=:userId
+         LIMIT 1`,
+        { classroomId, userId: viewer.id },
+      )
+    : [[] as RowDataPacket[], []];
+  const canManageBirthDates = selected.isActive && canManageStudentBirthDate(
+    viewer.role,
+    advisorRows.length > 0,
+  );
 
   const [studentResult, trend] = await Promise.all([
     getClassroomStudents({
@@ -100,7 +117,19 @@ export default async function ClassroomInformationPage({ params, searchParams }:
         ]}
       />
       <PageHeader
-        actions={<Button asChild variant="outline"><Link href={levelHref}>กลับระดับชั้น {room.classLevel}</Link></Button>}
+        actions={
+          <div className="flex flex-wrap gap-2">
+            {canManageBirthDates ? (
+              <Button asChild>
+                <Link href={`/student-access?classroomId=${classroomId}&status=missing`}>
+                  <KeyRound aria-hidden="true" className="h-4 w-4" />
+                  จัดการวันเกิดนักเรียน
+                </Link>
+              </Button>
+            ) : null}
+            <Button asChild variant="outline"><Link href={levelHref}>กลับระดับชั้น {room.classLevel}</Link></Button>
+          </div>
+        }
         description={`ครูที่ปรึกษา: ${room.advisorNames ?? "ยังไม่กำหนด"} · ปีการศึกษา ${selected.name}`}
         eyebrow="Dashboard รายห้อง"
         title={`ห้อง ${room.name}`}
