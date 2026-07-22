@@ -26,15 +26,21 @@ export function timeToMinutes(value: string) {
   return hour * 60 + minute;
 }
 
-export function normalizeDateInput(value: string | null | undefined) {
-  const result = String(value ?? "").trim();
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(result);
-  if (!match) return null;
+function normalizeThaiDigits(value: string) {
+  const thaiDigits = "๐๑๒๓๔๕๖๗๘๙";
+  return value.replace(/[๐-๙]/g, (digit) => String(thaiDigits.indexOf(digit)));
+}
 
-  const year = Number(match[1]);
+export function normalizeDateInput(value: string | null | undefined) {
+  const result = normalizeThaiDigits(String(value ?? "").trim());
+  const isoMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(result);
+  const thaiMatch = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(result);
+  if (!isoMatch && !thaiMatch) return null;
+
+  const year = Number(isoMatch?.[1] ?? thaiMatch?.[3]);
   const normalizedYear = year >= 2400 ? year - 543 : year;
-  const month = Number(match[2]);
-  const day = Number(match[3]);
+  const month = Number(isoMatch?.[2] ?? thaiMatch?.[2]);
+  const day = Number(isoMatch?.[3] ?? thaiMatch?.[1]);
   const candidate = new Date(Date.UTC(normalizedYear, month - 1, day));
 
   if (
@@ -46,11 +52,41 @@ export function normalizeDateInput(value: string | null | undefined) {
     return null;
   }
 
-  return `${String(normalizedYear).padStart(4, "0")}-${match[2]}-${match[3]}`;
+  return [
+    String(normalizedYear).padStart(4, "0"),
+    String(month).padStart(2, "0"),
+    String(day).padStart(2, "0"),
+  ].join("-");
 }
 
 export function dateInputValue(value: string | null | undefined) {
   return normalizeDateInput(value) ?? "";
+}
+
+export function thaiDateInputValue(value: string | null | undefined) {
+  const normalized = normalizeDateInput(value);
+  if (!normalized) return "";
+
+  const [year, month, day] = normalized.split("-");
+  return `${day}/${month}/${Number(year) + 543}`;
+}
+
+export function formatThaiDateTypingInput(value: string) {
+  const normalizedDigits = normalizeThaiDigits(value.trim());
+  if (/^\d{4}-\d{2}-\d{2}$/.test(normalizedDigits)) {
+    return thaiDateInputValue(normalizedDigits);
+  }
+  if (normalizedDigits.includes("/")) {
+    return normalizedDigits
+      .split("/", 3)
+      .map((part, index) => part.replace(/\D/g, "").slice(0, index < 2 ? 2 : 4))
+      .join("/");
+  }
+
+  const digits = normalizedDigits.replace(/\D/g, "").slice(0, 8);
+  return [digits.slice(0, 2), digits.slice(2, 4), digits.slice(4)]
+    .filter(Boolean)
+    .join("/");
 }
 
 export function monthRange(value: string | null | undefined) {

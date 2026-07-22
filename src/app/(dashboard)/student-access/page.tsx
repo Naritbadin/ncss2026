@@ -12,6 +12,7 @@ import {
 import { updateStudentBirthDateAction } from "@/actions/student-birthdates";
 import { ActionStateForm } from "@/components/action-state-form";
 import { pageParam, PaginationControls } from "@/components/pagination-controls";
+import { ThaiDateInput } from "@/components/thai-date-input";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FilterToolbar } from "@/components/ui/filter-toolbar";
@@ -23,7 +24,6 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { clampPage, pageOffset } from "@/lib/pagination";
-import { bangkokNow } from "@/lib/school-time";
 import { studentBirthDateScope } from "@/lib/student-birthdate-access";
 import { cn } from "@/lib/utils";
 
@@ -102,8 +102,6 @@ export default async function StudentAccessPage({ searchParams }: Props) {
   const q = String(params?.q ?? "").trim().slice(0, 100);
   const requestedStatus = String(params?.status ?? "missing");
   const status = statuses.has(requestedStatus) ? requestedStatus : "missing";
-  const today = bangkokNow().date;
-
   const [[activeYear]] = await db.execute<(RowDataPacket & { id: number; name: string })[]>(
     `SELECT id,name FROM academic_years WHERE is_active=TRUE ORDER BY id DESC LIMIT 1`,
   );
@@ -293,20 +291,27 @@ export default async function StudentAccessPage({ searchParams }: Props) {
                   <label className="mb-1.5 block text-xs font-medium text-muted-foreground lg:sr-only" htmlFor={`birth-date-${student.student_id}`}>
                     วันเดือนปีเกิดของ {student.firstname} {student.lastname}
                   </label>
-                  <div className="flex flex-col gap-2 sm:flex-row">
-                    <Input
-                      className="min-w-0"
-                      defaultValue={student.birth_date ?? ""}
-                      id={`birth-date-${student.student_id}`}
-                      max={today}
-                      name="birthDate"
-                      required
-                      type="date"
-                    />
-                    <SubmitButton className="shrink-0" pendingText="กำลังบันทึก" size="sm">
-                      <Save aria-hidden="true" className="h-4 w-4" />
-                      บันทึก
-                    </SubmitButton>
+                  <div className="space-y-1.5">
+                    <div className="flex flex-col gap-2 sm:flex-row">
+                      <ThaiDateInput
+                        aria-describedby={`birth-date-help-${student.student_id}`}
+                        className="min-w-0"
+                        defaultValue={student.birth_date}
+                        id={`birth-date-${student.student_id}`}
+                        name="birthDate"
+                        required
+                      />
+                      <SubmitButton className="shrink-0" pendingText="กำลังบันทึก" size="sm">
+                        <Save aria-hidden="true" className="h-4 w-4" />
+                        บันทึก
+                      </SubmitButton>
+                    </div>
+                    <p
+                      className="text-xs text-muted-foreground"
+                      id={`birth-date-help-${student.student_id}`}
+                    >
+                      พิมพ์ 11072556 ระบบจะจัดรูปแบบเป็น 11/07/2556
+                    </p>
                   </div>
                 </div>
               </ActionStateForm>
