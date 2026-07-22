@@ -1,0 +1,28 @@
+import { createHash } from "node:crypto";
+import fs from "node:fs";
+
+const legacyChecksums = new Map([
+  ["011", new Set(["7e6e4eb1749d2957d4a68c6285dea620ad4e7af8574eb4bdda9a8f2c5aba0e81"])],
+]);
+
+function canonicalContent(content) {
+  return Buffer.from(content.toString("utf8").replace(/\r\n?/g, "\n"), "utf8");
+}
+
+export function checksumContents(source, runner) {
+  const hash = createHash("sha256");
+  hash.update(canonicalContent(source));
+  hash.update(canonicalContent(runner));
+  return hash.digest("hex");
+}
+
+export function migrationChecksum(migration) {
+  return checksumContents(
+    fs.readFileSync(migration.source),
+    fs.readFileSync(migration.runner),
+  );
+}
+
+export function isAllowedLegacyChecksum(version, checksum) {
+  return legacyChecksums.get(version)?.has(checksum) ?? false;
+}

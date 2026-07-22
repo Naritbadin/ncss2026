@@ -1,10 +1,13 @@
-import { createHash } from "node:crypto";
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import mysql from "mysql2/promise";
 import nextEnv from "@next/env";
 
 import { migrations, projectRoot } from "./migration-manifest.mjs";
+import {
+  isAllowedLegacyChecksum,
+  migrationChecksum,
+} from "./migration-checksum.mjs";
 
 const { loadEnvConfig } = nextEnv;
 loadEnvConfig(projectRoot);
@@ -20,13 +23,6 @@ function sslConfig(url) {
   if (sslMode?.toUpperCase() !== "REQUIRED") return undefined;
   if (!ca) throw new Error("AIVEN_CA_CERT or AIVEN_CA_CERT_PATH is required when ssl-mode=REQUIRED");
   return { ca, minVersion: "TLSv1.2", rejectUnauthorized: true };
-}
-
-function checksum(migration) {
-  const hash = createHash("sha256");
-  hash.update(fs.readFileSync(migration.source));
-  hash.update(fs.readFileSync(migration.runner));
-  return hash.digest("hex");
 }
 
 function runMigration(runner) {
@@ -77,11 +73,28 @@ async function main() {
     const skipped = [];
 
     for (const migration of migrations) {
-      const expectedChecksum = checksum(migration);
+      const expectedChecksum = migrationChecksum(migration);
       const existing = applied.get(migration.version);
       if (existing) {
         if (String(existing.checksum) !== expectedChecksum || String(existing.name) !== migration.name) {
-          throw new Error(`Applied migration ${migration.version} does not match the repository manifest`);
+          const existingChecksum = String(existing.checksum);
+          if (
+            String(existing.name) !== migration.name ||
+            !isAllowedLegacyChecksum(migration.version, existingChecksum)
+          ) {
+            throw new Error(`Applied migration ${migration.version} does not match the repository manifest`);
+          }
+
+          const [repairResult] = await connection.query(
+            `UPDATE schema_migrations
+             SET checksum=?
+             WHERE version=? AND name=? AND checksum=?`,
+            [expectedChecksum, migration.version, migration.name, existingChecksum],
+          );
+          if (repairResult.affectedRows !== 1) {
+            throw new Error(`Could not repair legacy checksum for migration ${migration.version}`);
+          }
+          console.log(`Repaired legacy checksum for migration ${migration.version}`);
         }
         skipped.push(migration.version);
         continue;

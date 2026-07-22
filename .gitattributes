@@ -1,0 +1,2 @@
+database/migrations/*.sql text eol=lf
+database/scripts/*.mjs text eol=lf
