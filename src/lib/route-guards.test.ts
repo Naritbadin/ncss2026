@@ -50,3 +50,31 @@ test("student information insights are available to every staff role", () => {
     );
   }
 });
+
+test("student birth-date management stays within active-year enrollments", () => {
+  const pageSource = readFileSync(
+    join(process.cwd(), "src/app/(dashboard)/student-access/page.tsx"),
+    "utf8",
+  );
+  const actionSource = readFileSync(
+    join(process.cwd(), "src/actions/student-birthdates.ts"),
+    "utf8",
+  );
+  const layoutSource = readFileSync(
+    join(process.cwd(), "src/app/(dashboard)/layout.tsx"),
+    "utf8",
+  );
+
+  assert.match(
+    pageSource,
+    /const enrollmentJoin = scope === "all"\s+\? `INNER JOIN student_enrollments se/,
+  );
+  assert.match(
+    actionSource,
+    /AND EXISTS \(\s+SELECT 1\s+FROM student_enrollments se\s+INNER JOIN academic_years ay\s+ON ay\.id=se\.academic_year_id AND ay\.is_active=TRUE/,
+  );
+  assert.match(
+    layoutSource,
+    /\{\s+group: "จัดการข้อมูล",\s+href: "\/student-access",[\s\S]*?roles: \["admin"\],\s+\}/,
+  );
+});

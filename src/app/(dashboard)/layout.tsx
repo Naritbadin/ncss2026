@@ -157,6 +157,14 @@ const navItems: NavItem[] = [
   },
   {
     group: "จัดการข้อมูล",
+    href: "/student-access",
+    label: "จัดการวันเกิดนักเรียน",
+    mobileLabel: "วันเกิดนักเรียน",
+    icon: "clipboard-list",
+    roles: ["admin"],
+  },
+  {
+    group: "จัดการข้อมูล",
     href: "/admin/student-care",
     label: "จัดการดูแลนักเรียน",
     mobileLabel: "ดูแลนักเรียน",

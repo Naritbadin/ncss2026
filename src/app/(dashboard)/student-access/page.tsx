@@ -130,9 +130,9 @@ export default async function StudentAccessPage({ searchParams }: Props) {
     ? requestedClassroomId
     : 0;
   const enrollmentJoin = scope === "all"
-    ? `LEFT JOIN student_enrollments se
+    ? `INNER JOIN student_enrollments se
          ON se.student_id=s.id AND se.academic_year_id=:activeYearId AND se.status='กำลังศึกษา'
-       LEFT JOIN classrooms c ON c.id=se.classroom_id`
+       INNER JOIN classrooms c ON c.id=se.classroom_id`
     : `INNER JOIN student_enrollments se
          ON se.student_id=s.id AND se.academic_year_id=:activeYearId AND se.status='กำลังศึกษา'
        INNER JOIN classrooms c ON c.id=se.classroom_id

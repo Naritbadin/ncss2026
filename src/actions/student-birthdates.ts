@@ -59,17 +59,22 @@ export async function updateStudentBirthDateAction(
              s.current_status_code='studying'
              OR (s.current_status_code IS NULL AND s.status='กำลังศึกษา')
            )
-           AND (
-             :isAdmin=1
-             OR EXISTS (
-               SELECT 1
-               FROM student_enrollments se
-               INNER JOIN academic_years ay
-                 ON ay.id=se.academic_year_id AND ay.is_active=TRUE
-               INNER JOIN classroom_advisors ca
-                 ON ca.classroom_id=se.classroom_id AND ca.teacher_user_id=:userId
-               WHERE se.student_id=s.id AND se.status='กำลังศึกษา'
-             )
+           AND EXISTS (
+             SELECT 1
+             FROM student_enrollments se
+             INNER JOIN academic_years ay
+               ON ay.id=se.academic_year_id AND ay.is_active=TRUE
+             WHERE se.student_id=s.id
+               AND se.status='กำลังศึกษา'
+               AND (
+                 :isAdmin=1
+                 OR EXISTS (
+                   SELECT 1
+                   FROM classroom_advisors ca
+                   WHERE ca.classroom_id=se.classroom_id
+                     AND ca.teacher_user_id=:userId
+                 )
+               )
            )
          LIMIT 1
          FOR UPDATE`,

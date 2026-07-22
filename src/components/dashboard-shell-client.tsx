@@ -89,7 +89,7 @@ const icons: Record<IconName, LucideIcon> = {
 const routeMeta = [
   { href: "/teacher", section: "งานของฉัน", title: "งานวันนี้" },
   { href: "/homeroom", section: "งานของฉัน", title: "เช็คชื่อนักเรียน" },
-  { href: "/student-access", section: "งานของฉัน", title: "จัดการวันเกิดนักเรียน" },
+  { href: "/student-access", section: "จัดการข้อมูล", title: "จัดการวันเกิดนักเรียน" },
   { href: "/sdq/teacher", section: "งานของฉัน", title: "แบบประเมิน SDQ" },
   { href: "/student-care", section: "ข้อมูล", title: "ระบบดูแลช่วยเหลือนักเรียน" },
   { href: "/information", section: "ข้อมูล", title: "สารสนเทศนักเรียน" },
