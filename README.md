@@ -11,7 +11,7 @@ Production: [https://2026.ncss.ac.th](https://2026.ncss.ac.th)
 - MySQL ผ่าน `mysql2/promise`
 - `pdf-lib` และ TH Sarabun สำหรับรายงาน PDF ทางการ
 - Playwright, Axe และ Node test runner สำหรับการตรวจสอบระบบ
-- Vercel สำหรับ production hosting
+- Vercel สำหรับ production ระหว่างการย้ายระบบ และ Oracle VPS สำหรับ staging ก่อน cutover
 
 ## บทบาทผู้ใช้
 
@@ -24,7 +24,7 @@ Production: [https://2026.ncss.ac.th](https://2026.ncss.ac.th)
 
 ## เริ่มใช้งานในเครื่อง
 
-ต้องมี Node.js 18.18 ขึ้นไป, npm และ MySQL ที่เข้าถึงได้
+ต้องมี Node.js รุ่น LTS ที่ยังได้รับการสนับสนุน (แนะนำ Node.js 24), npm และ MySQL ที่เข้าถึงได้
 
 ```powershell
 npm ci
@@ -89,3 +89,4 @@ docs/                     เอกสารการออกแบบโมด
 - [`CONTEXT.md`](CONTEXT.md): ภาษากลางและความหมายของ domain
 - [`AGENTS.md`](AGENTS.md): ข้อกำหนดสำหรับการแก้โค้ด Next.js ใน repository นี้
 - [`assets/pdf/README.md`](assets/pdf/README.md): โครงสร้างและข้อควรระวังของ PDF assets
+- [`docs/vps-deployment.md`](docs/vps-deployment.md): release deployment และ rollback บน Oracle VPS
