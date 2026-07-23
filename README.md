@@ -6,7 +6,7 @@ Production: [https://2026.ncss.ac.th](https://2026.ncss.ac.th)
 
 ## เทคโนโลยีหลัก
 
-- Next.js 15.5.19 App Router, React 19 และ TypeScript
+- Next.js 15.5.21 App Router, React 19 และ TypeScript
 - Tailwind CSS 4 และ component ภายในโปรเจกต์
 - MySQL ผ่าน `mysql2/promise`
 - `pdf-lib` และ TH Sarabun สำหรับรายงาน PDF ทางการ
