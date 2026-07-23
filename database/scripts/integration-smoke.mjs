@@ -38,7 +38,7 @@ try {
        AND index_name IN ('uq_student_parent_relationship_type','uq_student_parent_relationship_code')`,
   );
   assert.deepEqual(
-    new Set(indexRows.map((row) => String(row.index_name))),
+    new Set(indexRows.map((row) => String(row.INDEX_NAME || row.index_name))),
     new Set(["uq_student_parent_relationship_type", "uq_student_parent_relationship_code"]),
   );
 
