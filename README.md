@@ -11,7 +11,7 @@ Production: [https://2026.ncss.ac.th](https://2026.ncss.ac.th)
 - MySQL ผ่าน `mysql2/promise`
 - `pdf-lib` และ TH Sarabun สำหรับรายงาน PDF ทางการ
 - Playwright, Axe และ Node test runner สำหรับการตรวจสอบระบบ
-- Vercel สำหรับ production ระหว่างการย้ายระบบ และ Oracle VPS สำหรับ staging ก่อน cutover
+- Oracle Cloud VPS สำหรับ production โดยใช้ Nginx, systemd และ Docker MySQL 8.4; Vercel/Aiven เหลือเป็นระบบเดิมชั่วคราวหลัง cutover
 
 ## บทบาทผู้ใช้
 
@@ -40,7 +40,7 @@ npm run dev
 
 เปิด [http://127.0.0.1:3000](http://127.0.0.1:3000)
 
-ตัวแปรสำคัญประกอบด้วย `DATABASE_URL`, `AUTH_SECRET`, `CRON_SECRET` และ `AIVEN_CA_CERT` หรือ `AIVEN_CA_CERT_PATH` ดูรายการทั้งหมดได้ใน `.env.example`
+ตัวแปรสำคัญประกอบด้วย `DATABASE_URL`, `AUTH_SECRET` และ `CRON_SECRET` ดูรายการทั้งหมดได้ใน `.env.example` ส่วน `AIVEN_CA_CERT` หรือ `AIVEN_CA_CERT_PATH` ใช้เฉพาะเมื่อต่อฐานข้อมูล Aiven เดิม
 
 ## คำสั่งที่ใช้บ่อย
 
@@ -76,8 +76,11 @@ docs/                     เอกสารการออกแบบโมด
 ## ฐานข้อมูลและ deployment
 
 - ใช้ `npm run db:migrate` เพื่อรัน migration ที่ยังไม่เคยใช้ ห้ามแก้ migration ที่ deploy แล้ว
-- `npm run vercel-build` จะรัน migration ก่อน production build
-- Deploy เฉพาะเมื่อการตรวจสอบในเครื่องผ่านและได้รับคำสั่งให้ deploy
+- Production ใช้ MySQL 8.4 ใน Docker บน VPS และรับการเชื่อมต่อเฉพาะ `127.0.0.1:3306`
+- แอปรันด้วย systemd service `ncss2026` หลัง Nginx ที่ `https://2026.ncss.ac.th`
+- Deploy เฉพาะ Git tag ด้วย `sudo ncss-deploy vMAJOR.MINOR.PATCH` เมื่อการตรวจสอบในเครื่องผ่านและได้รับคำสั่งให้ deploy
+- Deployment script ไม่รัน migration; ต้อง backup และรัน migration เป็นขั้นตอนแยกที่ได้รับการยืนยัน
+- Backup ฐาน `ncss2026_dev`, `ncss2026_test` และ `ncss2026_prod` ทำโดย `ncss-mysql-backup.timer`
 - หลัง deploy ให้ตรวจ `/api/health`, บทบาทผู้ใช้หลัก และ `/admin/data-health`
 
 รายละเอียด backup, restore, monitoring และ incident response อยู่ที่ [`docs/operations.md`](docs/operations.md)

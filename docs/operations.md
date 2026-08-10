@@ -1,85 +1,157 @@
-# คู่มือขึ้นระบบและดูแล NCSS 2026
+# คู่มือดูแลระบบ NCSS 2026
 
-เอกสารนี้เป็น checklist สำหรับ production โดยแยกฐานข้อมูลจริงออกจากฐานทดสอบเสมอ
+อัปเดตล่าสุด: 2026-08-11 (Asia/Bangkok)
 
-## 1. Environment ที่ต้องมี
+Production ปัจจุบันอยู่ที่ `https://2026.ncss.ac.th` บน Oracle Cloud VPS ไม่ได้ให้บริการผ่าน Vercel แล้ว แอปและฐานข้อมูลอยู่บน VPS เครื่องเดียวกัน จึงต้องตรวจทั้ง service, container และพื้นที่ดิสก์เมื่อเกิดเหตุขัดข้อง
 
-- `DATABASE_URL`: MySQL production พร้อม TLS
-- `AIVEN_CA_CERT` หรือ `AIVEN_CA_CERT_PATH`: CA ที่ใช้ตรวจสอบ TLS
-- `AUTH_SECRET`: ค่าสุ่มยาวอย่างน้อย 32 ตัวอักษร และแยกจาก local ได้
-- `CRON_SECRET`: ค่าสุ่มอย่างน้อย 16 ตัวอักษรสำหรับ Vercel Cron
-- `ALERT_WEBHOOK_URL`: webhook ที่รับ JSON รูปแบบ `{ "text": "..." }`
-- `AUDIT_RETENTION_DAYS`: ค่าแนะนำ 365 วัน
+## 1. โครงสร้าง production
 
-ห้ามนำ `.env`, CA certificate, database dump หรือรหัสผ่านขึ้น Git
+- Nginx รับ HTTPS ที่พอร์ต 443 และส่งต่อไปยัง Next.js ที่ `127.0.0.1:3000`
+- systemd service `ncss2026` รัน release ที่ `/opt/ncss2026/current`
+- release จริงอยู่ใต้ `/opt/ncss2026/releases/<version>`
+- environment กลางอยู่ที่ `/opt/ncss2026/shared/.env.production`
+- Docker container `ncss2026-mysql` รัน MySQL 8.4.10 ที่ `127.0.0.1:3306`
+- Production database คือ `ncss2026_prod` และแอปใช้บัญชี `ncss_prod`
+- phpMyAdmin อยู่ที่ `127.0.0.1:8080` บน VPS และต้องเข้าผ่าน SSH tunnel เท่านั้น
 
-## 2. Checklist ก่อน deploy
+ห้ามเปิดพอร์ต 3306 หรือ 8080 สู่อินเทอร์เน็ต และห้ามนำ `.env`, database dump, token, CA certificate หรือรหัสผ่านขึ้น Git
+
+## 2. ตรวจสถานะระบบ
+
+```bash
+sudo systemctl is-active ncss2026
+sudo readlink -f /opt/ncss2026/current
+sudo docker inspect ncss2026-mysql \
+  --format 'Status={{.State.Status}} Health={{.State.Health.Status}}'
+curl -sS http://127.0.0.1:3000/api/health
+curl -sS https://2026.ncss.ac.th/api/health
+sudo df -h /
+```
+
+ผลปกติคือ service เป็น `active`, container เป็น `running/healthy`, health endpoint ตอบ HTTP 200 พร้อม `"ok":true` และดิสก์ยังมีพื้นที่เพียงพอ
+
+## 3. Checklist ก่อน deploy
 
 1. รัน `npm ci`
 2. รัน `npm run verify`
-3. รัน `npm run test:e2e`
-4. ตรวจว่า CI บน GitHub ผ่านทุกขั้น
-5. ตรวจ environment บน Vercel ทั้ง Production และ Preview
-6. Deploy แล้วเปิด `/api/health` ต้องได้ HTTP 200 และ `{ "ok": true }`
-7. ทดสอบ login อย่างน้อย Admin, ครู, ผู้บริหาร และนักเรียนหนึ่งบัญชี
-8. ตรวจ `/admin/data-health` แล้วแก้รายการระดับอันตรายก่อนเปิดใช้งาน
+3. รัน `npm run test:e2e` เมื่อการเปลี่ยนแปลงกระทบ workflow บนหน้าเว็บ
+4. ตรวจว่า GitHub CI ผ่าน
+5. หากมี migration ให้ทดสอบกับ `ncss2026_test` และสำรอง `ncss2026_prod` ก่อน
+6. Commit, push และสร้าง Git tag รูปแบบ `vMAJOR.MINOR.PATCH`
+7. บน VPS รัน `sudo ncss-deploy <tag>`
+8. ตรวจ `/api/health`, login, บทบาทที่ได้รับผลกระทบ และ `/admin/data-health`
 
-`vercel-build` จะรัน migration ที่ยังไม่เคยใช้ก่อน build และหยุดทันทีเมื่อ checksum ไม่ตรงกับ migration ที่เคยรันแล้ว
+Deployment script ไม่รัน database migration และ rollback ได้เฉพาะโค้ด รายละเอียดอยู่ที่ [`vps-deployment.md`](vps-deployment.md)
 
-## 3. Monitoring และ Alert
+## 4. Backup อัตโนมัติ
 
-- ใช้ uptime monitor เรียก `https://2026.ncss.ac.th/api/health` ทุก 5 นาที
-- ตั้ง alert เมื่อ status ไม่ใช่ 200 ติดต่อกัน 2 ครั้ง และตั้ง recovery notification เมื่อกลับมา 200
-- Vercel Cron เรียก `/api/maintenance/health-check` วันละครั้งและส่ง webhook เมื่อฐานข้อมูลติดต่อไม่ได้
-- Vercel Hobby รองรับ cron แต่แต่ละงานรันได้ไม่เกินวันละครั้ง จึงต้องใช้ uptime monitor ภายนอกสำหรับการตรวจถี่กว่า
-- เปิด `ENABLE_PERF_LOGS=1` และ `NEXT_PUBLIC_ENABLE_WEB_VITALS=1` เมื่อต้องการเก็บ Web Vitals และ client error ใน runtime logs
+systemd timer `ncss-mysql-backup.timer` สำรองฐาน `ncss2026_dev`, `ncss2026_test` และ `ncss2026_prod` เป็นไฟล์บีบอัดพร้อม SHA-256 ใต้:
 
-ตรวจ cron จาก Vercel Project > Settings > Cron Jobs และตรวจ runtime logs ของ health check หลัง deploy ทุกครั้ง
-
-## 4. Backup
-
-ใช้ backup อัตโนมัติของผู้ให้บริการฐานข้อมูลเป็นชั้นแรก และสร้าง logical dump เพิ่มก่อน migration ใหญ่หรือ import ข้อมูลจำนวนมาก
-
-ตัวอย่างบน Windows โดยให้ `mysqldump.exe` ถามรหัสผ่านเอง:
-
-```powershell
-mysqldump.exe --host=DB_HOST --port=DB_PORT --user=DB_USER -p `
-  --ssl-mode=VERIFY_CA --ssl-ca=C:\secure\aiven-ca.pem `
-  --single-transaction --quick --routines --triggers --events `
-  --default-character-set=utf8mb4 --set-gtid-purged=OFF `
-  --result-file=C:\secure\backups\ncss2026-YYYYMMDD-HHmm.sql DB_NAME
+```text
+/opt/ncss2026/mysql/backups/automatic/<UTC timestamp>/
 ```
 
-หลัง backup ให้ตรวจว่าไฟล์มีขนาดมากกว่า 0, เข้ารหัสพื้นที่เก็บ และบันทึก checksum:
+ตรวจรอบล่าสุดและเวลารอบถัดไป:
 
-```powershell
-Get-FileHash -Algorithm SHA256 C:\secure\backups\ncss2026-YYYYMMDD-HHmm.sql
+```bash
+sudo systemctl show ncss-mysql-backup.service \
+  --property=Result \
+  --property=ExecMainStatus
+
+sudo systemctl list-timers \
+  ncss-mysql-backup.timer \
+  --all \
+  --full \
+  --no-pager
+
+sudo journalctl -u ncss-mysql-backup.service -n 30 --no-pager
 ```
 
-นโยบายขั้นต่ำ: รายวัน 7 ชุด, รายสัปดาห์ 4 ชุด และรายเดือน 12 ชุด เก็บอย่างน้อยหนึ่งชุดคนละระบบกับฐานข้อมูล production
+สั่งสำรองทันที:
 
-## 5. Restore Drill
+```bash
+sudo systemctl start ncss-mysql-backup.service
+```
 
-ห้ามทดลอง restore ทับ production โดยตรง ให้สร้างฐานชื่อที่ลงท้าย `_test` แล้วทำตามลำดับ:
+ตรวจไฟล์รอบล่าสุด:
 
-1. สร้างฐานว่าง เช่น `ncss2026_restore_test`
-2. นำ dump เข้าโดยใช้ TLS และบัญชีสำหรับ restore
-3. ตั้ง `INTEGRATION_DATABASE_URL` ให้ชี้ฐาน restore
-4. รัน `npm run test:integration`
-5. ตรวจจำนวนบุคลากร นักเรียน ห้องเรียน การมาเรียน และ SDQ เทียบกับต้นทาง
-6. บันทึกวันที่ ระยะเวลา ผู้ทดสอบ และผล restore drill
-7. ลบฐานทดสอบหลังยืนยันผล
+```bash
+sudo bash <<'BASH'
+set -Eeuo pipefail
 
-ควรทำ restore drill อย่างน้อยทุก 3 เดือน และก่อนการเปลี่ยน schema ที่มีการรวม/ลบข้อมูล
+latest_directory="$(
+  find /opt/ncss2026/mysql/backups/automatic \
+    -mindepth 1 -maxdepth 1 -type d ! -name '.partial-*' |
+  sort |
+  tail -n 1
+)"
 
-## 6. Incident เบื้องต้น
+cd "${latest_directory}"
+sha256sum -c -- *.sha256
+gzip -t -- *.sql.gz
+BASH
+```
 
-เมื่อ `/api/health` เป็น 503:
+ปัจจุบัน backup อยู่บนดิสก์เดียวกับ VPS ตามขอบเขตที่ยอมรับไว้ จึงช่วยกรณีข้อมูลผิดพลาด แต่ไม่ป้องกันดิสก์หรือ VPS สูญหายทั้งเครื่อง หากระบบเริ่มมีผู้ใช้จริงควรเพิ่มสำเนานอก VPS
 
-1. ตรวจ Vercel Runtime Logs และสถานะ MySQL
-2. หยุด import, reset และ migration เพิ่มเติมชั่วคราว
-3. ห้ามแก้ checksum หรือแก้ migration เก่าที่เคย deploy แล้ว
-4. หากข้อมูลเสีย ให้ restore ไปฐานทดสอบเพื่อประเมินก่อนตัดสินใจ production
-5. หลังแก้แล้วรัน health check, integration test และ smoke test ซ้ำ
+## 5. Restore drill
 
-เอกสารอ้างอิง cron: https://vercel.com/docs/cron-jobs/usage-and-pricing
+ห้าม restore ทับ `ncss2026_prod` เพื่อทดลอง ให้สร้างฐานชั่วคราวแล้วเทียบจำนวนตาราง, migration และข้อมูลสำคัญกับต้นทาง
+
+Restore drill ล่าสุดเมื่อ 2026-08-10 ผ่านด้วย 51 ตารางและ migration 18 รายการ หลังตรวจเสร็จได้ลบฐาน `ncss2026_restore_check` แล้ว
+
+ควรทำ restore drill อีกครั้งหลังแก้ backup script, เปลี่ยน MySQL image, เปลี่ยน schema ครั้งใหญ่ หรืออย่างน้อยทุก 3 เดือน
+
+## 6. phpMyAdmin ผ่าน SSH tunnel
+
+phpMyAdmin ไม่เปิดเป็น URL สาธารณะ ให้ PuTTY forward local port `18080` ไปที่ `127.0.0.1:8080` บน VPS แล้วเปิด:
+
+```text
+http://127.0.0.1:18080
+```
+
+ใช้บัญชีฐานข้อมูลตามงาน หลีกเลี่ยงการใช้ root และอย่าแก้ schema production แบบ manual แทน migration
+
+## 7. Maintenance mode
+
+เปิดหน้า Maintenance:
+
+```bash
+sudo touch /var/www/ncss-maintenance/enabled
+```
+
+ปิดหน้า Maintenance และเปิดเว็บทันที:
+
+```bash
+sudo rm -f /var/www/ncss-maintenance/enabled
+```
+
+ตรวจสถานะสาธารณะ:
+
+```bash
+curl -sS -o /dev/null -w 'HTTP %{http_code}\n' \
+  https://2026.ncss.ac.th/login
+```
+
+เมื่อเปิด Maintenance ควรได้ HTTP 503 แต่แอปภายในที่ `127.0.0.1:3000` ยังต้องตอบ health ได้
+
+## 8. Incident เบื้องต้น
+
+เมื่อ `/api/health` ผิดปกติ:
+
+1. เปิด Maintenance mode หากมีความเสี่ยงต่อการเขียนข้อมูล
+2. ตรวจ `systemctl status ncss2026` และ `journalctl -u ncss2026`
+3. ตรวจ container ด้วย `docker compose -f /opt/ncss2026/mysql/compose.yaml ps`
+4. ตรวจพื้นที่ดิสก์, backup ล่าสุด และ MySQL logs
+5. หยุด import, reset และ migration เพิ่มเติมจนทราบสาเหตุ
+6. หากต้องย้อน release ให้จำไว้ว่าการ rollback โค้ดไม่ย้อน schema หรือข้อมูล
+7. หลังแก้แล้วตรวจ health, login และ workflow ที่เกี่ยวข้องก่อนปิด Maintenance
+
+Vercel และ Aiven เป็นระบบเดิมหลัง cutover ไม่ใช่ production ที่รับข้อมูลใหม่ การย้อนกลับไป Aiven หลังมีการเขียนข้อมูลบน VPS จะทำให้ข้อมูลใหม่สูญหาย เว้นแต่จะทำ data migration กลับอย่างเป็นขั้นตอน
+
+## 9. งานปฏิบัติการที่ยังควรเพิ่ม
+
+- uptime monitor ภายนอกสำหรับ `https://2026.ncss.ac.th/api/health`
+- alert เมื่อ backup timer ล้มเหลวหรือดิสก์ใกล้เต็ม
+- สำเนา backup นอก VPS ก่อนเริ่มใช้งานจริงในวงกว้าง
+- บันทึกและทบทวนขั้นตอนกู้คืนหลังการเปลี่ยนแปลงโครงสร้างระบบ
