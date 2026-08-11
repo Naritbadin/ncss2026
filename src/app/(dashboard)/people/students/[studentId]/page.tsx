@@ -10,6 +10,7 @@ import {
   Home,
   IdCard,
   Phone,
+  ShieldCheck,
   UsersRound,
 } from "lucide-react";
 
@@ -29,8 +30,23 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { dateInputValue, formatThaiDate } from "@/lib/school-time";
+import { canAccessSensitiveStudentProfile } from "@/lib/student-profile-access";
 
 type Props = { params: Promise<{ studentId: string }> };
+type BasicStudentProfileRow = RowDataPacket & {
+  class_level: string | null;
+  classroom_name: string | null;
+  current_status_code: string | null;
+  firstname: string;
+  id: number;
+  is_advisee: number;
+  lastname: string;
+  prefix: string;
+  room: number | null;
+  status: string | null;
+  student_code: string;
+  student_number: number | null;
+};
 type Student = RowDataPacket & {
   id: number;
   student_code: string;
@@ -123,6 +139,27 @@ export default async function StudentBasicProfilePage({ params }: Props) {
   const viewer = await requireRole(["admin", "teacher", "executive"]);
   const { studentId } = await params;
   const id = Number(studentId);
+  const [basicRows] = await db.execute<BasicStudentProfileRow[]>(
+    `SELECT s.id,s.student_code,s.prefix,s.firstname,s.lastname,s.status,s.current_status_code,
+            c.name classroom_name,c.class_level,c.room,se.student_number,
+            EXISTS(
+              SELECT 1 FROM classroom_advisors ca
+              WHERE ca.classroom_id=se.classroom_id AND ca.teacher_user_id=:viewerId
+            ) is_advisee
+     FROM students s
+     LEFT JOIN academic_years active_ay ON active_ay.is_active=TRUE
+     LEFT JOIN student_enrollments se ON se.student_id=s.id AND se.academic_year_id=active_ay.id
+     LEFT JOIN classrooms c ON c.id=se.classroom_id
+     WHERE s.id=:id AND s.deleted_at IS NULL
+     LIMIT 1`,
+    { id, viewerId: viewer.id },
+  );
+  const basicStudent = basicRows[0];
+  if (!basicStudent) notFound();
+  if (!canAccessSensitiveStudentProfile(viewer.role, Boolean(basicStudent.is_advisee))) {
+    return <BasicStudentProfile student={basicStudent} />;
+  }
+
   const [rows] = await db.execute<Student[]>(
     `SELECT s.id,s.student_code,s.citizen_id,s.prefix_id,s.prefix,s.firstname,s.lastname,
             s.nickname,s.prefix_en,s.firstname_en,s.lastname_en,s.gender,
@@ -441,6 +478,68 @@ export default async function StudentBasicProfilePage({ params }: Props) {
             <p className="mt-3 text-sm text-muted-foreground">หากนักเรียนไม่ได้อยู่ในสถานะกำลังศึกษา ให้เลือกไม่มีระดับชั้น/ห้อง เพื่อไม่ให้แสดงในรายชื่อห้องปัจจุบัน</p>
         </ProfileEditPanel>
       ) : null}
+    </div>
+  );
+}
+
+function BasicStudentProfile({ student }: { student: BasicStudentProfileRow }) {
+  const fullname = `${student.prefix}${student.firstname} ${student.lastname}`;
+  const statusName = student.current_status_code === "studying"
+    ? "กำลังศึกษา"
+    : student.status ?? "-";
+
+  return (
+    <div className="space-y-6">
+      <DashboardBreadcrumbs
+        items={[
+          { href: "/people?type=students", label: "ข้อมูลนักเรียน" },
+          { label: fullname },
+        ]}
+      />
+      <PageHeader
+        actions={(
+          <Button asChild variant="outline">
+            <Link href={`/information/students/${student.id}`}>
+              <BarChart3 className="h-4 w-4" />
+              Dashboard นักเรียน
+            </Link>
+          </Button>
+        )}
+        description="ข้อมูลพื้นฐานสำหรับบุคลากรในโรงเรียน"
+        eyebrow="แฟ้มนักเรียน"
+        title="ข้อมูลนักเรียนรายบุคคล"
+      />
+
+      <div className="flex items-start gap-3 rounded-lg border border-brand-border bg-brand-soft p-4 text-sm text-brand-foreground">
+        <ShieldCheck aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0" />
+        <div>
+          <p className="font-medium">แสดงเฉพาะข้อมูลพื้นฐาน</p>
+          <p className="mt-1 text-muted-foreground">
+            ข้อมูลทะเบียนอ่อนไหว สุขภาพ ที่อยู่ และครอบครัว แสดงเฉพาะครูที่ปรึกษา ผู้ดูแลระบบ และผู้บริหาร
+          </p>
+        </div>
+      </div>
+
+      <Card>
+        <CardContent className="p-5 sm:p-6">
+          <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
+            <ProfilePhoto code={student.student_code} name={fullname} personType="students" size="lg" fit="contain" priority />
+            <div className="min-w-0 flex-1">
+              <h2 className="text-xl font-semibold">{fullname}</h2>
+              <p className="mt-1 text-muted-foreground">
+                {student.classroom_name
+                  ? `ชั้น ${student.class_level ?? "-"} ห้อง ${student.room ?? "-"} (${student.classroom_name})`
+                  : "ยังไม่มีห้องเรียนปัจจุบัน"}
+              </p>
+              <dl className="mt-5 grid gap-4 border-t pt-5 sm:grid-cols-3">
+                <SummaryItem icon={Hash} label="รหัสนักเรียน" value={student.student_code} />
+                <SummaryItem icon={UsersRound} label="เลขที่" value={student.student_number ? String(student.student_number) : "-"} />
+                <SummaryItem icon={ShieldCheck} label="สถานะ" value={statusName} />
+              </dl>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
     </div>
   );
 }

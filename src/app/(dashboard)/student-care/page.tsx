@@ -15,6 +15,7 @@ import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { clampPage, pageOffset } from "@/lib/pagination";
 import { formatThaiDate } from "@/lib/school-time";
+import { studentCareScope } from "@/lib/student-care-access";
 
 export const dynamic = "force-dynamic";
 
@@ -99,7 +100,8 @@ function StudentCareMobileList({ rows }: { rows: StudentCareRow[] }) {
 }
 
 export default async function StudentCarePage({ searchParams }: Props) {
-  await requireRole(["admin", "teacher", "executive"]);
+  const viewer = await requireRole(["admin", "teacher", "executive"]);
+  const scope = studentCareScope(viewer.role);
   const params = await searchParams;
   const q = String(params?.q ?? "").trim().slice(0, 100);
   const requestedClassroomId = Number(params?.classroomId ?? 0);
@@ -133,12 +135,23 @@ export default async function StudentCarePage({ searchParams }: Props) {
     activeYearId: activeYear.id,
     classroomId,
     qLike: `%${q}%`,
+    viewerId: viewer.id,
   };
+
+  const advisorJoin = scope === "advisee"
+    ? `INNER JOIN classroom_advisors access_ca
+         ON access_ca.classroom_id=se.classroom_id
+        AND access_ca.teacher_user_id=:viewerId`
+    : "";
 
   const [classrooms] = await db.execute<ClassroomRow[]>(
     `SELECT c.id,c.name
      FROM classrooms c
      WHERE c.academic_year_id=:activeYearId
+       ${scope === "advisee" ? `AND EXISTS (
+         SELECT 1 FROM classroom_advisors ca
+         WHERE ca.classroom_id=c.id AND ca.teacher_user_id=:viewerId
+       )` : ""}
      ORDER BY c.class_level,c.room`,
     queryValues,
   );
@@ -170,6 +183,7 @@ export default async function StudentCarePage({ searchParams }: Props) {
        FROM students s
        INNER JOIN student_enrollments se
          ON se.student_id=s.id AND se.academic_year_id=:activeYearId
+       ${advisorJoin}
        WHERE s.deleted_at IS NULL ${filterSql}
      ) scope`,
     queryValues,
@@ -211,6 +225,7 @@ export default async function StudentCarePage({ searchParams }: Props) {
      INNER JOIN student_enrollments se
        ON se.student_id=s.id AND se.academic_year_id=:activeYearId
      INNER JOIN classrooms c ON c.id=se.classroom_id
+     ${advisorJoin}
      WHERE s.deleted_at IS NULL ${filterSql}
      ORDER BY c.class_level,c.room,se.student_number,s.firstname,s.lastname
      LIMIT ${PAGE_SIZE} OFFSET ${offset}`,

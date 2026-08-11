@@ -37,18 +37,28 @@ test("sensitive routes retain their server-side role guards", () => {
   }
 });
 
-test("student information insights are available to every staff role", () => {
-  for (const relativePath of [
-    "src/app/(dashboard)/information/classrooms/[classroomId]/page.tsx",
-    "src/app/(dashboard)/information/students/[studentId]/page.tsx",
-  ]) {
-    const source = readFileSync(join(process.cwd(), relativePath), "utf8");
-    assert.equal(
-      source.includes("canViewClassroomInsights"),
-      false,
-      `${relativePath} must not restrict insights to classroom advisors`,
-    );
-  }
+test("school-wide aggregates remain visible while individual sensitive insights are advisor-scoped", () => {
+  const classroomSource = readFileSync(
+    join(process.cwd(), "src/app/(dashboard)/information/classrooms/[classroomId]/page.tsx"),
+    "utf8",
+  );
+  assert.equal(
+    classroomSource.includes("canViewClassroomInsights"),
+    false,
+    "classroom aggregates must remain available to every staff role",
+  );
+
+  const studentSource = readFileSync(
+    join(process.cwd(), "src/app/(dashboard)/information/students/[studentId]/page.tsx"),
+    "utf8",
+  );
+  assert.match(studentSource, /canAccessSensitiveStudentProfile/);
+  assert.match(studentSource, /if \(!canViewSensitive\) redirect\(`\/people\/students\/\$\{student\.id\}`\)/);
+  assert.ok(
+    studentSource.indexOf("if (!canViewSensitive)")
+      < studentSource.indexOf("const insights = await getStudentInsights"),
+    "teacher access must be checked before individual insights are queried",
+  );
 });
 
 test("student birth-date management stays within active-year enrollments", () => {

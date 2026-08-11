@@ -339,8 +339,8 @@ export default async function AccountProfilePage() {
               <Field label="เงินเดือน"><Input defaultValue={profile.salary ?? ""} min={0} name="salary" step="0.01" type="number" /></Field>
               <Field label="เลขที่ใบประกอบวิชาชีพ"><Input defaultValue={profile.teacher_license_no ?? ""} name="teacherLicenseNo" /></Field>
               <Field label="วันหมดอายุใบประกอบวิชาชีพ"><Input defaultValue={dateInputValue(profile.teacher_license_expires_on)} name="teacherLicenseExpiresOn" type="date" /></Field>
-              <input name="hireDate" type="hidden" value={dateInputValue(profile.hire_date)} />
-              <input name="retireDate" type="hidden" value={dateInputValue(profile.retire_date)} />
+              <Field label="วันที่เริ่มงาน"><Input defaultValue={dateInputValue(profile.hire_date)} name="hireDate" type="date" /></Field>
+              <Field label="วันที่สิ้นสุด/เกษียณ"><Input defaultValue={dateInputValue(profile.retire_date)} name="retireDate" type="date" /></Field>
             </FormGroup>
 
             <FormGroup id="education" title="ข้อมูลการศึกษา">

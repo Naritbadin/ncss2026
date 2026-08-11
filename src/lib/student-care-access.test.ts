@@ -15,11 +15,11 @@ test("admin can read and write every student-care record", () => {
   assert.equal(canWriteStudentCare("admin", false), true);
 });
 
-test("teacher can read every student but writes only for advisees", () => {
-  assert.equal(studentCareScope("teacher"), "all");
+test("teacher can read and write student-care records only for advisees", () => {
+  assert.equal(studentCareScope("teacher"), "advisee");
   assert.equal(studentCareWriteScope("teacher"), "advisee");
   assert.equal(canAccessStudentCareRecord("teacher", true), true);
-  assert.equal(canAccessStudentCareRecord("teacher", false), true);
+  assert.equal(canAccessStudentCareRecord("teacher", false), false);
   assert.equal(canWriteStudentCare("teacher", true), true);
   assert.equal(canWriteStudentCare("teacher", false), false);
 });

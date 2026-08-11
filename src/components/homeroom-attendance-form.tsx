@@ -16,6 +16,13 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { cn } from "@/lib/utils";
 
 const statuses = ["มาเรียน", "สาย", "ลาป่วย", "ลากิจ", "ขาด"] as const;
+const mobileStatusLabels: Record<AttendanceStatus, string> = {
+  "มาเรียน": "มา",
+  "สาย": "สาย",
+  "ลาป่วย": "ป่วย",
+  "ลากิจ": "กิจ",
+  "ขาด": "ขาด",
+};
 type AttendanceStatus = (typeof statuses)[number];
 type StatusFilter = "all" | AttendanceStatus;
 
@@ -97,6 +104,9 @@ export function HomeroomAttendanceForm({
     ) as Record<AttendanceStatus, number>;
   }, [studentStatuses, students]);
   const attentionCount = counts["สาย"] + counts["ลาป่วย"] + counts["ลากิจ"] + counts["ขาด"];
+  const changedCount = students.filter(
+    (student) => (studentStatuses[student.id] ?? student.attendance_status) !== student.attendance_status,
+  ).length;
   const filteredCount = filteredStudents.length;
   const allPresent = attentionCount === 0;
 
@@ -111,7 +121,7 @@ export function HomeroomAttendanceForm({
   }
 
   return (
-    <form action={formAction} className="space-y-5 pb-28 md:pb-0">
+    <form action={formAction} className="space-y-5 pb-32 md:pb-0">
       <input name="classroomId" type="hidden" value={classroomId} />
       <input name="attendanceDate" type="hidden" value={attendanceDate} />
       {students.map((student) => (
@@ -125,7 +135,7 @@ export function HomeroomAttendanceForm({
 
       <ActionFeedback state={state} />
 
-      <section className="grid gap-3 lg:grid-cols-3">
+      <section className="hidden gap-3 md:grid lg:grid-cols-3">
         <StepCard
           active
           done={students.length > 0}
@@ -149,7 +159,26 @@ export function HomeroomAttendanceForm({
         />
       </section>
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid grid-cols-5 gap-1.5 md:hidden" aria-label="สรุปและกรองสถานะการมาเรียน">
+        {statuses.map((status) => (
+          <button
+            aria-label={`กรองรายชื่อนักเรียนสถานะ${status}`}
+            aria-pressed={statusFilter === status}
+            className={cn(
+              "flex min-h-16 flex-col items-center justify-center rounded-md border bg-white px-1 py-2 text-center",
+              statusFilter === status && "border-brand bg-brand-soft text-brand-foreground",
+            )}
+            key={status}
+            onClick={() => setStatusFilter(statusFilter === status ? "all" : status)}
+            type="button"
+          >
+            <span className="text-lg font-semibold tabular-nums">{counts[status]}</span>
+            <span className="text-xs font-medium">{mobileStatusLabels[status]}</span>
+          </button>
+        ))}
+      </div>
+
+      <div className="hidden gap-3 md:grid sm:grid-cols-2 lg:grid-cols-5">
         {statuses.map((status) => (
           <button
             className={cn(
@@ -176,18 +205,18 @@ export function HomeroomAttendanceForm({
                 ระบบตั้งค่าเริ่มต้นเป็นมาเรียนทั้งห้อง ครูแก้เฉพาะนักเรียนที่สาย ลา หรือขาด แล้วกดยืนยันครั้งเดียว
               </CardDescription>
             </div>
-            <div className="flex flex-wrap gap-2">
-              <Button disabled={disabled || filteredStudents.length === 0} onClick={() => setAllVisible("มาเรียน")} type="button" variant="outline">
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+              <Button className="w-full sm:w-auto" disabled={disabled || filteredStudents.length === 0} onClick={() => setAllVisible("มาเรียน")} type="button" variant="outline">
                 ตั้งรายการที่เห็นเป็นมาเรียน
               </Button>
-              <Button disabled={disabled || filteredStudents.length === 0} onClick={() => setAllVisible("ขาด")} type="button" variant="outline">
+              <Button className="w-full sm:w-auto" disabled={disabled || filteredStudents.length === 0} onClick={() => setAllVisible("ขาด")} type="button" variant="outline">
                 ตั้งรายการที่เห็นเป็นขาด
               </Button>
             </div>
           </div>
         </CardHeader>
         <CardContent className="space-y-5">
-          <div className="grid gap-3 lg:grid-cols-[1fr_220px]">
+          <div className="grid gap-3 md:grid-cols-[1fr_220px]">
             <label className="relative">
               <Search className="pointer-events-none absolute left-3 top-3 h-5 w-5 text-muted-foreground" />
               <Input
@@ -198,7 +227,7 @@ export function HomeroomAttendanceForm({
                 value={query}
               />
             </label>
-            <label className="relative">
+            <label className="relative hidden md:block">
               <Filter className="pointer-events-none absolute left-3 top-3 h-5 w-5 text-muted-foreground" />
               <Select
                 aria-label="กรองรายชื่อตามสถานะการมาเรียน"
@@ -285,14 +314,19 @@ export function HomeroomAttendanceForm({
                       </div>
                       <StatusBadge status={studentStatuses[student.id] ?? student.attendance_status} />
                     </div>
-                    <div className="mt-3 grid grid-cols-2 gap-2">
+                    <div
+                      aria-label={`เลือกสถานะการมาเรียนของ ${student.firstname} ${student.lastname}`}
+                      className="mt-3 grid grid-cols-5 gap-1.5"
+                      role="group"
+                    >
                       {statuses.map((status) => {
                         const selected = (studentStatuses[student.id] ?? student.attendance_status) === status;
                         return (
                           <button
+                            aria-label={`ตั้งสถานะของ ${student.firstname} เป็น${status}`}
                             aria-pressed={selected}
                             className={cn(
-                              "min-h-11 rounded-md border px-3 py-2 text-sm font-medium transition-colors last:col-span-2",
+                              "min-h-11 rounded-md border px-1 py-2 text-xs font-medium transition-colors",
                               selected ? "border-brand bg-brand-soft text-brand-foreground" : "bg-white hover:bg-muted",
                               disabled && "cursor-not-allowed opacity-60",
                             )}
@@ -301,7 +335,7 @@ export function HomeroomAttendanceForm({
                             onClick={() => setStudentStatuses((current) => ({ ...current, [student.id]: status }))}
                             type="button"
                           >
-                            {status}
+                            {mobileStatusLabels[status]}
                           </button>
                         );
                       })}
@@ -348,14 +382,22 @@ export function HomeroomAttendanceForm({
                 <p className={cn("mt-1 text-sm", allPresent ? "text-emerald-800" : "text-amber-800")}>
                   รวม {students.length} คน · มาเรียน {counts["มาเรียน"]} · สาย {counts["สาย"]} · ลาป่วย {counts["ลาป่วย"]} · ลากิจ {counts["ลากิจ"]} · ขาด {counts["ขาด"]}
                 </p>
+                {changedCount > 0 ? (
+                  <p className={cn("mt-1 text-sm font-medium", allPresent ? "text-emerald-800" : "text-amber-800")}>
+                    เปลี่ยนจากข้อมูลเดิม {changedCount} คน
+                  </p>
+                ) : null}
               </div>
             </div>
           </section>
 
           <MobileActionBar>
-            <div className="mb-3 flex items-start gap-2 text-sm text-muted-foreground md:hidden">
+            <div className="mb-3 flex items-start justify-between gap-3 text-sm md:hidden">
               <ClipboardCheck className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>ตรวจตัวเลขสรุปด้านบนก่อนกดยืนยัน</span>
+              <span className="min-w-0 flex-1 text-muted-foreground">
+                มา {counts["มาเรียน"]} · สาย {counts["สาย"]} · ลา {counts["ลาป่วย"] + counts["ลากิจ"]} · ขาด {counts["ขาด"]}
+              </span>
+              {changedCount > 0 ? <span className="shrink-0 font-medium text-foreground">แก้ {changedCount}</span> : null}
             </div>
             <SubmitButton
               className="w-full md:w-auto"

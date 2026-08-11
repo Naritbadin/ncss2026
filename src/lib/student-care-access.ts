@@ -7,7 +7,7 @@ export function studentCareScope(role: StaffRole): StudentCareScope {
   const scopes = {
     admin: "all",
     executive: "all",
-    teacher: "all",
+    teacher: "advisee",
   } satisfies Record<StaffRole, StudentCareScope>;
   return scopes[role];
 }
