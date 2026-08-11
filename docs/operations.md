@@ -155,3 +155,39 @@ Vercel และ Aiven เป็นระบบเดิมหลัง cutover 
 - alert เมื่อ backup timer ล้มเหลวหรือดิสก์ใกล้เต็ม
 - สำเนา backup นอก VPS ก่อนเริ่มใช้งานจริงในวงกว้าง
 - บันทึกและทบทวนขั้นตอนกู้คืนหลังการเปลี่ยนแปลงโครงสร้างระบบ
+
+## Backup และ disk alerts
+
+ไฟล์สำหรับ monitoring อยู่ใน `scripts/ncss-send-alert.sh`,
+`scripts/ncss-system-monitor.sh` และ `ops/systemd/` ตัวตรวจจะตรวจทุกชั่วโมงว่า:
+
+- `ncss-mysql-backup.service` จบด้วยผล `success`
+- มีไฟล์ backup ของ `ncss2026_prod` ที่ใหม่ไม่เกิน 36 ชั่วโมง
+- filesystem ที่เก็บระบบใช้พื้นที่ต่ำกว่า 85%
+
+ตั้งค่า webhook ในไฟล์ root-only `/etc/ncss2026/monitoring.env`:
+
+```bash
+sudo install -d -o root -g root -m 0700 /etc/ncss2026
+sudoedit /etc/ncss2026/monitoring.env
+sudo chmod 0600 /etc/ncss2026/monitoring.env
+```
+
+เนื้อหาไฟล์:
+
+```dotenv
+ALERT_WEBHOOK_URL=https://example.invalid/private-webhook
+```
+
+หลังติดตั้ง script และ unit ให้ทดสอบ fail-path ด้วย threshold ชั่วคราวก่อนเปิด timer:
+
+```bash
+sudo env DISK_USAGE_THRESHOLD=1 /usr/local/sbin/ncss-system-monitor
+sudo journalctl -t ncss-monitor -n 20 --no-pager
+sudo systemctl enable --now ncss-system-monitor.timer
+sudo systemctl list-timers ncss-system-monitor.timer --all --no-pager
+```
+
+ถ้าไม่มี webhook ตัวตรวจยังทำงานได้ แต่เมื่อพบปัญหา script จะเขียนเหตุการณ์ลง system
+journal และออกด้วยสถานะล้มเหลวแทนการทิ้ง alert เงียบ ๆ การแจ้งเตือนออกนอก VPS จะเริ่ม
+หลังตั้งค่า webhook และทดสอบว่าปลายทางรับ JSON ได้จริง
