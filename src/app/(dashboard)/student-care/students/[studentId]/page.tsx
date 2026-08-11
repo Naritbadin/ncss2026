@@ -26,7 +26,7 @@ import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { clampPage, pageOffset } from "@/lib/pagination";
 import { bangkokNow, formatThaiDate } from "@/lib/school-time";
-import { canWriteStudentCare } from "@/lib/student-care-access";
+import { canAccessStudentCareRecord, canWriteStudentCare } from "@/lib/student-care-access";
 
 export const dynamic = "force-dynamic";
 
@@ -133,6 +133,7 @@ export default async function StudentCareDetailPage({ params, searchParams }: Pr
   );
   const student = studentRows[0];
   if (!student) notFound();
+  if (!canAccessStudentCareRecord(viewer.role, Boolean(student.is_advisee))) notFound();
 
   const [[terms], [healthRows], [visitRows], [contacts], [eventCountRows]] = await Promise.all([
     db.execute<TermRow[]>(

@@ -5,6 +5,7 @@ import { cache } from "react";
 import type { RowDataPacket } from "mysql2";
 
 import { db } from "@/lib/db";
+import { studentPortalReadiness } from "@/lib/student-portal-access";
 
 const SESSION_COOKIE = "ncss_session";
 const SESSION_MAX_AGE_SECONDS = 60 * 60 * 8;
@@ -41,12 +42,16 @@ type UserRow = RowDataPacket & CurrentUser & {
 };
 
 type StudentAccountRow = RowDataPacket & {
+  current_status_code: string | null;
+  has_active_enrollment: number;
   id: number;
   student_id: number;
   username: string;
   prefix: string | null;
   firstname: string;
   lastname: string;
+  legacy_status: string | null;
+  locked_at: string | null;
   session_version: number;
 };
 
@@ -152,23 +157,34 @@ const getStudentAccountById = cache(async (accountId: number) => {
         sa.student_id,
         sa.username,
         sa.session_version,
+        DATE_FORMAT(sa.locked_at,'%Y-%m-%d %H:%i:%s') locked_at,
         s.prefix,
         s.firstname,
-        s.lastname
+        s.lastname,
+        s.current_status_code,
+        s.status legacy_status,
+        EXISTS(
+          SELECT 1
+          FROM student_enrollments se
+          INNER JOIN academic_years ay ON ay.id=se.academic_year_id AND ay.is_active=TRUE
+          WHERE se.student_id=s.id AND se.status='กำลังศึกษา'
+        ) has_active_enrollment
      FROM student_accounts sa
      INNER JOIN students s ON s.id = sa.student_id
      WHERE sa.id = :accountId
-      AND sa.locked_at IS NULL
       AND s.deleted_at IS NULL
-      AND (
-        s.current_status_code = 'studying'
-        OR (s.current_status_code IS NULL AND s.status = 'กำลังศึกษา')
-      )
      LIMIT 1`,
     { accountId },
   );
 
-  return rows[0] ?? null;
+  const account = rows[0];
+  if (!account) return null;
+  return studentPortalReadiness({
+    currentStatusCode: account.current_status_code,
+    hasActiveEnrollment: Boolean(account.has_active_enrollment),
+    legacyStatus: account.legacy_status,
+    lockedAt: account.locked_at,
+  }) === "ready" ? account : null;
 });
 
 export async function getCurrentUser() {

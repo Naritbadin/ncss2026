@@ -1,6 +1,6 @@
 import { ArrowLeft, HeartHandshake, Stethoscope } from "lucide-react";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 
 import {
   AttendanceCompositionChart,
@@ -13,6 +13,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { requireRole } from "@/lib/auth";
+import { db } from "@/lib/db";
 import {
   attendanceRate,
   getAcademicYearSelection,
@@ -21,6 +22,8 @@ import {
   informationHref,
 } from "@/lib/information-dashboard";
 import { formatThaiDate } from "@/lib/school-time";
+import { canAccessSensitiveStudentProfile } from "@/lib/student-profile-access";
+import type { RowDataPacket } from "mysql2";
 
 export const dynamic = "force-dynamic";
 
@@ -65,7 +68,7 @@ function ageLabel(birthDate: string | null) {
 }
 
 export default async function StudentInformationPage({ params, searchParams }: Props) {
-  await requireRole(["admin", "teacher", "executive"]);
+  const viewer = await requireRole(["admin", "teacher", "executive"]);
   const route = await params;
   const query = await searchParams;
   const studentId = Number(route.studentId);
@@ -75,6 +78,20 @@ export default async function StudentInformationPage({ params, searchParams }: P
   if (!selected) notFound();
   const student = await getStudentProfile(selected.id, studentId);
   if (!student) notFound();
+  const [advisorRows] = viewer.role === "teacher"
+    ? await db.execute<RowDataPacket[]>(
+        `SELECT 1
+         FROM classroom_advisors
+         WHERE classroom_id=:classroomId AND teacher_user_id=:viewerId
+         LIMIT 1`,
+        { classroomId: student.classroomId, viewerId: viewer.id },
+      )
+    : [[]];
+  const canViewSensitive = canAccessSensitiveStudentProfile(
+    viewer.role,
+    advisorRows.length > 0,
+  );
+  if (!canViewSensitive) redirect(`/people/students/${student.id}`);
   const insights = await getStudentInsights(selected.id, student.id);
   const attendanceChart: AttendanceChartItem[] = [
     { color: "#2f855a", name: "มาเรียน", value: insights.attendance.present },

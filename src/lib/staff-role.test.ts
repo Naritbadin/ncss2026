@@ -1,7 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { wouldRemoveLastActiveAdmin } from "./staff-role.ts";
+import { isEligibleClassroomAdvisor, wouldRemoveLastActiveAdmin } from "./staff-role.ts";
+
+test("only active non-deleted staff can be assigned as classroom advisors", () => {
+  assert.equal(isEligibleClassroomAdvisor("ปฏิบัติงาน", false), true);
+  assert.equal(isEligibleClassroomAdvisor("ย้าย", false), false);
+  assert.equal(isEligibleClassroomAdvisor("เกษียณ", false), false);
+  assert.equal(isEligibleClassroomAdvisor("ปฏิบัติงาน", true), false);
+});
 
 test("wouldRemoveLastActiveAdmin protects the final usable administrator", () => {
   assert.equal(wouldRemoveLastActiveAdmin("admin", "teacher", "ปฏิบัติงาน", "ปฏิบัติงาน", 1), true);

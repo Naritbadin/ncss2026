@@ -180,10 +180,15 @@ export async function prepareNextAcademicYear(formData: FormData) {
          SELECT target_c.id,ca.teacher_user_id,ca.is_primary
          FROM classroom_advisors ca
          INNER JOIN classrooms source_c ON source_c.id=ca.classroom_id
+         INNER JOIN users advisor_user ON advisor_user.id=ca.teacher_user_id
+           AND advisor_user.deleted_at IS NULL
+         LEFT JOIN teachers advisor_teacher ON advisor_teacher.user_id=ca.teacher_user_id
          INNER JOIN classrooms target_c ON target_c.academic_year_id=:targetYearId
            AND target_c.class_level=source_c.class_level
            AND target_c.room=source_c.room
-         WHERE source_c.academic_year_id=:sourceYearId`,
+         WHERE source_c.academic_year_id=:sourceYearId
+           AND advisor_teacher.deleted_at IS NULL
+           AND COALESCE(advisor_teacher.employment_status,'ปฏิบัติงาน')='ปฏิบัติงาน'`,
         { sourceYearId, targetYearId },
       );
     }

@@ -3,6 +3,14 @@ import type { PoolConnection } from "mysql2/promise";
 
 export type StaffSystemRole = "admin" | "teacher" | "executive";
 
+export function isEligibleClassroomAdvisor(
+  employmentStatus: string | null,
+  isTeacherDeleted: boolean,
+) {
+  return !isTeacherDeleted
+    && (employmentStatus === null || employmentStatus === "ปฏิบัติงาน");
+}
+
 export function wouldRemoveLastActiveAdmin(
   currentRole: StaffSystemRole,
   nextRole: StaffSystemRole,

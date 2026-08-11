@@ -19,11 +19,13 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
       ? "กรุณากรอก username และ password"
       : params?.error === "invalid"
         ? "username หรือ password ไม่ถูกต้อง"
-        : params?.error === "unavailable"
-          ? "ไม่สามารถเชื่อมต่อระบบได้ กรุณาลองใหม่อีกครั้ง"
-          : params?.error === "limited"
-            ? "พยายามเข้าสู่ระบบหลายครั้งเกินไป กรุณารอ 15 นาทีแล้วลองใหม่"
-            : null;
+        : params?.error === "not-enrolled"
+          ? "ยังไม่พบการจัดห้องเรียนในปีการศึกษาปัจจุบัน กรุณาติดต่อครูที่ปรึกษาหรือผู้ดูแลระบบ"
+          : params?.error === "unavailable"
+            ? "ไม่สามารถเชื่อมต่อระบบได้ กรุณาลองใหม่อีกครั้ง"
+            : params?.error === "limited"
+              ? "พยายามเข้าสู่ระบบหลายครั้งเกินไป กรุณารอ 15 นาทีแล้วลองใหม่"
+              : null;
 
   return (
     <main id="main-content" tabIndex={-1} className="grid min-h-dvh bg-[#f7f9fc] text-slate-900 outline-none lg:grid-cols-[1.06fr_0.94fr]">

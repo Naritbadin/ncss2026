@@ -14,6 +14,7 @@ import {
   recordLoginFailure,
 } from "@/lib/login-rate-limit";
 import { hashPassword, verifyPassword } from "@/lib/password";
+import { studentPortalReadiness } from "@/lib/student-portal-access";
 
 type LoginUserRow = RowDataPacket & {
   id: number;
@@ -28,6 +29,9 @@ type LoginStudentRow = RowDataPacket & {
   student_id: number;
   username: string;
   birth_date: string | null;
+  current_status_code: string | null;
+  has_active_enrollment: number;
+  legacy_status: string | null;
   locked_at: string | null;
   session_version: number | null;
 };
@@ -159,16 +163,20 @@ export async function loginAction(formData: FormData) {
           TRIM(s.student_code) username,
           DATE_FORMAT(s.birth_date,'%Y-%m-%d') birth_date,
           DATE_FORMAT(sa.locked_at,'%Y-%m-%d %H:%i:%s') locked_at,
-          sa.session_version
+          sa.session_version,
+          s.current_status_code,
+          s.status legacy_status,
+          EXISTS(
+            SELECT 1
+            FROM student_enrollments se
+            INNER JOIN academic_years ay ON ay.id=se.academic_year_id AND ay.is_active=TRUE
+            WHERE se.student_id=s.id AND se.status='กำลังศึกษา'
+          ) has_active_enrollment
        FROM students s
        LEFT JOIN student_accounts sa
         ON sa.student_id = s.id
        WHERE TRIM(s.student_code) = :username
          AND s.deleted_at IS NULL
-         AND (
-           s.current_status_code = 'studying'
-           OR (s.current_status_code IS NULL AND s.status = 'กำลังศึกษา')
-         )
        LIMIT 1`,
       { username },
     );
@@ -180,8 +188,18 @@ export async function loginAction(formData: FormData) {
   }
 
   const student = studentRows[0];
+  const studentReadiness = student
+    ? studentPortalReadiness({
+        currentStatusCode: student.current_status_code,
+        hasActiveEnrollment: Boolean(student.has_active_enrollment),
+        legacyStatus: student.legacy_status,
+        lockedAt: student.locked_at,
+      })
+    : null;
 
-  if (student && !student.locked_at && studentBirthDatePassword(student.birth_date) === normalizedPassword) {
+  if (student && studentBirthDatePassword(student.birth_date) === normalizedPassword) {
+    if (studentReadiness === "not-enrolled") redirect("/login?error=not-enrolled");
+    if (studentReadiness !== "ready") redirect("/login?error=invalid");
     await clearLoginFailures(identifierHash);
     const account = await ensureStudentAccount(student);
     await setSession(account.accountId, account.sessionVersion, "student");
