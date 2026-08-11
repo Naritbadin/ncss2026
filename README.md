@@ -11,7 +11,7 @@ Production: [https://2026.ncss.ac.th](https://2026.ncss.ac.th)
 - MySQL ผ่าน `mysql2/promise`
 - `pdf-lib` และ TH Sarabun สำหรับรายงาน PDF ทางการ
 - Playwright, Axe และ Node test runner สำหรับการตรวจสอบระบบ
-- Oracle Cloud VPS สำหรับ production โดยใช้ Nginx, systemd และ Docker MySQL 8.4; Vercel/Aiven เหลือเป็นระบบเดิมชั่วคราวหลัง cutover
+- Oracle Cloud VPS เป็น production เพียงระบบเดียว โดยใช้ Nginx, systemd และ Docker MySQL 8.4
 
 ## บทบาทผู้ใช้
 
@@ -40,7 +40,7 @@ npm run dev
 
 เปิด [http://127.0.0.1:3000](http://127.0.0.1:3000)
 
-ตัวแปรสำคัญประกอบด้วย `DATABASE_URL`, `AUTH_SECRET` และ `CRON_SECRET` ดูรายการทั้งหมดได้ใน `.env.example` ส่วน `AIVEN_CA_CERT` หรือ `AIVEN_CA_CERT_PATH` ใช้เฉพาะเมื่อต่อฐานข้อมูล Aiven เดิม
+ตัวแปรสำคัญประกอบด้วย `DATABASE_URL`, `AUTH_SECRET` และ `CRON_SECRET` ดูรายการทั้งหมดได้ใน `.env.example` หากเปิด TLS ระหว่างแอปกับ MySQL บน VPS ให้กำหนด `DATABASE_CA_CERT` หรือ `DATABASE_CA_CERT_PATH` เพิ่มเติม
 
 ## คำสั่งที่ใช้บ่อย
 

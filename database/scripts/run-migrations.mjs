@@ -15,13 +15,13 @@ loadEnvConfig(projectRoot);
 function sslConfig(url) {
   const sslMode = url.searchParams.get("ssl-mode");
   url.searchParams.delete("ssl-mode");
-  const certPath = process.env.AIVEN_CA_CERT_PATH?.trim();
+  const certPath = process.env.DATABASE_CA_CERT_PATH?.trim();
   const ca = certPath
     ? fs.readFileSync(certPath, "utf8").trim()
-    : (process.env.AIVEN_CA_CERT || "").replace(/\\n/g, "\n").trim();
+    : (process.env.DATABASE_CA_CERT || "").replace(/\\n/g, "\n").trim();
 
   if (sslMode?.toUpperCase() !== "REQUIRED") return undefined;
-  if (!ca) throw new Error("AIVEN_CA_CERT or AIVEN_CA_CERT_PATH is required when ssl-mode=REQUIRED");
+  if (!ca) throw new Error("DATABASE_CA_CERT or DATABASE_CA_CERT_PATH is required when ssl-mode=REQUIRED");
   return { ca, minVersion: "TLSv1.2", rejectUnauthorized: true };
 }
 

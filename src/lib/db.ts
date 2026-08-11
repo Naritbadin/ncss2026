@@ -11,14 +11,14 @@ const parsedUrl = new URL(databaseUrl);
 const sslMode = parsedUrl.searchParams.get("ssl-mode");
 parsedUrl.searchParams.delete("ssl-mode");
 
-function getAivenCaCert() {
-  const inlineCert = process.env.AIVEN_CA_CERT?.replace(/\\n/g, "\n").trim();
-  const certPath = process.env.AIVEN_CA_CERT_PATH?.trim();
+function getDatabaseCaCert() {
+  const inlineCert = process.env.DATABASE_CA_CERT?.replace(/\\n/g, "\n").trim();
+  const certPath = process.env.DATABASE_CA_CERT_PATH?.trim();
   const cert = certPath ? readFileSync(certPath, "utf8").trim() : inlineCert;
 
   if (!cert) {
     throw new Error(
-      "AIVEN_CA_CERT or AIVEN_CA_CERT_PATH is required when ssl-mode=REQUIRED",
+      "DATABASE_CA_CERT or DATABASE_CA_CERT_PATH is required when ssl-mode=REQUIRED",
     );
   }
 
@@ -26,14 +26,14 @@ function getAivenCaCert() {
     !cert.includes("-----BEGIN CERTIFICATE-----") ||
     !cert.includes("-----END CERTIFICATE-----")
   ) {
-    throw new Error("Aiven CA certificate is incomplete or invalid");
+    throw new Error("Database CA certificate is incomplete or invalid");
   }
 
   return cert;
 }
 
-const aivenCaCert =
-  sslMode?.toUpperCase() === "REQUIRED" ? getAivenCaCert() : undefined;
+const databaseCaCert =
+  sslMode?.toUpperCase() === "REQUIRED" ? getDatabaseCaCert() : undefined;
 const configuredConnectTimeout = Number(process.env.MYSQL_CONNECT_TIMEOUT_MS ?? 5_000);
 const connectTimeout = Number.isFinite(configuredConnectTimeout) && configuredConnectTimeout > 0
   ? configuredConnectTimeout
@@ -58,7 +58,7 @@ const pool =
     ssl:
       sslMode?.toUpperCase() === "REQUIRED"
         ? {
-            ca: aivenCaCert || undefined,
+            ca: databaseCaCert || undefined,
             minVersion: "TLSv1.2",
             rejectUnauthorized: true,
           }

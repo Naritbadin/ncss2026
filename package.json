@@ -5,7 +5,6 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "vercel-build": "npm run db:migrate && next build",
     "start": "next start",
     "lint": "eslint",
     "perf:budget": "node scripts/check-performance-budget.mjs",

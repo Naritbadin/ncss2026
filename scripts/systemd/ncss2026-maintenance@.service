@@ -1,0 +1,16 @@
+[Unit]
+Description=NCSS 2026 maintenance task (%i)
+After=network-online.target ncss2026.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=ncss
+Group=ncss
+WorkingDirectory=/opt/ncss2026/current
+EnvironmentFile=/opt/ncss2026/shared/.env.production
+ExecStart=/usr/bin/node /opt/ncss2026/current/scripts/run-maintenance-task.mjs %i
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict

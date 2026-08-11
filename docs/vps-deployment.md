@@ -73,6 +73,14 @@ sudo docker inspect ncss2026-mysql \
 sudo systemctl list-timers ncss-mysql-backup.timer --all --full --no-pager
 ```
 
+หลัง deploy release แรกที่ย้าย scheduled maintenance มายัง VPS ให้ติดตั้ง timer แล้วตรวจ health task:
+
+```bash
+sudo /opt/ncss2026/current/scripts/install-vps-maintenance.sh
+sudo systemctl start ncss2026-maintenance@health-check.service
+sudo journalctl -u ncss2026-maintenance@health-check.service -n 20 --no-pager
+```
+
 ## Database migration
 
 ห้ามเพิ่ม `npm run db:migrate` เข้า deployment script โดยตรง การเปลี่ยน schema ต้องทำเป็นขั้นตอนแยก:
