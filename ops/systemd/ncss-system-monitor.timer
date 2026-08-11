@@ -1,0 +1,12 @@
+[Unit]
+Description=Check NCSS 2026 backup health and disk usage hourly
+
+[Timer]
+OnBootSec=10min
+OnUnitInactiveSec=1h
+RandomizedDelaySec=5min
+Persistent=true
+Unit=ncss-system-monitor.service
+
+[Install]
+WantedBy=timers.target

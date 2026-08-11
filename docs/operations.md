@@ -191,3 +191,39 @@ sudo journalctl -u ncss2026-maintenance@health-check.service -n 20 --no-pager
 สถานะเมื่อ 2026-08-12: ถอดและลบ project deployment เดิมแล้ว, terminate และลบ managed MySQL/project เดิมแล้ว และลบ GitHub deployment environments `Preview`/`Production` แล้ว การตรวจรอบสุดท้ายคือ push commit ใหม่และยืนยันว่าไม่มี deployment check หรือ environment ถูกสร้างกลับมา
 
 ไฟล์ migration runner 001–018 เป็นประวัติที่ถูก checksum และห้ามแก้ จึงอาจยังมีชื่อตัวแปรจาก provider เดิมอยู่ในไฟล์เหล่านั้น ชื่อดังกล่าวไม่ใช่ dependency ที่ active และต้องคงไว้เพื่อให้ตรวจ checksum ของ production ผ่าน
+
+## 12. Backup และ disk alerts
+
+ไฟล์สำหรับ monitoring อยู่ใน `scripts/ncss-send-alert.sh`,
+`scripts/ncss-system-monitor.sh` และ `ops/systemd/` ตัวตรวจจะตรวจทุกชั่วโมงว่า:
+
+- `ncss-mysql-backup.service` จบด้วยผล `success`
+- มีไฟล์ backup ของ `ncss2026_prod` ที่ใหม่ไม่เกิน 36 ชั่วโมง
+- filesystem ที่เก็บระบบใช้พื้นที่ต่ำกว่า 85%
+
+ตั้งค่า webhook ในไฟล์ root-only `/etc/ncss2026/monitoring.env`:
+
+```bash
+sudo install -d -o root -g root -m 0700 /etc/ncss2026
+sudoedit /etc/ncss2026/monitoring.env
+sudo chmod 0600 /etc/ncss2026/monitoring.env
+```
+
+เนื้อหาไฟล์:
+
+```dotenv
+ALERT_WEBHOOK_URL=https://example.invalid/private-webhook
+```
+
+หลังติดตั้ง script และ unit ให้ทดสอบ fail-path ด้วย threshold ชั่วคราวก่อนเปิด timer:
+
+```bash
+sudo env DISK_USAGE_THRESHOLD=1 /usr/local/sbin/ncss-system-monitor
+sudo journalctl -t ncss-monitor -n 20 --no-pager
+sudo systemctl enable --now ncss-system-monitor.timer
+sudo systemctl list-timers ncss-system-monitor.timer --all --no-pager
+```
+
+ถ้าไม่มี webhook ตัวตรวจยังทำงานได้ แต่เมื่อพบปัญหา script จะเขียนเหตุการณ์ลง system
+journal และออกด้วยสถานะล้มเหลวแทนการทิ้ง alert เงียบ ๆ การแจ้งเตือนออกนอก VPS จะเริ่ม
+หลังตั้งค่า webhook และทดสอบว่าปลายทางรับ JSON ได้จริง
