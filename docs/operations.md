@@ -188,4 +188,6 @@ sudo journalctl -u ncss2026-maintenance@health-check.service -n 20 --no-pager
 3. ปิดและลบบริการฐานข้อมูลเดิมหลังยืนยัน backup บน VPS และ revoke credential ที่เกี่ยวข้อง
 4. เปิด Pull Request ทดสอบหนึ่งรายการ แล้วตรวจว่าไม่มี deployment bot เดิมสร้าง check หรือ environment ใหม่
 
+สถานะเมื่อ 2026-08-12: ถอดและลบ project deployment เดิมแล้ว, terminate และลบ managed MySQL/project เดิมแล้ว และลบ GitHub deployment environments `Preview`/`Production` แล้ว การตรวจรอบสุดท้ายคือ push commit ใหม่และยืนยันว่าไม่มี deployment check หรือ environment ถูกสร้างกลับมา
+
 ไฟล์ migration runner 001–018 เป็นประวัติที่ถูก checksum และห้ามแก้ จึงอาจยังมีชื่อตัวแปรจาก provider เดิมอยู่ในไฟล์เหล่านั้น ชื่อดังกล่าวไม่ใช่ dependency ที่ active และต้องคงไว้เพื่อให้ตรวจ checksum ของ production ผ่าน
