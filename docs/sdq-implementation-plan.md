@@ -295,7 +295,7 @@ Deliverables:
 - Targeted scoring tests.
 - Local browser smoke test.
 - Git commit and push.
-- Vercel deployment.
+- VPS release deployment.
 
 Exit checks:
 

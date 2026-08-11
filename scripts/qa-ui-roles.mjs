@@ -22,8 +22,8 @@ if (!process.env.AUTH_SECRET) {
 const databaseUrl = new URL(process.env.DATABASE_URL);
 const sslMode = databaseUrl.searchParams.get("ssl-mode");
 databaseUrl.searchParams.delete("ssl-mode");
-const inlineCert = process.env.AIVEN_CA_CERT?.replace(/\\n/g, "\n").trim();
-const certPath = process.env.AIVEN_CA_CERT_PATH?.trim();
+const inlineCert = process.env.DATABASE_CA_CERT?.replace(/\\n/g, "\n").trim();
+const certPath = process.env.DATABASE_CA_CERT_PATH?.trim();
 const ca = certPath ? readFileSync(certPath, "utf8").trim() : inlineCert;
 const pool = mysql.createPool({
   connectionLimit: 1,

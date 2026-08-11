@@ -2,7 +2,7 @@
 
 อัปเดตล่าสุด: 2026-08-11 (Asia/Bangkok)
 
-Production ปัจจุบันอยู่ที่ `https://2026.ncss.ac.th` บน Oracle Cloud VPS ไม่ได้ให้บริการผ่าน Vercel แล้ว แอปและฐานข้อมูลอยู่บน VPS เครื่องเดียวกัน จึงต้องตรวจทั้ง service, container และพื้นที่ดิสก์เมื่อเกิดเหตุขัดข้อง
+Production อยู่ที่ `https://2026.ncss.ac.th` บน Oracle Cloud VPS เพียงระบบเดียว แอปและฐานข้อมูลอยู่บน VPS เครื่องเดียวกัน จึงต้องตรวจทั้ง service, container และพื้นที่ดิสก์เมื่อเกิดเหตุขัดข้อง
 
 ## 1. โครงสร้าง production
 
@@ -35,13 +35,15 @@ sudo df -h /
 1. รัน `npm ci`
 2. รัน `npm run verify`
 3. รัน `npm run test:e2e` เมื่อการเปลี่ยนแปลงกระทบ workflow บนหน้าเว็บ
-4. ตรวจว่า GitHub CI ผ่าน
+4. ตรวจว่า GitHub CI เริ่ม job ได้จริงและผ่าน ไม่ใช่เพียงมี workflow file อยู่ใน repository
 5. หากมี migration ให้ทดสอบกับ `ncss2026_test` และสำรอง `ncss2026_prod` ก่อน
 6. Commit, push และสร้าง Git tag รูปแบบ `vMAJOR.MINOR.PATCH`
 7. บน VPS รัน `sudo ncss-deploy <tag>`
 8. ตรวจ `/api/health`, login, บทบาทที่ได้รับผลกระทบ และ `/admin/data-health`
 
 Deployment script ไม่รัน database migration และ rollback ได้เฉพาะโค้ด รายละเอียดอยู่ที่ [`vps-deployment.md`](vps-deployment.md)
+
+หากหน้า Actions แสดง `Startup failure` พร้อมข้อความว่า payment ล้มเหลวหรือ spending limit ไม่พอ ให้เปิด GitHub `Settings > Billing & plans` แก้วิธีชำระเงินหรือเพิ่มวงเงิน Actions แล้วกด `Re-run all jobs` ต้องเห็น job graph และขั้น `verify` เริ่มทำงานจริงก่อนถือว่า CI ผ่าน GitHub Actions ยังเป็น quality gate ของโค้ด แม้ production จะ deploy ไป VPS เท่านั้น
 
 ## 4. Backup อัตโนมัติ
 
@@ -147,7 +149,7 @@ curl -sS -o /dev/null -w 'HTTP %{http_code}\n' \
 6. หากต้องย้อน release ให้จำไว้ว่าการ rollback โค้ดไม่ย้อน schema หรือข้อมูล
 7. หลังแก้แล้วตรวจ health, login และ workflow ที่เกี่ยวข้องก่อนปิด Maintenance
 
-Vercel และ Aiven เป็นระบบเดิมหลัง cutover ไม่ใช่ production ที่รับข้อมูลใหม่ การย้อนกลับไป Aiven หลังมีการเขียนข้อมูลบน VPS จะทำให้ข้อมูลใหม่สูญหาย เว้นแต่จะทำ data migration กลับอย่างเป็นขั้นตอน
+ไม่มี production สำรองบนผู้ให้บริการภายนอก การกู้คืนต้องใช้ release และฐานข้อมูลสำรองของ VPS ตามขั้นตอนในเอกสารนี้ ห้ามเปลี่ยน `DATABASE_URL` ไปยังฐานข้อมูลอื่นเพื่อแก้ incident แบบเฉพาะหน้า
 
 ## 9. งานปฏิบัติการที่ยังควรเพิ่ม
 
@@ -156,7 +158,41 @@ Vercel และ Aiven เป็นระบบเดิมหลัง cutover 
 - สำเนา backup นอก VPS ก่อนเริ่มใช้งานจริงในวงกว้าง
 - บันทึกและทบทวนขั้นตอนกู้คืนหลังการเปลี่ยนแปลงโครงสร้างระบบ
 
-## Backup และ disk alerts
+## 10. Maintenance timers บน VPS
+
+หลัง deploy release ที่มีไฟล์ systemd ชุดนี้ ให้ติดตั้งครั้งแรกหรือรันซ้ำเมื่อ unit เปลี่ยน:
+
+```bash
+sudo /opt/ncss2026/current/scripts/install-vps-maintenance.sh
+```
+
+timer จะเรียก health check เวลา 01:30 และล้าง audit log ตาม retention เวลา 02:00 ของ Asia/Bangkok ทุกวัน โดยอ่าน `CRON_SECRET` จาก `/opt/ncss2026/shared/.env.production`
+
+ตรวจและทดลองแบบไม่รอเวลา:
+
+```bash
+sudo systemctl list-timers \
+  ncss2026-audit-retention.timer \
+  ncss2026-health-check.timer \
+  --all --full --no-pager
+sudo systemctl start ncss2026-maintenance@health-check.service
+sudo journalctl -u ncss2026-maintenance@health-check.service -n 20 --no-pager
+```
+
+## 11. Checklist ปิดระบบภายนอกเดิม
+
+ก่อนถือว่าการย้ายเสร็จสมบูรณ์ ให้ยืนยันจากหน้า provider โดยตรง:
+
+1. ถอด Git repository ออกจาก project deployment เดิม แล้วลบ project เมื่อไม่ต้องเก็บประวัติ
+2. ลบ GitHub deployment environments `Preview` และ `Production` ที่ bot เดิมสร้าง
+3. ปิดและลบบริการฐานข้อมูลเดิมหลังยืนยัน backup บน VPS และ revoke credential ที่เกี่ยวข้อง
+4. เปิด Pull Request ทดสอบหนึ่งรายการ แล้วตรวจว่าไม่มี deployment bot เดิมสร้าง check หรือ environment ใหม่
+
+สถานะเมื่อ 2026-08-12: ถอดและลบ project deployment เดิมแล้ว, terminate และลบ managed MySQL/project เดิมแล้ว และลบ GitHub deployment environments `Preview`/`Production` แล้ว การตรวจรอบสุดท้ายคือ push commit ใหม่และยืนยันว่าไม่มี deployment check หรือ environment ถูกสร้างกลับมา
+
+ไฟล์ migration runner 001–018 เป็นประวัติที่ถูก checksum และห้ามแก้ จึงอาจยังมีชื่อตัวแปรจาก provider เดิมอยู่ในไฟล์เหล่านั้น ชื่อดังกล่าวไม่ใช่ dependency ที่ active และต้องคงไว้เพื่อให้ตรวจ checksum ของ production ผ่าน
+
+## 12. Backup และ disk alerts
 
 ไฟล์สำหรับ monitoring อยู่ใน `scripts/ncss-send-alert.sh`,
 `scripts/ncss-system-monitor.sh` และ `ops/systemd/` ตัวตรวจจะตรวจทุกชั่วโมงว่า:

@@ -8,5 +8,5 @@
 - `templates/` เก็บไฟล์ PDF แม่แบบต้นฉบับ
 - `fonts/` เก็บไฟล์ฟอนต์ที่ต้องฝังใน PDF
 
-เมื่อนำระบบสร้าง PDF ขึ้น Vercel ต้องกำหนด `outputFileTracingIncludes`
-ใน `next.config.ts` ให้รวมไฟล์ที่ Route Handler ใช้งานด้วย
+`next.config.ts` ต้องกำหนด `outputFileTracingIncludes` ให้รวมไฟล์ที่ Route Handler
+ใช้งาน เพื่อให้ release ที่ build สำหรับ VPS มีแม่แบบและฟอนต์ครบถ้วน
