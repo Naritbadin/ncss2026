@@ -37,7 +37,7 @@ test("sensitive routes retain their server-side role guards", () => {
   }
 });
 
-test("school-wide aggregates remain visible while individual sensitive insights are advisor-scoped", () => {
+test("school-wide aggregates and individual sensitive insights remain visible to staff roles", () => {
   const classroomSource = readFileSync(
     join(process.cwd(), "src/app/(dashboard)/information/classrooms/[classroomId]/page.tsx"),
     "utf8",
@@ -57,7 +57,7 @@ test("school-wide aggregates remain visible while individual sensitive insights 
   assert.ok(
     studentSource.indexOf("if (!canViewSensitive)")
       < studentSource.indexOf("const insights = await getStudentInsights"),
-    "teacher access must be checked before individual insights are queried",
+    "staff read access must be checked before individual insights are queried",
   );
 });
 

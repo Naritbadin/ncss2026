@@ -39,7 +39,6 @@ type BasicStudentProfileRow = RowDataPacket & {
   current_status_code: string | null;
   firstname: string;
   id: number;
-  is_advisee: number;
   lastname: string;
   prefix: string;
   room: number | null;
@@ -141,22 +140,18 @@ export default async function StudentBasicProfilePage({ params }: Props) {
   const id = Number(studentId);
   const [basicRows] = await db.execute<BasicStudentProfileRow[]>(
     `SELECT s.id,s.student_code,s.prefix,s.firstname,s.lastname,s.status,s.current_status_code,
-            c.name classroom_name,c.class_level,c.room,se.student_number,
-            EXISTS(
-              SELECT 1 FROM classroom_advisors ca
-              WHERE ca.classroom_id=se.classroom_id AND ca.teacher_user_id=:viewerId
-            ) is_advisee
+            c.name classroom_name,c.class_level,c.room,se.student_number
      FROM students s
      LEFT JOIN academic_years active_ay ON active_ay.is_active=TRUE
      LEFT JOIN student_enrollments se ON se.student_id=s.id AND se.academic_year_id=active_ay.id
      LEFT JOIN classrooms c ON c.id=se.classroom_id
      WHERE s.id=:id AND s.deleted_at IS NULL
      LIMIT 1`,
-    { id, viewerId: viewer.id },
+    { id },
   );
   const basicStudent = basicRows[0];
   if (!basicStudent) notFound();
-  if (!canAccessSensitiveStudentProfile(viewer.role, Boolean(basicStudent.is_advisee))) {
+  if (!canAccessSensitiveStudentProfile(viewer.role)) {
     return <BasicStudentProfile student={basicStudent} />;
   }
 
