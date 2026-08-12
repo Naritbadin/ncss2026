@@ -52,7 +52,7 @@ export function DmcImportWorkflowCard() {
           อัปเดตข้อมูลนักเรียนจาก DMC (.xlsx)
         </CardTitle>
         <CardDescription>
-          เติมวันเกิด เลขบัตร ที่อยู่ ผู้ปกครอง สุขภาพ และความด้อยโอกาส โดยจับคู่จากรหัสนักเรียนเดิมเท่านั้น
+          ใช้ DMC เป็นข้อมูลหลักเพื่อเพิ่มหรืออัปเดตนักเรียน ทะเบียน ห้องเรียน ที่อยู่ ผู้ปกครอง สุขภาพ และความด้อยโอกาส
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -60,8 +60,8 @@ export function DmcImportWorkflowCard() {
           <div className="flex items-start gap-3">
             <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-brand-foreground" />
             <div>
-              <p className="font-medium text-brand-foreground">ระบบไม่สร้างนักเรียนและไม่ย้ายห้อง</p>
-              <p className="mt-1 text-muted-foreground">หากรหัส ชื่อ ห้อง เลขบัตร หรือข้อมูลอ้างอิงไม่ตรง ระบบจะหยุดก่อนบันทึกและแจ้งแถวที่ต้องแก้ไข</p>
+              <p className="font-medium text-brand-foreground">DMC เป็นแหล่งข้อมูลหลักสำหรับการนำเข้าครั้งนี้</p>
+              <p className="mt-1 text-muted-foreground">ข้อมูลเดิมจะถูกเขียนทับตาม DMC นักเรียนใหม่จะถูกเพิ่มและลงทะเบียนในห้องที่ระบุโดยยังไม่กำหนดเลขที่ ส่วนเลขบัตรซ้ำกับนักเรียนคนอื่นจะยังถูกบล็อกเพื่อป้องกันข้อมูลปะปน</p>
             </div>
           </div>
         </div>
@@ -72,7 +72,7 @@ export function DmcImportWorkflowCard() {
               <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700" />
               <div>
                 <p className="font-medium text-emerald-950">อัปเดตข้อมูล DMC สำเร็จ</p>
-                <p className="mt-1 text-emerald-900">อัปเดตนักเรียน {state.summary.updated} คน โดยไม่สร้างนักเรียนหรือเปลี่ยน enrollment</p>
+                <p className="mt-1 text-emerald-900">เพิ่ม {state.summary.created} คน · อัปเดต {state.summary.updated} คน · ย้ายห้อง {state.summary.moved} คน</p>
               </div>
             </div>
           </section>
@@ -97,7 +97,8 @@ export function DmcImportWorkflowCard() {
           <section className="rounded-md border border-brand-border bg-brand-soft p-4">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div>
-                <p className="font-medium text-brand-foreground">ตรวจสอบแล้ว พร้อมอัปเดต {state.summary.total} คน</p>
+                <p className="font-medium text-brand-foreground">ตรวจสอบแล้ว พร้อมนำเข้า {state.summary.total} คน</p>
+                <p className="mt-1 text-sm text-brand-foreground">เพิ่ม {state.summary.created} คน · อัปเดต {state.summary.updated} คน · ย้ายห้อง {state.summary.moved} คน</p>
                 <p className="mt-1 text-sm text-muted-foreground">กรุณาตรวจตัวอย่างด้านล่างก่อนยืนยัน ข้อมูลที่บันทึกจะมี audit log</p>
               </div>
               <form action={commit}>
@@ -107,7 +108,7 @@ export function DmcImportWorkflowCard() {
             <div className="mt-4 max-h-64 overflow-auto rounded-md border bg-white">
               <table className="w-full text-left text-sm">
                 <thead className="sticky top-0 bg-muted text-muted-foreground">
-                  <tr><th className="px-3 py-2 font-medium">แถว</th><th className="px-3 py-2 font-medium">รหัส</th><th className="px-3 py-2 font-medium">ข้อมูลที่จะเติม</th></tr>
+                  <tr><th className="px-3 py-2 font-medium">แถว</th><th className="px-3 py-2 font-medium">รหัส</th><th className="px-3 py-2 font-medium">การเปลี่ยนแปลง</th></tr>
                 </thead>
                 <tbody>
                   {state.previewRows.map((row) => (
@@ -120,7 +121,7 @@ export function DmcImportWorkflowCard() {
                 </tbody>
               </table>
             </div>
-            {state.summary.total > state.previewRows.length ? <p className="mt-2 text-xs text-muted-foreground">แสดงตัวอย่าง 30 คนแรก จากทั้งหมด {state.summary.total} คน</p> : null}
+            <p className="mt-2 text-xs text-muted-foreground">แสดงรายการครบทั้ง {state.summary.total} คน เลื่อนในตารางเพื่อตรวจสอบก่อนยืนยัน</p>
           </section>
         ) : null}
 

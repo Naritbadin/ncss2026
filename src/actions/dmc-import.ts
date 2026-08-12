@@ -1,14 +1,17 @@
 "use server";
 
+import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import type { PoolConnection, RowDataPacket } from "mysql2/promise";
 
 import { auditJson } from "@/lib/audit-policy";
 import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { classifyDmcStudentImport } from "@/lib/dmc-authoritative-import";
 import { DMC_MAX_XLSX_BYTES } from "@/lib/dmc-import-policy";
 import { parseDmcStudentWorkbook, type DmcImportIssue, type DmcStudentRow } from "@/lib/dmc-student-import";
 import { createImportPreviewToken, verifyImportPreviewToken } from "@/lib/import-preview-token";
+import { hashPassword } from "@/lib/password";
 import { bangkokNow } from "@/lib/school-time";
 
 export type DmcImportPreviewRow = {
@@ -23,7 +26,7 @@ export type DmcImportState = {
   previewToken?: string;
   reason?: string;
   status: "idle" | "preview" | "success" | "error";
-  summary?: { total: number; updated: number };
+  summary?: { created: number; moved: number; total: number; updated: number };
 };
 
 type ReferenceIds = {
@@ -37,10 +40,15 @@ type ReferenceIds = {
 };
 
 type DmcPlan = {
+  action: "create" | "update";
+  advisorId: number;
   birthDateChanged: boolean;
+  classroomId: number;
+  moved: boolean;
+  previousStatusCode: string | null;
   refs: ReferenceIds;
   row: DmcStudentRow;
-  studentId: number;
+  studentId: number | null;
 };
 
 function emptyState(): DmcImportState {
@@ -62,16 +70,6 @@ function lookupKey(value: unknown) {
     .replace(/^(จังหวัด|อำเภอ|เขต|ตำบล|แขวง)/, "")
     .replace(/\s/g, "")
     .replace(/อื่น\s*ๆ/g, "อื่นๆ");
-}
-
-function hasConfirmedConflict(existing: unknown, incoming: unknown) {
-  if (existing === null || existing === undefined || normalizeName(existing) === "") return false;
-  if (incoming === null || incoming === undefined || normalizeName(incoming) === "") return false;
-  return normalizeName(existing) !== normalizeName(incoming);
-}
-
-function parentFullname(parent: RowDataPacket | undefined) {
-  return parent ? [parent.firstname, parent.lastname].map(normalizeName).filter(Boolean).join(" ") : "";
 }
 
 function decodeWorkbook(base64: string) {
@@ -105,11 +103,63 @@ async function referenceMap(connection: PoolConnection, table: string) {
   return new Map(rows.map((row) => [lookupKey(row.name_th), Number(row.id)]));
 }
 
-async function planDmcImport(connection: PoolConnection, rows: DmcStudentRow[], lock = false) {
+function parentFullname(parent: RowDataPacket | undefined) {
+  return parent ? [parent.firstname, parent.lastname].map(normalizeName).filter(Boolean).join(" ") : "";
+}
+
+async function ensureDmcReferences(connection: PoolConnection, rows: DmcStudentRow[]) {
+  for (const [table, names] of [
+    ["ref_religions", rows.map((row) => row.religion)],
+    ["ref_nationalities", rows.map((row) => row.nationality)],
+    ["ref_ethnicities", rows.map((row) => row.ethnicity)],
+  ] as const) {
+    const existing = await referenceMap(connection, table);
+    for (const name of new Set(names.map(normalizeName).filter(Boolean))) {
+      if (!existing.has(lookupKey(name))) await connection.execute(`INSERT IGNORE INTO ${table}(name_th) VALUES(?)`, [name]);
+    }
+  }
+
+  const [provinceRows] = await connection.query<RowDataPacket[]>(`SELECT id,name_th FROM ref_provinces`);
+  const [districtRows] = await connection.query<RowDataPacket[]>(`SELECT id,province_id,name_th FROM ref_districts`);
+  const [subdistrictRows] = await connection.query<RowDataPacket[]>(`SELECT id,district_id,name_th FROM ref_subdistricts`);
+  const provinceByName = new Map(provinceRows.map((item) => [lookupKey(item.name_th), Number(item.id)]));
+  const districtByName = new Map(districtRows.map((item) => [`${Number(item.province_id)}:${lookupKey(item.name_th)}`, Number(item.id)]));
+  const subdistrictByName = new Map(subdistrictRows.map((item) => [`${Number(item.district_id)}:${lookupKey(item.name_th)}`, Number(item.id)]));
+  for (const row of rows) {
+    const provinceName = normalizeName(row.address.province);
+    const districtName = normalizeName(row.address.district);
+    const subdistrictName = normalizeName(row.address.subdistrict);
+    if (!provinceName || !districtName || !subdistrictName) continue;
+    let provinceId = provinceByName.get(lookupKey(provinceName));
+    if (!provinceId) {
+      const [result] = await connection.execute(`INSERT INTO ref_provinces(name_th) VALUES(?)`, [provinceName]);
+      provinceId = Number((result as { insertId: number }).insertId);
+      provinceByName.set(lookupKey(provinceName), provinceId);
+    }
+    const districtKey = `${provinceId}:${lookupKey(districtName)}`;
+    let districtId = districtByName.get(districtKey);
+    if (!districtId) {
+      const [result] = await connection.execute(`INSERT INTO ref_districts(province_id,name_th) VALUES(?,?)`, [provinceId, districtName]);
+      districtId = Number((result as { insertId: number }).insertId);
+      districtByName.set(districtKey, districtId);
+    }
+    const subdistrictKey = `${districtId}:${lookupKey(subdistrictName)}`;
+    if (!subdistrictByName.has(subdistrictKey)) {
+      const [result] = await connection.execute(
+        `INSERT INTO ref_subdistricts(district_id,name_th,zipcode) VALUES(?,?,NULL)`,
+        [districtId, subdistrictName],
+      );
+      subdistrictByName.set(subdistrictKey, Number((result as { insertId: number }).insertId));
+    }
+  }
+}
+
+async function planDmcImport(connection: PoolConnection, rows: DmcStudentRow[], lock = false, createReferences = false) {
   const errors: DmcImportIssue[] = [];
   const plans: DmcPlan[] = [];
   const previewRows: DmcImportPreviewRow[] = [];
   const { academicYearId, termId } = await activePeriod(connection, lock);
+  if (createReferences) await ensureDmcReferences(connection, rows);
   const codes = rows.map((row) => row.studentCode);
   const citizenIds = rows.map((row) => row.citizenId);
 
@@ -117,12 +167,14 @@ async function planDmcImport(connection: PoolConnection, rows: DmcStudentRow[], 
     `SELECT s.id,s.student_code,s.citizen_id,s.prefix,s.firstname,s.lastname,
             DATE_FORMAT(s.birth_date,'%Y-%m-%d') birth_date,s.gender,s.religion_id,
             s.nationality_id,s.ethnicity_id,s.blood_type,s.disadvantage_status,
+            s.current_status_code,
+            se.classroom_id active_classroom_id,se.student_number,
             c.class_level active_class_level,c.room active_room
      FROM students s
      LEFT JOIN student_enrollments se
        ON se.student_id=s.id AND se.academic_year_id=? AND se.status='กำลังศึกษา'
      LEFT JOIN classrooms c ON c.id=se.classroom_id
-     WHERE s.student_code IN (?) AND s.deleted_at IS NULL${lock ? " FOR UPDATE" : ""}`,
+     WHERE s.student_code IN (?)${lock ? " FOR UPDATE" : ""}`,
     [academicYearId, codes],
   );
   const studentByCode = new Map(studentRows.map((row) => [String(row.student_code), row]));
@@ -158,6 +210,21 @@ async function planDmcImport(connection: PoolConnection, rows: DmcStudentRow[], 
   );
   const ownerByCitizenId = new Map(citizenRows.map((row) => [String(row.citizen_id), String(row.student_code)]));
 
+  const [classroomRows] = await connection.query<RowDataPacket[]>(
+    `SELECT c.id,c.class_level,c.room,
+            (SELECT ca.teacher_user_id FROM classroom_advisors ca
+             JOIN users u ON u.id=ca.teacher_user_id AND u.deleted_at IS NULL
+             JOIN teachers t ON t.user_id=u.id AND t.deleted_at IS NULL
+             WHERE ca.classroom_id=c.id AND t.employment_status='ปฏิบัติงาน'
+             ORDER BY ca.is_primary DESC,ca.id LIMIT 1) advisor_id
+     FROM classrooms c WHERE c.academic_year_id=?`,
+    [academicYearId],
+  );
+  const classroomByKey = new Map(classroomRows.map((item) => [
+    `${lookupKey(item.class_level)}:${Number(item.room)}`,
+    item,
+  ]));
+
   const [provinceRows] = await connection.query<RowDataPacket[]>(`SELECT id,name_th FROM ref_provinces`);
   const [districtRows] = await connection.query<RowDataPacket[]>(`SELECT id,province_id,name_th FROM ref_districts`);
   const [subdistrictRows] = await connection.query<RowDataPacket[]>(`SELECT id,district_id,name_th,zipcode FROM ref_subdistricts`);
@@ -168,55 +235,50 @@ async function planDmcImport(connection: PoolConnection, rows: DmcStudentRow[], 
 
   for (const row of rows) {
     const existing = studentByCode.get(row.studentCode);
-    if (!existing) {
-      errors.push({ row: row.rowNumber, message: `แถวที่ ${row.rowNumber}: ไม่พบรหัสนักเรียน ${row.studentCode} ในระบบ ระบบจะไม่สร้างนักเรียนใหม่` });
+    const classroom = classroomByKey.get(`${lookupKey(row.classLevel)}:${row.room}`);
+    if (!classroom) {
+      errors.push({ row: row.rowNumber, message: `แถวที่ ${row.rowNumber}: ไม่พบห้อง ${row.classLevel}/${row.room} ในปีการศึกษาปัจจุบัน` });
+      continue;
+    }
+    if (!classroom.advisor_id) {
+      errors.push({ row: row.rowNumber, message: `แถวที่ ${row.rowNumber}: ห้อง ${row.classLevel}/${row.room} ยังไม่มีครูที่ปรึกษาที่ปฏิบัติงานอยู่` });
       continue;
     }
 
-    const expectedName = `${normalizeName(existing.prefix)}${normalizeName(existing.firstname)} ${normalizeName(existing.lastname)}`;
+    const expectedName = existing ? `${normalizeName(existing.prefix)}${normalizeName(existing.firstname)} ${normalizeName(existing.lastname)}` : "";
     const sourceName = `${normalizeName(row.prefix)}${normalizeName(row.firstname)} ${normalizeName(row.lastname)}`;
-    const studentId = Number(existing.id);
+    const studentId = existing ? Number(existing.id) : null;
+    const classification = classifyDmcStudentImport({
+      currentClassroomId: existing?.active_classroom_id ? Number(existing.active_classroom_id) : null,
+      existingStudentId: studentId,
+      targetClassroomId: Number(classroom.id),
+    });
     const changedFields: string[] = [];
-    if (expectedName !== sourceName) {
-      errors.push({ row: row.rowNumber, message: `แถวที่ ${row.rowNumber}: ชื่อ ${sourceName} ไม่ตรงกับรหัส ${row.studentCode} ในระบบ (${expectedName})` });
-    }
-    if (!existing.active_class_level) {
-      errors.push({ row: row.rowNumber, message: `แถวที่ ${row.rowNumber}: นักเรียน ${row.studentCode} ไม่มี enrollment ในปีการศึกษาปัจจุบัน` });
-    } else if (lookupKey(existing.active_class_level) !== lookupKey(row.classLevel) || Number(existing.active_room) !== row.room) {
-      errors.push({ row: row.rowNumber, message: `แถวที่ ${row.rowNumber}: ห้องจาก DMC ${row.classLevel}/${row.room} ไม่ตรงกับระบบ ${existing.active_class_level}/${existing.active_room}` });
-    }
-    if (existing.citizen_id && String(existing.citizen_id) !== row.citizenId) {
-      errors.push({ row: row.rowNumber, message: `แถวที่ ${row.rowNumber}: เลขบัตรประชาชนเดิมของนักเรียน ${row.studentCode} ไม่ตรงกับไฟล์ DMC` });
+    if (!existing) changedFields.push("สร้างนักเรียนและ enrollment");
+    else {
+      if (expectedName !== sourceName) changedFields.push("ชื่อ-นามสกุล");
+      if (classification.moved) changedFields.push(`ย้ายไป ${row.classLevel}/${row.room}`);
+      if (existing.citizen_id && String(existing.citizen_id) !== row.citizenId) changedFields.push("เลขบัตรประชาชน");
     }
     const citizenOwner = ownerByCitizenId.get(row.citizenId);
     if (citizenOwner && citizenOwner !== row.studentCode) {
       errors.push({ row: row.rowNumber, message: `แถวที่ ${row.rowNumber}: เลขบัตรประชาชนถูกใช้โดยรหัสนักเรียน ${citizenOwner} แล้ว` });
     }
-    if (hasConfirmedConflict(existing.birth_date, row.birthDate)) {
-      errors.push({ row: row.rowNumber, message: `แถวที่ ${row.rowNumber}: วันเกิดเดิม ${existing.birth_date} ไม่ตรงกับ DMC ${row.birthDate}` });
-    } else if (normalizeName(existing.birth_date) !== row.birthDate) changedFields.push("วันเกิด");
-    if (hasConfirmedConflict(existing.gender, row.gender)) {
-      errors.push({ row: row.rowNumber, message: `แถวที่ ${row.rowNumber}: เพศเดิมไม่ตรงกับข้อมูล DMC` });
-    } else if (normalizeName(existing.gender) !== row.gender) changedFields.push("เพศ");
+    if (normalizeName(existing?.birth_date) !== row.birthDate) changedFields.push("วันเกิด");
+    if (normalizeName(existing?.gender) !== row.gender) changedFields.push("เพศ");
 
     const religionId = religionByName.get(lookupKey(row.religion));
     const nationalityId = nationalityByName.get(lookupKey(row.nationality));
     const ethnicityId = ethnicityByName.get(lookupKey(row.ethnicity));
-    if (!religionId) errors.push({ row: row.rowNumber, message: `แถวที่ ${row.rowNumber}: ไม่พบศาสนา “${row.religion}” ในข้อมูลอ้างอิง` });
-    if (!nationalityId) errors.push({ row: row.rowNumber, message: `แถวที่ ${row.rowNumber}: ไม่พบสัญชาติ “${row.nationality}” ในข้อมูลอ้างอิง` });
-    if (!ethnicityId) errors.push({ row: row.rowNumber, message: `แถวที่ ${row.rowNumber}: ไม่พบเชื้อชาติ “${row.ethnicity}” ในข้อมูลอ้างอิง` });
+    if (!religionId || !nationalityId || !ethnicityId) changedFields.push("เพิ่มข้อมูลอ้างอิง");
     for (const [label, existingId, sourceId] of [
-      ["ศาสนา", existing.religion_id, religionId],
-      ["สัญชาติ", existing.nationality_id, nationalityId],
-      ["เชื้อชาติ", existing.ethnicity_id, ethnicityId],
+      ["ศาสนา", existing?.religion_id, religionId],
+      ["สัญชาติ", existing?.nationality_id, nationalityId],
+      ["เชื้อชาติ", existing?.ethnicity_id, ethnicityId],
     ] as const) {
-      if (existingId && sourceId && Number(existingId) !== sourceId) {
-        errors.push({ row: row.rowNumber, message: `แถวที่ ${row.rowNumber}: ${label}เดิมไม่ตรงกับข้อมูล DMC` });
-      } else if (!existingId && sourceId) changedFields.push(label);
+      if (sourceId && Number(existingId) !== sourceId) changedFields.push(label);
     }
-    if (row.bloodType && hasConfirmedConflict(existing.blood_type, row.bloodType)) {
-      errors.push({ row: row.rowNumber, message: `แถวที่ ${row.rowNumber}: กลุ่มเลือดเดิมไม่ตรงกับข้อมูล DMC` });
-    } else if (!existing.blood_type && row.bloodType) changedFields.push("กลุ่มเลือด");
+    if (row.bloodType && normalizeName(existing?.blood_type) !== row.bloodType) changedFields.push("กลุ่มเลือด");
 
     let provinceId: number | null = null;
     let districtId: number | null = null;
@@ -224,34 +286,25 @@ async function planDmcImport(connection: PoolConnection, rows: DmcStudentRow[], 
     let zipcode: string | null = null;
     if (row.address.province || row.address.district || row.address.subdistrict) {
       const province = provinceByName.get(lookupKey(row.address.province));
-      if (!province) errors.push({ row: row.rowNumber, message: `แถวที่ ${row.rowNumber}: ไม่พบจังหวัด “${row.address.province ?? "-"}”` });
       provinceId = province ? Number(province.id) : null;
       const district = provinceId
         ? districtRows.find((item) => Number(item.province_id) === provinceId && lookupKey(item.name_th) === lookupKey(row.address.district))
         : undefined;
-      if (!district) errors.push({ row: row.rowNumber, message: `แถวที่ ${row.rowNumber}: ไม่พบอำเภอ “${row.address.district ?? "-"}” ในจังหวัดที่ระบุ` });
       districtId = district ? Number(district.id) : null;
       const subdistrict = districtId
         ? subdistrictRows.find((item) => Number(item.district_id) === districtId && lookupKey(item.name_th) === lookupKey(row.address.subdistrict))
         : undefined;
-      if (!subdistrict) errors.push({ row: row.rowNumber, message: `แถวที่ ${row.rowNumber}: ไม่พบตำบล “${row.address.subdistrict ?? "-"}” ในอำเภอที่ระบุ` });
       subdistrictId = subdistrict ? Number(subdistrict.id) : null;
       zipcode = subdistrict ? String(subdistrict.zipcode ?? "") || null : null;
+      if (!province || !district || !subdistrict) changedFields.push("เพิ่มจังหวัด/อำเภอ/ตำบล");
     }
 
-    const existingAddress = addressByStudentId.get(studentId);
+    const existingAddress = studentId ? addressByStudentId.get(studentId) : undefined;
     if (existingAddress) {
-      const addressChecks = [
-        ["บ้านเลขที่", existingAddress.house_no, row.address.houseNo],
-        ["หมู่", existingAddress.moo, row.address.moo],
-        ["ถนน/ซอย", existingAddress.road, row.address.road],
-        ["ตำบล", existingAddress.subdistrict_id, subdistrictId],
-        ["อำเภอ", existingAddress.district_id, districtId],
-        ["จังหวัด", existingAddress.province_id, provinceId],
-      ] as const;
-      for (const [label, previous, incoming] of addressChecks) {
-        if (hasConfirmedConflict(previous, incoming)) errors.push({ row: row.rowNumber, message: `แถวที่ ${row.rowNumber}: ${label}ตามทะเบียนบ้านเดิมไม่ตรงกับ DMC` });
-      }
+      if (normalizeName(existingAddress.house_no) !== normalizeName(row.address.houseNo)
+        || normalizeName(existingAddress.moo) !== normalizeName(row.address.moo)
+        || normalizeName(existingAddress.road) !== normalizeName(row.address.road)
+        || Number(existingAddress.subdistrict_id) !== subdistrictId) changedFields.push("ที่อยู่ตามทะเบียนบ้าน");
     } else if (provinceId && districtId && subdistrictId) changedFields.push("ที่อยู่ตามทะเบียนบ้าน");
 
     const parentChecks = [
@@ -261,27 +314,28 @@ async function planDmcImport(connection: PoolConnection, rows: DmcStudentRow[], 
     ] as const;
     for (const [code, type, person] of parentChecks) {
       if (!person) continue;
-      const previous = parentByKey.get(`${studentId}:${code}`) ?? parentByKey.get(`${studentId}:${type}`);
+      const previous = studentId ? parentByKey.get(`${studentId}:${code}`) ?? parentByKey.get(`${studentId}:${type}`) : undefined;
       const incomingName = [person.firstname, person.lastname].map(normalizeName).filter(Boolean).join(" ");
-      if (previous && lookupKey(parentFullname(previous)) !== lookupKey(incomingName)) {
-        errors.push({ row: row.rowNumber, message: `แถวที่ ${row.rowNumber}: ชื่อ${type}เดิมไม่ตรงกับข้อมูล DMC` });
-      } else if (!previous) changedFields.push(type);
-      if (previous && hasConfirmedConflict(previous.occupation, person.occupation)) {
-        errors.push({ row: row.rowNumber, message: `แถวที่ ${row.rowNumber}: อาชีพ${type}เดิมไม่ตรงกับข้อมูล DMC` });
-      }
-      if (code === "guardian" && previous && hasConfirmedConflict(previous.relationship_detail, person.relationship)) {
-        errors.push({ row: row.rowNumber, message: `แถวที่ ${row.rowNumber}: ความสัมพันธ์ผู้ปกครองเดิมไม่ตรงกับข้อมูล DMC` });
-      }
+      if (!previous || lookupKey(parentFullname(previous)) !== lookupKey(incomingName) || normalizeName(previous.occupation) !== normalizeName(person.occupation)) changedFields.push(type);
+      if (code === "guardian" && previous && normalizeName(previous.relationship_detail) !== normalizeName(person.relationship)) changedFields.push("ความสัมพันธ์ผู้ปกครอง");
     }
 
-    const previousHealth = healthByStudentId.get(studentId);
+    const previousHealth = studentId ? healthByStudentId.get(studentId) : undefined;
     if (!previousHealth || Number(previousHealth.weight_kg) !== row.weightKg || Number(previousHealth.height_cm) !== row.heightCm) changedFields.push("น้ำหนัก/ส่วนสูง");
-    if (normalizeName(existing.disadvantage_status) !== normalizeName(row.disadvantageStatus)) changedFields.push("ความด้อยโอกาส");
+    if (normalizeName(existing?.disadvantage_status) !== normalizeName(row.disadvantageStatus)) changedFields.push("ความด้อยโอกาส");
 
-    if (!religionId || !nationalityId || !ethnicityId) continue;
+    if (createReferences && (!religionId || !nationalityId || !ethnicityId)) {
+      errors.push({ row: row.rowNumber, message: `แถวที่ ${row.rowNumber}: ไม่สามารถสร้างข้อมูลอ้างอิงจาก DMC ได้` });
+      continue;
+    }
     plans.push({
-      birthDateChanged: String(existing.birth_date ?? "").slice(0, 10) !== row.birthDate,
-      refs: { districtId, ethnicityId, nationalityId, provinceId, religionId, subdistrictId, zipcode },
+      action: classification.action,
+      advisorId: Number(classroom.advisor_id),
+      birthDateChanged: Boolean(existing) && String(existing?.birth_date ?? "").slice(0, 10) !== row.birthDate,
+      classroomId: Number(classroom.id),
+      moved: classification.moved,
+      previousStatusCode: existing ? String(existing.current_status_code ?? "") || null : null,
+      refs: { districtId, ethnicityId: ethnicityId ?? 0, nationalityId: nationalityId ?? 0, provinceId, religionId: religionId ?? 0, subdistrictId, zipcode },
       row,
       studentId,
     });
@@ -326,38 +380,89 @@ async function upsertParent(
   } else {
     await connection.execute(
       `UPDATE student_parent_mappings SET relationship_code=:relationshipCode,
-        relationship_detail=COALESCE(:relationshipDetail,relationship_detail)
+        relationship_detail=:relationshipDetail
        WHERE student_id=:studentId AND parent_id=:parentId AND relationship_type=:relationshipType`,
       { parentId, relationshipCode, relationshipDetail, relationshipType, studentId },
     );
     await connection.execute(
       `UPDATE parents SET prefix=:prefix,firstname=:firstname,lastname=:lastname,
-        occupation=COALESCE(:occupation,occupation) WHERE id=:parentId`,
+        occupation=:occupation WHERE id=:parentId`,
       { ...person, parentId },
     );
   }
 }
 
 async function commitPlans(connection: PoolConnection, plans: DmcPlan[], actorUserId: number, reason: string, termId: number, academicYearId: number) {
+  const importedOn = bangkokNow().date;
+  const placeholderHash = hashPassword(randomBytes(32).toString("hex"));
   for (const plan of plans) {
-    const { refs, row, studentId } = plan;
-    await connection.execute(
-      `UPDATE students SET citizen_id=:citizenId,gender=:gender,birth_date=:birthDate,
-        blood_type=COALESCE(:bloodType,blood_type),religion_id=:religionId,
-        nationality_id=:nationalityId,ethnicity_id=:ethnicityId,disadvantage_status=:disadvantageStatus
-       WHERE id=:studentId`,
-      { ...refs, ...row, studentId },
-    );
-    if (plan.birthDateChanged) {
-      await connection.execute(`UPDATE student_accounts SET session_version=session_version+1 WHERE student_id=:studentId`, { studentId });
+    const { refs, row } = plan;
+    let studentId = plan.studentId;
+    if (!studentId) {
+      const [result] = await connection.execute(
+        `INSERT INTO students
+          (student_code,citizen_id,prefix,firstname,lastname,class_level,room,advisor_id,status,
+           current_status_code,admission_date,admission_academic_year_id,gender,birth_date,blood_type,
+           religion_id,nationality_id,ethnicity_id,disadvantage_status)
+         VALUES
+          (:studentCode,:citizenId,:prefix,:firstname,:lastname,:classLevel,:room,:advisorId,'กำลังศึกษา',
+           'studying',:importedOn,:academicYearId,:gender,:birthDate,:bloodType,
+           :religionId,:nationalityId,:ethnicityId,:disadvantageStatus)`,
+        { ...refs, ...row, academicYearId, advisorId: plan.advisorId, importedOn },
+      );
+      studentId = Number((result as { insertId: number }).insertId);
+      await connection.execute(
+        `INSERT INTO student_status_history
+          (student_id,academic_year_id,old_status_code,new_status_code,changed_on,reason,actor_user_id)
+         VALUES(:studentId,:academicYearId,NULL,'studying',:importedOn,:reason,:actorUserId)`,
+        { academicYearId, actorUserId, importedOn, reason, studentId },
+      );
+    } else {
+      await connection.execute(
+        `UPDATE students SET citizen_id=:citizenId,prefix=:prefix,firstname=:firstname,lastname=:lastname,
+          class_level=:classLevel,room=:room,advisor_id=:advisorId,status='กำลังศึกษา',current_status_code='studying',
+          deleted_at=NULL,gender=:gender,birth_date=:birthDate,blood_type=:bloodType,
+          religion_id=:religionId,nationality_id=:nationalityId,ethnicity_id=:ethnicityId,
+          disadvantage_status=:disadvantageStatus WHERE id=:studentId`,
+        { ...refs, ...row, advisorId: plan.advisorId, studentId },
+      );
+      if (plan.previousStatusCode !== "studying") {
+        await connection.execute(
+          `INSERT INTO student_status_history
+            (student_id,academic_year_id,old_status_code,new_status_code,changed_on,reason,actor_user_id)
+           VALUES(:studentId,:academicYearId,:oldStatus,'studying',:importedOn,:reason,:actorUserId)`,
+          { academicYearId, actorUserId, importedOn, oldStatus: plan.previousStatusCode, reason, studentId },
+        );
+      }
     }
+    await connection.execute(
+      `INSERT INTO student_enrollments
+        (academic_year_id,student_id,classroom_id,student_number,status,enrolled_at)
+       VALUES(:academicYearId,:studentId,:classroomId,NULL,'กำลังศึกษา',:importedOn)
+       ON DUPLICATE KEY UPDATE
+        student_number=IF(classroom_id=VALUES(classroom_id),student_number,NULL),
+        classroom_id=VALUES(classroom_id),status='กำลังศึกษา',exited_at=NULL`,
+      { academicYearId, classroomId: plan.classroomId, importedOn, studentId },
+    );
+    await connection.execute(
+      `INSERT INTO student_accounts(student_id,username,password_hash,force_password_change,locked_at)
+       VALUES(:studentId,:studentCode,:passwordHash,FALSE,NULL)
+       ON DUPLICATE KEY UPDATE username=VALUES(username),
+        session_version=session_version+IF(:refreshSession,1,0)`,
+      {
+        passwordHash: placeholderHash,
+        refreshSession: plan.birthDateChanged || plan.previousStatusCode !== "studying",
+        studentCode: row.studentCode,
+        studentId,
+      },
+    );
     if (refs.provinceId && refs.districtId && refs.subdistrictId) {
       await connection.execute(
         `INSERT INTO student_addresses
           (student_id,address_type,house_no,moo,road,subdistrict_id,district_id,province_id,zipcode)
          VALUES(:studentId,'ตามทะเบียนบ้าน',:houseNo,:moo,:road,:subdistrictId,:districtId,:provinceId,:zipcode)
-         ON DUPLICATE KEY UPDATE house_no=COALESCE(VALUES(house_no),house_no),
-          moo=COALESCE(VALUES(moo),moo),road=COALESCE(VALUES(road),road),
+         ON DUPLICATE KEY UPDATE house_no=VALUES(house_no),
+          moo=VALUES(moo),road=VALUES(road),
           subdistrict_id=VALUES(subdistrict_id),district_id=VALUES(district_id),
           province_id=VALUES(province_id),zipcode=VALUES(zipcode)`,
         { ...refs, ...row.address, studentId },
@@ -378,9 +483,10 @@ async function commitPlans(connection: PoolConnection, plans: DmcPlan[], actorUs
   await connection.execute(
     `INSERT INTO audit_logs(actor_user_id,action,entity_table,new_values,reason)
      VALUES(:actorUserId,'import_dmc_student_enrichment','students',:newValues,:reason)`,
-    { actorUserId, newValues: auditJson({ total: plans.length, fields: ["citizenId", "birthDate", "address", "parents", "weightKg", "heightCm", "disadvantageStatus"] }), reason },
+    { actorUserId, newValues: auditJson({ created: plans.filter((plan) => plan.action === "create").length, moved: plans.filter((plan) => plan.moved).length, total: plans.length, fields: ["identity", "enrollment", "citizenId", "birthDate", "address", "parents", "weightKg", "heightCm", "disadvantageStatus"] }), reason },
   );
-  return { total: plans.length, updated: plans.length };
+  const created = plans.filter((plan) => plan.action === "create").length;
+  return { created, moved: plans.filter((plan) => plan.moved).length, total: plans.length, updated: plans.length - created };
 }
 
 function errorState(reason: string, error: unknown): DmcImportState {
@@ -399,13 +505,19 @@ async function previewDmc(base64: string, reason: string, actorUserId: number): 
     const connection = await db.getConnection();
     try {
       const result = await planDmcImport(connection, parsed.rows);
+      const created = result.plans.filter((plan) => plan.action === "create").length;
       return {
         errors: result.errors,
-        previewRows: result.previewRows.slice(0, 30),
+        previewRows: result.previewRows,
         previewToken: result.errors.length ? undefined : createImportPreviewToken(previewSecret(), { actorUserId, csv: base64, kind: "dmc", reason }),
         reason,
         status: result.errors.length ? "error" : "preview",
-        summary: { total: result.previewRows.length, updated: result.previewRows.length },
+        summary: {
+          created,
+          moved: result.plans.filter((plan) => plan.moved).length,
+          total: result.previewRows.length,
+          updated: result.previewRows.length - created,
+        },
       };
     } finally {
       connection.release();
@@ -434,11 +546,11 @@ async function commitDmc(base64: string, reason: string, actorUserId: number, to
     await connection.beginTransaction();
     transactionStarted = true;
     const period = await activePeriod(connection, true);
-    const result = await planDmcImport(connection, parsed.rows, true);
+    const result = await planDmcImport(connection, parsed.rows, true, true);
     if (result.errors.length) {
       await connection.rollback();
       transactionStarted = false;
-      return { errors: result.errors, previewRows: result.previewRows.slice(0, 30), reason, status: "error" };
+      return { errors: result.errors, previewRows: result.previewRows, reason, status: "error" };
     }
     const summary = await commitPlans(connection, result.plans, actorUserId, reason, period.termId, period.academicYearId);
     await connection.commit();
