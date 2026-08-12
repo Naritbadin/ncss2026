@@ -2,10 +2,13 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  attendanceOverviewTotals,
   executiveDayState,
-  prioritizeExecutiveRooms,
+  filterAttendanceRooms,
+  normalizeAttendanceRoomFocus,
+  prioritizeAttendanceRooms,
   roomUnrecordedCount,
-} from "./executive-dashboard.ts";
+} from "./attendance-dashboard.ts";
 
 const baseRoom = {
   absent_count: 0,
@@ -37,7 +40,7 @@ test("priority list puts unchecked rooms before absence and lateness", () => {
   const input = [lateRoom, absentRoom, uncheckedRoom];
 
   assert.deepEqual(
-    prioritizeExecutiveRooms(input).map((room) => room.name),
+    prioritizeAttendanceRooms(input).map((room) => room.name),
     ["ม.1/4", "ม.1/3", "ม.1/2"],
   );
   assert.deepEqual(input.map((room) => room.name), ["ม.1/2", "ม.1/3", "ม.1/4"]);
@@ -56,4 +59,40 @@ test("day state distinguishes urgent work, lateness watch, and all clear", () =>
     executiveDayState({ absent: 0, late: 0, staffAbsentOrMissing: 0, uncheckedRooms: 0 }),
     { activeSignals: 0, label: "เรียบร้อย", tone: "good" },
   );
+});
+
+test("attendance overview totals keep school and recording counts distinct", () => {
+  const uncheckedRoom = {
+    ...baseRoom,
+    id: 2,
+    name: "ม.1/2",
+    present_count: 0,
+    session_id: null,
+    student_count: 20,
+  };
+
+  assert.deepEqual(attendanceOverviewTotals([baseRoom, uncheckedRoom]), {
+    absent: 0,
+    checkedRooms: 1,
+    late: 0,
+    leave: 0,
+    recorded: 30,
+    totalRooms: 2,
+    totalStudents: 50,
+    unrecorded: 20,
+  });
+});
+
+test("attendance room focus accepts known values and filters prioritized rooms", () => {
+  const uncheckedRoom = { ...baseRoom, id: 2, name: "ม.1/2", present_count: 0, session_id: null };
+  const absentRoom = { ...baseRoom, absent_count: 2, id: 3, name: "ม.1/3", present_count: 28 };
+  const lateRoom = { ...baseRoom, id: 4, late_count: 1, name: "ม.1/4", present_count: 29 };
+  const rooms = [lateRoom, baseRoom, absentRoom, uncheckedRoom];
+
+  assert.equal(normalizeAttendanceRoomFocus("absent"), "absent");
+  assert.equal(normalizeAttendanceRoomFocus("unknown"), "all");
+  assert.deepEqual(filterAttendanceRooms(rooms, "unchecked").map((room) => room.id), [2]);
+  assert.deepEqual(filterAttendanceRooms(rooms, "absent").map((room) => room.id), [3]);
+  assert.deepEqual(filterAttendanceRooms(rooms, "late").map((room) => room.id), [4]);
+  assert.deepEqual(filterAttendanceRooms(rooms, "all").map((room) => room.id), [2, 3, 4, 1]);
 });

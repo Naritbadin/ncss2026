@@ -3,12 +3,11 @@ import type { RowDataPacket } from "mysql2";
 import { CalendarRange, CalendarDays, Settings2, Users } from "lucide-react";
 
 import { ClassAttendanceResetActionForm } from "@/components/admin-attendance-forms";
-import { AttendanceOverviewChartLoader } from "@/components/attendance-overview-chart-loader";
+import { AttendanceSchoolOverview } from "@/components/attendance-school-overview";
 import { pageParam, PaginationControls } from "@/components/pagination-controls";
 import { PdfExportButton } from "@/components/pdf-export-button";
 import { ReportHeader } from "@/components/report-header";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { FilterToolbar } from "@/components/ui/filter-toolbar";
 import { Input } from "@/components/ui/input";
 import { MetricStrip } from "@/components/ui/metric-strip";
@@ -18,6 +17,7 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { normalizeAttendanceRoomFocus } from "@/lib/attendance-dashboard";
 import { clampPage, pageOffset } from "@/lib/pagination";
 import { bangkokNow, formatThaiDate, monthRange, normalizeDateInput, normalizeMonthInput } from "@/lib/school-time";
 
@@ -30,7 +30,7 @@ type PersonRow = RowDataPacket & {
   id: number; student_number: number | null; student_code: string; fullname: string;
   status: string | null; note: string | null; present_count: number; late_count: number; leave_count: number; absent_count: number; total_count: number;
 };
-type Props = { searchParams?: Promise<{ classroomId?: string; date?: string; mode?: string; month?: string; page?: string; view?: string }> };
+type Props = { searchParams?: Promise<{ classroomId?: string; date?: string; focus?: string; mode?: string; month?: string; page?: string; view?: string }> };
 
 const PAGE_SIZE = 25;
 
@@ -102,6 +102,7 @@ export default async function AttendanceReportPage({ searchParams }: Props) {
   const requestedPage = pageParam(params?.page);
   const today = bangkokNow().date;
   const view = params?.view === "monthly" ? "monthly" : "daily";
+  const focus = normalizeAttendanceRoomFocus(params?.focus);
   const manageMode = user.role === "admin" && params?.mode === "manage";
   const date = normalizeDateInput(params?.date) ?? today;
   const month = normalizeMonthInput(params?.month) ?? today.slice(0, 7);
@@ -189,52 +190,28 @@ export default async function AttendanceReportPage({ searchParams }: Props) {
   const attendanceRate = total ? Math.round((attendedCount / total) * 100) : 0;
   const reportTitle = user.role === "teacher" ? "สรุปห้องที่ปรึกษา" : "รายงานการมาเรียน";
   const reportDescription = view === "daily"
-    ? `${formatThaiDate(date)} · ห้อง ${classroom?.name ?? "-"}`
+    ? user.role === "teacher"
+      ? `${formatThaiDate(date)} · ห้อง ${classroom?.name ?? "-"}`
+      : `${formatThaiDate(date)} · ภาพรวมทุกห้อง`
     : `เดือน ${month} · ห้อง ${classroom?.name ?? "-"}`;
-  const overviewChart = overview.map((room) => {
-    const present = Number(room.present_count);
-    const late = Number(room.late_count);
-    const leave = Number(room.leave_count);
-    const absent = Number(room.absent_count);
-    const studentCount = Number(room.student_count);
-    return {
-      id: Number(room.id),
-      name: room.name,
-      studentCount,
-      present,
-      late,
-      leave,
-      absent,
-      unrecorded: Math.max(studentCount - present - late - leave - absent, 0),
-      confirmed: Boolean(room.session_id),
-    };
-  });
 
   return (
     <div className="space-y-6">
       <ReportHeader
-        activeView={view === "monthly" ? `?view=monthly&classroomId=${classroomId}&month=${month}#room-detail` : `?view=daily&classroomId=${classroomId}&date=${date}#school-overview`}
+        activeView={view === "monthly" ? `?view=monthly&classroomId=${classroomId}&month=${month}#room-detail` : `?view=daily&classroomId=${classroomId}&date=${date}&focus=${focus}#school-overview`}
         description={reportDescription}
         title={reportTitle}
         views={[
-          { href: `?view=daily&classroomId=${classroomId}&date=${date}#school-overview`, label: "ภาพรวมรายวัน" },
-          { href: `?view=daily&classroomId=${classroomId}&date=${date}#room-detail`, label: "รายห้องรายวัน" },
+          { href: `?view=daily&classroomId=${classroomId}&date=${date}&focus=${focus}#school-overview`, label: "ภาพรวมรายวัน" },
+          { href: `?view=daily&classroomId=${classroomId}&date=${date}&focus=${focus}#room-detail`, label: "รายห้องรายวัน" },
           { href: `?view=monthly&classroomId=${classroomId}&month=${month}#room-detail`, label: "รายห้องรายเดือน" },
           { href: `/reports/attendance/absent?date=${date}`, label: "สาย / ลา / ขาด" },
         ]}
       />
 
-      <div className="scroll-mt-24" id="school-overview">
-        <MetricStrip className="lg:grid-cols-5" items={[
-          { detail: total ? `อัตรามาเรียน ${attendanceRate}%` : "ยังไม่มีข้อมูล", label: "ทั้งหมด", value: total.toLocaleString("th-TH") },
-          { label: "มาเรียน", value: presentCount.toLocaleString("th-TH") },
-          { label: "สาย", value: lateCount.toLocaleString("th-TH") },
-          { label: "ลา", value: leaveCount.toLocaleString("th-TH") },
-          { label: "ขาด", value: absentCount.toLocaleString("th-TH") },
-        ]} />
-      </div>
-
-      {overviewChart.length ? <Card><CardHeader><CardTitle>ภาพรวมทุกห้อง</CardTitle><p className="text-sm text-muted-foreground">เลื่อนเมาส์เพื่อดูตัวเลข หรือคลิกแท่งกราฟเพื่อเปิดรายละเอียดรายห้อง</p></CardHeader><CardContent><AttendanceOverviewChartLoader data={overviewChart} date={date} /></CardContent></Card>:null}
+      {overview.length ? (
+        <AttendanceSchoolOverview classroomId={classroomId} date={date} focus={focus} rooms={overview} />
+      ) : null}
       <section className="scroll-mt-24 space-y-4" id="room-detail">
       <div className="rounded-lg border bg-white px-4 py-3 ring-1 ring-inset ring-brand-soft-hover">
         <p className="text-sm text-muted-foreground">รายละเอียดห้องที่เลือก</p>
@@ -243,6 +220,13 @@ export default async function AttendanceReportPage({ searchParams }: Props) {
           <p className="text-sm text-muted-foreground">{view === "daily" ? formatThaiDate(date) : `เดือน ${month}`}</p>
         </div>
       </div>
+      <MetricStrip className="lg:grid-cols-5" items={[
+        { detail: total ? `อัตรามาเรียน ${attendanceRate}%` : "ยังไม่มีข้อมูล", label: "ผลที่บันทึก", value: total.toLocaleString("th-TH") },
+        { label: "มาเรียน", value: presentCount.toLocaleString("th-TH") },
+        { label: "สาย", value: lateCount.toLocaleString("th-TH") },
+        { label: "ลา", value: leaveCount.toLocaleString("th-TH") },
+        { label: "ขาด", value: absentCount.toLocaleString("th-TH") },
+      ]} />
       <FilterToolbar className="space-y-4" label="ตัวกรองรายงานการมาเรียน">
         <header>
           <h2 className="flex items-center gap-2 font-semibold"><CalendarDays className="h-5 w-5" />เลือกช่วงรายงาน</h2>
@@ -250,6 +234,7 @@ export default async function AttendanceReportPage({ searchParams }: Props) {
         </header>
       <form className="grid gap-3 sm:grid-cols-[1fr_180px_auto]">
         <input type="hidden" name="view" value={view} />
+        <input type="hidden" name="focus" value={focus} />
         {manageMode ? <input type="hidden" name="mode" value="manage" /> : null}
         <label className="space-y-1.5 text-sm font-medium">
           <span>ห้องเรียน</span>
@@ -264,7 +249,7 @@ export default async function AttendanceReportPage({ searchParams }: Props) {
       <div className="grid gap-2 sm:flex sm:flex-wrap">
         {view === "daily" ? (
           <Button asChild className="w-full sm:w-auto" variant="ghost">
-            <Link href={`?view=daily&classroomId=${classroomId}&date=${bangkokNow().date}${manageMode ? "&mode=manage" : ""}#room-detail`}>วันนี้</Link>
+            <Link href={`?view=daily&classroomId=${classroomId}&date=${bangkokNow().date}&focus=${focus}${manageMode ? "&mode=manage" : ""}#room-detail`}>วันนี้</Link>
           </Button>
         ) : (
           <Button asChild className="w-full sm:w-auto" variant="ghost">
@@ -273,7 +258,7 @@ export default async function AttendanceReportPage({ searchParams }: Props) {
         )}
         {user.role === "admin" ? (
           <Button asChild className="w-full sm:w-auto sm:ml-auto" variant={manageMode ? "destructive" : "outline"}>
-            <Link href={manageMode ? `?view=${view}&classroomId=${classroomId}&date=${date}&month=${month}#room-detail` : `?view=${view}&classroomId=${classroomId}&date=${date}&month=${month}&mode=manage#room-detail`}>
+            <Link href={manageMode ? `?view=${view}&classroomId=${classroomId}&date=${date}&month=${month}&focus=${focus}#room-detail` : `?view=${view}&classroomId=${classroomId}&date=${date}&month=${month}&focus=${focus}&mode=manage#room-detail`}>
               <Settings2 className="h-4 w-4" />
               {manageMode ? "ออกจากโหมดจัดการ" : "เปิดโหมดแก้ไข/ล้างข้อมูล"}
             </Link>

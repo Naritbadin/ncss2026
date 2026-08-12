@@ -16,7 +16,7 @@ export function ReportHeader({
 }) {
   return (
     <div className="space-y-4">
-      <PageHeader actions={actions} description={description} eyebrow="รายงาน" title={title} />
+      <PageHeader actions={actions} description={description} title={title} />
       {views?.length ? (
         <SectionNav activeHref={activeView} items={views} label="มุมมองรายงาน" />
       ) : null}

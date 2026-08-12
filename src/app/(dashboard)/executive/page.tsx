@@ -27,9 +27,9 @@ import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
 import {
   executiveDayState,
-  prioritizeExecutiveRooms,
+  prioritizeAttendanceRooms,
   roomUnrecordedCount,
-} from "@/lib/executive-dashboard";
+} from "@/lib/attendance-dashboard";
 import { bangkokNow, formatThaiDate, monthRange } from "@/lib/school-time";
 
 export const dynamic = "force-dynamic";
@@ -164,7 +164,7 @@ async function getDashboardData() {
   const unrecorded = Math.max(totalStudents - recorded, 0);
   const staff = staffRows[0] ?? { absent_or_missing: 0, checked_in: 0, late_count: 0, total_staff: 0 };
 
-  const roomChart: ExecutiveRoomChartItem[] = prioritizeExecutiveRooms(classrooms).slice(0, 8).map((room) => ({
+  const roomChart: ExecutiveRoomChartItem[] = prioritizeAttendanceRooms(classrooms).slice(0, 8).map((room) => ({
     absent: Number(room.absent_count),
     late: Number(room.late_count),
     name: room.name,
@@ -196,7 +196,7 @@ export default async function ExecutiveDashboardPage() {
   await requireRole(["admin", "executive"]);
   const { classrooms, events, month, roomChart, staff, staffIssues, stats, today, trendChart } = await getDashboardData();
   const uncheckedRooms = Math.max(stats.totalRooms - stats.checkedRooms, 0);
-  const allRoomsNeedAction = prioritizeExecutiveRooms(
+  const allRoomsNeedAction = prioritizeAttendanceRooms(
     classrooms.filter((room) => !room.session_id || Number(room.absent_count) > 0 || Number(room.late_count) > 0 || roomUnrecordedCount(room) > 0),
   );
   const roomsNeedAction = allRoomsNeedAction.slice(0, 6);
