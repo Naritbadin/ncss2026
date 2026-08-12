@@ -3,6 +3,7 @@ import fs from "node:fs";
 
 const legacyChecksums = new Map([
   ["011", new Set(["7e6e4eb1749d2957d4a68c6285dea620ad4e7af8574eb4bdda9a8f2c5aba0e81"])],
+  ["018", new Set(["8fe10157ab5a6b3985f0a46fb4e14fc10efb9ab9d0fb59e04e5c91514b77eb64"])],
 ]);
 
 function canonicalContent(content) {

@@ -18,10 +18,12 @@ test("migration checksums do not depend on operating-system line endings", () =>
   );
 });
 
-test("only the verified migration 011 legacy checksum can be repaired", () => {
-  const verifiedLegacyChecksum = "7e6e4eb1749d2957d4a68c6285dea620ad4e7af8574eb4bdda9a8f2c5aba0e81";
+test("only verified legacy migration checksums can be repaired", () => {
+  const verifiedMigration011Checksum = "7e6e4eb1749d2957d4a68c6285dea620ad4e7af8574eb4bdda9a8f2c5aba0e81";
+  const verifiedMigration018Checksum = "8fe10157ab5a6b3985f0a46fb4e14fc10efb9ab9d0fb59e04e5c91514b77eb64";
 
-  assert.equal(isAllowedLegacyChecksum("011", verifiedLegacyChecksum), true);
-  assert.equal(isAllowedLegacyChecksum("011", `${verifiedLegacyChecksum.slice(0, -1)}0`), false);
-  assert.equal(isAllowedLegacyChecksum("012", verifiedLegacyChecksum), false);
+  assert.equal(isAllowedLegacyChecksum("011", verifiedMigration011Checksum), true);
+  assert.equal(isAllowedLegacyChecksum("018", verifiedMigration018Checksum), true);
+  assert.equal(isAllowedLegacyChecksum("018", `${verifiedMigration018Checksum.slice(0, -1)}0`), false);
+  assert.equal(isAllowedLegacyChecksum("017", verifiedMigration018Checksum), false);
 });
