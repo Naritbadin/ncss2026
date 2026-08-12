@@ -1,4 +1,3 @@
-import Image from "next/image";
 import Link from "next/link";
 import { KeyRound, UserRound } from "lucide-react";
 
@@ -9,18 +8,19 @@ import {
   MobileDashboardNavigation,
   type IconName,
 } from "@/components/dashboard-shell-client";
+import { SchoolHomeLink } from "@/components/school-home-link";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { requireRole } from "@/lib/auth";
+import { requireRole, type StaffRole } from "@/lib/auth";
 import { getSchoolProfile, schoolShortName } from "@/lib/school-profile";
+import { staffHomePathForRole } from "@/lib/staff-home";
 
-type UserRole = "admin" | "executive" | "teacher";
 type NavItem = {
   group: string;
   href: string;
   icon: IconName;
   label: string;
   mobileLabel?: string;
-  roles: UserRole[];
+  roles: StaffRole[];
 };
 
 const navItems: NavItem[] = [
@@ -229,7 +229,8 @@ export default async function DashboardLayout({
 }>) {
   const user = await requireRole(["admin", "teacher", "executive"]);
   const school = await getSchoolProfile();
-  const visibleNavItems = navItems.filter((item) => item.roles.includes(user.role as UserRole));
+  const homeHref = staffHomePathForRole(user.role);
+  const visibleNavItems = navItems.filter((item) => item.roles.includes(user.role));
   const mobileHrefs = user.role === "admin"
     ? ["/teacher", "/homeroom", "/admin", "/information"]
     : user.role === "teacher"
@@ -245,19 +246,7 @@ export default async function DashboardLayout({
     <div className="min-h-dvh bg-background">
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-brand-border/70 bg-surface text-card-foreground lg:flex">
         <div className="flex h-16 items-center gap-3 border-b border-brand-border/60 px-5">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-brand-border bg-brand-soft p-1.5">
-            <Image
-              alt={`ตรา${school.nameTh}`}
-              className="h-full w-full object-contain"
-              height={48}
-              src="/ncss-logo.png"
-              width={48}
-            />
-          </div>
-          <div>
-            <p className="font-semibold">NCSS 2026</p>
-            <p className="max-w-36 truncate text-xs text-muted-foreground">{schoolShortName(school.nameTh)}</p>
-          </div>
+          <SchoolHomeLink href={homeHref} schoolName={school.nameTh} subtitle={schoolShortName(school.nameTh)} />
         </div>
         <nav className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-3 pb-6">
           {navGroups.map((group) => (
@@ -273,7 +262,10 @@ export default async function DashboardLayout({
       <div className="lg:pl-60">
         <header className="sticky top-0 z-20 border-b border-brand-border/70 bg-surface/95 text-card-foreground backdrop-blur-sm">
           <div className="mx-auto flex min-h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-            <DashboardRouteHeader />
+            <div className="flex min-w-0 items-center gap-2">
+              <SchoolHomeLink className="lg:hidden" compact href={homeHref} schoolName={school.nameTh} />
+              <DashboardRouteHeader />
+            </div>
             <div className="flex items-center gap-2">
               <div className="flex items-center gap-1">
                 <Link

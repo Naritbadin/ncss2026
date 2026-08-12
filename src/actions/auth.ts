@@ -14,6 +14,7 @@ import {
   recordLoginFailure,
 } from "@/lib/login-rate-limit";
 import { hashPassword, verifyPassword } from "@/lib/password";
+import { staffHomePathForRole, type StaffRole } from "@/lib/staff-home";
 import { studentPortalReadiness } from "@/lib/student-portal-access";
 
 type LoginUserRow = RowDataPacket & {
@@ -21,7 +22,7 @@ type LoginUserRow = RowDataPacket & {
   username: string;
   password_hash: string;
   session_version: number;
-  role: "admin" | "teacher" | "executive";
+  role: StaffRole;
 };
 
 type LoginStudentRow = RowDataPacket & {
@@ -150,7 +151,7 @@ export async function loginAction(formData: FormData) {
   if (user && verifyPassword(password, user.password_hash)) {
     await clearLoginFailures(identifierHash);
     await setSession(user.id, user.session_version);
-    redirect(user.role === "executive" ? "/executive" : "/teacher");
+    redirect(staffHomePathForRole(user.role));
   }
 
   let studentRows: LoginStudentRow[];

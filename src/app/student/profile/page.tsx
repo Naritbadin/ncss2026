@@ -403,12 +403,12 @@ function ProfileSection({ children, icon: Icon, id, title }: { children: React.R
   return <section className="scroll-mt-24 space-y-3" id={id}><h2 className="flex items-center gap-2 text-lg font-semibold"><Icon className="h-5 w-5 text-brand" aria-hidden="true" />{title}</h2>{children}</section>;
 }
 
-function DefinitionList({ items }: { items: [string, string][] }) {
-  return <dl className="grid overflow-hidden rounded-md border bg-card md:grid-cols-2">{items.map(([label, value]) => <div className="grid min-h-14 gap-1 border-b px-4 py-3.5 sm:grid-cols-[minmax(120px,0.85fr)_minmax(0,1.15fr)] sm:gap-4 sm:px-5" key={label}><dt className="text-sm text-muted-foreground">{label}</dt><dd className="break-words font-medium">{value}</dd></div>)}</dl>;
+function DefinitionList({ columns = "two", items }: { columns?: "one" | "two"; items: [string, string][] }) {
+  return <dl className={`overflow-hidden rounded-md border bg-card ${columns === "two" ? "grid md:grid-cols-2" : ""}`}>{items.map(([label, value]) => <div className="grid min-h-14 gap-1 border-b px-4 py-3.5 sm:grid-cols-[minmax(120px,0.85fr)_minmax(0,1.15fr)] sm:gap-4 sm:px-5" key={label}><dt className="text-sm text-muted-foreground">{label}</dt><dd className="break-words font-medium">{value}</dd></div>)}</dl>;
 }
 
 function AddressSection({ address, showTravel = false, title }: { address: Address | null; showTravel?: boolean; title: string }) {
-  return <ProfileSection icon={Home} title={title}><DefinitionList items={[
+  return <ProfileSection icon={Home} title={title}><DefinitionList columns="one" items={[
     ["รหัสประจำบ้าน", address?.house_registration_code ?? "-"],
     ["บ้านเลขที่", address?.house_no ?? "-"],
     ["หมู่", address?.moo ?? "-"],
@@ -428,7 +428,7 @@ function AddressSection({ address, showTravel = false, title }: { address: Addre
 
 function ParentSection({ parent, showRelationship = false, title }: { parent: Parent | null; showRelationship?: boolean; title: string }) {
   const person = title.replace("ข้อมูล", "");
-  return <ProfileSection icon={UsersRound} title={title}><DefinitionList items={[
+  return <ProfileSection icon={UsersRound} title={title}><DefinitionList columns="one" items={[
     [`ชื่อ${person}`, parent ? parentName(parent) : "-"],
     [`เลขประชาชน${person}`, parent?.citizen_id ?? "-"],
     [`รายได้${person}`, moneyText(parent?.monthly_income)],

@@ -5,6 +5,7 @@ import { logoutAction } from "@/actions/auth";
 import { Card, CardContent } from "@/components/ui/card";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { requireUser } from "@/lib/auth";
+import { staffHomePathForRole } from "@/lib/staff-home";
 
 export default async function InactivePage() {
   const user = await requireUser();
@@ -16,7 +17,7 @@ export default async function InactivePage() {
   const employmentStatus = user.employmentStatus;
 
   if (!employmentStatus || employmentStatus === "ปฏิบัติงาน") {
-    redirect(user.role === "admin" ? "/admin" : user.role === "executive" ? "/executive" : "/teacher");
+    redirect(staffHomePathForRole(user.role));
   }
 
   return (

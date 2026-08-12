@@ -5,7 +5,10 @@ import { cache } from "react";
 import type { RowDataPacket } from "mysql2";
 
 import { db } from "@/lib/db";
+import { staffHomePathForRole, type StaffRole } from "@/lib/staff-home";
 import { studentPortalReadiness } from "@/lib/student-portal-access";
+
+export type { StaffRole } from "@/lib/staff-home";
 
 const SESSION_COOKIE = "ncss_session";
 const SESSION_MAX_AGE_SECONDS = 60 * 60 * 8;
@@ -20,8 +23,6 @@ export type CurrentUser = {
   employmentStatus: string | null;
   role: StaffRole;
 };
-
-export type StaffRole = "admin" | "teacher" | "executive";
 
 export type CurrentStudent = {
   id: number;
@@ -270,7 +271,7 @@ export async function requireRole(roles: StaffRole[]) {
   }
 
   if (!roles.includes(user.role)) {
-    redirect(user.role === "executive" ? "/reports/attendance" : "/teacher");
+    redirect(staffHomePathForRole(user.role));
   }
 
   if (user.employmentStatus && user.employmentStatus !== "ปฏิบัติงาน") {
@@ -284,7 +285,7 @@ export async function requireStudent() {
   const user = await requireUser();
 
   if (user.accountType !== "student") {
-    redirect(user.role === "executive" ? "/executive" : "/teacher");
+    redirect(staffHomePathForRole(user.role));
   }
 
   return user;

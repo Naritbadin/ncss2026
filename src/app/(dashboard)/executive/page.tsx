@@ -206,7 +206,7 @@ export default async function ExecutiveDashboardPage() {
   const uncheckedRooms = Math.max(stats.totalRooms - stats.checkedRooms, 0);
   const allRoomsNeedAction = classrooms.filter((room) => !room.session_id || Number(room.absent_count) > 0 || Number(room.late_count) > 0);
   const roomsNeedAction = allRoomsNeedAction.slice(0, 8);
-  const attentionCount = uncheckedRooms + stats.absent + Number(staff.absent_or_missing);
+  const attentionCount = uncheckedRooms + stats.absent + stats.late + Number(staff.absent_or_missing);
   const dayHealth = attentionCount === 0 ? "เรียบร้อย" : attentionCount <= 5 ? "ควรติดตาม" : "ต้องเร่งติดตาม";
 
   return (
@@ -236,9 +236,10 @@ export default async function ExecutiveDashboardPage() {
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">สรุปเฉพาะเรื่องที่ผู้บริหารควรเห็นก่อนเปิดรายงานละเอียด</p>
           </header>
-          <div className="mt-4 grid gap-3 sm:grid-cols-3">
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
             <AttentionTile label="ห้องยังไม่เช็คชื่อ" tone={uncheckedRooms ? "warning" : "good"} value={uncheckedRooms} />
             <AttentionTile label="นักเรียนขาด" tone={stats.absent ? "danger" : "good"} value={stats.absent} />
+            <AttentionTile label="นักเรียนสาย" tone={stats.late ? "warning" : "good"} value={stats.late} />
             <AttentionTile label="บุคลากรยังไม่ลง/ขาด" tone={Number(staff.absent_or_missing) ? "danger" : "good"} value={Number(staff.absent_or_missing)} />
           </div>
         </section>
