@@ -186,6 +186,9 @@ export async function upsertStudentParent(
   const occupation = nullableText(formData.get(`${prefix}Occupation`), `${fieldPrefix}_OCCUPATION`, 100);
   const phoneNumber = optionalPhone(formData.get(`${prefix}PhoneNumber`), `${fieldPrefix}_PHONE`);
   const relationshipCode = prefix;
+  const relationshipDetail = prefix === "guardian"
+    ? nullableText(formData.get("guardianRelationshipDetail"), "GUARDIAN_RELATIONSHIP_DETAIL", 80)
+    : null;
   const hasParent = Boolean(fullname || citizenId || monthlyIncome !== null || occupation || phoneNumber);
   if (hasParent && !fullname) throw new Error("PARENT_NAME_REQUIRED");
 
@@ -267,13 +270,16 @@ export async function upsertStudentParent(
     { relationshipCode, relationshipType, studentId },
   );
   await connection.execute(
-    `INSERT INTO student_parent_mappings(student_id,parent_id,relationship_type,relationship_code,is_primary_custodian)
-     VALUES(:studentId,:parentId,:relationshipType,:relationshipCode,:isPrimaryCustodian)
-     ON DUPLICATE KEY UPDATE is_primary_custodian=VALUES(is_primary_custodian)`,
+    `INSERT INTO student_parent_mappings
+      (student_id,parent_id,relationship_type,relationship_code,relationship_detail,is_primary_custodian)
+     VALUES(:studentId,:parentId,:relationshipType,:relationshipCode,:relationshipDetail,:isPrimaryCustodian)
+     ON DUPLICATE KEY UPDATE relationship_detail=VALUES(relationship_detail),
+       is_primary_custodian=VALUES(is_primary_custodian)`,
     {
       isPrimaryCustodian: prefix === "guardian",
       parentId,
       relationshipCode,
+      relationshipDetail,
       relationshipType,
       studentId,
     },
@@ -283,5 +289,5 @@ export async function upsertStudentParent(
     existingParentIds.filter((existingParentId) => existingParentId !== parentId),
   );
 
-  return { parentId, relationshipCode, relationshipType, ...parentValues };
+  return { parentId, relationshipCode, relationshipDetail, relationshipType, ...parentValues };
 }

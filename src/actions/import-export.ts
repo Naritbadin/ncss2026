@@ -53,6 +53,7 @@ type StudentImportRow = {
   olderBrotherCount: number | null;
   olderSisterCount: number | null;
   parentsMaritalStatus: string | null;
+  disadvantageStatus: string | null;
   prefix: string;
   prefixEn: string | null;
   previousSchoolName: string | null;
@@ -316,6 +317,7 @@ function normalizeStudentRows(csv: string) {
       olderBrotherCount: optionalInteger(item, "older_brother_count", row, "จำนวนพี่ชาย", 255, errors),
       olderSisterCount: optionalInteger(item, "older_sister_count", row, "จำนวนพี่สาว", 255, errors),
       parentsMaritalStatus: optionalText(item, "parents_marital_status", row, "สถานภาพบิดามารดา", 80, errors),
+      disadvantageStatus: optionalText(item, "disadvantage_status", row, "ความด้อยโอกาส", 255, errors),
       prefix,
       prefixEn: optionalText(item, "prefix_en", row, "คำนำหน้าภาษาอังกฤษ", 20, errors),
       previousSchoolName: optionalText(item, "previous_school_name", row, "โรงเรียนเดิม", 200, errors),
@@ -736,6 +738,7 @@ async function commitStudentImport(
     ["older_sister_count", "older_sister_count"], ["younger_sister_count", "younger_sister_count"],
     ["siblings_studying_count", "siblings_studying_count"], ["sibling_order", "sibling_order"],
     ["family_monthly_income", "family_monthly_income"], ["parents_marital_status", "parents_marital_status"],
+    ["disadvantage_status", "disadvantage_status"],
   ]
     .filter(([header]) => providedColumns.has(header))
     .map(([, column]) => `${column}=VALUES(${column})`)
@@ -749,7 +752,7 @@ async function commitStudentImport(
        prefix_en,firstname_en,lastname_en,nickname,gender,birth_date,blood_type,admission_date,
        previous_school_name,primary_phone_number,email,line_id,talent,older_brother_count,
        younger_brother_count,older_sister_count,younger_sister_count,siblings_studying_count,
-       sibling_order,family_monthly_income,parents_marital_status)
+       sibling_order,family_monthly_income,parents_marital_status,disadvantage_status)
      VALUES ?
      ON DUPLICATE KEY UPDATE
       prefix=VALUES(prefix),firstname=VALUES(firstname),
@@ -792,6 +795,7 @@ async function commitStudentImport(
       row.siblingOrder,
       row.familyMonthlyIncome,
       row.parentsMaritalStatus,
+      row.disadvantageStatus,
     ])],
   );
 

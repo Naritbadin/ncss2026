@@ -6,7 +6,7 @@ const MAX_CLOCK_SKEW_MS = 60 * 1000;
 type PreviewTokenInput = {
   actorUserId: number;
   csv: string;
-  kind: "staff" | "students";
+  kind: "dmc" | "staff" | "students";
   reason: string;
 };
 
