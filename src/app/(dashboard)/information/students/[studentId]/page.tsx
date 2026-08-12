@@ -13,7 +13,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { requireRole } from "@/lib/auth";
-import { db } from "@/lib/db";
 import {
   attendanceRate,
   getAcademicYearSelection,
@@ -23,7 +22,6 @@ import {
 } from "@/lib/information-dashboard";
 import { formatThaiDate } from "@/lib/school-time";
 import { canAccessSensitiveStudentProfile } from "@/lib/student-profile-access";
-import type { RowDataPacket } from "mysql2";
 
 export const dynamic = "force-dynamic";
 
@@ -78,19 +76,7 @@ export default async function StudentInformationPage({ params, searchParams }: P
   if (!selected) notFound();
   const student = await getStudentProfile(selected.id, studentId);
   if (!student) notFound();
-  const [advisorRows] = viewer.role === "teacher"
-    ? await db.execute<RowDataPacket[]>(
-        `SELECT 1
-         FROM classroom_advisors
-         WHERE classroom_id=:classroomId AND teacher_user_id=:viewerId
-         LIMIT 1`,
-        { classroomId: student.classroomId, viewerId: viewer.id },
-      )
-    : [[]];
-  const canViewSensitive = canAccessSensitiveStudentProfile(
-    viewer.role,
-    advisorRows.length > 0,
-  );
+  const canViewSensitive = canAccessSensitiveStudentProfile(viewer.role);
   if (!canViewSensitive) redirect(`/people/students/${student.id}`);
   const insights = await getStudentInsights(selected.id, student.id);
   const attendanceChart: AttendanceChartItem[] = [
