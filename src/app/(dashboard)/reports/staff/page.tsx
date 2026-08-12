@@ -1,11 +1,12 @@
 import Link from "next/link";
 import type { RowDataPacket } from "mysql2";
-import { Settings2 } from "lucide-react";
+import { CheckCircle2, Settings2 } from "lucide-react";
 
 import { StaffAttendanceEditActionForm, StaffAttendanceResetActionForm } from "@/components/admin-attendance-forms";
 import { pageParam, PaginationControls } from "@/components/pagination-controls";
 import { PdfExportButton } from "@/components/pdf-export-button";
 import { ReportHeader } from "@/components/report-header";
+import { StaffDailyOverview, staffDailyFocusLabel } from "@/components/staff-daily-overview";
 import { Button } from "@/components/ui/button";
 import { FilterToolbar } from "@/components/ui/filter-toolbar";
 import { Input } from "@/components/ui/input";
@@ -14,6 +15,12 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { requireRole } from "@/lib/auth";
+import {
+  filterStaffDailyRows,
+  normalizeStaffDailyFocus,
+  prioritizeStaffMonthlyRows,
+  staffMonthlyAttendanceRate,
+} from "@/lib/attendance-dashboard";
 import { db } from "@/lib/db";
 import { clampPage, pageOffset } from "@/lib/pagination";
 import { bangkokNow, formatThaiDate, monthRange, normalizeDateInput, normalizeMonthInput } from "@/lib/school-time";
@@ -56,9 +63,7 @@ export default async function StaffReport({ searchParams }: Props) {
   const date = normalizeDateInput(params?.date) ?? today;
   const month = normalizeMonthInput(params?.month) ?? today.slice(0, 7);
   const selectedMonthRange = monthRange(month)!;
-  const dailyFilter = ["all", "work", "late", "leave", "official", "absent", "unknown", "missing", "verified"].includes(params?.filter ?? "")
-    ? String(params?.filter)
-    : "all";
+  const dailyFilter = normalizeStaffDailyFocus(params?.filter, user.role);
   const baseWhere = user.role === "teacher"
     ? "u.id=:userId"
     : "u.role IN ('teacher','admin') AND u.deleted_at IS NULL";
@@ -93,15 +98,6 @@ export default async function StaffReport({ searchParams }: Props) {
       )
     : [[] as MonthlyRow[], []];
 
-  const count = (status: string) => daily.filter((row) => row.status === status).length;
-  const dailyWorkCount = count("มาปฏิบัติงาน");
-  const dailyLateCount = count("สาย");
-  const dailyOfficialCount = count("ไปราชการ");
-  const dailyLeaveCount = daily.filter((row) => ["ลากิจ", "ลาป่วย", "ลาคลอด", "ลาอุปสมบท"].includes(row.status)).length;
-  const dailyAbsentCount = count("ขาด");
-  const dailyUnknownCount = count("ไม่ทราบสาเหตุ");
-  const dailyMissingCount = count("ยังไม่ลงเวลา");
-  const dailyVerifiedCount = daily.filter((row) => Boolean(row.is_verified)).length;
   const monthlyWorkTotal = monthly.reduce((sum, row) => sum + Number(row.work_count ?? 0), 0);
   const monthlyLateTotal = monthly.reduce((sum, row) => sum + Number(row.late_count ?? 0), 0);
   const monthlyLeaveTotal = monthly.reduce((sum, row) => sum + Number(row.leave_count ?? 0), 0);
@@ -109,36 +105,15 @@ export default async function StaffReport({ searchParams }: Props) {
   const monthlyAbsentTotal = monthly.reduce((sum, row) => sum + Number(row.absent_count ?? 0), 0);
   const monthlyUnknownTotal = monthly.reduce((sum, row) => sum + Number(row.unknown_count ?? 0), 0);
   const reportDescription = view === "daily" ? formatThaiDate(date) : `เดือน ${month}`;
-  const filteredDaily = view === "daily"
-    ? daily.filter((row) => {
-        if (dailyFilter === "work") return row.status === "มาปฏิบัติงาน";
-        if (dailyFilter === "late") return row.status === "สาย";
-        if (dailyFilter === "official") return row.status === "ไปราชการ";
-        if (dailyFilter === "leave") return ["ลากิจ", "ลาป่วย", "ลาคลอด", "ลาอุปสมบท"].includes(row.status);
-        if (dailyFilter === "absent") return row.status === "ขาด";
-        if (dailyFilter === "unknown") return row.status === "ไม่ทราบสาเหตุ";
-        if (dailyFilter === "missing") return row.status === "ยังไม่ลงเวลา";
-        if (dailyFilter === "verified") return Boolean(row.is_verified);
-        return true;
-      })
-    : daily;
-  const displayRows = view === "daily" ? filteredDaily : monthly;
+  const filteredDaily = view === "daily" ? filterStaffDailyRows(daily, dailyFilter) : daily;
+  const prioritizedMonthly = view === "monthly" ? prioritizeStaffMonthlyRows(monthly) : monthly;
+  const displayRows = view === "daily" ? filteredDaily : prioritizedMonthly;
   const displayTotal = displayRows.length;
   const page = clampPage(requestedPage, displayTotal, PAGE_SIZE);
   const offset = pageOffset(page, PAGE_SIZE);
   const pagedDaily = filteredDaily.slice(offset, offset + PAGE_SIZE);
-  const pagedMonthly = monthly.slice(offset, offset + PAGE_SIZE);
-  const dailyFilterLabel = {
-    all: "ทั้งหมด",
-    work: "มาทำงาน",
-    late: "สาย",
-    official: "ไปราชการ",
-    leave: "ลา",
-    absent: "ขาด",
-    unknown: "ไม่ทราบสาเหตุ",
-    missing: "ยังไม่ลงเวลา",
-    verified: "ตรวจสอบแล้ว",
-  }[dailyFilter];
+  const pagedMonthly = prioritizedMonthly.slice(offset, offset + PAGE_SIZE);
+  const dailyFilterLabel = staffDailyFocusLabel(dailyFilter);
 
   return (
     <div className="space-y-6">
@@ -172,30 +147,15 @@ export default async function StaffReport({ searchParams }: Props) {
       />
 
       {view === "daily" ? (
-        <MetricStrip
-          className="sm:grid-cols-3 lg:grid-cols-3"
-          items={[
-            { active: dailyFilter === "all", detail: "กดเพื่อกรอง", href: staffDailyFilterHref({ date, filter: "all", manageMode }), label: "ทั้งหมด", value: daily.length },
-            { active: dailyFilter === "work", detail: "กดเพื่อกรอง", href: staffDailyFilterHref({ date, filter: "work", manageMode }), label: "มาทำงาน", value: dailyWorkCount },
-            { active: dailyFilter === "late", detail: "กดเพื่อกรอง", href: staffDailyFilterHref({ date, filter: "late", manageMode }), label: "สาย", value: dailyLateCount },
-            { active: dailyFilter === "official", detail: "กดเพื่อกรอง", href: staffDailyFilterHref({ date, filter: "official", manageMode }), label: "ไปราชการ", value: dailyOfficialCount },
-            { active: dailyFilter === "leave", detail: "กดเพื่อกรอง", href: staffDailyFilterHref({ date, filter: "leave", manageMode }), label: "ลา", value: dailyLeaveCount },
-            { active: dailyFilter === "absent", detail: "กดเพื่อกรอง", href: staffDailyFilterHref({ date, filter: "absent", manageMode }), label: "ขาด", value: dailyAbsentCount },
-            { active: dailyFilter === "unknown", detail: "กดเพื่อกรอง", href: staffDailyFilterHref({ date, filter: "unknown", manageMode }), label: "ไม่ทราบสาเหตุ", value: dailyUnknownCount },
-            { active: dailyFilter === "missing", detail: "กดเพื่อกรอง", href: staffDailyFilterHref({ date, filter: "missing", manageMode }), label: "ยังไม่ลงเวลา", value: dailyMissingCount },
-            { active: dailyFilter === "verified", detail: "กดเพื่อกรอง", href: staffDailyFilterHref({ date, filter: "verified", manageMode }), label: "ตรวจสอบแล้ว", value: dailyVerifiedCount },
-          ]}
-        />
+        <StaffDailyOverview date={date} focus={dailyFilter} manageMode={manageMode} rows={daily} />
       ) : (
         <MetricStrip
-          className="sm:grid-cols-3 xl:grid-cols-6"
+          className="sm:grid-cols-2 lg:grid-cols-4"
           items={[
             { label: "มาทำงาน", value: monthlyWorkTotal },
             { label: "สาย", value: monthlyLateTotal },
-            { label: "ลา", value: monthlyLeaveTotal },
-            { label: "ไปราชการ", value: monthlyOfficialTotal },
-            { label: "ขาด", value: monthlyAbsentTotal },
-            { label: "ไม่ทราบสาเหตุ", value: monthlyUnknownTotal },
+            { detail: `ลา ${monthlyLeaveTotal} · ราชการ ${monthlyOfficialTotal}`, label: "ลา / ราชการ", value: monthlyLeaveTotal + monthlyOfficialTotal },
+            { detail: `ขาด ${monthlyAbsentTotal} · ไม่ทราบ ${monthlyUnknownTotal}`, label: "ขาด / ไม่ทราบ", value: monthlyAbsentTotal + monthlyUnknownTotal },
           ]}
         />
       )}
@@ -271,7 +231,7 @@ export default async function StaffReport({ searchParams }: Props) {
                       <TableCell>{row.time_in ?? "-"}</TableCell>
                       <TableCell>{row.time_out ?? "-"}</TableCell>
                       <TableCell><StatusBadge status={row.status} /></TableCell>
-                      <TableCell><StatusBadge status={row.is_verified ? "ตรวจสอบแล้ว" : "รอตรวจสอบ"} /></TableCell>
+                      <TableCell>{row.attendance_id ? <StatusBadge status={row.is_verified ? "ตรวจสอบแล้ว" : "รอตรวจสอบ"} /> : <span className="text-muted-foreground">-</span>}</TableCell>
                       {manageMode ? (
                         <TableCell className="space-y-2">
                           <StaffAttendanceEditForm date={date} row={row} />
@@ -296,7 +256,7 @@ export default async function StaffReport({ searchParams }: Props) {
                 <TableHeader><TableRow><TableHead>บุคลากร</TableHead><TableHead>มา</TableHead><TableHead>สาย</TableHead><TableHead>ลา</TableHead><TableHead>ราชการ</TableHead><TableHead>ขาด</TableHead><TableHead>ไม่ทราบ</TableHead><TableHead>ร้อยละ</TableHead></TableRow></TableHeader>
                 <TableBody>
                   {pagedMonthly.map((row) => (
-                    <TableRow key={row.user_id}><TableCell><Link className="inline-flex min-h-11 items-center font-medium hover:underline" href={`/reports/staff/people/${row.user_id}?month=${month}`}>{row.fullname}</Link></TableCell><TableCell>{row.work_count}</TableCell><TableCell>{row.late_count}</TableCell><TableCell>{row.leave_count}</TableCell><TableCell>{row.official_count}</TableCell><TableCell>{row.absent_count}</TableCell><TableCell>{row.unknown_count}</TableCell><TableCell>{attendanceRate(row)}%</TableCell></TableRow>
+                    <TableRow key={row.user_id}><TableCell><Link className="inline-flex min-h-11 items-center font-medium hover:underline" href={`/reports/staff/people/${row.user_id}?month=${month}`}>{row.fullname}</Link></TableCell><TableCell>{row.work_count}</TableCell><TableCell>{row.late_count}</TableCell><TableCell>{row.leave_count}</TableCell><TableCell>{row.official_count}</TableCell><TableCell>{row.absent_count}</TableCell><TableCell>{row.unknown_count}</TableCell><TableCell>{staffMonthlyAttendanceRate(row)}%</TableCell></TableRow>
                   ))}
                 </TableBody>
               </Table>
@@ -314,18 +274,6 @@ export default async function StaffReport({ searchParams }: Props) {
       </section>
     </div>
   );
-}
-
-function staffDailyFilterHref({
-  date,
-  filter,
-  manageMode,
-}: {
-  date: string;
-  filter: string;
-  manageMode: boolean;
-}) {
-  return `?view=daily&date=${date}&filter=${filter}${manageMode ? "&mode=manage" : ""}`;
 }
 
 function StaffDailyMobileList({
@@ -354,7 +302,7 @@ function StaffDailyMobileList({
               <StatusBadge status={row.status} />
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <StatusBadge status={row.is_verified ? "ตรวจสอบแล้ว" : "รอตรวจสอบ"} />
+              {row.attendance_id ? <StatusBadge status={row.is_verified ? "ตรวจสอบแล้ว" : "รอตรวจสอบ"} /> : <span className="text-sm text-muted-foreground">ยังไม่มีรายการให้ตรวจ</span>}
               <Link className="inline-flex min-h-11 items-center text-sm font-medium text-brand hover:underline" href={`/reports/staff/people/${row.user_id}`}>
                 ดูประวัติ
               </Link>
@@ -371,7 +319,11 @@ function StaffDailyMobileList({
           </article>
         ))
       ) : (
-        <div className="py-8 text-center text-sm text-muted-foreground">ไม่มีบุคลากรในตัวกรองนี้</div>
+        <div className="px-5 py-8 text-center text-emerald-900">
+          <CheckCircle2 className="mx-auto h-6 w-6" aria-hidden="true" />
+          <p className="mt-2 text-sm font-medium">ไม่มีบุคลากรในตัวกรองนี้</p>
+          <p className="mt-1 text-xs text-emerald-800">เลือก “ทั้งหมด” เพื่อดูรายชื่อครบทุกคน</p>
+        </div>
       )}
     </div>
   );
@@ -394,17 +346,12 @@ function StaffMonthlyMobileList({ month, rows }: { month: string; rows: MonthlyR
             <MiniCount label="ราชการ" value={row.official_count} />
             <MiniCount label="ขาด" value={row.absent_count} />
             <MiniCount label="ไม่ทราบ" value={row.unknown_count} />
-            <MiniCount label="ร้อยละ" value={`${attendanceRate(row)}%`} />
+            <MiniCount label="ร้อยละ" value={`${staffMonthlyAttendanceRate(row)}%`} />
           </div>
         </Link>
       ))}
     </div>
   );
-}
-
-function attendanceRate(row: MonthlyRow) {
-  const total = Number(row.total_count);
-  return total ? Math.round(((Number(row.work_count) + Number(row.late_count)) / total) * 100) : 0;
 }
 
 function MiniCount({ label, value }: { label: string; value: number | string }) {

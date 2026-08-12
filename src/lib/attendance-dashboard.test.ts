@@ -5,9 +5,13 @@ import {
   attendanceOverviewTotals,
   executiveDayState,
   filterAttendanceRooms,
+  filterStaffDailyRows,
   normalizeAttendanceRoomFocus,
+  normalizeStaffDailyFocus,
   prioritizeAttendanceRooms,
+  prioritizeStaffMonthlyRows,
   roomUnrecordedCount,
+  staffDailyTotals,
 } from "./attendance-dashboard.ts";
 
 const baseRoom = {
@@ -95,4 +99,50 @@ test("attendance room focus accepts known values and filters prioritized rooms",
   assert.deepEqual(filterAttendanceRooms(rooms, "absent").map((room) => room.id), [3]);
   assert.deepEqual(filterAttendanceRooms(rooms, "late").map((room) => room.id), [4]);
   assert.deepEqual(filterAttendanceRooms(rooms, "all").map((room) => room.id), [2, 3, 4, 1]);
+});
+
+const staffRows = [
+  { attendance_id: 1, fullname: "ครูมา", is_verified: 1, status: "มาปฏิบัติงาน", user_id: 1 },
+  { attendance_id: null, fullname: "ครูยังไม่ลง", is_verified: 0, status: "ยังไม่ลงเวลา", user_id: 2 },
+  { attendance_id: 3, fullname: "ครูสาย", is_verified: 0, status: "สาย", user_id: 3 },
+  { attendance_id: 4, fullname: "ครูลา", is_verified: 1, status: "ลากิจ", user_id: 4 },
+  { attendance_id: 5, fullname: "ครูขาด", is_verified: 0, status: "ขาด", user_id: 5 },
+];
+
+test("staff daily totals separate missing and unverified work", () => {
+  assert.deepEqual(staffDailyTotals(staffRows), {
+    absent: 1,
+    attention: 3,
+    late: 1,
+    leave: 1,
+    missing: 1,
+    recorded: 4,
+    total: 5,
+    unverified: 2,
+    verified: 2,
+  });
+});
+
+test("staff attention focus prioritizes missing, absence, and lateness", () => {
+  assert.equal(normalizeStaffDailyFocus("attention", "executive"), "attention");
+  assert.equal(normalizeStaffDailyFocus(undefined, "executive"), "attention");
+  assert.equal(normalizeStaffDailyFocus(undefined, "teacher"), "all");
+  assert.equal(normalizeStaffDailyFocus("unknown", "admin"), "attention");
+  assert.deepEqual(
+    filterStaffDailyRows(staffRows, "attention").map((row) => row.user_id),
+    [2, 5, 3],
+  );
+  assert.deepEqual(filterStaffDailyRows(staffRows, "leave").map((row) => row.user_id), [4]);
+  assert.deepEqual(filterStaffDailyRows(staffRows, "unverified").map((row) => row.user_id), [5, 3]);
+});
+
+test("monthly staff summary puts the lowest attendance rate first", () => {
+  const rows = [
+    { absent_count: 1, fullname: "ครู ก", late_count: 0, total_count: 10, unknown_count: 0, user_id: 1, work_count: 9 },
+    { absent_count: 0, fullname: "ครู ข", late_count: 1, total_count: 10, unknown_count: 4, user_id: 2, work_count: 5 },
+    { absent_count: 0, fullname: "ครู ค", late_count: 0, total_count: 0, unknown_count: 0, user_id: 3, work_count: 0 },
+  ];
+
+  assert.deepEqual(prioritizeStaffMonthlyRows(rows).map((row) => row.user_id), [3, 2, 1]);
+  assert.deepEqual(rows.map((row) => row.user_id), [1, 2, 3]);
 });
