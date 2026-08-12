@@ -46,7 +46,7 @@
 
 ## ลำดับการพัฒนาแบบ vertical slice
 
-### Milestone 0 — Foundation fix และทางกลับหน้าแรก (กำลังทดสอบ local)
+### Milestone 0 — Foundation fix และทางกลับหน้าแรก (ผ่านการทดสอบ local)
 
 หน้าที่แตะ: shell ของ staff/student และ `/student/profile`
 
@@ -63,7 +63,7 @@
 - `/student/profile` ที่ 390/768/1280/1440 ไม่มีข้อความแตกทีละตัวและไม่มี horizontal overflow
 - lint, typecheck, unit tests, build และ asset checks ผ่าน
 
-### Milestone 1 — Executive daily command center
+### Milestone 1 — Executive daily command center (พร้อมทดสอบ local)
 
 Scenario: ผู้บริหารเปิดระบบและรู้ภายใน 30 วินาทีว่าวันนี้ต้องติดตามอะไร แล้วเปิดห้องหรือรายงานที่เกี่ยวข้องได้
 
@@ -220,7 +220,7 @@ priority queue และ drill-down แบบใดทำให้ผู้บ�
 
 ### Answer
 
-ดำเนินการตาม Milestone 1 แล้วให้ผู้บริหารทดลองกับข้อมูล local ก่อนเปิด ticket ถัดไป
+ส่งมอบต้นแบบ Milestone 1 บน local branch แล้ว: แสดงสถานการณ์ที่ต้องติดตามก่อน, จัดอันดับห้องที่ควรเปิดดูด่วน, แยกบุคลากร/ปฏิทินเป็นบริบท และย้ายกราฟแนวโน้มไว้ท้ายหน้า พร้อมรอผู้บริหารยืนยันจากการใช้งานจริงก่อนเปิด milestone ถัดไป
 
 ## executive-dense-data-slice: รายห้องและรายงานที่ไม่ทำให้ตาลาย
 

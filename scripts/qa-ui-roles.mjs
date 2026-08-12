@@ -241,6 +241,7 @@ const roleRoutes = [
 const viewports = [
   { height: 844, name: "mobile", width: 390 },
   { height: 1024, name: "tablet", width: 768 },
+  { height: 900, name: "desktop-compact", width: 1280 },
   { height: 1000, name: "desktop", width: 1440 },
 ];
 const onlyRole = process.env.QA_ROLE?.trim();
