@@ -8,6 +8,7 @@ const sensitiveKeys = new Set([
   "bloodtype",
   "citizenid",
   "currentaddress",
+  "disadvantagestatus",
   "email",
   "facebookaccount",
   "familymonthlyincome",

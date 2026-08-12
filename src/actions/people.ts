@@ -83,6 +83,7 @@ export async function updateStudentProfileDetailsAdmin(formData: FormData) {
   const siblingOrder = nullableUnsignedInteger(formData.get("siblingOrder"), "SIBLING_ORDER");
   const familyMonthlyIncome = nullableDecimal(formData.get("familyMonthlyIncome"), "FAMILY_MONTHLY_INCOME");
   const parentsMaritalStatus = nullableText(formData.get("parentsMaritalStatus"), "PARENTS_MARITAL_STATUS", 80);
+  const disadvantageStatus = nullableText(formData.get("disadvantageStatus"), "DISADVANTAGE_STATUS", 255);
   const weightKg = nullableDecimal(formData.get("weightKg"), "WEIGHT_KG", 999.99);
   const heightCm = nullableDecimal(formData.get("heightCm"), "HEIGHT_CM", 999.99);
   const reason = validatedRequiredText(formData.get("reason"), "REASON", 255);
@@ -105,6 +106,7 @@ export async function updateStudentProfileDetailsAdmin(formData: FormData) {
       bloodType,
       citizenId,
       currentStatusCode,
+      disadvantageStatus,
       email,
       exitReason,
       familyMonthlyIncome,
@@ -145,7 +147,7 @@ export async function updateStudentProfileDetailsAdmin(formData: FormData) {
               admission_academic_year_id,previous_school_name,DATE_FORMAT(graduation_date,'%Y-%m-%d') graduation_date,
               exit_reason,primary_phone_number,email,line_id,talent,
               older_brother_count,younger_brother_count,older_sister_count,younger_sister_count,
-              siblings_studying_count,sibling_order,family_monthly_income,parents_marital_status
+              siblings_studying_count,sibling_order,family_monthly_income,parents_marital_status,disadvantage_status
        FROM students
        WHERE id=:id AND deleted_at IS NULL
        FOR UPDATE`,
@@ -169,7 +171,8 @@ export async function updateStudentProfileDetailsAdmin(formData: FormData) {
            older_brother_count=:olderBrotherCount,younger_brother_count=:youngerBrotherCount,
            older_sister_count=:olderSisterCount,younger_sister_count=:youngerSisterCount,
            siblings_studying_count=:siblingsStudyingCount,sibling_order=:siblingOrder,
-           family_monthly_income=:familyMonthlyIncome,parents_marital_status=:parentsMaritalStatus
+           family_monthly_income=:familyMonthlyIncome,parents_marital_status=:parentsMaritalStatus,
+           disadvantage_status=:disadvantageStatus
        WHERE id=:id`,
       {
         admissionAcademicYearId,
@@ -178,6 +181,7 @@ export async function updateStudentProfileDetailsAdmin(formData: FormData) {
         bloodType,
         citizenId,
         currentStatusCode,
+        disadvantageStatus,
         email,
         ethnicityId,
         exitReason,

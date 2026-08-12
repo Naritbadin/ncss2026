@@ -44,6 +44,8 @@ const requiredSchemaFragments = [
   "KEY `idx_student_health_deleted_year` (`deleted_at`,`academic_year_id`)",
   "KEY `idx_home_visit_deleted_year` (`deleted_at`,`academic_year_id`)",
   "KEY `idx_student_support_deleted_year` (`deleted_at`,`academic_year_id`)",
+  "`disadvantage_status` varchar(255)",
+  "`relationship_detail` varchar(80)",
 ];
 for (const fragment of requiredSchemaFragments) {
   assert.equal(schema.includes(fragment), true, `schema snapshot missing ${fragment}`);

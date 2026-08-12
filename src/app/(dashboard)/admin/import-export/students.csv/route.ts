@@ -16,7 +16,8 @@ export async function GET() {
             DATE_FORMAT(s.admission_date,'%Y-%m-%d') admission_date,s.previous_school_name,
             s.primary_phone_number,s.email,s.line_id,s.talent,s.older_brother_count,
             s.younger_brother_count,s.older_sister_count,s.younger_sister_count,
-            s.siblings_studying_count,s.sibling_order,s.family_monthly_income,s.parents_marital_status
+            s.siblings_studying_count,s.sibling_order,s.family_monthly_income,s.parents_marital_status,
+            s.disadvantage_status
      FROM students s
      LEFT JOIN academic_years ay ON ay.is_active=TRUE
      LEFT JOIN student_enrollments se ON se.student_id=s.id AND se.academic_year_id=ay.id

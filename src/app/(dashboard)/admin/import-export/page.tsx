@@ -1,6 +1,7 @@
 import { Download, FileSpreadsheet, Info } from "lucide-react";
 
 import { ImportWorkflowCard } from "@/components/import-workflow-card";
+import { DmcImportWorkflowCard } from "@/components/dmc-import-workflow-card";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
@@ -36,6 +37,8 @@ export default async function ImportExportPage() {
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
         <div className="space-y-6">
+          <DmcImportWorkflowCard />
+
           <ImportWorkflowCard
             description="ใช้เมื่อต้องเพิ่มหรือปรับห้องเรียน/เลขที่ของนักเรียนจำนวนมากในปีการศึกษาปัจจุบัน"
             kind="students"

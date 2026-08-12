@@ -27,6 +27,7 @@ export const studentImportColumns = [
   "sibling_order",
   "family_monthly_income",
   "parents_marital_status",
+  "disadvantage_status",
 ] as const;
 
 export const staffImportColumns = [

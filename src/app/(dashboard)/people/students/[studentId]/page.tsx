@@ -86,6 +86,7 @@ type Student = RowDataPacket & {
   sibling_order: number | null;
   family_monthly_income: string | null;
   parents_marital_status: string | null;
+  disadvantage_status: string | null;
   classroom_name: string | null;
   classroom_id: number | null;
   class_level: string | null;
@@ -125,6 +126,7 @@ type Address = RowDataPacket & {
 type Parent = RowDataPacket & {
   relationship_type: "บิดา" | "มารดา" | "ผู้ปกครอง";
   relationship_code: string | null;
+  relationship_detail: string | null;
   citizen_id: string | null;
   prefix: string | null;
   firstname: string;
@@ -167,6 +169,7 @@ export default async function StudentBasicProfilePage({ params }: Props) {
             s.exit_reason,s.primary_phone_number,s.email,s.line_id,s.talent,
             s.older_brother_count,s.younger_brother_count,s.older_sister_count,s.younger_sister_count,
             s.siblings_studying_count,s.sibling_order,s.family_monthly_income,s.parents_marital_status,
+            s.disadvantage_status,
             c.id classroom_id,c.name classroom_name,c.class_level,c.room,se.student_number,
             shr.weight_kg,shr.height_cm
      FROM students s
@@ -225,7 +228,8 @@ export default async function StudentBasicProfilePage({ params }: Props) {
       { id },
     ),
     db.execute<Parent[]>(
-      `SELECT spm.relationship_type,spm.relationship_code,p.citizen_id,p.prefix,p.firstname,p.lastname,
+      `SELECT spm.relationship_type,spm.relationship_code,spm.relationship_detail,
+              p.citizen_id,p.prefix,p.firstname,p.lastname,
               p.occupation,p.monthly_income,p.phone_number
        FROM student_parent_mappings spm
        INNER JOIN parents p ON p.id=spm.parent_id
@@ -369,6 +373,7 @@ export default async function StudentBasicProfilePage({ params }: Props) {
             ["เป็นบุตรลำดับที่", numberText(student.sibling_order)],
             ["รายได้ครอบครัว", moneyText(student.family_monthly_income)],
             ["สถานภาพบิดามารดา", student.parents_marital_status ?? "-"],
+            ["ความด้อยโอกาส", student.disadvantage_status ?? "-"],
           ]}
         />
       </ProfileSection>
@@ -440,6 +445,7 @@ export default async function StudentBasicProfilePage({ params }: Props) {
                 <Field label="เป็นบุตรลำดับที่"><Input defaultValue={student.sibling_order ?? ""} min={0} name="siblingOrder" type="number" /></Field>
                 <Field label="รายได้ครอบครัว"><Input defaultValue={student.family_monthly_income ?? ""} min={0} name="familyMonthlyIncome" step="0.01" type="number" /></Field>
                 <Field label="สถานภาพบิดามารดา"><Input defaultValue={student.parents_marital_status ?? ""} name="parentsMaritalStatus" placeholder="เช่น อยู่ด้วยกัน แยกกันอยู่ หย่าร้าง" /></Field>
+                <Field className="md:col-span-2" label="ความด้อยโอกาส"><Input defaultValue={student.disadvantage_status ?? ""} name="disadvantageStatus" placeholder="เช่น เด็กยากจน หรือ เด็กยากจน|กำพร้า" /></Field>
               </FormGroup>
 
               <ParentForm parent={father} prefix="father" title="บิดา" />
@@ -631,7 +637,7 @@ function ParentSection({ parent, showRelationship = false, title }: { parent: Pa
           [`รายได้${title.replace("ข้อมูล", "")}`, moneyText(parent?.monthly_income)],
           [`อาชีพ${title.replace("ข้อมูล", "")}`, parent?.occupation ?? "-"],
           [`เบอร์โทร${title.replace("ข้อมูล", "")}`, parent?.phone_number ?? "-"],
-          ...(showRelationship ? [["ความสัมพันธ์", parent?.relationship_type ?? "-"] as [string, string]] : []),
+          ...(showRelationship ? [["ความสัมพันธ์", parent?.relationship_detail ?? parent?.relationship_type ?? "-"] as [string, string]] : []),
         ]}
       />
     </ProfileSection>
@@ -698,7 +704,7 @@ function ParentForm({ parent, prefix, title }: { parent: Parent | null; prefix: 
       <Field label={`รายได้${title}`}><Input defaultValue={parent?.monthly_income ?? ""} min={0} name={`${prefix}MonthlyIncome`} step="0.01" type="number" /></Field>
       <Field label={`อาชีพ${title}`}><Input defaultValue={parent?.occupation ?? ""} name={`${prefix}Occupation`} /></Field>
       <Field label={`เบอร์โทร${title}`}><Input defaultValue={parent?.phone_number ?? ""} name={`${prefix}PhoneNumber`} /></Field>
-      {prefix === "guardian" ? <Field label="ความสัมพันธ์"><Input defaultValue={parent?.relationship_type ?? ""} disabled /></Field> : null}
+      {prefix === "guardian" ? <Field label="ความสัมพันธ์"><Input defaultValue={parent?.relationship_detail ?? ""} name="guardianRelationshipDetail" placeholder="เช่น มารดา ปู่ ย่า" /></Field> : null}
     </FormGroup>
   );
 }

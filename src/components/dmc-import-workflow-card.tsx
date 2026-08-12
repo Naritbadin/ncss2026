@@ -1,0 +1,172 @@
+"use client";
+
+import { useActionState, useState } from "react";
+import { AlertCircle, CheckCircle2, FileSpreadsheet, LoaderCircle, ShieldCheck } from "lucide-react";
+import { useFormStatus } from "react-dom";
+
+import { dmcImportAction, type DmcImportState } from "@/actions/dmc-import";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { DMC_MAX_XLSX_BYTES } from "@/lib/dmc-import-policy";
+
+const initialState: DmcImportState = { errors: [], previewRows: [], status: "idle" };
+
+function fileAsBase64(file: File) {
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("อ่านไฟล์ไม่ได้"));
+    reader.onload = () => resolve(String(reader.result).split(",")[1] ?? "");
+    reader.readAsDataURL(file);
+  });
+}
+
+export function DmcImportWorkflowCard() {
+  const [state, formAction] = useActionState(dmcImportAction, initialState);
+  const [base64, setBase64] = useState("");
+  const [fileName, setFileName] = useState("");
+  const [fileError, setFileError] = useState("");
+  const [reason, setReason] = useState("");
+  const [isReading, setIsReading] = useState(false);
+
+  function preview(formData: FormData) {
+    formData.set("intent", "preview");
+    formData.set("xlsxBase64", base64);
+    formData.set("reason", reason);
+    formAction(formData);
+  }
+
+  function commit(formData: FormData) {
+    formData.set("intent", "commit");
+    formData.set("xlsxBase64", base64);
+    formData.set("reason", reason);
+    formData.set("previewToken", state.previewToken ?? "");
+    formAction(formData);
+  }
+
+  return (
+    <Card className="border-brand-border">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <FileSpreadsheet className="h-5 w-5" />
+          อัปเดตข้อมูลนักเรียนจาก DMC (.xlsx)
+        </CardTitle>
+        <CardDescription>
+          เติมวันเกิด เลขบัตร ที่อยู่ ผู้ปกครอง สุขภาพ และความด้อยโอกาส โดยจับคู่จากรหัสนักเรียนเดิมเท่านั้น
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="rounded-md border border-brand-border bg-brand-soft p-4 text-sm">
+          <div className="flex items-start gap-3">
+            <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-brand-foreground" />
+            <div>
+              <p className="font-medium text-brand-foreground">ระบบไม่สร้างนักเรียนและไม่ย้ายห้อง</p>
+              <p className="mt-1 text-muted-foreground">หากรหัส ชื่อ ห้อง เลขบัตร หรือข้อมูลอ้างอิงไม่ตรง ระบบจะหยุดก่อนบันทึกและแจ้งแถวที่ต้องแก้ไข</p>
+            </div>
+          </div>
+        </div>
+
+        {state.status === "success" && state.summary ? (
+          <section aria-live="polite" className="rounded-md border border-emerald-200 bg-emerald-50/70 p-4 text-sm">
+            <div className="flex items-start gap-3">
+              <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700" />
+              <div>
+                <p className="font-medium text-emerald-950">อัปเดตข้อมูล DMC สำเร็จ</p>
+                <p className="mt-1 text-emerald-900">อัปเดตนักเรียน {state.summary.updated} คน โดยไม่สร้างนักเรียนหรือเปลี่ยน enrollment</p>
+              </div>
+            </div>
+          </section>
+        ) : null}
+
+        {state.errors.length ? (
+          <section aria-live="assertive" className="rounded-md border border-red-200 bg-red-50/60 p-4 text-sm" role="alert">
+            <div className="flex items-start gap-3">
+              <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-red-700" />
+              <div>
+                <p className="font-medium text-red-900">ยังนำเข้าไม่ได้ กรุณาตรวจสอบข้อมูล</p>
+                <ul className="mt-2 space-y-1 text-red-800">
+                  {state.errors.slice(0, 12).map((error, index) => <li key={`${error.row ?? "all"}-${index}`}>{error.message}</li>)}
+                </ul>
+                {state.errors.length > 12 ? <p className="mt-2 text-red-800">และข้อผิดพลาดอีก {state.errors.length - 12} รายการ</p> : null}
+              </div>
+            </div>
+          </section>
+        ) : null}
+
+        {state.status === "preview" && state.summary && state.previewToken ? (
+          <section className="rounded-md border border-brand-border bg-brand-soft p-4">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+              <div>
+                <p className="font-medium text-brand-foreground">ตรวจสอบแล้ว พร้อมอัปเดต {state.summary.total} คน</p>
+                <p className="mt-1 text-sm text-muted-foreground">กรุณาตรวจตัวอย่างด้านล่างก่อนยืนยัน ข้อมูลที่บันทึกจะมี audit log</p>
+              </div>
+              <form action={commit}>
+                <CommitButton />
+              </form>
+            </div>
+            <div className="mt-4 max-h-64 overflow-auto rounded-md border bg-white">
+              <table className="w-full text-left text-sm">
+                <thead className="sticky top-0 bg-muted text-muted-foreground">
+                  <tr><th className="px-3 py-2 font-medium">แถว</th><th className="px-3 py-2 font-medium">รหัส</th><th className="px-3 py-2 font-medium">ข้อมูลที่จะเติม</th></tr>
+                </thead>
+                <tbody>
+                  {state.previewRows.map((row) => (
+                    <tr className="border-t" key={`${row.row}-${row.key}`}>
+                      <td className="px-3 py-2 tabular-nums">{row.row}</td>
+                      <td className="px-3 py-2 font-medium">{row.key}</td>
+                      <td className="px-3 py-2 text-muted-foreground">{row.detail}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {state.summary.total > state.previewRows.length ? <p className="mt-2 text-xs text-muted-foreground">แสดงตัวอย่าง 30 คนแรก จากทั้งหมด {state.summary.total} คน</p> : null}
+          </section>
+        ) : null}
+
+        <form action={preview} className="space-y-4">
+          <label className="space-y-1.5 text-sm font-medium">
+            <span>ไฟล์ Excel ที่ Export จาก DMC</span>
+            <Input
+              accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+              onChange={async (event) => {
+                const file = event.currentTarget.files?.[0];
+                setBase64(""); setFileName(""); setFileError("");
+                if (!file) return;
+                if (file.size > DMC_MAX_XLSX_BYTES) { setFileError("ไฟล์ต้องมีขนาดไม่เกิน 500 KB"); return; }
+                setIsReading(true);
+                try { setBase64(await fileAsBase64(file)); setFileName(file.name); }
+                catch { setFileError("ไม่สามารถอ่านไฟล์นี้ได้ กรุณาเลือกไฟล์ .xlsx ใหม่"); }
+                finally { setIsReading(false); }
+              }}
+              type="file"
+            />
+            {fileName ? <span className="block text-sm text-muted-foreground">เลือกแล้ว: {fileName}</span> : null}
+            {fileError ? <span className="block text-sm text-red-700">{fileError}</span> : null}
+          </label>
+          <label className="space-y-1.5 text-sm font-medium">
+            <span>เหตุผลการนำเข้า</span>
+            <Input onChange={(event) => setReason(event.currentTarget.value)} placeholder="เช่น อัปเดตข้อมูลจาก DMC ภาคเรียนที่ 2/2569" required value={reason} />
+          </label>
+          <PreviewButton disabled={!base64 || isReading} />
+        </form>
+      </CardContent>
+    </Card>
+  );
+}
+
+function PreviewButton({ disabled }: { disabled: boolean }) {
+  const { pending } = useFormStatus();
+  return <Button className="min-h-11 w-full sm:w-auto" disabled={disabled || pending} type="submit" variant="outline">{pending ? <><LoaderCircle className="h-5 w-5 animate-spin" />กำลังตรวจไฟล์</> : "Preview และตรวจสอบข้อมูล"}</Button>;
+}
+
+function CommitButton() {
+  const { pending } = useFormStatus();
+  return (
+    <Button className="min-h-11 w-full sm:w-auto" disabled={pending} onClick={(event) => {
+      if (!window.confirm("ยืนยันอัปเดตข้อมูลนักเรียนจากไฟล์ DMC ชุดนี้ใช่ไหม?")) event.preventDefault();
+    }} type="submit">
+      {pending ? <><LoaderCircle className="h-5 w-5 animate-spin" />กำลังอัปเดต</> : "ยืนยันอัปเดตข้อมูลจริง"}
+    </Button>
+  );
+}
