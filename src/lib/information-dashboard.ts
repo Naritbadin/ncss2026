@@ -15,12 +15,17 @@ export {
   aggregateSchool,
   attendanceRate,
   classLevelSortKey,
+  filterInformationRooms,
+  informationRoomReasons,
+  normalizeInformationRoomFocus,
+  prioritizeInformationRooms,
   sortClassLevels,
 } from "@/lib/information-dashboard-utils";
 export type {
   AttendanceTotals,
   InformationLevel,
   InformationRoom,
+  InformationRoomFocus,
 } from "@/lib/information-dashboard-utils";
 
 export type AcademicYearOption = {

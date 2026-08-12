@@ -6,6 +6,10 @@ import {
   aggregateLevels,
   aggregateSchool,
   attendanceRate,
+  filterInformationRooms,
+  informationRoomReasons,
+  normalizeInformationRoomFocus,
+  prioritizeInformationRooms,
   sortClassLevels,
   type InformationRoom,
 } from "./information-dashboard-utils.ts";
@@ -66,4 +70,33 @@ test("attendance totals add without replacing existing values", () => {
     ),
     { absent: 3, late: 5, leave: 7, present: 9, recorded: 24 },
   );
+});
+
+test("information room focus defaults to attention and accepts known filters", () => {
+  assert.equal(normalizeInformationRoomFocus(undefined), "attention");
+  assert.equal(normalizeInformationRoomFocus("all"), "all");
+  assert.equal(normalizeInformationRoomFocus("unknown"), "attention");
+});
+
+test("room reasons explain attendance, missing advisor, and incomplete profile data", () => {
+  assert.deepEqual(
+    informationRoomReasons(room({ absent: 2, advisorNames: null, late: 1, unknownGenderCount: 3 })),
+    ["ขาดสะสม 2", "สายสะสม 1", "ยังไม่มีครูที่ปรึกษา", "ข้อมูลเพศไม่ครบ 3"],
+  );
+  assert.deepEqual(informationRoomReasons(room({ advisorNames: "ครูใจดี" })), []);
+});
+
+test("information rooms prioritize urgent exceptions without mutating input", () => {
+  const rooms = [
+    room({ advisorNames: "ครูหนึ่ง", id: 1, name: "ม.1/1" }),
+    room({ advisorNames: "ครูสอง", id: 2, late: 4, name: "ม.1/2", recorded: 20 }),
+    room({ absent: 2, advisorNames: "ครูสาม", id: 3, name: "ม.1/3", recorded: 20 }),
+    room({ advisorNames: null, id: 4, name: "ม.1/4" }),
+  ];
+
+  assert.deepEqual(prioritizeInformationRooms(rooms).map((item) => item.id), [3, 2, 4, 1]);
+  assert.deepEqual(rooms.map((item) => item.id), [1, 2, 3, 4]);
+  assert.deepEqual(filterInformationRooms(rooms, "attention").map((item) => item.id), [3, 2, 4]);
+  assert.deepEqual(filterInformationRooms(rooms, "advisor").map((item) => item.id), [4]);
+  assert.deepEqual(filterInformationRooms(rooms, "profile").map((item) => item.id), []);
 });

@@ -83,7 +83,7 @@ Scenario: ผู้บริหารเปิดระบบและรู้�
 - 390/768/1280/1440 อ่านลำดับเดียวกัน, keyboard ไปถึงทุก CTA, สีไม่ใช่สัญญาณเพียงอย่างเดียว
 - loading/empty/error ของข้อมูลวันนี้มีคำอธิบายและทางไปต่อ
 
-### Milestone 2 — Executive dense reports ที่อ่านง่าย (attendance + staff slices พร้อมทดสอบ local)
+### Milestone 2 — Executive dense reports ที่อ่านง่าย (attendance + staff + information overview พร้อมทดสอบ local)
 
 Scenario: ผู้บริหารหาระดับชั้น/ห้องที่ผิดปกติจากข้อมูลจำนวนมากโดยไม่ต้องไล่อ่านทุกช่อง
 
@@ -234,7 +234,7 @@ pattern ใดช่วยหา outlier จากข้อมูลจำนว
 
 ### Answer
 
-ส่งมอบต้นแบบส่วนรายงาน attendance และ staff ของ Milestone 2 บน local branch แล้ว: แยกภาพรวมออกจากรายละเอียด, เพิ่มตัวกรองเรื่องที่ต้องติดตาม, จัดอันดับห้อง/บุคลากรตามความเร่งด่วน, ลดตัวเลขซ้ำ และคงตารางตรวจสอบกับ Export ไว้ พร้อมรอผู้บริหารยืนยันก่อนขยาย pattern ไปยัง information และ SDQ
+ส่งมอบต้นแบบส่วนรายงาน attendance, staff และหน้า information overview ของ Milestone 2 บน local branch แล้ว: แยกภาพรวมออกจากรายละเอียด, เพิ่มตัวกรองเรื่องที่ต้องติดตาม, จัดอันดับห้อง/บุคลากรตามความเร่งด่วนพร้อมเหตุผล, ลดตัวเลขซ้ำ และคงตารางตรวจสอบกับ Export ไว้ พร้อมรอผู้บริหารยืนยันก่อนขยาย pattern ไปยัง information ระดับชั้น/รายห้อง และ SDQ
 
 ## teacher-mobile-slice: งานเช็กชื่อเช้าบนโทรศัพท์
 

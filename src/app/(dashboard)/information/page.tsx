@@ -13,6 +13,7 @@ import {
   EnrollmentChart,
   type AttendanceChartItem,
 } from "@/components/information-dashboard-charts";
+import { InformationRoomPriority } from "@/components/information-room-priority";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -27,12 +28,13 @@ import {
   getAcademicYearSelection,
   getInformationRooms,
   informationHref,
+  normalizeInformationRoomFocus,
 } from "@/lib/information-dashboard";
 
 export const dynamic = "force-dynamic";
 
 type Props = {
-  searchParams?: Promise<{ academicYearId?: string }>;
+  searchParams?: Promise<{ academicYearId?: string; roomFocus?: string }>;
 };
 
 function number(value: number) {
@@ -46,6 +48,7 @@ function rateLabel(value: number | null) {
 export default async function InformationDashboardPage({ searchParams }: Props) {
   const viewer = await requireRole(["admin", "teacher", "executive"]);
   const query = await searchParams;
+  const roomFocus = normalizeInformationRoomFocus(query?.roomFocus);
   const { selected, years } = await getAcademicYearSelection(query?.academicYearId);
   if (!selected) {
     return (
@@ -91,7 +94,6 @@ export default async function InformationDashboardPage({ searchParams }: Props) 
           </form>
         )}
         description={`ข้อมูลนักเรียนจากทะเบียนปีการศึกษา ${selected.name} สามารถเจาะลึกได้ถึงระดับรายบุคคล`}
-        eyebrow="สารสนเทศนักเรียน"
         title="ภาพรวมทั้งโรงเรียน"
       />
 
@@ -135,6 +137,10 @@ export default async function InformationDashboardPage({ searchParams }: Props) 
             </p>
           </div>
         </div>
+      ) : null}
+
+      {rooms.length ? (
+        <InformationRoomPriority academicYearId={selected.id} focus={roomFocus} rooms={rooms} />
       ) : null}
 
       <section className="grid gap-6 xl:grid-cols-[1.25fr_0.75fr]">
@@ -236,29 +242,6 @@ export default async function InformationDashboardPage({ searchParams }: Props) 
         </CardContent>
       </Card>
 
-      {rooms.length ? (
-        <section className="space-y-3">
-          <div>
-            <h2 className="text-lg font-semibold">ทางลัดรายห้อง</h2>
-            <p className="text-sm text-muted-foreground">เปิด Dashboard ห้องเรียนได้โดยตรง</p>
-          </div>
-          <div className="grid grid-cols-2 gap-2 lg:grid-cols-3 xl:grid-cols-4">
-            {rooms.map((room) => (
-              <Link
-                className="interactive-lift flex min-h-16 items-center justify-between gap-3 rounded-md border bg-card px-4 py-3 hover:border-brand-border-strong hover:bg-brand-soft"
-                href={informationHref(`/information/classrooms/${room.id}`, selected.id)}
-                key={room.id}
-              >
-                <span>
-                  <span className="block font-semibold">{room.name}</span>
-                  <span className="text-sm text-muted-foreground">{number(room.studentCount)} คน</span>
-                </span>
-                <ArrowRight aria-hidden="true" className="h-4 w-4 shrink-0 text-brand" />
-              </Link>
-            ))}
-          </div>
-        </section>
-      ) : null}
     </div>
   );
 }

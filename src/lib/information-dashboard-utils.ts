@@ -27,6 +27,8 @@ export type InformationLevel = AttendanceTotals & {
   unknownGenderCount: number;
 };
 
+export type InformationRoomFocus = "advisor" | "all" | "attendance" | "attention" | "profile";
+
 const classLevelOrder = [
   "อ.1",
   "อ.2",
@@ -119,4 +121,55 @@ export function aggregateSchool(rooms: InformationRoom[]) {
     studentCount: totalStudents,
     unknownGenderCount: rooms.reduce((total, room) => total + room.unknownGenderCount, 0),
   };
+}
+
+export function normalizeInformationRoomFocus(value: string | undefined): InformationRoomFocus {
+  return value === "all" || value === "attendance" || value === "advisor" || value === "profile"
+    ? value
+    : "attention";
+}
+
+export function informationRoomReasons(room: InformationRoom) {
+  const reasons: string[] = [];
+  if (room.absent > 0) reasons.push(`ขาดสะสม ${room.absent.toLocaleString("th-TH")}`);
+  if (room.late > 0) reasons.push(`สายสะสม ${room.late.toLocaleString("th-TH")}`);
+  if (!room.advisorNames) reasons.push("ยังไม่มีครูที่ปรึกษา");
+  if (room.unknownGenderCount > 0) reasons.push(`ข้อมูลเพศไม่ครบ ${room.unknownGenderCount.toLocaleString("th-TH")}`);
+  return reasons;
+}
+
+export function prioritizeInformationRooms<T extends InformationRoom>(rooms: readonly T[]) {
+  return [...rooms].sort((left, right) => {
+    const absentDifference = right.absent - left.absent;
+    if (absentDifference) return absentDifference;
+
+    const lateDifference = right.late - left.late;
+    if (lateDifference) return lateDifference;
+
+    const advisorDifference = Number(!right.advisorNames) - Number(!left.advisorNames);
+    if (advisorDifference) return advisorDifference;
+
+    const profileDifference = right.unknownGenderCount - left.unknownGenderCount;
+    if (profileDifference) return profileDifference;
+
+    const leftRate = attendanceRate(left) ?? 101;
+    const rightRate = attendanceRate(right) ?? 101;
+    if (leftRate !== rightRate) return leftRate - rightRate;
+
+    return left.name.localeCompare(right.name, "th");
+  });
+}
+
+export function filterInformationRooms<T extends InformationRoom>(
+  rooms: readonly T[],
+  focus: InformationRoomFocus,
+) {
+  const filtered = rooms.filter((room) => {
+    if (focus === "attendance") return room.absent > 0 || room.late > 0;
+    if (focus === "advisor") return !room.advisorNames;
+    if (focus === "profile") return room.unknownGenderCount > 0;
+    if (focus === "attention") return informationRoomReasons(room).length > 0;
+    return true;
+  });
+  return prioritizeInformationRooms(filtered);
 }
