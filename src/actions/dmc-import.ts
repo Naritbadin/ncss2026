@@ -7,7 +7,7 @@ import type { PoolConnection, RowDataPacket } from "mysql2/promise";
 import { auditJson } from "@/lib/audit-policy";
 import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { classifyDmcStudentImport } from "@/lib/dmc-authoritative-import";
+import { classifyDmcPlannedAction, classifyDmcStudentImport } from "@/lib/dmc-authoritative-import";
 import { DMC_MAX_XLSX_BYTES } from "@/lib/dmc-import-policy";
 import { parseDmcStudentWorkbook, type DmcImportIssue, type DmcStudentRow } from "@/lib/dmc-student-import";
 import { createImportPreviewToken, verifyImportPreviewToken } from "@/lib/import-preview-token";
@@ -15,6 +15,7 @@ import { hashPassword } from "@/lib/password";
 import { bangkokNow } from "@/lib/school-time";
 
 export type DmcImportPreviewRow = {
+  action: "create" | "update" | "skip";
   detail: string;
   key: string;
   row: number;
@@ -26,7 +27,7 @@ export type DmcImportState = {
   previewToken?: string;
   reason?: string;
   status: "idle" | "preview" | "success" | "error";
-  summary?: { created: number; moved: number; total: number; updated: number };
+  summary?: { created: number; moved: number; skipped: number; total: number; updated: number };
 };
 
 type ReferenceIds = {
@@ -40,7 +41,7 @@ type ReferenceIds = {
 };
 
 type DmcPlan = {
-  action: "create" | "update";
+  action: "create" | "update" | "skip";
   advisorId: number;
   birthDateChanged: boolean;
   classroomId: number;
@@ -328,8 +329,14 @@ async function planDmcImport(connection: PoolConnection, rows: DmcStudentRow[], 
       errors.push({ row: row.rowNumber, message: `แถวที่ ${row.rowNumber}: ไม่สามารถสร้างข้อมูลอ้างอิงจาก DMC ได้` });
       continue;
     }
-    plans.push({
+    const plannedAction = classifyDmcPlannedAction({
       action: classification.action,
+      changedFieldCount: changedFields.length,
+      moved: classification.moved,
+      previousStatusCode: existing ? String(existing.current_status_code ?? "") || null : null,
+    });
+    plans.push({
+      action: plannedAction,
       advisorId: Number(classroom.advisor_id),
       birthDateChanged: Boolean(existing) && String(existing?.birth_date ?? "").slice(0, 10) !== row.birthDate,
       classroomId: Number(classroom.id),
@@ -340,6 +347,7 @@ async function planDmcImport(connection: PoolConnection, rows: DmcStudentRow[], 
       studentId,
     });
     previewRows.push({
+      action: plannedAction,
       detail: `${sourceName} · ${row.classLevel}/${row.room} · ${changedFields.length ? changedFields.join(", ") : "ยืนยันข้อมูลเดิม"}`,
       key: row.studentCode,
       row: row.rowNumber,
@@ -396,6 +404,7 @@ async function commitPlans(connection: PoolConnection, plans: DmcPlan[], actorUs
   const importedOn = bangkokNow().date;
   const placeholderHash = hashPassword(randomBytes(32).toString("hex"));
   for (const plan of plans) {
+    if (plan.action === "skip") continue;
     const { refs, row } = plan;
     let studentId = plan.studentId;
     if (!studentId) {
@@ -483,10 +492,11 @@ async function commitPlans(connection: PoolConnection, plans: DmcPlan[], actorUs
   await connection.execute(
     `INSERT INTO audit_logs(actor_user_id,action,entity_table,new_values,reason)
      VALUES(:actorUserId,'import_dmc_student_enrichment','students',:newValues,:reason)`,
-    { actorUserId, newValues: auditJson({ created: plans.filter((plan) => plan.action === "create").length, moved: plans.filter((plan) => plan.moved).length, total: plans.length, fields: ["identity", "enrollment", "citizenId", "birthDate", "address", "parents", "weightKg", "heightCm", "disadvantageStatus"] }), reason },
+    { actorUserId, newValues: auditJson({ created: plans.filter((plan) => plan.action === "create").length, moved: plans.filter((plan) => plan.moved).length, skipped: plans.filter((plan) => plan.action === "skip").length, total: plans.length, fields: ["identity", "enrollment", "citizenId", "birthDate", "address", "parents", "weightKg", "heightCm", "disadvantageStatus"] }), reason },
   );
   const created = plans.filter((plan) => plan.action === "create").length;
-  return { created, moved: plans.filter((plan) => plan.moved).length, total: plans.length, updated: plans.length - created };
+  const skipped = plans.filter((plan) => plan.action === "skip").length;
+  return { created, moved: plans.filter((plan) => plan.moved).length, skipped, total: plans.length, updated: plans.length - created - skipped };
 }
 
 function errorState(reason: string, error: unknown): DmcImportState {
@@ -506,6 +516,7 @@ async function previewDmc(base64: string, reason: string, actorUserId: number): 
     try {
       const result = await planDmcImport(connection, parsed.rows);
       const created = result.plans.filter((plan) => plan.action === "create").length;
+      const skipped = result.plans.filter((plan) => plan.action === "skip").length;
       return {
         errors: result.errors,
         previewRows: result.previewRows,
@@ -515,8 +526,9 @@ async function previewDmc(base64: string, reason: string, actorUserId: number): 
         summary: {
           created,
           moved: result.plans.filter((plan) => plan.moved).length,
+          skipped,
           total: result.previewRows.length,
-          updated: result.previewRows.length - created,
+          updated: result.previewRows.length - created - skipped,
         },
       };
     } finally {

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { classifyDmcStudentImport } from "./dmc-authoritative-import.ts";
+import { classifyDmcPlannedAction, classifyDmcStudentImport } from "./dmc-authoritative-import.ts";
 
 test("classifies a student absent from the system as a create", () => {
   assert.deepEqual(
@@ -26,4 +26,10 @@ test("classifies an existing student in another or no current classroom as a mov
     classifyDmcStudentImport({ existingStudentId: 7, currentClassroomId: null, targetClassroomId: 12 }),
     { action: "update", moved: true },
   );
+});
+
+test("skips an unchanged studying student but updates changed or reactivated records", () => {
+  assert.equal(classifyDmcPlannedAction({ action: "update", changedFieldCount: 0, moved: false, previousStatusCode: "studying" }), "skip");
+  assert.equal(classifyDmcPlannedAction({ action: "update", changedFieldCount: 1, moved: false, previousStatusCode: "studying" }), "update");
+  assert.equal(classifyDmcPlannedAction({ action: "update", changedFieldCount: 0, moved: false, previousStatusCode: "inactive" }), "update");
 });

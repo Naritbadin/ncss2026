@@ -31,6 +31,7 @@ export type ImportWorkflowState = {
   status: "idle" | "preview" | "success" | "error";
   summary?: {
     created: number;
+    skipped: number;
     total: number;
     updated: number;
   };
@@ -709,7 +710,7 @@ async function previewImport(
       previewRows: result.previewRows.slice(0, 30),
       reason,
       status: result.errors.length ? "error" : "preview",
-      summary: { created, total: result.previewRows.length, updated },
+      summary: { created, skipped: 0, total: result.previewRows.length, updated },
     };
   } catch (error) {
     return stateFromError(kind, reason, error);
@@ -726,7 +727,7 @@ async function commitStudentImport(
 ) {
   const yearId = await activeYearId(connection, true);
   const created = plans.filter((plan) => !plan.existingStudentId).length;
-  if (!plans.length) return { created: 0, total: 0, updated: 0 };
+  if (!plans.length) return { created: 0, skipped: 0, total: 0, updated: 0 };
   const importedOn = bangkokNow().date;
   const providedColumns = plans[0].row.providedColumns;
   const optionalUpdates = [
@@ -857,7 +858,7 @@ async function commitStudentImport(
     [placeholderHash, studentIds],
   );
 
-  return { created, total: plans.length, updated: plans.length - created };
+  return { created, skipped: 0, total: plans.length, updated: plans.length - created };
 }
 
 async function commitStaffImport(
@@ -868,7 +869,7 @@ async function commitStaffImport(
   reason: string,
 ) {
   const created = plans.filter((plan) => !plan.existingUserId).length;
-  if (!plans.length) return { created: 0, total: 0, updated: 0 };
+  if (!plans.length) return { created: 0, skipped: 0, total: 0, updated: 0 };
 
   const [adminRows] = await connection.execute<RowDataPacket[]>(
     `SELECT u.id
@@ -1074,7 +1075,7 @@ async function commitStaffImport(
     );
   }
 
-  return { created, total: plans.length, updated: plans.length - created };
+  return { created, skipped: 0, total: plans.length, updated: plans.length - created };
 }
 
 async function commitImport(

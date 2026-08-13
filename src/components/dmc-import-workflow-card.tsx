@@ -81,7 +81,7 @@ export function DmcImportWorkflowCard() {
               <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700" />
               <div>
                 <p className="font-medium text-emerald-950">อัปเดตข้อมูล DMC สำเร็จ</p>
-                <p className="mt-1 text-emerald-900">เพิ่ม {state.summary.created} คน · อัปเดต {state.summary.updated} คน · ย้ายห้อง {state.summary.moved} คน · ข้าม 0 คน</p>
+                <p className="mt-1 text-emerald-900">เพิ่ม {state.summary.created} คน · อัปเดต {state.summary.updated} คน · ย้ายห้อง {state.summary.moved} คน · ข้าม {state.summary.skipped} คน</p>
               </div>
             </div>
           </section>
@@ -96,7 +96,14 @@ export function DmcImportWorkflowCard() {
                 <ul className="mt-2 space-y-1 text-red-800">
                   {state.errors.slice(0, 12).map((error, index) => <li key={`${error.row ?? "all"}-${index}`}>{error.message}</li>)}
                 </ul>
-                {state.errors.length > 12 ? <p className="mt-2 text-red-800">และข้อผิดพลาดอีก {state.errors.length - 12} รายการ</p> : null}
+                {state.errors.length > 12 ? (
+                  <details className="mt-3 text-red-800">
+                    <summary className="cursor-pointer font-medium">ดูข้อผิดพลาดที่เหลืออีก {state.errors.length - 12} รายการ</summary>
+                    <ul className="mt-2 space-y-1">
+                      {state.errors.slice(12).map((error, index) => <li key={`${error.row ?? "all"}-${index + 12}`}>{error.message}</li>)}
+                    </ul>
+                  </details>
+                ) : null}
                 <Button asChild className="mt-3" size="sm" variant="outline">
                   <a href="#dmc-import-source">กลับไปแก้ไฟล์หรือเหตุผล</a>
                 </Button>
@@ -116,8 +123,9 @@ export function DmcImportWorkflowCard() {
             <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div>
                 <p className="font-medium text-brand-foreground">ตรวจสอบแล้ว พร้อมนำเข้า {state.summary.total} คน</p>
-                <p className="mt-1 text-sm text-brand-foreground">เพิ่ม {state.summary.created} คน · อัปเดต {state.summary.updated} คน · ย้ายห้อง {state.summary.moved} คน · ข้าม 0 คน</p>
+                <p className="mt-1 text-sm text-brand-foreground">เพิ่ม {state.summary.created} คน · อัปเดต {state.summary.updated} คน · ย้ายห้อง {state.summary.moved} คน · ข้าม {state.summary.skipped} คน</p>
                 <p className="mt-1 text-sm text-muted-foreground">กรุณาตรวจตัวอย่างด้านล่างก่อนยืนยัน ข้อมูลที่บันทึกจะมี audit log</p>
+                <p className="mt-1 text-xs text-muted-foreground">หากยอดหรือข้อมูลไม่ถูกต้อง ให้เลือกไฟล์ที่แก้แล้ว Preview ใหม่ หลังนำเข้าจริงให้แก้ผ่านทะเบียนกลาง หรือกู้คืนจาก backup ที่ตรวจสอบแล้วโดยผู้ดูแลระบบ</p>
               </div>
               <form action={commit}>
                 <CommitButton />
@@ -126,12 +134,13 @@ export function DmcImportWorkflowCard() {
             <div className="mt-4 max-h-64 overflow-auto rounded-md border bg-white">
               <table className="w-full text-left text-sm">
                 <thead className="sticky top-0 bg-muted text-muted-foreground">
-                  <tr><th className="px-3 py-2 font-medium">แถว</th><th className="px-3 py-2 font-medium">รหัส</th><th className="px-3 py-2 font-medium">การเปลี่ยนแปลง</th></tr>
+                  <tr><th className="px-3 py-2 font-medium">แถว</th><th className="px-3 py-2 font-medium">การทำงาน</th><th className="px-3 py-2 font-medium">รหัส</th><th className="px-3 py-2 font-medium">การเปลี่ยนแปลง</th></tr>
                 </thead>
                 <tbody>
                   {state.previewRows.map((row) => (
                     <tr className="border-t" key={`${row.row}-${row.key}`}>
                       <td className="px-3 py-2 tabular-nums">{row.row}</td>
+                      <td className="px-3 py-2">{row.action === "create" ? "เพิ่มใหม่" : row.action === "skip" ? "ข้าม" : "อัปเดต"}</td>
                       <td className="px-3 py-2 font-medium">{row.key}</td>
                       <td className="px-3 py-2 text-muted-foreground">{row.detail}</td>
                     </tr>

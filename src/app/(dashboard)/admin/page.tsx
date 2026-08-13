@@ -60,7 +60,7 @@ type CalendarTask = RowDataPacket & {
 
 async function getAdminDashboard() {
   const today = bangkokNow().date;
-  const [[roomStats], [staffStats], [rooms], [teachers], [events]] = await Promise.all([
+  const [[roomStats], [staffStats], [rooms], [teachers], [events], [dataHealthRows]] = await Promise.all([
     db.execute<RowDataPacket[]>(
       `SELECT
          COUNT(DISTINCT c.id) total_rooms,
@@ -139,10 +139,24 @@ async function getAdminDashboard() {
        LIMIT 6`,
       { today },
     ),
+    db.execute<RowDataPacket[]>(
+      `SELECT
+         (SELECT COUNT(*) FROM students s
+          WHERE s.deleted_at IS NULL
+            AND (s.current_status_code='studying' OR (s.current_status_code IS NULL AND s.status='กำลังศึกษา'))
+            AND (s.birth_date IS NULL OR s.citizen_id IS NULL OR s.citizen_id='')) warning_count,
+         (SELECT COUNT(*) FROM classrooms c
+          INNER JOIN academic_years ay ON ay.id=c.academic_year_id AND ay.is_active=TRUE
+          LEFT JOIN classroom_advisors ca ON ca.classroom_id=c.id
+          WHERE ca.id IS NULL)
+         + IF((SELECT COUNT(*) FROM academic_years WHERE is_active=TRUE)=0,1,0)
+         + IF((SELECT COUNT(*) FROM terms WHERE is_active=TRUE)=0,1,0) blocking_count`,
+    ),
   ]);
 
   return {
     events,
+    dataHealth: dataHealthRows[0] ?? {},
     roomStats: roomStats[0] ?? {},
     rooms,
     staffStats: staffStats[0] ?? {},
@@ -277,11 +291,13 @@ function StaffVerificationMobileList({ teachers }: { teachers: TeacherAttendance
 
 export default async function AdminPage() {
   await requireRole(["admin"]);
-  const { events, roomStats, rooms, staffStats, teachers, today } = await getAdminDashboard();
+  const { dataHealth, events, roomStats, rooms, staffStats, teachers, today } = await getAdminDashboard();
   const missingRooms = Number(roomStats.missing_rooms ?? 0);
   const missingCheckin = Number(staffStats.missing_checkin ?? 0);
   const unverified = Number(staffStats.unverified ?? 0);
   const pendingWork = missingRooms + missingCheckin + unverified;
+  const warningCount = Number(dataHealth.warning_count ?? 0);
+  const blockingCount = Number(dataHealth.blocking_count ?? 0);
   const priorityAction = missingRooms
     ? "ติดตามห้องที่ยังไม่เช็คชื่อ"
     : missingCheckin
@@ -310,7 +326,7 @@ export default async function AdminPage() {
           <h2 className="text-lg font-semibold" id="admin-inbox-title">กล่องงานธุรการ</h2>
           <p className="mt-1 text-sm text-muted-foreground">เริ่มจากงานค้าง ค้นหาคนที่ต้องแก้ แล้วจึงตรวจหรือนำเข้าข้อมูล</p>
         </div>
-        <div className="grid gap-3 xl:grid-cols-[0.8fr_1.4fr_1fr]">
+        <div className="grid gap-3 xl:grid-cols-4">
           <article className="rounded-lg border border-brand-border bg-brand-soft p-6">
             <div className="flex items-start gap-3">
               <AlertCircle aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-brand" />
@@ -322,7 +338,7 @@ export default async function AdminPage() {
             <Button asChild className="mt-4 w-full" variant="outline"><Link href="#today-work-title">เปิดลำดับงานวันนี้</Link></Button>
           </article>
 
-          <article className="rounded-lg border bg-card p-6">
+          <article className="rounded-lg border bg-card p-6 xl:col-span-2">
             <div className="flex items-start gap-3">
               <Search aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-brand" />
               <div>
@@ -340,16 +356,27 @@ export default async function AdminPage() {
             </form>
           </article>
 
-          <article className="rounded-lg border bg-card p-6">
+          <article className="rounded-lg border border-brand-border bg-brand-soft p-6">
             <div className="flex items-start gap-3">
-              <DatabaseZap aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-brand" />
+              <AlertCircle aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-brand" />
               <div>
-                <h3 className="font-semibold">คุณภาพและการนำเข้าข้อมูล</h3>
-                <p className="mt-1 text-sm text-muted-foreground">ตรวจคำเตือนก่อน แล้วใช้ preview ทุกครั้งก่อนบันทึกข้อมูลจริง</p>
+                <h3 className="font-semibold text-brand-foreground">คำเตือนข้อมูล</h3>
+                <p className="mt-1 text-sm text-brand-foreground">มี {warningCount.toLocaleString("th-TH")} รายการที่ข้อมูลประจำตัวสำคัญยังไม่ครบ</p>
               </div>
             </div>
-            <div className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-1">
-              <Button asChild variant="outline"><Link href="/admin/data-health"><ShieldCheck aria-hidden="true" className="h-4 w-4" />ตรวจคุณภาพข้อมูล</Link></Button>
+            <Button asChild className="mt-4 w-full" variant="outline"><Link href="/admin/data-health"><DatabaseZap aria-hidden="true" className="h-4 w-4" />เปิดรายการคำเตือน</Link></Button>
+          </article>
+
+          <article className="rounded-lg border bg-card p-6">
+            <div className="flex items-start gap-3">
+              <ShieldCheck aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-brand" />
+              <div>
+                <h3 className="font-semibold">สุขภาพระบบข้อมูล</h3>
+                <p className="mt-1 text-sm text-muted-foreground">{blockingCount ? `มี ${blockingCount.toLocaleString("th-TH")} เรื่องที่ต้องแก้ก่อนใช้งาน` : "ไม่พบเรื่องที่กีดขวางงานประจำวัน"}</p>
+              </div>
+            </div>
+            <div className="mt-4 grid gap-2">
+              <Button asChild variant="outline"><Link href="/admin/data-health"><ShieldCheck aria-hidden="true" className="h-4 w-4" />ตรวจสุขภาพข้อมูล</Link></Button>
               <Button asChild variant="outline"><Link href="/admin/import-export"><Upload aria-hidden="true" className="h-4 w-4" />นำเข้า / ส่งออก</Link></Button>
             </div>
           </article>

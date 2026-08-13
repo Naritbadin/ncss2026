@@ -83,7 +83,7 @@ export function ImportWorkflowCard({
         <ImportWorkflowSteps label={`ขั้นตอน${title}`} status={workflowStatus} />
 
         {state.status === "success" && summary ? (
-          <ResultPanel created={summary.created} kind={kind} total={summary.total} updated={summary.updated} />
+          <ResultPanel created={summary.created} kind={kind} skipped={summary.skipped} total={summary.total} updated={summary.updated} />
         ) : null}
 
         {state.errors.length ? <ErrorPanel errors={state.errors} sourceId={sourceId} /> : null}
@@ -99,6 +99,7 @@ export function ImportWorkflowCard({
             previewRows={state.previewRows}
             total={summary.total}
             created={summary.created}
+            skipped={summary.skipped}
             updated={summary.updated}
             formAction={submitCommit}
           />
@@ -221,7 +222,14 @@ function ErrorPanel({ errors, sourceId }: { errors: ImportWorkflowState["errors"
               <li key={`${error.row ?? "all"}-${index}`}>{error.message}</li>
             ))}
           </ul>
-          {errors.length > 8 ? <p className="mt-2 text-red-800">และข้อผิดพลาดอื่นอีก {errors.length - 8} รายการ</p> : null}
+          {errors.length > 8 ? (
+            <details className="mt-3 text-red-800">
+              <summary className="cursor-pointer font-medium">ดูข้อผิดพลาดที่เหลืออีก {errors.length - 8} รายการ</summary>
+              <ul className="mt-2 space-y-1">
+                {errors.slice(8).map((error, index) => <li key={`${error.row ?? "all"}-${index + 8}`}>{error.message}</li>)}
+              </ul>
+            </details>
+          ) : null}
           <Button asChild className="mt-3" size="sm" variant="outline">
             <a href={`#${sourceId}`}>กลับไปแก้ไฟล์หรือเหตุผล</a>
           </Button>
@@ -234,11 +242,13 @@ function ErrorPanel({ errors, sourceId }: { errors: ImportWorkflowState["errors"
 function ResultPanel({
   created,
   kind,
+  skipped,
   total,
   updated,
 }: {
   created: number;
   kind: ImportKind;
+  skipped: number;
   total: number;
   updated: number;
 }) {
@@ -249,7 +259,7 @@ function ResultPanel({
         <div>
           <p className="font-medium text-emerald-950">นำเข้าข้อมูลสำเร็จ</p>
           <p className="mt-1 text-emerald-900">
-            ทั้งหมด {total} รายการ · เพิ่มใหม่ {created} รายการ · อัปเดต {updated} รายการ · ข้าม 0 รายการ
+            ทั้งหมด {total} รายการ · เพิ่มใหม่ {created} รายการ · อัปเดต {updated} รายการ · ข้าม {skipped} รายการ
           </p>
           {kind === "staff" && created > 0 ? (
             <p className="mt-1 text-emerald-900">
@@ -266,12 +276,14 @@ function PreviewPanel({
   created,
   formAction,
   previewRows,
+  skipped,
   total,
   updated,
 }: {
   created: number;
   formAction: (formData: FormData) => void;
   previewRows: ImportWorkflowState["previewRows"];
+  skipped: number;
   total: number;
   updated: number;
 }) {
@@ -281,13 +293,14 @@ function PreviewPanel({
         <div>
           <p className="font-medium text-brand-foreground">ตรวจสอบแล้ว พร้อมนำเข้า</p>
           <p className="mt-1 text-sm text-muted-foreground">
-            ทั้งหมด {total} รายการ · เพิ่มใหม่ {created} รายการ · อัปเดต {updated} รายการ · ข้าม 0 รายการ
+            ทั้งหมด {total} รายการ · เพิ่มใหม่ {created} รายการ · อัปเดต {updated} รายการ · ข้าม {skipped} รายการ
           </p>
         </div>
         <form action={formAction}>
           <CommitButton />
         </form>
       </div>
+      <p className="mt-3 text-xs text-muted-foreground">หากยอดหรือข้อมูลไม่ถูกต้อง ให้กลับไปแก้ไฟล์แล้ว Preview ใหม่ก่อนยืนยัน หลังนำเข้าจริงให้แก้ผ่านทะเบียนกลาง หรือกู้คืนจาก backup ที่ตรวจสอบแล้วโดยผู้ดูแลระบบ</p>
 
       <div className="mt-4 max-h-64 overflow-auto rounded-md border bg-white">
         <table className="w-full text-left text-sm">
