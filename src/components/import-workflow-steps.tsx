@@ -3,10 +3,10 @@ import { AlertCircle, Check, Circle } from "lucide-react";
 import { importWorkflowProgress, type ImportWorkflowStatus } from "@/lib/import-workflow-progress";
 import { cn } from "@/lib/utils";
 
-export function ImportWorkflowSteps({ status }: { status: ImportWorkflowStatus }) {
+export function ImportWorkflowSteps({ label, status }: { label: string; status: ImportWorkflowStatus }) {
   const steps = importWorkflowProgress(status);
   return (
-    <nav aria-label="ขั้นตอนการนำเข้าข้อมูล" className="overflow-x-auto pb-1" tabIndex={0}>
+    <nav aria-label={label} className="overflow-x-auto pb-1" tabIndex={0}>
       <ol className="flex min-w-max items-start gap-2 md:grid md:min-w-0 md:grid-cols-5">
         {steps.map((step, index) => (
           <li

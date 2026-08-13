@@ -63,7 +63,7 @@ export function DmcImportWorkflowCard() {
         </CardDescription>
       </CardHeader>
       <CardContent className="min-w-0 space-y-4">
-        <ImportWorkflowSteps status={workflowStatus} />
+        <ImportWorkflowSteps label="ขั้นตอนอัปเดตข้อมูลนักเรียนจาก DMC" status={workflowStatus} />
 
         <div className="rounded-md border border-brand-border bg-brand-soft p-4 text-sm">
           <div className="flex items-start gap-3">
@@ -106,7 +106,7 @@ export function DmcImportWorkflowCard() {
         ) : null}
 
         {state.status === "preview" && !previewIsCurrent ? (
-          <section aria-live="polite" className="rounded-md border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+          <section aria-live="polite" className="rounded-md border border-brand-border bg-brand-soft p-4 text-sm text-brand-foreground">
             ไฟล์หรือเหตุผลเปลี่ยนหลังตรวจสอบ กรุณากดตรวจสอบข้อมูลอีกครั้งก่อนยืนยันนำเข้า
           </section>
         ) : null}

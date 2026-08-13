@@ -80,7 +80,7 @@ export function ImportWorkflowCard({
         </Button>
       </CardHeader>
       <CardContent className="min-w-0 space-y-4">
-        <ImportWorkflowSteps status={workflowStatus} />
+        <ImportWorkflowSteps label={`ขั้นตอน${title}`} status={workflowStatus} />
 
         {state.status === "success" && summary ? (
           <ResultPanel created={summary.created} kind={kind} total={summary.total} updated={summary.updated} />
@@ -89,7 +89,7 @@ export function ImportWorkflowCard({
         {state.errors.length ? <ErrorPanel errors={state.errors} sourceId={sourceId} /> : null}
 
         {state.status === "preview" && !previewIsCurrent ? (
-          <section aria-live="polite" className="rounded-md border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+          <section aria-live="polite" className="rounded-md border border-brand-border bg-brand-soft p-4 text-sm text-brand-foreground">
             ไฟล์หรือเหตุผลเปลี่ยนหลังตรวจสอบ กรุณากดตรวจสอบข้อมูลอีกครั้งก่อนยืนยันนำเข้า
           </section>
         ) : null}

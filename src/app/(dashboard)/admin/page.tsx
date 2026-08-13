@@ -311,18 +311,18 @@ export default async function AdminPage() {
           <p className="mt-1 text-sm text-muted-foreground">เริ่มจากงานค้าง ค้นหาคนที่ต้องแก้ แล้วจึงตรวจหรือนำเข้าข้อมูล</p>
         </div>
         <div className="grid gap-3 xl:grid-cols-[0.8fr_1.4fr_1fr]">
-          <article className="rounded-lg border border-amber-200 bg-amber-50/70 p-4">
+          <article className="rounded-lg border border-brand-border bg-brand-soft p-6">
             <div className="flex items-start gap-3">
-              <AlertCircle aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" />
+              <AlertCircle aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-brand" />
               <div>
-                <h3 className="font-semibold text-amber-950">งานต้องทำวันนี้</h3>
-                <p className="mt-1 text-sm text-amber-900">มี {pendingWork.toLocaleString("th-TH")} รายการจากการเช็คชื่อและลงเวลา</p>
+                <h3 className="font-semibold text-brand-foreground">งานต้องทำวันนี้</h3>
+                <p className="mt-1 text-sm text-brand-foreground">มี {pendingWork.toLocaleString("th-TH")} รายการจากการเช็คชื่อและลงเวลา</p>
               </div>
             </div>
             <Button asChild className="mt-4 w-full" variant="outline"><Link href="#today-work-title">เปิดลำดับงานวันนี้</Link></Button>
           </article>
 
-          <article className="rounded-lg border bg-card p-4">
+          <article className="rounded-lg border bg-card p-6">
             <div className="flex items-start gap-3">
               <Search aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-brand" />
               <div>
@@ -340,7 +340,7 @@ export default async function AdminPage() {
             </form>
           </article>
 
-          <article className="rounded-lg border bg-card p-4">
+          <article className="rounded-lg border bg-card p-6">
             <div className="flex items-start gap-3">
               <DatabaseZap aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-brand" />
               <div>
