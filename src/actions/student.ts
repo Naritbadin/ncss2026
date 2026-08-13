@@ -35,6 +35,7 @@ export async function updateStudentSelfProfileWorkflowAction(
   _previousState: StudentProfileActionState,
   formData: FormData,
 ): Promise<StudentProfileActionState> {
+  await requireStudentReady();
   try {
     await updateStudentSelfProfileAction(formData);
     return { message: "บันทึกข้อมูลโปรไฟล์เรียบร้อยแล้ว", ok: true, sectionId: null, sectionLabel: null };

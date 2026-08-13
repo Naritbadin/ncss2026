@@ -375,14 +375,35 @@ for (const role of roleRoutes.filter((item) => !onlyRole || item.name === onlyRo
         }
 
         if (exerciseStudentProfile && finalPath === "/student/profile") {
-          await page.locator("#student-self-profile-form").getByRole("button", { name: "แก้ไขข้อมูล" }).click();
+          const editButton = page.locator("#student-self-profile-form").getByRole("button", { name: "แก้ไขข้อมูล" });
+          if (viewport.width >= 768) {
+            await editButton.focus();
+            await editButton.press("Enter");
+          } else {
+            await editButton.click();
+          }
           const citizenInput = page.locator('input[name="citizenId"]');
           await citizenInput.fill("123");
-          await page.getByRole("button", { name: "สุขภาพและติดต่อ" }).click();
-          await page.getByRole("button", { name: "บันทึกข้อมูลของฉัน" }).click();
+          const healthSection = page.getByRole("button", { name: "สุขภาพและติดต่อ" });
+          const saveButton = page.getByRole("button", { name: "บันทึกข้อมูลของฉัน" });
+          if (viewport.width >= 768) {
+            await healthSection.focus();
+            await healthSection.press("Enter");
+            await saveButton.focus();
+            await saveButton.press("Enter");
+          } else {
+            await healthSection.click();
+            await saveButton.click();
+          }
           const alert = page.getByRole("alert").filter({ hasText: "เลขประจำตัวประชาชนต้องเป็นตัวเลข 13 หลัก" });
           await alert.waitFor();
-          await alert.getByRole("button", { name: "เปิดหมวดข้อมูลส่วนตัว" }).click();
+          const returnButton = alert.getByRole("button", { name: "เปิดหมวดข้อมูลส่วนตัว" });
+          if (viewport.width >= 768) {
+            await returnButton.focus();
+            await returnButton.press("Enter");
+          } else {
+            await returnButton.click();
+          }
           await citizenInput.waitFor({ state: "visible" });
           if (await citizenInput.inputValue() !== "123") {
             throw new Error("student profile discarded the entered value after validation failed");
