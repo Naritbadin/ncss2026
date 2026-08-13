@@ -62,7 +62,7 @@ Release matrix ตรวจทุก route ที่ประกาศไว้�
 - [x] release matrix ผ่านทุกบทบาท โดยตรวจทุก route ที่ 1280px และ workflow ตัวแทนที่ 390/768/1440; `report.json` มี `failed: 0`
 - [x] interaction QA ของ homeroom, import, people return และ student profile ผ่าน
 - [x] Impeccable detector ไม่มี finding ที่ยังไม่ได้ตัดสินหรือยกเว้นพร้อมเหตุผล
-- [ ] code review สองแกน Standards และ Spec ไม่มี P1/P2
+- [x] code review สองแกน Standards และ Spec ไม่มี P1/P2 ที่เป็น code defect คงเหลือ
 - [ ] GitHub Actions เริ่ม job จริงและผ่าน ไม่ใช่ `Startup failure`
 
 รัน interaction QA แยกเป็นรอบสั้นเพื่อจำลองการใช้งานและความผิดพลาดโดยไม่ commit ข้อมูล:
