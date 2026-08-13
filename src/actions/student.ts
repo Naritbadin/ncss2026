@@ -31,21 +31,22 @@ export type StudentProfileActionState = {
   sectionLabel: string | null;
 };
 
+type ReadyStudentAccount = Awaited<ReturnType<typeof requireStudentReady>>;
+
 export async function updateStudentSelfProfileWorkflowAction(
   _previousState: StudentProfileActionState,
   formData: FormData,
 ): Promise<StudentProfileActionState> {
-  await requireStudentReady();
+  const account = await requireStudentReady();
   try {
-    await updateStudentSelfProfileAction(formData);
+    await updateStudentSelfProfile(account, formData);
     return { message: "บันทึกข้อมูลโปรไฟล์เรียบร้อยแล้ว", ok: true, sectionId: null, sectionLabel: null };
   } catch (error) {
     return { ...studentProfileErrorFeedback(error), ok: false };
   }
 }
 
-async function updateStudentSelfProfileAction(formData: FormData) {
-  const account = await requireStudentReady();
+async function updateStudentSelfProfile(account: ReadyStudentAccount, formData: FormData) {
   const citizenId = optionalCitizenId(formData.get("citizenId"), "STUDENT_CITIZEN_ID");
   const nickname = nullableText(formData.get("nickname"), "STUDENT_NICKNAME", 80);
   const prefixEn = nullableText(formData.get("prefixEn"), "STUDENT_PREFIX_EN", 20);
