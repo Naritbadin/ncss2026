@@ -248,6 +248,8 @@ const onlyRole = process.env.QA_ROLE?.trim();
 const onlyRoute = process.env.QA_ROUTE?.trim();
 const onlyViewport = process.env.QA_VIEWPORT?.trim();
 const captureSuccessful = process.env.QA_CAPTURE === "1";
+const exerciseHomeroomDraft = process.env.QA_HOMEROOM_DRAFT === "1";
+const simulateHomeroomFailure = process.env.QA_HOMEROOM_FAILURE === "1";
 const browser = await chromium.launch();
 const screenshotDir = join(tmpdir(), "ncss2026-ui-role-qa");
 mkdirSync(screenshotDir, { recursive: true });
@@ -289,6 +291,59 @@ for (const role of roleRoutes.filter((item) => !onlyRole || item.name === onlyRo
           throw new Error(`unexpected response ${response?.status() ?? "none"} at ${finalPath}`);
         }
 
+        if (exerciseHomeroomDraft && finalPath === "/homeroom") {
+          const searchInput = page.getByLabel("ค้นหานักเรียนจากชื่อ รหัส หรือเลขที่");
+          await searchInput.fill("07030");
+          await page.getByText("แสดง 1 จาก").waitFor();
+          await searchInput.fill("");
+
+          if (viewport.width < 768) {
+            const statusButtons = page.getByRole("button", { name: /ตั้งสถานะของ.+เป็น/ });
+            const buttonHeights = await statusButtons.evaluateAll((buttons) => (
+              buttons.slice(0, 5).map((button) => button.getBoundingClientRect().height)
+            ));
+            if (buttonHeights.some((height) => height < 44)) {
+              throw new Error(`homeroom touch target is below 44px: ${buttonHeights.join(",")}`);
+            }
+            await page.getByRole("button", { name: /ตั้งสถานะของ.+เป็นขาด/ }).first().click();
+          } else {
+            const statusSelect = page.getByLabel(/สถานะของ/).first();
+            await statusSelect.focus();
+            await statusSelect.selectOption("ขาด");
+          }
+          await page.getByText("เปลี่ยนจากข้อมูลเดิม 1 คน").waitFor();
+
+          let confirmation = "";
+          if (simulateHomeroomFailure) {
+            await page.route("**/*", async (route) => {
+              if (route.request().method() === "POST") {
+                await route.abort("failed");
+              } else {
+                await route.continue();
+              }
+            });
+          }
+          page.once("dialog", async (dialog) => {
+            confirmation = dialog.message();
+            if (simulateHomeroomFailure) await dialog.accept();
+            else await dialog.dismiss();
+          });
+          const submitButton = page.getByRole("button", { name: /บันทึกการ(แก้ไข)?เช็คชื่อวันนี้/ });
+          if (viewport.width < 768) {
+            await submitButton.click();
+          } else {
+            await submitButton.focus();
+            await submitButton.press("Enter");
+          }
+          if (!confirmation.includes("ขาด 1")) {
+            throw new Error(`homeroom confirmation did not summarize the draft: ${confirmation}`);
+          }
+          if (simulateHomeroomFailure) {
+            await page.getByText("ส่งข้อมูลไม่สำเร็จ ค่าที่เลือกยังอยู่ในหน้านี้").waitFor();
+            await page.getByText("เปลี่ยนจากข้อมูลเดิม 1 คน").waitFor();
+          }
+        }
+
         const structure = await page.evaluate(() => ({
           h1: document.querySelectorAll("h1").length,
           overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
@@ -326,7 +381,10 @@ for (const role of roleRoutes.filter((item) => !onlyRole || item.name === onlyRo
         if (severe.length) {
           throw new Error(`axe: ${severe.map((item) => `${item.id}(${item.nodes.length})`).join(", ")}`);
         }
-        if (browserProblems.length) throw new Error(browserProblems.join(" | "));
+        const unexpectedBrowserProblems = simulateHomeroomFailure && finalPath === "/homeroom"
+          ? browserProblems.filter((problem) => !problem.includes("net::ERR_FAILED"))
+          : browserProblems;
+        if (unexpectedBrowserProblems.length) throw new Error(unexpectedBrowserProblems.join(" | "));
         if (captureSuccessful) {
           const slug = route.replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-|-$/g, "") || "home";
           const screenshot = join(screenshotDir, `${role.name}-${viewport.name}-${slug}-passed.png`);

@@ -6,16 +6,22 @@ import { AlertCircle, CheckCircle2, ClipboardCheck, Filter, Save, Search, UsersR
 import { saveHomeroomAttendanceAction, type ActionResult } from "@/actions/attendance";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { ConfirmSubmitButton } from "@/components/ui/confirm-submit-button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { MobileActionBar } from "@/components/ui/mobile-action-bar";
 import { Select } from "@/components/ui/select";
 import { StatusBadge } from "@/components/ui/status-badge";
-import { SubmitButton } from "@/components/ui/submit-button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  STUDENT_ATTENDANCE_STATUSES,
+  submitStudentAttendanceDraft,
+  summarizeStudentAttendanceDraft,
+  type StudentAttendanceStatus,
+} from "@/lib/student-attendance-draft";
 import { cn } from "@/lib/utils";
 
-const statuses = ["มาเรียน", "สาย", "ลาป่วย", "ลากิจ", "ขาด"] as const;
+const statuses = STUDENT_ATTENDANCE_STATUSES;
 const mobileStatusLabels: Record<AttendanceStatus, string> = {
   "มาเรียน": "มา",
   "สาย": "สาย",
@@ -23,7 +29,7 @@ const mobileStatusLabels: Record<AttendanceStatus, string> = {
   "ลากิจ": "กิจ",
   "ขาด": "ขาด",
 };
-type AttendanceStatus = (typeof statuses)[number];
+type AttendanceStatus = StudentAttendanceStatus;
 type StatusFilter = "all" | AttendanceStatus;
 
 export type HomeroomStudent = {
@@ -76,7 +82,12 @@ export function HomeroomAttendanceForm({
   students: HomeroomStudent[];
   submitted: boolean;
 }) {
-  const [state, formAction] = useActionState(saveHomeroomAttendanceAction, initialState);
+  const [state, formAction] = useActionState(
+    (_previousState: ActionResult, formData: FormData) => (
+      submitStudentAttendanceDraft(formData, (draftFormData) => saveHomeroomAttendanceAction(initialState, draftFormData))
+    ),
+    initialState,
+  );
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [studentStatuses, setStudentStatuses] = useState<Record<number, AttendanceStatus>>(() =>
@@ -95,18 +106,13 @@ export function HomeroomAttendanceForm({
     });
   }, [query, statusFilter, studentStatuses, students]);
 
-  const counts = useMemo(() => {
-    return Object.fromEntries(
-      statuses.map((status) => [
-        status,
-        students.filter((student) => (studentStatuses[student.id] ?? student.attendance_status) === status).length,
-      ]),
-    ) as Record<AttendanceStatus, number>;
+  const draft = useMemo(() => {
+    return summarizeStudentAttendanceDraft(
+      students.map((student) => ({ id: student.id, initialStatus: student.attendance_status })),
+      studentStatuses,
+    );
   }, [studentStatuses, students]);
-  const attentionCount = counts["สาย"] + counts["ลาป่วย"] + counts["ลากิจ"] + counts["ขาด"];
-  const changedCount = students.filter(
-    (student) => (studentStatuses[student.id] ?? student.attendance_status) !== student.attendance_status,
-  ).length;
+  const { attentionCount, changedCount, counts, incompleteCount } = draft;
   const filteredCount = filteredStudents.length;
   const allPresent = attentionCount === 0;
 
@@ -365,25 +371,35 @@ export function HomeroomAttendanceForm({
             </label>
           ) : null}
 
-          <section className={cn(
+          <section aria-live="polite" className={cn(
             "rounded-lg border p-4",
-            allPresent ? "border-emerald-200 bg-emerald-50/70" : "border-amber-200 bg-amber-50/70",
+            incompleteCount > 0
+              ? "border-red-200 bg-red-50/70"
+              : allPresent
+                ? "border-emerald-200 bg-emerald-50/70"
+                : "border-amber-200 bg-amber-50/70",
           )}>
             <div className="flex items-start gap-3">
-              {allPresent ? (
+              {incompleteCount > 0 ? (
+                <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-red-700" />
+              ) : allPresent ? (
                 <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700" />
               ) : (
                 <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" />
               )}
               <div className="min-w-0 flex-1">
-                <p className={cn("font-medium", allPresent ? "text-emerald-900" : "text-amber-900")}>
-                  {allPresent ? "พร้อมยืนยัน: ทุกคนถูกตั้งเป็นมาเรียน" : "ตรวจทานก่อนยืนยัน: มีนักเรียนที่ไม่ใช่สถานะมาเรียน"}
+                <p className={cn("font-medium", incompleteCount > 0 ? "text-red-900" : allPresent ? "text-emerald-900" : "text-amber-900")}>
+                  {incompleteCount > 0
+                    ? `ยังส่งไม่ได้: นักเรียน ${incompleteCount} คนยังไม่มีสถานะ`
+                    : allPresent
+                      ? "พร้อมยืนยัน: ทุกคนถูกตั้งเป็นมาเรียน"
+                      : "ตรวจทานก่อนยืนยัน: มีนักเรียนที่ไม่ใช่สถานะมาเรียน"}
                 </p>
-                <p className={cn("mt-1 text-sm", allPresent ? "text-emerald-800" : "text-amber-800")}>
+                <p className={cn("mt-1 text-sm", incompleteCount > 0 ? "text-red-800" : allPresent ? "text-emerald-800" : "text-amber-800")}>
                   รวม {students.length} คน · มาเรียน {counts["มาเรียน"]} · สาย {counts["สาย"]} · ลาป่วย {counts["ลาป่วย"]} · ลากิจ {counts["ลากิจ"]} · ขาด {counts["ขาด"]}
                 </p>
                 {changedCount > 0 ? (
-                  <p className={cn("mt-1 text-sm font-medium", allPresent ? "text-emerald-800" : "text-amber-800")}>
+                  <p className={cn("mt-1 text-sm font-medium", incompleteCount > 0 ? "text-red-800" : allPresent ? "text-emerald-800" : "text-amber-800")}>
                     เปลี่ยนจากข้อมูลเดิม {changedCount} คน
                   </p>
                 ) : null}
@@ -395,19 +411,20 @@ export function HomeroomAttendanceForm({
             <div className="mb-3 flex items-start justify-between gap-3 text-sm md:hidden">
               <ClipboardCheck className="mt-0.5 h-4 w-4 shrink-0" />
               <span className="min-w-0 flex-1 text-muted-foreground">
-                มา {counts["มาเรียน"]} · สาย {counts["สาย"]} · ลา {counts["ลาป่วย"] + counts["ลากิจ"]} · ขาด {counts["ขาด"]}
+                ครบ {students.length - incompleteCount}/{students.length} · มา {counts["มาเรียน"]} · สาย {counts["สาย"]} · ลา {counts["ลาป่วย"] + counts["ลากิจ"]} · ขาด {counts["ขาด"]}
               </span>
               {changedCount > 0 ? <span className="shrink-0 font-medium text-foreground">แก้ {changedCount}</span> : null}
             </div>
-            <SubmitButton
+            <ConfirmSubmitButton
               className="w-full md:w-auto"
-              disabled={disabled || students.length === 0}
+              confirmMessage={`ยืนยันบันทึกรอบเช็คชื่อหรือไม่? นักเรียน ${students.length} คน: มาเรียน ${counts["มาเรียน"]}, สาย ${counts["สาย"]}, ลาป่วย ${counts["ลาป่วย"]}, ลากิจ ${counts["ลากิจ"]}, ขาด ${counts["ขาด"]}`}
+              disabled={disabled || !draft.canSubmit}
               pendingText="กำลังบันทึก"
               size="lg"
             >
               <Save className="h-5 w-5" />
               {submitted ? "บันทึกการแก้ไขเช็คชื่อวันนี้" : "บันทึกการเช็คชื่อวันนี้"}
-            </SubmitButton>
+            </ConfirmSubmitButton>
           </MobileActionBar>
         </CardContent>
       </Card>
