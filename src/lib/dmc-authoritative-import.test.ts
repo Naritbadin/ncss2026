@@ -29,7 +29,7 @@ test("classifies an existing student in another or no current classroom as a mov
 });
 
 test("skips an unchanged studying student but updates changed or reactivated records", () => {
-  assert.equal(classifyDmcPlannedAction({ action: "update", changedFieldCount: 0, moved: false, previousStatusCode: "studying" }), "skip");
-  assert.equal(classifyDmcPlannedAction({ action: "update", changedFieldCount: 1, moved: false, previousStatusCode: "studying" }), "update");
-  assert.equal(classifyDmcPlannedAction({ action: "update", changedFieldCount: 0, moved: false, previousStatusCode: "inactive" }), "update");
+  assert.equal(classifyDmcPlannedAction({ action: "update", isCompleteMatch: true, moved: false, previousStatusCode: "studying" }), "skip");
+  assert.equal(classifyDmcPlannedAction({ action: "update", isCompleteMatch: false, moved: false, previousStatusCode: "studying" }), "update");
+  assert.equal(classifyDmcPlannedAction({ action: "update", isCompleteMatch: true, moved: false, previousStatusCode: "inactive" }), "update");
 });

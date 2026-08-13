@@ -168,7 +168,8 @@ async function planDmcImport(connection: PoolConnection, rows: DmcStudentRow[], 
     `SELECT s.id,s.student_code,s.citizen_id,s.prefix,s.firstname,s.lastname,
             DATE_FORMAT(s.birth_date,'%Y-%m-%d') birth_date,s.gender,s.religion_id,
             s.nationality_id,s.ethnicity_id,s.blood_type,s.disadvantage_status,
-            s.current_status_code,
+            s.current_status_code,s.status,s.deleted_at,s.class_level,s.room,s.advisor_id,
+            EXISTS(SELECT 1 FROM student_accounts sa WHERE sa.student_id=s.id) has_student_account,
             se.classroom_id active_classroom_id,se.student_number,
             c.class_level active_class_level,c.room active_room
      FROM students s
@@ -259,7 +260,11 @@ async function planDmcImport(connection: PoolConnection, rows: DmcStudentRow[], 
     else {
       if (expectedName !== sourceName) changedFields.push("ชื่อ-นามสกุล");
       if (classification.moved) changedFields.push(`ย้ายไป ${row.classLevel}/${row.room}`);
-      if (existing.citizen_id && String(existing.citizen_id) !== row.citizenId) changedFields.push("เลขบัตรประชาชน");
+      if (normalizeName(existing.citizen_id) !== row.citizenId) changedFields.push("เลขบัตรประชาชน");
+      if (normalizeName(existing.class_level) !== row.classLevel || Number(existing.room) !== row.room) changedFields.push("ข้อมูลห้องเดิม");
+      if (Number(existing.advisor_id) !== Number(classroom.advisor_id)) changedFields.push("ครูที่ปรึกษา");
+      if (normalizeName(existing.status) !== "กำลังศึกษา" || existing.deleted_at) changedFields.push("สถานะนักเรียน");
+      if (!Number(existing.has_student_account)) changedFields.push("บัญชีนักเรียน");
     }
     const citizenOwner = ownerByCitizenId.get(row.citizenId);
     if (citizenOwner && citizenOwner !== row.studentCode) {
@@ -279,7 +284,7 @@ async function planDmcImport(connection: PoolConnection, rows: DmcStudentRow[], 
     ] as const) {
       if (sourceId && Number(existingId) !== sourceId) changedFields.push(label);
     }
-    if (row.bloodType && normalizeName(existing?.blood_type) !== row.bloodType) changedFields.push("กลุ่มเลือด");
+    if (normalizeName(existing?.blood_type) !== normalizeName(row.bloodType)) changedFields.push("กลุ่มเลือด");
 
     let provinceId: number | null = null;
     let districtId: number | null = null;
@@ -305,7 +310,9 @@ async function planDmcImport(connection: PoolConnection, rows: DmcStudentRow[], 
       if (normalizeName(existingAddress.house_no) !== normalizeName(row.address.houseNo)
         || normalizeName(existingAddress.moo) !== normalizeName(row.address.moo)
         || normalizeName(existingAddress.road) !== normalizeName(row.address.road)
-        || Number(existingAddress.subdistrict_id) !== subdistrictId) changedFields.push("ที่อยู่ตามทะเบียนบ้าน");
+        || Number(existingAddress.subdistrict_id) !== subdistrictId
+        || Number(existingAddress.district_id) !== districtId
+        || Number(existingAddress.province_id) !== provinceId) changedFields.push("ที่อยู่ตามทะเบียนบ้าน");
     } else if (provinceId && districtId && subdistrictId) changedFields.push("ที่อยู่ตามทะเบียนบ้าน");
 
     const parentChecks = [
@@ -317,7 +324,10 @@ async function planDmcImport(connection: PoolConnection, rows: DmcStudentRow[], 
       if (!person) continue;
       const previous = studentId ? parentByKey.get(`${studentId}:${code}`) ?? parentByKey.get(`${studentId}:${type}`) : undefined;
       const incomingName = [person.firstname, person.lastname].map(normalizeName).filter(Boolean).join(" ");
-      if (!previous || lookupKey(parentFullname(previous)) !== lookupKey(incomingName) || normalizeName(previous.occupation) !== normalizeName(person.occupation)) changedFields.push(type);
+      if (!previous
+        || normalizeName(previous.prefix) !== normalizeName(person.prefix)
+        || lookupKey(parentFullname(previous)) !== lookupKey(incomingName)
+        || normalizeName(previous.occupation) !== normalizeName(person.occupation)) changedFields.push(type);
       if (code === "guardian" && previous && normalizeName(previous.relationship_detail) !== normalizeName(person.relationship)) changedFields.push("ความสัมพันธ์ผู้ปกครอง");
     }
 
@@ -331,7 +341,7 @@ async function planDmcImport(connection: PoolConnection, rows: DmcStudentRow[], 
     }
     const plannedAction = classifyDmcPlannedAction({
       action: classification.action,
-      changedFieldCount: changedFields.length,
+      isCompleteMatch: changedFields.length === 0,
       moved: classification.moved,
       previousStatusCode: existing ? String(existing.current_status_code ?? "") || null : null,
     });

@@ -21,15 +21,15 @@ export function classifyDmcStudentImport({
 
 export function classifyDmcPlannedAction({
   action,
-  changedFieldCount,
+  isCompleteMatch,
   moved,
   previousStatusCode,
 }: {
   action: DmcImportClassification["action"];
-  changedFieldCount: number;
+  isCompleteMatch: boolean;
   moved: boolean;
   previousStatusCode: string | null;
 }): "create" | "update" | "skip" {
   if (action === "create") return "create";
-  return changedFieldCount === 0 && !moved && previousStatusCode === "studying" ? "skip" : "update";
+  return isCompleteMatch && !moved && previousStatusCode === "studying" ? "skip" : "update";
 }
