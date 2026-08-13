@@ -77,7 +77,8 @@ $env:QA_ROUTE = "/admin/people"; $env:QA_PEOPLE_RETURN = "1"; npm run test:ux:ro
 Remove-Item Env:QA_IMPORT_PREVIEW, Env:QA_PEOPLE_RETURN
 
 $env:QA_ROLE = "student"; $env:QA_ROUTE = "/student/profile"; $env:QA_STUDENT_PROFILE = "1"; npm run test:ux:roles
-Remove-Item Env:QA_ROLE, Env:QA_ROUTE, Env:QA_STUDENT_PROFILE
+$env:QA_STUDENT_PROFILE_SAVE = "1"; Remove-Item Env:QA_STUDENT_PROFILE; npm run test:ux:roles
+Remove-Item Env:QA_ROLE, Env:QA_ROUTE, Env:QA_STUDENT_PROFILE_SAVE
 ```
 
 ก่อนรัน `npm run verify` ให้หยุด dev server เพื่อให้ `next build` และ performance budget อ่าน production build ที่สมบูรณ์ ไม่ใช่ `.next` จาก dev server

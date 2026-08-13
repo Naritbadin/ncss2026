@@ -24,6 +24,7 @@ import { Select } from "@/components/ui/select";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { requireStudentReady } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { formatParentFullname } from "@/lib/parent-name";
 import { bangkokNow, dateInputValue, formatThaiDate } from "@/lib/school-time";
 
 type StudentProfile = RowDataPacket & {
@@ -491,7 +492,7 @@ function findParent(parents: Parent[], code: string, relationshipType: Parent["r
 }
 
 function parentName(parent: Parent) {
-  return [parent.prefix, parent.firstname, parent.lastname].filter(Boolean).join(" ").trim() || "-";
+  return formatParentFullname(parent);
 }
 
 function numberText(value: number | null) {

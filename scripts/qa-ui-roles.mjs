@@ -267,6 +267,7 @@ const simulateHomeroomFailure = process.env.QA_HOMEROOM_FAILURE === "1";
 const exerciseImportPreview = process.env.QA_IMPORT_PREVIEW === "1";
 const exercisePeopleReturn = process.env.QA_PEOPLE_RETURN === "1";
 const exerciseStudentProfile = process.env.QA_STUDENT_PROFILE === "1";
+const exerciseStudentProfileSave = process.env.QA_STUDENT_PROFILE_SAVE === "1";
 const browser = await chromium.launch();
 const startedAt = new Date();
 const runId = startedAt.toISOString().replace(/[:.]/g, "-");
@@ -399,7 +400,7 @@ for (const role of roleRoutes.filter((item) => !onlyRole || item.name === onlyRo
           }
         }
 
-        if (exerciseStudentProfile && finalPath === "/student/profile") {
+        if ((exerciseStudentProfile || exerciseStudentProfileSave) && finalPath === "/student/profile") {
           const editButton = page.locator("#student-self-profile-form").getByRole("button", { name: "แก้ไขข้อมูล" });
           if (viewport.width >= 768) {
             await editButton.focus();
@@ -407,34 +408,52 @@ for (const role of roleRoutes.filter((item) => !onlyRole || item.name === onlyRo
           } else {
             await editButton.click();
           }
-          const citizenInput = page.locator('input[name="citizenId"]');
-          await citizenInput.fill("123");
-          const healthSection = page.getByRole("button", { name: "สุขภาพและติดต่อ" });
           const saveButton = page.getByRole("button", { name: "บันทึกข้อมูลของฉัน" });
-          if (viewport.width >= 768) {
-            await healthSection.focus();
-            await healthSection.press("Enter");
-            await saveButton.focus();
-            await saveButton.press("Enter");
-          } else {
-            await healthSection.click();
+          if (exerciseStudentProfileSave) {
+            const assertParentPrefixesAreNotRepeated = async () => {
+              for (const fieldName of ["fatherName", "motherName", "guardianName"]) {
+                const value = await page.locator(`input[name="${fieldName}"]`).inputValue();
+                if (/^(เด็กหญิง|เด็กชาย|นางสาว|ด\.ญ\.|ด\.ช\.|น\.ส\.|นาง|นาย)\s+\1(?:\s|$)/u.test(value.trim())) {
+                  throw new Error(`student profile repeated a parent prefix in ${fieldName}`);
+                }
+              }
+            };
+            await assertParentPrefixesAreNotRepeated();
             await saveButton.click();
-          }
-          const alert = page.getByRole("alert").filter({ hasText: "เลขประจำตัวประชาชนต้องเป็นตัวเลข 13 หลัก" });
-          await alert.waitFor();
-          const returnButton = alert.getByRole("button", { name: "เปิดหมวดข้อมูลส่วนตัว" });
-          if (viewport.width >= 768) {
-            await returnButton.focus();
-            await returnButton.press("Enter");
+            await page.getByRole("status").filter({ hasText: "บันทึกสำเร็จ" }).waitFor({ timeout: 10_000 });
+            await page.getByRole("button", { name: "บันทึกข้อมูลของฉัน" }).waitFor({ timeout: 2_000 });
+            await page.reload();
+            await page.locator("#student-self-profile-form").getByRole("button", { name: "แก้ไขข้อมูล" }).click();
+            await assertParentPrefixesAreNotRepeated();
           } else {
-            await returnButton.click();
+            const citizenInput = page.locator('input[name="citizenId"]');
+            await citizenInput.fill("123");
+            const healthSection = page.getByRole("button", { name: "สุขภาพและติดต่อ" });
+            if (viewport.width >= 768) {
+              await healthSection.focus();
+              await healthSection.press("Enter");
+              await saveButton.focus();
+              await saveButton.press("Enter");
+            } else {
+              await healthSection.click();
+              await saveButton.click();
+            }
+            const alert = page.getByRole("alert").filter({ hasText: "เลขประจำตัวประชาชนต้องเป็นตัวเลข 13 หลัก" });
+            await alert.waitFor();
+            const returnButton = alert.getByRole("button", { name: "เปิดหมวดข้อมูลส่วนตัว" });
+            if (viewport.width >= 768) {
+              await returnButton.focus();
+              await returnButton.press("Enter");
+            } else {
+              await returnButton.click();
+            }
+            await citizenInput.waitFor({ state: "visible" });
+            if (await citizenInput.inputValue() !== "123") {
+              throw new Error("student profile discarded the entered value after validation failed");
+            }
+            const identityStep = page.locator('[aria-current="step"]').filter({ hasText: "ข้อมูลส่วนตัว" });
+            if (await identityStep.count() !== 1) throw new Error("student profile error did not return to the affected section");
           }
-          await citizenInput.waitFor({ state: "visible" });
-          if (await citizenInput.inputValue() !== "123") {
-            throw new Error("student profile discarded the entered value after validation failed");
-          }
-          const identityStep = page.locator('[aria-current="step"]').filter({ hasText: "ข้อมูลส่วนตัว" });
-          if (await identityStep.count() !== 1) throw new Error("student profile error did not return to the affected section");
         }
 
         const structure = await page.evaluate(() => ({
@@ -504,7 +523,8 @@ for (const role of roleRoutes.filter((item) => !onlyRole || item.name === onlyRo
         const slug = route.replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-|-$/g, "") || "home";
         const screenshot = join(screenshotDir, `${role.name}-${viewport.name}-${slug}.png`);
         await page.screenshot({ fullPage: true, path: screenshot }).catch(() => undefined);
-        const failure = { error: error.message, role: role.name, route, screenshot, status: "failed", viewport: viewport.name };
+        const browserContext = browserProblems.length ? ` | browser: ${browserProblems.join(" | ")}` : "";
+        const failure = { error: `${error.message}${browserContext}`, role: role.name, route, screenshot, status: "failed", viewport: viewport.name };
         failures.push(failure);
         results.push(failure);
       } finally {
@@ -583,6 +603,7 @@ writeFileSync(reportPath, `${JSON.stringify({
   failed: failures.length,
   filters: {
     authorizationOnly,
+    exerciseStudentProfileSave,
     releaseMatrix,
     role: onlyRole || null,
     route: onlyRoute || null,

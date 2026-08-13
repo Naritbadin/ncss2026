@@ -1,7 +1,6 @@
 "use server";
 
 import type { RowDataPacket } from "mysql2";
-import { revalidatePath } from "next/cache";
 
 import {
   nullableDate,
@@ -219,16 +218,7 @@ async function updateStudentSelfProfile(account: ReadyStudentAccount, formData: 
 
     return refreshedSessionVersion;
   });
-
   if (newSessionVersion !== null) {
     await setSession(account.id, newSessionVersion, "student");
   }
-
-  revalidatePath("/student");
-  revalidatePath("/student/card");
-  revalidatePath("/student/profile");
-  revalidatePath("/student-access");
-  revalidatePath("/admin/data-health");
-  revalidatePath(`/people/students/${account.studentId}`);
-  revalidatePath(`/information/students/${account.studentId}`);
 }

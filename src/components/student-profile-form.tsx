@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useRef } from "react";
 import { AlertCircle, CheckCircle2 } from "lucide-react";
+import { useRouter } from "next/navigation";
 
 import {
   type StudentProfileActionState,
@@ -19,6 +20,7 @@ const initialState: StudentProfileActionState = {
 
 export function StudentProfileForm({ children }: { children: React.ReactNode }) {
   const [state, formAction] = useActionState(updateStudentSelfProfileWorkflowAction, initialState);
+  const router = useRouter();
   const draftRef = useRef<FormData | null>(null);
   const feedbackRef = useRef<HTMLDivElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
@@ -39,9 +41,10 @@ export function StudentProfileForm({ children }: { children: React.ReactNode }) 
     feedbackRef.current?.focus();
     if (state.ok) {
       draftRef.current = null;
+      router.refresh();
       window.dispatchEvent(new CustomEvent(PROFILE_SAVED_EVENT, { detail: "student-self-profile-form" }));
     }
-  }, [state]);
+  }, [router, state]);
 
   function openErrorSection() {
     if (!state.sectionId) return;

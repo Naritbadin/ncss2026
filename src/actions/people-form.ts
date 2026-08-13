@@ -13,6 +13,7 @@ import {
   requiredPositiveInteger,
   requiredText as validatedRequiredText,
 } from "@/lib/form-validation";
+import { parseParentFullname } from "@/lib/parent-name";
 
 function text(value: FormDataEntryValue | null, field = "TEXT", maxLength = 255) {
   return validatedOptionalText(value, field, maxLength) ?? "";
@@ -60,12 +61,6 @@ export function legacyStudentStatus(statusCode: string | null) {
   if (statusCode === "graduated") return "จบการศึกษา";
   if (statusCode && statusCode !== "studying") return "จำหน่าย";
   return "กำลังศึกษา";
-}
-
-function splitThaiFullname(fullname: string) {
-  const parts = fullname.trim().split(/\s+/).filter(Boolean);
-  if (parts.length <= 1) return { firstname: fullname.trim(), lastname: "" };
-  return { firstname: parts.slice(0, -1).join(" "), lastname: parts.at(-1) ?? "" };
 }
 
 async function deleteOrphanParents(
@@ -193,8 +188,10 @@ export async function upsertStudentParent(
   if (hasParent && !fullname) throw new Error("PARENT_NAME_REQUIRED");
 
   const [existingMappings] = await connection.execute<RowDataPacket[]>(
-    `SELECT parent_id FROM student_parent_mappings
-     WHERE student_id=:studentId AND (relationship_code=:relationshipCode OR relationship_type=:relationshipType)
+    `SELECT spm.parent_id,p.prefix
+     FROM student_parent_mappings spm
+     INNER JOIN parents p ON p.id=spm.parent_id
+     WHERE spm.student_id=:studentId AND (spm.relationship_code=:relationshipCode OR spm.relationship_type=:relationshipType)
      FOR UPDATE`,
     { relationshipCode, relationshipType, studentId },
   );
@@ -209,7 +206,10 @@ export async function upsertStudentParent(
     await deleteOrphanParents(connection, existingParentIds);
     return null;
   }
-  const nameParts = splitThaiFullname(fullname);
+  const nameParts = parseParentFullname(
+    fullname,
+    existingMappings[0]?.prefix ? String(existingMappings[0].prefix) : null,
+  );
   const parentValues = {
     citizenId,
     firstname: validatedRequiredText(nameParts.firstname || "-", `${fieldPrefix}_FIRSTNAME`, 100),
@@ -217,6 +217,7 @@ export async function upsertStudentParent(
     monthlyIncome,
     occupation,
     phoneNumber,
+    prefix: nullableText(nameParts.prefix, `${fieldPrefix}_PREFIX`, 20),
   };
 
   let identityParentId: number | null = null;
@@ -245,18 +246,18 @@ export async function upsertStudentParent(
   if (parentId) {
     await connection.execute(
       `UPDATE parents
-       SET citizen_id=:citizenId,firstname=:firstname,lastname=:lastname,
+       SET citizen_id=:citizenId,prefix=:prefix,firstname=:firstname,lastname=:lastname,
            occupation=:occupation,monthly_income=:monthlyIncome,phone_number=:phoneNumber
        WHERE id=:parentId`,
       { ...parentValues, parentId },
     );
   } else {
     const [result] = await connection.execute<ResultSetHeader>(
-      `INSERT INTO parents(citizen_id,firstname,lastname,occupation,monthly_income,phone_number)
-       VALUES(:citizenId,:firstname,:lastname,:occupation,:monthlyIncome,:phoneNumber)
+      `INSERT INTO parents(citizen_id,prefix,firstname,lastname,occupation,monthly_income,phone_number)
+       VALUES(:citizenId,:prefix,:firstname,:lastname,:occupation,:monthlyIncome,:phoneNumber)
        ON DUPLICATE KEY UPDATE
          id=LAST_INSERT_ID(id),
-         firstname=VALUES(firstname),lastname=VALUES(lastname),
+         prefix=VALUES(prefix),firstname=VALUES(firstname),lastname=VALUES(lastname),
          occupation=VALUES(occupation),monthly_income=VALUES(monthly_income),
          phone_number=VALUES(phone_number)`,
       parentValues,
