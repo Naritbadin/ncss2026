@@ -112,8 +112,8 @@ const careRecord = await first(
    ) records ORDER BY id LIMIT 1`,
 );
 
-if (!admin || !fallbackTeacher || !student || !sampleStudent) {
-  throw new Error("UI role QA requires representative admin, teacher, student, and active enrollment records");
+if (!admin || !executive || !fallbackTeacher || !student || !sampleStudent) {
+  throw new Error("UI role QA requires representative admin, executive, teacher, student, and active enrollment records");
 }
 
 const classroomId = Number(sampleStudent.classroom_id);
@@ -181,7 +181,7 @@ const roleRoutes = [
       "/teacher",
     ],
   },
-  ...(executive ? [{
+  {
     account: executive,
     deniedRoutes: ["/admin/import-export", "/homeroom", "/student"],
     home: "/executive",
@@ -209,7 +209,7 @@ const roleRoutes = [
       "/reports/staff",
       `/reports/staff/people/${fallbackTeacher.id}`,
     ],
-  }] : []),
+  },
   {
     account: fallbackTeacher,
     deniedRoutes: ["/admin/import-export", "/executive", "/student"],

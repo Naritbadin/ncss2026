@@ -95,7 +95,7 @@ try {
   );
   assert.equal(Number(orphanRows[0]?.total), 0, "parent records must not be orphaned");
 
-  console.log(JSON.stringify({ integration: "passed", migration: "018" }));
+  console.log(JSON.stringify({ integration: "passed", migration: latestMigration }));
 } finally {
   await connection.end();
 }

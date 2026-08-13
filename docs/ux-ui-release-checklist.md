@@ -59,7 +59,7 @@ Release matrix ตรวจทุก route ที่ประกาศไว้�
 ## 5. Automated release gate
 
 - [ ] `npm run verify` ผ่าน; integration ต้องรันจริงกับ `ncss2026_test` หรือระบุชัดว่า skipped
-- [x] release matrix ผ่านครบทุก role/route/viewport ตาม matrix และ `report.json` มี `failed: 0`
+- [x] release matrix ผ่านทุกบทบาท โดยตรวจทุก route ที่ 1280px และ workflow ตัวแทนที่ 390/768/1440; `report.json` มี `failed: 0`
 - [x] interaction QA ของ homeroom, import, people return และ student profile ผ่าน
 - [x] Impeccable detector ไม่มี finding ที่ยังไม่ได้ตัดสินหรือยกเว้นพร้อมเหตุผล
 - [ ] code review สองแกน Standards และ Spec ไม่มี P1/P2
