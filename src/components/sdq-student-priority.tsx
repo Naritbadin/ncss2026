@@ -1,14 +1,19 @@
 import { AlertTriangle, CheckCircle2 } from "lucide-react";
 import Link from "next/link";
 
-import type { SdqStudentFocus } from "@/lib/sdq-report-utils";
+import type { SdqClassroomFocus, SdqStudentFocus, SdqTableView } from "@/lib/sdq-report-utils";
 import { cn } from "@/lib/utils";
 
 type Props = {
   classroomId: number;
   counts: Record<SdqStudentFocus, number>;
   focus: SdqStudentFocus;
-  overviewFocus: string;
+  overviewFocus: SdqClassroomFocus;
+  overviewQuery: string;
+  overviewView: SdqTableView;
+  query: string;
+  tableView: SdqTableView;
+  visibleCount: number;
 };
 
 const focusOrder: SdqStudentFocus[] = ["attention", "risk", "incomplete", "all"];
@@ -19,7 +24,7 @@ const focusLabels: Record<SdqStudentFocus, string> = {
   risk: "เสี่ยง / มีปัญหา",
 };
 
-export function SdqStudentPriority({ classroomId, counts, focus, overviewFocus }: Props) {
+export function SdqStudentPriority({ classroomId, counts, focus, overviewFocus, overviewQuery, overviewView, query, tableView, visibleCount }: Props) {
   const attentionCount = counts.attention;
   return (
     <section aria-labelledby="sdq-student-priority-title" className="space-y-4">
@@ -45,7 +50,7 @@ export function SdqStudentPriority({ classroomId, counts, focus, overviewFocus }
           </div>
         </div>
         <p className="shrink-0 text-sm text-muted-foreground">
-          แสดง <span className="font-semibold text-foreground">{counts[focus].toLocaleString("th-TH")}</span> จาก {counts.all.toLocaleString("th-TH")} คน
+          แสดง <span className="font-semibold text-foreground">{visibleCount.toLocaleString("th-TH")}</span> จาก {counts.all.toLocaleString("th-TH")} คน
         </p>
       </div>
 
@@ -57,7 +62,7 @@ export function SdqStudentPriority({ classroomId, counts, focus, overviewFocus }
               "inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full border bg-card px-4 text-sm font-medium transition-colors hover:bg-brand-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               focus === item && "border-brand bg-brand-soft text-brand-foreground",
             )}
-            href={`/reports/sdq/classrooms/${classroomId}?sdqFocus=${overviewFocus}&studentFocus=${item}#sdq-student-list`}
+            href={`/reports/sdq/classrooms/${classroomId}?sdqFocus=${overviewFocus}&overviewView=${overviewView}${overviewQuery ? `&overviewQ=${encodeURIComponent(overviewQuery)}` : ""}&studentFocus=${item}&tableView=${tableView}${query ? `&q=${encodeURIComponent(query)}` : ""}#sdq-student-list`}
             key={item}
           >
             {focusLabels[item]}

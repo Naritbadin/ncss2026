@@ -3,7 +3,11 @@ import test from "node:test";
 
 import {
   filterSdqClassrooms,
+  filterSdqClassroomsByQuery,
   filterSdqStudents,
+  filterSdqStudentsByQuery,
+  normalizeSdqReportQuery,
+  normalizeSdqTableView,
   normalizeSdqClassroomFocus,
   normalizeSdqStudentFocus,
   sdqResultFromSeverity,
@@ -49,4 +53,20 @@ test("SDQ severity preserves missing submissions and maps the strongest result",
   assert.equal(sdqResultFromSeverity(0), "ปกติ");
   assert.equal(sdqResultFromSeverity(1), "เสี่ยง");
   assert.equal(sdqResultFromSeverity(2), "มีปัญหา");
+});
+
+test("SDQ report search matches room names and student identity safely", () => {
+  assert.equal(normalizeSdqReportQuery(`  ${"ก".repeat(100)}  `).length, 80);
+  assert.deepEqual(filterSdqClassroomsByQuery(classrooms, "ม.1/3").map((room) => room.id), [3]);
+  assert.deepEqual(filterSdqStudentsByQuery([
+    { id: 1, name: "เด็กชายกิตติ ใจดี", parentResult: null, studentCode: "07030", studentResult: null, teacherResult: null },
+    { id: 2, name: "เด็กหญิงมาลี แสงงาม", parentResult: null, studentCode: "07031", studentResult: null, teacherResult: null },
+  ], "7031").map((student) => student.id), [2]);
+});
+
+test("SDQ table view accepts only the supported column presets", () => {
+  assert.equal(normalizeSdqTableView(undefined), "attention");
+  assert.equal(normalizeSdqTableView("completion"), "completion");
+  assert.equal(normalizeSdqTableView("all"), "all");
+  assert.equal(normalizeSdqTableView("unknown"), "attention");
 });

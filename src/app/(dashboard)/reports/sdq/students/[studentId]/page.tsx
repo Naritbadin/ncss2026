@@ -10,11 +10,25 @@ import { MetricStrip } from "@/components/ui/metric-strip";
 import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { clampPage, pageOffset } from "@/lib/pagination";
-import { normalizeSdqClassroomFocus, normalizeSdqStudentFocus } from "@/lib/sdq-report-utils";
+import {
+  normalizeSdqClassroomFocus,
+  normalizeSdqReportQuery,
+  normalizeSdqStudentFocus,
+  normalizeSdqTableView,
+} from "@/lib/sdq-report-utils";
 
 type PageProps = {
   params: Promise<{ studentId: string }>;
-  searchParams?: Promise<{ classroomId?: string; page?: string; sdqFocus?: string; studentFocus?: string }>;
+  searchParams?: Promise<{
+    classroomId?: string;
+    overviewQ?: string;
+    overviewView?: string;
+    page?: string;
+    q?: string;
+    sdqFocus?: string;
+    studentFocus?: string;
+    tableView?: string;
+  }>;
 };
 
 type StudentRow = RowDataPacket & {
@@ -52,8 +66,12 @@ export default async function SdqStudentReportPage({ params, searchParams }: Pag
   const query = await searchParams;
   const returnClassroomId = Number(query?.classroomId);
   const hasReturnClassroom = Number.isSafeInteger(returnClassroomId) && returnClassroomId > 0;
+  const overviewQuery = normalizeSdqReportQuery(query?.overviewQ);
+  const overviewView = normalizeSdqTableView(query?.overviewView);
+  const studentQuery = normalizeSdqReportQuery(query?.q);
+  const tableView = normalizeSdqTableView(query?.tableView);
   const returnHref = hasReturnClassroom
-    ? `/reports/sdq/classrooms/${returnClassroomId}?sdqFocus=${normalizeSdqClassroomFocus(query?.sdqFocus)}&studentFocus=${normalizeSdqStudentFocus(query?.studentFocus)}#sdq-student-list`
+    ? `/reports/sdq/classrooms/${returnClassroomId}?sdqFocus=${normalizeSdqClassroomFocus(query?.sdqFocus)}&overviewView=${overviewView}${overviewQuery ? `&overviewQ=${encodeURIComponent(overviewQuery)}` : ""}&studentFocus=${normalizeSdqStudentFocus(query?.studentFocus)}&tableView=${tableView}${studentQuery ? `&q=${encodeURIComponent(studentQuery)}` : ""}#sdq-student-list`
     : "/reports/sdq";
   const studentId = Number(studentIdParam);
   const requestedPage = pageParam(query?.page);

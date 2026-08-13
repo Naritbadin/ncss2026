@@ -5,6 +5,7 @@ import type { RowDataPacket } from "mysql2";
 
 import { pageParam, PaginationControls } from "@/components/pagination-controls";
 import { ReportHeader } from "@/components/report-header";
+import { SdqReportToolbar } from "@/components/sdq-report-toolbar";
 import { SdqStudentPriority } from "@/components/sdq-student-priority";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -17,15 +18,27 @@ import { clampPage, pageOffset } from "@/lib/pagination";
 import { BANGKOK_DATE_SQL } from "@/lib/school-time";
 import {
   filterSdqStudents,
+  filterSdqStudentsByQuery,
   normalizeSdqClassroomFocus,
+  normalizeSdqReportQuery,
   normalizeSdqStudentFocus,
+  normalizeSdqTableView,
   sdqResultFromSeverity,
+  sdqStudentReasons,
   type SdqStudentSignal,
 } from "@/lib/sdq-report-utils";
 
 type PageProps = {
   params: Promise<{ classroomId: string }>;
-  searchParams?: Promise<{ page?: string; sdqFocus?: string; studentFocus?: string }>;
+  searchParams?: Promise<{
+    overviewQ?: string;
+    overviewView?: string;
+    page?: string;
+    q?: string;
+    sdqFocus?: string;
+    studentFocus?: string;
+    tableView?: string;
+  }>;
 };
 
 type StudentRow = RowDataPacket & {
@@ -54,7 +67,11 @@ export default async function SdqClassroomReportPage({ params, searchParams }: P
   const { classroomId: classroomIdParam } = await params;
   const query = await searchParams;
   const overviewFocus = normalizeSdqClassroomFocus(query?.sdqFocus);
+  const overviewQuery = normalizeSdqReportQuery(query?.overviewQ);
+  const overviewView = normalizeSdqTableView(query?.overviewView);
   const studentFocus = normalizeSdqStudentFocus(query?.studentFocus);
+  const studentQuery = normalizeSdqReportQuery(query?.q);
+  const tableView = normalizeSdqTableView(query?.tableView);
   const classroomId = Number(classroomIdParam);
   const requestedPage = pageParam(query?.page);
 
@@ -128,7 +145,8 @@ export default async function SdqClassroomReportPage({ params, searchParams }: P
     studentResult: sdqResultFromSeverity(row.student_severity),
     teacherResult: sdqResultFromSeverity(row.teacher_severity),
   }));
-  const filteredStudents = filterSdqStudents(students, studentFocus);
+  const focusedStudents = filterSdqStudents(students, studentFocus);
+  const filteredStudents = filterSdqStudentsByQuery(focusedStudents, studentQuery);
   const counts = {
     all: students.length,
     attention: filterSdqStudents(students, "attention").length,
@@ -143,7 +161,7 @@ export default async function SdqClassroomReportPage({ params, searchParams }: P
       <ReportHeader
         actions={(
           <Button asChild variant="outline">
-            <Link href={`/reports/sdq?sdqFocus=${overviewFocus}#sdq-classroom-list`}>กลับภาพรวม</Link>
+            <Link href={`/reports/sdq?sdqFocus=${overviewFocus}&tableView=${overviewView}${overviewQuery ? `&q=${encodeURIComponent(overviewQuery)}` : ""}#sdq-classroom-list`}>กลับภาพรวม</Link>
           </Button>
         )}
         description={`ห้อง ${classroomRows[0].name} · นักเรียน ${total} คน`}
@@ -159,12 +177,47 @@ export default async function SdqClassroomReportPage({ params, searchParams }: P
         ]}
       />
 
-      <SdqStudentPriority classroomId={classroomId} counts={counts} focus={studentFocus} overviewFocus={overviewFocus} />
+      <SdqStudentPriority
+        classroomId={classroomId}
+        counts={counts}
+        focus={studentFocus}
+        overviewFocus={overviewFocus}
+        overviewQuery={overviewQuery}
+        overviewView={overviewView}
+        query={studentQuery}
+        tableView={tableView}
+        visibleCount={filteredStudents.length}
+      />
+
+      <SdqReportToolbar
+        action={`/reports/sdq/classrooms/${classroomId}`}
+        clearHref={`?sdqFocus=${overviewFocus}&overviewView=${overviewView}${overviewQuery ? `&overviewQ=${encodeURIComponent(overviewQuery)}` : ""}&studentFocus=${studentFocus}&tableView=${tableView}#sdq-student-list`}
+        exportHref={`/reports/export/sdq.csv?scope=students&classroomId=${classroomId}&studentFocus=${studentFocus}&tableView=${tableView}${studentQuery ? `&q=${encodeURIComponent(studentQuery)}` : ""}`}
+        exportScope={`ส่งออก ${filteredStudents.length.toLocaleString("th-TH")} คนในห้อง ${classroomRows[0].name} ตามตัวกรองและมุมมองปัจจุบัน`}
+        hiddenParams={{
+          overviewQ: overviewQuery,
+          overviewView,
+          sdqFocus: overviewFocus,
+          studentFocus,
+          tableView,
+        }}
+        placeholder="ค้นหารหัส ชื่อ หรือนามสกุล"
+        query={studentQuery}
+        resetHref={`?sdqFocus=${overviewFocus}&overviewView=${overviewView}${overviewQuery ? `&overviewQ=${encodeURIComponent(overviewQuery)}` : ""}&studentFocus=all&tableView=attention#sdq-student-list`}
+        view={tableView}
+        viewOptions={[
+          { href: `?sdqFocus=${overviewFocus}&overviewView=${overviewView}${overviewQuery ? `&overviewQ=${encodeURIComponent(overviewQuery)}` : ""}&studentFocus=${studentFocus}&tableView=attention${studentQuery ? `&q=${encodeURIComponent(studentQuery)}` : ""}#sdq-student-list`, label: "เรื่องที่ต้องติดตาม", value: "attention" },
+          { href: `?sdqFocus=${overviewFocus}&overviewView=${overviewView}${overviewQuery ? `&overviewQ=${encodeURIComponent(overviewQuery)}` : ""}&studentFocus=${studentFocus}&tableView=completion${studentQuery ? `&q=${encodeURIComponent(studentQuery)}` : ""}#sdq-student-list`, label: "ผลผู้ประเมิน", value: "completion" },
+          { href: `?sdqFocus=${overviewFocus}&overviewView=${overviewView}${overviewQuery ? `&overviewQ=${encodeURIComponent(overviewQuery)}` : ""}&studentFocus=${studentFocus}&tableView=all${studentQuery ? `&q=${encodeURIComponent(studentQuery)}` : ""}#sdq-student-list`, label: "ทุกคอลัมน์", value: "all" },
+        ]}
+      />
 
       <section aria-labelledby="classroom-students-heading" className="space-y-4" id="sdq-student-list">
         <div>
           <h2 className="text-lg font-semibold" id="classroom-students-heading">นักเรียนในห้อง</h2>
-          <p className="mt-1 text-sm text-muted-foreground">สถานะและผลแปลคะแนนจากผู้ประเมินทั้ง 3 บทบาท</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {studentQuery ? `ผลค้นหา “${studentQuery}” · ` : ""}พบ {filteredStudents.length.toLocaleString("th-TH")} คน
+          </p>
         </div>
 
         {pagedStudents.length ? <>
@@ -174,15 +227,16 @@ export default async function SdqClassroomReportPage({ params, searchParams }: P
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="truncate font-medium">{student.name}</p>
-                  <p className="mt-1 text-sm text-muted-foreground">รหัส {student.studentCode}</p>
+                  {tableView !== "attention" ? <p className="mt-1 text-sm text-muted-foreground">รหัส {student.studentCode}</p> : null}
                 </div>
-                <Link className="inline-flex min-h-11 shrink-0 items-center text-sm font-medium text-brand hover:underline" href={`/reports/sdq/students/${student.id}?classroomId=${classroomId}&sdqFocus=${overviewFocus}&studentFocus=${studentFocus}`}>ดูผล</Link>
+                <Link className="inline-flex min-h-11 shrink-0 items-center text-sm font-medium text-brand hover:underline" href={`/reports/sdq/students/${student.id}?classroomId=${classroomId}&sdqFocus=${overviewFocus}&overviewView=${overviewView}${overviewQuery ? `&overviewQ=${encodeURIComponent(overviewQuery)}` : ""}&studentFocus=${studentFocus}&tableView=${tableView}${studentQuery ? `&q=${encodeURIComponent(studentQuery)}` : ""}`}>ดูผล</Link>
               </div>
-              <div className="grid grid-cols-3 gap-2 text-center">
+              {tableView !== "attention" ? <div className="grid grid-cols-3 gap-2 text-center">
                 <ResultStatus label="นักเรียน" status={student.studentResult} />
                 <ResultStatus label="ผู้ปกครอง" status={student.parentResult} />
                 <ResultStatus label="ครู" status={student.teacherResult} />
-              </div>
+              </div> : null}
+              {tableView !== "completion" ? <StudentAttentionResults student={student} /> : null}
             </article>
           ))}
         </div>
@@ -191,27 +245,29 @@ export default async function SdqClassroomReportPage({ params, searchParams }: P
             <Table className="min-w-[760px]" scrollLabel={`ผล SDQ นักเรียนห้อง ${classroomRows[0].name}`}>
               <TableHeader>
                 <TableRow>
-                  <TableHead>รหัส</TableHead>
+                  {tableView !== "attention" ? <TableHead>รหัส</TableHead> : null}
                   <TableHead className="sticky left-0 z-20 bg-table-header">ชื่อ-สกุล</TableHead>
-                  <TableHead>นักเรียน</TableHead>
-                  <TableHead>ผู้ปกครอง</TableHead>
-                  <TableHead>ครู</TableHead>
+                  {tableView !== "attention" ? <TableHead>นักเรียน</TableHead> : null}
+                  {tableView !== "attention" ? <TableHead>ผู้ปกครอง</TableHead> : null}
+                  {tableView !== "attention" ? <TableHead>ครู</TableHead> : null}
+                  {tableView !== "completion" ? <TableHead>เรื่องที่ต้องติดตาม</TableHead> : null}
                   <TableHead>รายบุคคล</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {pagedStudents.map((student) => (
                   <TableRow key={student.id}>
-                    <TableCell>{student.studentCode}</TableCell>
+                    {tableView !== "attention" ? <TableCell>{student.studentCode}</TableCell> : null}
                     <TableCell className="sticky left-0 z-10 bg-card font-medium">
                       <p>{student.name}</p>
                     </TableCell>
-                    <TableCell><StatusBadge status={student.studentResult ?? "ยังไม่ส่ง"} /></TableCell>
-                    <TableCell><StatusBadge status={student.parentResult ?? "ยังไม่ส่ง"} /></TableCell>
-                    <TableCell><StatusBadge status={student.teacherResult ?? "ยังไม่ส่ง"} /></TableCell>
+                    {tableView !== "attention" ? <TableCell><StatusBadge status={student.studentResult ?? "ยังไม่ส่ง"} /></TableCell> : null}
+                    {tableView !== "attention" ? <TableCell><StatusBadge status={student.parentResult ?? "ยังไม่ส่ง"} /></TableCell> : null}
+                    {tableView !== "attention" ? <TableCell><StatusBadge status={student.teacherResult ?? "ยังไม่ส่ง"} /></TableCell> : null}
+                    {tableView !== "completion" ? <TableCell><StudentAttentionResults student={student} /></TableCell> : null}
                     <TableCell>
                       <Button asChild size="sm" variant="outline">
-                        <Link href={`/reports/sdq/students/${student.id}?classroomId=${classroomId}&sdqFocus=${overviewFocus}&studentFocus=${studentFocus}`}>เปิด</Link>
+                        <Link href={`/reports/sdq/students/${student.id}?classroomId=${classroomId}&sdqFocus=${overviewFocus}&overviewView=${overviewView}${overviewQuery ? `&overviewQ=${encodeURIComponent(overviewQuery)}` : ""}&studentFocus=${studentFocus}&tableView=${tableView}${studentQuery ? `&q=${encodeURIComponent(studentQuery)}` : ""}`}>เปิด</Link>
                       </Button>
                     </TableCell>
                   </TableRow>
@@ -221,7 +277,7 @@ export default async function SdqClassroomReportPage({ params, searchParams }: P
           </div>
           </> : (
             <EmptyState
-              action={counts.all ? <Button asChild variant="outline"><Link href={`/reports/sdq/classrooms/${classroomId}?sdqFocus=${overviewFocus}&studentFocus=all#sdq-student-list`}>ดูนักเรียนทุกคน</Link></Button> : undefined}
+              action={counts.all ? <Button asChild variant="outline"><Link href={`/reports/sdq/classrooms/${classroomId}?sdqFocus=${overviewFocus}&overviewView=${overviewView}${overviewQuery ? `&overviewQ=${encodeURIComponent(overviewQuery)}` : ""}&studentFocus=all&tableView=${tableView}#sdq-student-list`}>ดูนักเรียนทุกคน</Link></Button> : undefined}
               description={counts.all ? "เลือก “นักเรียนทุกคน” เพื่อดูผล SDQ ทั้งห้อง" : "ห้องนี้ยังไม่มีนักเรียนที่กำลังศึกษา"}
               icon={UsersRound}
               title={counts.all ? "ไม่พบนักเรียนในตัวกรองนี้" : "ยังไม่มีนักเรียน"}
@@ -244,6 +300,26 @@ function ResultStatus({ label, status }: { label: string; status: string | null 
     <div className="min-w-0 rounded-md bg-muted/60 px-2 py-2">
       <p className="truncate text-xs text-muted-foreground">{label}</p>
       <div className="mt-1 flex justify-center"><StatusBadge status={status ?? "ยังไม่ส่ง"} /></div>
+    </div>
+  );
+}
+
+function StudentAttentionResults({ student }: { student: StudentView }) {
+  const reasons = sdqStudentReasons(student);
+  if (!reasons.length) return <StatusBadge status="ปกติ" />;
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      {reasons.map((reason) => {
+        const [role, status] = reason.includes(": ")
+          ? reason.split(": ")
+          : [reason.replace("ยังไม่ส่ง", ""), "ยังไม่ส่ง"];
+        return (
+          <span className="inline-flex items-center gap-1" key={reason}>
+            <span className="text-xs text-muted-foreground">{role}</span>
+            <StatusBadge status={status} />
+          </span>
+        );
+      })}
     </div>
   );
 }

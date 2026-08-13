@@ -1,4 +1,5 @@
 export type SdqClassroomFocus = "all" | "attention" | "incomplete" | "risk";
+export type SdqTableView = "all" | "attention" | "completion";
 
 export type SdqClassroomSignal = {
   id: number;
@@ -23,6 +24,14 @@ export type SdqStudentSignal = {
 
 export function normalizeSdqClassroomFocus(value: string | undefined): SdqClassroomFocus {
   return value === "all" || value === "incomplete" || value === "risk" ? value : "attention";
+}
+
+export function normalizeSdqReportQuery(value: string | undefined) {
+  return (value ?? "").trim().slice(0, 80);
+}
+
+export function normalizeSdqTableView(value: string | undefined): SdqTableView {
+  return value === "all" || value === "completion" ? value : "attention";
 }
 
 export function sdqClassroomReasons(room: SdqClassroomSignal) {
@@ -67,6 +76,12 @@ export function filterSdqClassrooms<T extends SdqClassroomSignal>(rooms: readonl
     return true;
   });
   return prioritizeSdqClassrooms(filtered);
+}
+
+export function filterSdqClassroomsByQuery<T extends SdqClassroomSignal>(rooms: readonly T[], query: string) {
+  const normalized = normalizeSdqReportQuery(query).toLocaleLowerCase("th-TH");
+  if (!normalized) return [...rooms];
+  return rooms.filter((room) => room.name.toLocaleLowerCase("th-TH").includes(normalized));
 }
 
 export function normalizeSdqStudentFocus(value: string | undefined): SdqStudentFocus {
@@ -127,4 +142,13 @@ export function filterSdqStudents<T extends SdqStudentSignal>(students: readonly
     return true;
   });
   return prioritizeSdqStudents(filtered);
+}
+
+export function filterSdqStudentsByQuery<T extends SdqStudentSignal & { studentCode?: string }>(students: readonly T[], query: string) {
+  const normalized = normalizeSdqReportQuery(query).toLocaleLowerCase("th-TH");
+  if (!normalized) return [...students];
+  return students.filter((student) => (
+    student.name.toLocaleLowerCase("th-TH").includes(normalized)
+    || (student.studentCode ?? "").toLocaleLowerCase("th-TH").includes(normalized)
+  ));
 }

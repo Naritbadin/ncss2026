@@ -7,6 +7,9 @@ import { cn } from "@/lib/utils";
 type Props = {
   counts: Record<SdqClassroomFocus, number>;
   focus: SdqClassroomFocus;
+  query: string;
+  tableView: string;
+  visibleCount: number;
 };
 
 const focusOrder: SdqClassroomFocus[] = ["attention", "risk", "incomplete", "all"];
@@ -17,7 +20,7 @@ const focusLabels: Record<SdqClassroomFocus, string> = {
   risk: "เสี่ยง / มีปัญหา",
 };
 
-export function SdqClassroomPriority({ counts, focus }: Props) {
+export function SdqClassroomPriority({ counts, focus, query, tableView, visibleCount }: Props) {
   const attentionCount = counts.attention;
   return (
     <section aria-labelledby="sdq-classroom-priority-title" className="space-y-4">
@@ -43,7 +46,7 @@ export function SdqClassroomPriority({ counts, focus }: Props) {
           </div>
         </div>
         <p className="shrink-0 text-sm text-muted-foreground">
-          แสดง <span className="font-semibold text-foreground">{counts[focus].toLocaleString("th-TH")}</span> จาก {counts.all.toLocaleString("th-TH")} ห้อง
+          แสดง <span className="font-semibold text-foreground">{visibleCount.toLocaleString("th-TH")}</span> จาก {counts.all.toLocaleString("th-TH")} ห้อง
         </p>
       </div>
 
@@ -55,7 +58,7 @@ export function SdqClassroomPriority({ counts, focus }: Props) {
               "inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full border bg-card px-4 text-sm font-medium transition-colors hover:bg-brand-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               focus === item && "border-brand bg-brand-soft text-brand-foreground",
             )}
-            href={`?sdqFocus=${item}#sdq-classroom-list`}
+            href={`?sdqFocus=${item}&tableView=${tableView}${query ? `&q=${encodeURIComponent(query)}` : ""}#sdq-classroom-list`}
             key={item}
           >
             {focusLabels[item]}

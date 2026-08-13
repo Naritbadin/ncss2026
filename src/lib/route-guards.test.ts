@@ -11,6 +11,7 @@ const guardedRoutes = [
   ["src/actions/student-care-admin.ts", 'requireRole(["admin"])'],
   ["src/app/(dashboard)/reports/pdf/staff-attendance-day/route.ts", 'requireRole(["admin", "executive"])'],
   ["src/app/(dashboard)/reports/pdf/student-attendance-day/route.ts", 'requireRole(["admin", "executive"])'],
+  ["src/app/(dashboard)/reports/export/sdq.csv/route.ts", 'requireRole(["admin", "executive"])'],
   ["src/app/(dashboard)/reports/sdq/page.tsx", 'requireRole(["admin", "executive"])'],
   ["src/app/(dashboard)/student-care/page.tsx", 'requireRole(["admin", "teacher", "executive"])'],
   ["src/app/(dashboard)/student-access/page.tsx", 'requireRole(["admin", "teacher"])'],
