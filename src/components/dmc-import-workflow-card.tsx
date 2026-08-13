@@ -5,10 +5,12 @@ import { AlertCircle, CheckCircle2, FileSpreadsheet, LoaderCircle, ShieldCheck }
 import { useFormStatus } from "react-dom";
 
 import { dmcImportAction, type DmcImportState } from "@/actions/dmc-import";
+import { ImportWorkflowSteps } from "@/components/import-workflow-steps";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { DMC_MAX_XLSX_BYTES } from "@/lib/dmc-import-policy";
+import { isCurrentImportPreview } from "@/lib/import-workflow-progress";
 
 const initialState: DmcImportState = { errors: [], previewRows: [], status: "idle" };
 
@@ -28,11 +30,16 @@ export function DmcImportWorkflowCard() {
   const [fileError, setFileError] = useState("");
   const [reason, setReason] = useState("");
   const [isReading, setIsReading] = useState(false);
+  const [previewSignature, setPreviewSignature] = useState("");
+  const currentSignature = `${base64}\0${reason}`;
+  const previewIsCurrent = isCurrentImportPreview(state.status, previewSignature, currentSignature);
+  const workflowStatus = state.status === "preview" && !previewIsCurrent ? "idle" : state.status;
 
   function preview(formData: FormData) {
     formData.set("intent", "preview");
     formData.set("xlsxBase64", base64);
     formData.set("reason", reason);
+    setPreviewSignature(currentSignature);
     formAction(formData);
   }
 
@@ -45,7 +52,7 @@ export function DmcImportWorkflowCard() {
   }
 
   return (
-    <Card className="border-brand-border">
+    <Card className="min-w-0 border-brand-border">
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <FileSpreadsheet className="h-5 w-5" />
@@ -55,7 +62,9 @@ export function DmcImportWorkflowCard() {
           ใช้ DMC เป็นข้อมูลหลักเพื่อเพิ่มหรืออัปเดตนักเรียน ทะเบียน ห้องเรียน ที่อยู่ ผู้ปกครอง สุขภาพ และความด้อยโอกาส
         </CardDescription>
       </CardHeader>
-      <CardContent className="space-y-4">
+      <CardContent className="min-w-0 space-y-4">
+        <ImportWorkflowSteps status={workflowStatus} />
+
         <div className="rounded-md border border-brand-border bg-brand-soft p-4 text-sm">
           <div className="flex items-start gap-3">
             <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-brand-foreground" />
@@ -72,7 +81,7 @@ export function DmcImportWorkflowCard() {
               <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700" />
               <div>
                 <p className="font-medium text-emerald-950">อัปเดตข้อมูล DMC สำเร็จ</p>
-                <p className="mt-1 text-emerald-900">เพิ่ม {state.summary.created} คน · อัปเดต {state.summary.updated} คน · ย้ายห้อง {state.summary.moved} คน</p>
+                <p className="mt-1 text-emerald-900">เพิ่ม {state.summary.created} คน · อัปเดต {state.summary.updated} คน · ย้ายห้อง {state.summary.moved} คน · ข้าม 0 คน</p>
               </div>
             </div>
           </section>
@@ -88,17 +97,26 @@ export function DmcImportWorkflowCard() {
                   {state.errors.slice(0, 12).map((error, index) => <li key={`${error.row ?? "all"}-${index}`}>{error.message}</li>)}
                 </ul>
                 {state.errors.length > 12 ? <p className="mt-2 text-red-800">และข้อผิดพลาดอีก {state.errors.length - 12} รายการ</p> : null}
+                <Button asChild className="mt-3" size="sm" variant="outline">
+                  <a href="#dmc-import-source">กลับไปแก้ไฟล์หรือเหตุผล</a>
+                </Button>
               </div>
             </div>
           </section>
         ) : null}
 
-        {state.status === "preview" && state.summary && state.previewToken ? (
+        {state.status === "preview" && !previewIsCurrent ? (
+          <section aria-live="polite" className="rounded-md border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+            ไฟล์หรือเหตุผลเปลี่ยนหลังตรวจสอบ กรุณากดตรวจสอบข้อมูลอีกครั้งก่อนยืนยันนำเข้า
+          </section>
+        ) : null}
+
+        {previewIsCurrent && state.summary && state.previewToken ? (
           <section className="rounded-md border border-brand-border bg-brand-soft p-4">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div>
                 <p className="font-medium text-brand-foreground">ตรวจสอบแล้ว พร้อมนำเข้า {state.summary.total} คน</p>
-                <p className="mt-1 text-sm text-brand-foreground">เพิ่ม {state.summary.created} คน · อัปเดต {state.summary.updated} คน · ย้ายห้อง {state.summary.moved} คน</p>
+                <p className="mt-1 text-sm text-brand-foreground">เพิ่ม {state.summary.created} คน · อัปเดต {state.summary.updated} คน · ย้ายห้อง {state.summary.moved} คน · ข้าม 0 คน</p>
                 <p className="mt-1 text-sm text-muted-foreground">กรุณาตรวจตัวอย่างด้านล่างก่อนยืนยัน ข้อมูลที่บันทึกจะมี audit log</p>
               </div>
               <form action={commit}>
@@ -125,7 +143,7 @@ export function DmcImportWorkflowCard() {
           </section>
         ) : null}
 
-        <form action={preview} className="space-y-4">
+        <form action={preview} className="space-y-4 scroll-mt-28" id="dmc-import-source">
           <label className="space-y-1.5 text-sm font-medium">
             <span>ไฟล์ Excel ที่ Export จาก DMC</span>
             <Input

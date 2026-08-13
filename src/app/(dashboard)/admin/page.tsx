@@ -1,5 +1,5 @@
 import type { RowDataPacket } from "mysql2";
-import { AlertCircle, CalendarDays, CheckCircle2, ClipboardCheck, ExternalLink, ShieldCheck, UserRoundCheck, UsersRound } from "lucide-react";
+import { AlertCircle, CalendarDays, CheckCircle2, ClipboardCheck, DatabaseZap, ExternalLink, Search, ShieldCheck, Upload, UserRoundCheck, UsersRound } from "lucide-react";
 import Link from "next/link";
 
 import { verifyTeacherAttendanceFromForm } from "@/actions/attendance";
@@ -13,7 +13,9 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
+import { Select } from "@/components/ui/select";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { SubmitButton } from "@/components/ui/submit-button";
 import {
@@ -279,6 +281,7 @@ export default async function AdminPage() {
   const missingRooms = Number(roomStats.missing_rooms ?? 0);
   const missingCheckin = Number(staffStats.missing_checkin ?? 0);
   const unverified = Number(staffStats.unverified ?? 0);
+  const pendingWork = missingRooms + missingCheckin + unverified;
   const priorityAction = missingRooms
     ? "ติดตามห้องที่ยังไม่เช็คชื่อ"
     : missingCheckin
@@ -301,6 +304,57 @@ export default async function AdminPage() {
         eyebrow="งานธุรการวันนี้"
         title="ตรวจงานวันนี้"
       />
+
+      <section aria-labelledby="admin-inbox-title" className="space-y-3">
+        <div>
+          <h2 className="text-lg font-semibold" id="admin-inbox-title">กล่องงานธุรการ</h2>
+          <p className="mt-1 text-sm text-muted-foreground">เริ่มจากงานค้าง ค้นหาคนที่ต้องแก้ แล้วจึงตรวจหรือนำเข้าข้อมูล</p>
+        </div>
+        <div className="grid gap-3 xl:grid-cols-[0.8fr_1.4fr_1fr]">
+          <article className="rounded-lg border border-amber-200 bg-amber-50/70 p-4">
+            <div className="flex items-start gap-3">
+              <AlertCircle aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" />
+              <div>
+                <h3 className="font-semibold text-amber-950">งานต้องทำวันนี้</h3>
+                <p className="mt-1 text-sm text-amber-900">มี {pendingWork.toLocaleString("th-TH")} รายการจากการเช็คชื่อและลงเวลา</p>
+              </div>
+            </div>
+            <Button asChild className="mt-4 w-full" variant="outline"><Link href="#today-work-title">เปิดลำดับงานวันนี้</Link></Button>
+          </article>
+
+          <article className="rounded-lg border bg-card p-4">
+            <div className="flex items-start gap-3">
+              <Search aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-brand" />
+              <div>
+                <h3 className="font-semibold">ค้นหาแล้วเปิดงานแก้ไข</h3>
+                <p className="mt-1 text-sm text-muted-foreground">ค้นหานักเรียนหรือบุคลากรจากชื่อ รหัส เลขบัตร หรือ username</p>
+              </div>
+            </div>
+            <form action="/admin/people" className="mt-4 grid gap-2 sm:grid-cols-[140px_1fr_auto]">
+              <Select aria-label="ประเภทบุคคลที่ต้องการค้นหา" name="type" defaultValue="students">
+                <option value="students">นักเรียน</option>
+                <option value="staff">บุคลากร</option>
+              </Select>
+              <Input aria-label="คำค้นหาบุคคล" name="q" placeholder="ชื่อ รหัส เลขบัตร หรือ username" required />
+              <Button type="submit"><Search aria-hidden="true" className="h-4 w-4" />ค้นหา</Button>
+            </form>
+          </article>
+
+          <article className="rounded-lg border bg-card p-4">
+            <div className="flex items-start gap-3">
+              <DatabaseZap aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-brand" />
+              <div>
+                <h3 className="font-semibold">คุณภาพและการนำเข้าข้อมูล</h3>
+                <p className="mt-1 text-sm text-muted-foreground">ตรวจคำเตือนก่อน แล้วใช้ preview ทุกครั้งก่อนบันทึกข้อมูลจริง</p>
+              </div>
+            </div>
+            <div className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-1">
+              <Button asChild variant="outline"><Link href="/admin/data-health"><ShieldCheck aria-hidden="true" className="h-4 w-4" />ตรวจคุณภาพข้อมูล</Link></Button>
+              <Button asChild variant="outline"><Link href="/admin/import-export"><Upload aria-hidden="true" className="h-4 w-4" />นำเข้า / ส่งออก</Link></Button>
+            </div>
+          </article>
+        </div>
+      </section>
 
       <section className="space-y-4" aria-labelledby="today-work-title">
         <header>

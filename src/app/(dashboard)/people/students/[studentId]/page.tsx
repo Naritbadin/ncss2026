@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
   BarChart3,
+  ArrowLeft,
   CalendarDays,
   Droplets,
   Hash,
@@ -29,10 +30,14 @@ import { Select } from "@/components/ui/select";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { normalizeAdminPeopleReturnTo } from "@/lib/people-return-navigation";
 import { dateInputValue, formatThaiDate } from "@/lib/school-time";
 import { canAccessSensitiveStudentProfile } from "@/lib/student-profile-access";
 
-type Props = { params: Promise<{ studentId: string }> };
+type Props = {
+  params: Promise<{ studentId: string }>;
+  searchParams?: Promise<{ returnTo?: string }>;
+};
 type BasicStudentProfileRow = RowDataPacket & {
   class_level: string | null;
   classroom_name: string | null;
@@ -136,9 +141,11 @@ type Parent = RowDataPacket & {
   phone_number: string | null;
 };
 
-export default async function StudentBasicProfilePage({ params }: Props) {
+export default async function StudentBasicProfilePage({ params, searchParams }: Props) {
   const viewer = await requireRole(["admin", "teacher", "executive"]);
   const { studentId } = await params;
+  const query = await searchParams;
+  const returnHref = normalizeAdminPeopleReturnTo(query?.returnTo);
   const id = Number(studentId);
   const [basicRows] = await db.execute<BasicStudentProfileRow[]>(
     `SELECT s.id,s.student_code,s.prefix,s.firstname,s.lastname,s.status,s.current_status_code,
@@ -262,6 +269,11 @@ export default async function StudentBasicProfilePage({ params }: Props) {
       <PageHeader
         actions={(
           <>
+            {returnHref ? (
+              <Button asChild variant="outline">
+                <Link href={returnHref}><ArrowLeft className="h-4 w-4" />กลับผลการค้นหา</Link>
+              </Button>
+            ) : null}
             <Button asChild variant="outline">
               <Link href={`/information/students/${student.id}`}>
                 <BarChart3 className="h-4 w-4" />

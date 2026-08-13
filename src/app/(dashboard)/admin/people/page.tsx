@@ -115,6 +115,10 @@ function peopleHref(params: Awaited<Props["searchParams"]>, updates: Record<stri
   return `/admin/people?${search.toString()}`;
 }
 
+function personDetailHref(path: string, returnTo: string, anchor?: string) {
+  return `${path}?returnTo=${encodeURIComponent(returnTo)}${anchor ? `#${anchor}` : ""}`;
+}
+
 function textParam(value?: string) {
   return String(value ?? "").trim();
 }
@@ -303,6 +307,7 @@ export default async function AdminPeoplePage({ searchParams }: Props) {
   const currentPage = result.page;
   const rangeStart = result.total === 0 ? 0 : (currentPage - 1) * pageSize + 1;
   const rangeEnd = Math.min(currentPage * pageSize, result.total);
+  const returnTo = peopleHref(params, {});
 
   return (
     <div className="space-y-6">
@@ -475,7 +480,9 @@ export default async function AdminPeoplePage({ searchParams }: Props) {
           </div>
         </CardHeader>
         <CardContent className="p-0 sm:p-0">
-          {type === "students" ? <StudentTable rows={rows as StudentRow[]} /> : <StaffTable rows={rows as StaffRow[]} />}
+          {type === "students"
+            ? <StudentTable returnTo={returnTo} rows={rows as StudentRow[]} />
+            : <StaffTable returnTo={returnTo} rows={rows as StaffRow[]} />}
         </CardContent>
         <PaginationBar currentPage={currentPage} params={params} totalPages={totalPages} />
       </Card>
@@ -625,11 +632,11 @@ function StatusChipBar({
   );
 }
 
-function StudentTable({ rows }: { rows: StudentRow[] }) {
+function StudentTable({ returnTo, rows }: { returnTo: string; rows: StudentRow[] }) {
   if (!rows.length) return <EmptyState />;
   return (
     <>
-      <StudentMobileList rows={rows} />
+      <StudentMobileList returnTo={returnTo} rows={rows} />
       <div className="hidden lg:block">
         <Table className="min-w-[980px]">
           <TableHeader>
@@ -661,13 +668,13 @@ function StudentTable({ rows }: { rows: StudentRow[] }) {
                 <TableCell>
                   <div className="flex flex-wrap gap-2">
                     <Button asChild size="sm" variant="outline">
-                      <Link href={`/people/students/${student.id}`}>เปิดข้อมูล</Link>
+                      <Link href={personDetailHref(`/people/students/${student.id}`, returnTo)}>เปิดข้อมูล</Link>
                     </Button>
                     <Button asChild size="sm" variant="outline">
-                      <Link href={`/people/students/${student.id}#student-profile-form`}>แก้ไข</Link>
+                      <Link href={personDetailHref(`/people/students/${student.id}`, returnTo, "student-profile-form")}>แก้ไข</Link>
                     </Button>
                     <Button asChild size="sm" variant="outline">
-                      <Link href={`/people/students/${student.id}#student-classroom-form`}>ย้ายห้อง</Link>
+                      <Link href={personDetailHref(`/people/students/${student.id}`, returnTo, "student-classroom-form")}>ย้ายห้อง</Link>
                     </Button>
                   </div>
                 </TableCell>
@@ -680,11 +687,11 @@ function StudentTable({ rows }: { rows: StudentRow[] }) {
   );
 }
 
-function StaffTable({ rows }: { rows: StaffRow[] }) {
+function StaffTable({ returnTo, rows }: { returnTo: string; rows: StaffRow[] }) {
   if (!rows.length) return <EmptyState />;
   return (
     <>
-      <StaffMobileList rows={rows} />
+      <StaffMobileList returnTo={returnTo} rows={rows} />
       <div className="hidden lg:block">
         <Table className="min-w-[980px]">
           <TableHeader>
@@ -716,10 +723,10 @@ function StaffTable({ rows }: { rows: StaffRow[] }) {
                 <TableCell>
                   <div className="flex flex-wrap gap-2">
                     <Button asChild size="sm" variant="outline">
-                      <Link href={`/people/staff/${person.id}`}>เปิดข้อมูล</Link>
+                      <Link href={personDetailHref(`/people/staff/${person.id}`, returnTo)}>เปิดข้อมูล</Link>
                     </Button>
                     <Button asChild size="sm" variant="outline">
-                      <Link href={`/people/staff/${person.id}#staff-profile-form`}>แก้ไข</Link>
+                      <Link href={personDetailHref(`/people/staff/${person.id}`, returnTo, "staff-profile-form")}>แก้ไข</Link>
                     </Button>
                   </div>
                 </TableCell>
@@ -732,7 +739,7 @@ function StaffTable({ rows }: { rows: StaffRow[] }) {
   );
 }
 
-function StudentMobileList({ rows }: { rows: StudentRow[] }) {
+function StudentMobileList({ returnTo, rows }: { returnTo: string; rows: StudentRow[] }) {
   return (
     <div className="grid gap-3 p-4 lg:hidden">
       {rows.map((student) => (
@@ -754,13 +761,13 @@ function StudentMobileList({ rows }: { rows: StudentRow[] }) {
             </div>
             <div className="mt-3 grid grid-cols-1 gap-2 min-[420px]:grid-cols-3">
               <Button asChild size="sm" variant="outline">
-                <Link href={`/people/students/${student.id}`}>เปิดข้อมูล</Link>
+                <Link href={personDetailHref(`/people/students/${student.id}`, returnTo)}>เปิดข้อมูล</Link>
               </Button>
               <Button asChild size="sm" variant="outline">
-                <Link href={`/people/students/${student.id}#student-profile-form`}>แก้ไขข้อมูล</Link>
+                <Link href={personDetailHref(`/people/students/${student.id}`, returnTo, "student-profile-form")}>แก้ไขข้อมูล</Link>
               </Button>
               <Button asChild size="sm" variant="outline">
-                <Link href={`/people/students/${student.id}#student-classroom-form`}>ย้ายห้อง</Link>
+                <Link href={personDetailHref(`/people/students/${student.id}`, returnTo, "student-classroom-form")}>ย้ายห้อง</Link>
               </Button>
             </div>
           </div>
@@ -770,7 +777,7 @@ function StudentMobileList({ rows }: { rows: StudentRow[] }) {
   );
 }
 
-function StaffMobileList({ rows }: { rows: StaffRow[] }) {
+function StaffMobileList({ returnTo, rows }: { returnTo: string; rows: StaffRow[] }) {
   return (
     <div className="grid gap-3 p-4 lg:hidden">
       {rows.map((person) => (
@@ -791,10 +798,10 @@ function StaffMobileList({ rows }: { rows: StaffRow[] }) {
             </div>
             <div className="mt-3 grid grid-cols-1 gap-2 min-[420px]:grid-cols-2">
               <Button asChild size="sm" variant="outline">
-                <Link href={`/people/staff/${person.id}`}>เปิดข้อมูล</Link>
+                <Link href={personDetailHref(`/people/staff/${person.id}`, returnTo)}>เปิดข้อมูล</Link>
               </Button>
               <Button asChild size="sm" variant="outline">
-                <Link href={`/people/staff/${person.id}#staff-profile-form`}>แก้ไขข้อมูล</Link>
+                <Link href={personDetailHref(`/people/staff/${person.id}`, returnTo, "staff-profile-form")}>แก้ไขข้อมูล</Link>
               </Button>
             </div>
           </div>

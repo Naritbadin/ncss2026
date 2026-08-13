@@ -239,7 +239,7 @@ pattern ใดช่วยหา outlier จากข้อมูลจำนว
 ## teacher-mobile-slice: งานเช็กชื่อเช้าบนโทรศัพท์
 
 Blocked by: executive-dense-data-slice
-Status: open
+Status: resolved
 Type: Prototype
 
 ### Question
@@ -262,7 +262,7 @@ Type: Prototype
 
 ### Answer
 
-ดำเนินการตาม Milestone 4 โดยไม่เปลี่ยน privacy/authorization policy
+ส่งมอบต้นแบบ Milestone 4 บน local branch แล้วโดยไม่เปลี่ยน privacy/authorization policy: เพิ่มกล่องงานของผู้ดูแลพร้อมค้นหานักเรียน/บุคลากรจากหน้าแรก, รักษาคำค้นหาและตัวกรองเมื่อเปิดรายละเอียดแล้วกลับรายการ, เพิ่มขั้นตอนนำเข้า 5 ขั้นที่บอกสถานะปัจจุบัน, แยกเพิ่ม/อัปเดต/ข้าม/ข้อผิดพลาดก่อนยืนยัน, ชี้ข้อผิดพลาดกลับไปยังข้อมูลต้นทางโดยไม่ล้างค่าที่กรอก และแยกตัวอย่าง CSV ออกจากข้อมูลที่จะนำเข้าจริงเพื่อลดการนำเข้าผิดพลาด พร้อมให้ธุรการทดสอบและยืนยันบน local ก่อนปิดงาน
 
 ## student-self-service-slice: ประสบการณ์นักเรียนบนมือถือ
 

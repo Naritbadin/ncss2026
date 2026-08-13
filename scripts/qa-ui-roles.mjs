@@ -250,6 +250,8 @@ const onlyViewport = process.env.QA_VIEWPORT?.trim();
 const captureSuccessful = process.env.QA_CAPTURE === "1";
 const exerciseHomeroomDraft = process.env.QA_HOMEROOM_DRAFT === "1";
 const simulateHomeroomFailure = process.env.QA_HOMEROOM_FAILURE === "1";
+const exerciseImportPreview = process.env.QA_IMPORT_PREVIEW === "1";
+const exercisePeopleReturn = process.env.QA_PEOPLE_RETURN === "1";
 const browser = await chromium.launch();
 const screenshotDir = join(tmpdir(), "ncss2026-ui-role-qa");
 mkdirSync(screenshotDir, { recursive: true });
@@ -344,6 +346,33 @@ for (const role of roleRoutes.filter((item) => !onlyRole || item.name === onlyRo
           }
         }
 
+        if (exerciseImportPreview && finalPath === "/admin/import-export") {
+          const csvInput = page.locator('textarea[name="csv"]').first();
+          const previewForm = csvInput.locator("xpath=ancestor::form");
+          const invalidCsv = 'unknown_column\n"test-value"';
+          await csvInput.fill(invalidCsv);
+          await previewForm.locator('input[name="reason"]').fill("ทดสอบ preview ข้อมูลผิดรูปแบบ");
+          await previewForm.getByRole("button", { name: "ตรวจสอบข้อมูลก่อนนำเข้า" }).click();
+          await page.getByRole("alert").filter({ hasText: "ยังนำเข้าไม่ได้" }).waitFor();
+          if (!(await csvInput.inputValue()).includes(invalidCsv)) {
+            throw new Error("import preview discarded the entered CSV after validation failed");
+          }
+          const currentStep = page.locator('[aria-current="step"]').filter({ hasText: "ตรวจสอบ" });
+          if (await currentStep.count() < 1) throw new Error("import workflow did not identify the validation step");
+        }
+
+        if (exercisePeopleReturn && finalPath === "/admin/people") {
+          const sourceUrl = new URL(page.url());
+          await page.getByRole("link", { name: "เปิดข้อมูล" }).first().click();
+          await page.getByRole("link", { name: "กลับผลการค้นหา" }).click();
+          await page.waitForURL((url) => url.pathname === sourceUrl.pathname);
+          await page.getByRole("heading", { level: 1 }).waitFor();
+          const returnedUrl = new URL(page.url());
+          if (returnedUrl.pathname !== sourceUrl.pathname || returnedUrl.search !== sourceUrl.search) {
+            throw new Error(`people search context was lost: ${sourceUrl.pathname}${sourceUrl.search} -> ${returnedUrl.pathname}${returnedUrl.search}`);
+          }
+        }
+
         const structure = await page.evaluate(() => ({
           h1: document.querySelectorAll("h1").length,
           overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
@@ -365,9 +394,23 @@ for (const role of roleRoutes.filter((item) => !onlyRole || item.name === onlyRo
               })
               .filter((item) => item.right > viewportWidth + 1 || item.left < -1)
               .slice(0, 8);
+            const internalOverflow = [...document.querySelectorAll("body *")]
+              .map((element) => {
+                const style = window.getComputedStyle(element);
+                return {
+                  className: typeof element.className === "string" ? element.className.slice(0, 160) : "",
+                  clientWidth: element.clientWidth,
+                  overflowX: style.overflowX,
+                  scrollWidth: element.scrollWidth,
+                  tag: element.tagName.toLowerCase(),
+                };
+              })
+              .filter((item) => item.scrollWidth > item.clientWidth + 1 && !["auto", "scroll"].includes(item.overflowX))
+              .slice(0, 8);
             return {
               clientWidth: viewportWidth,
               elements,
+              internalOverflow,
               scrollWidth: document.documentElement.scrollWidth,
             };
           });

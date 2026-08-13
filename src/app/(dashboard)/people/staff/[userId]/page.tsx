@@ -2,6 +2,7 @@ import type { RowDataPacket } from "mysql2";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
+  ArrowLeft,
   BriefcaseBusiness,
   FileText,
   GraduationCap,
@@ -21,6 +22,7 @@ import { DetailsToggleButton } from "@/components/details-toggle-button";
 import { pageParam, PaginationControls } from "@/components/pagination-controls";
 import { ProfileEditPanel } from "@/components/profile-edit-panel";
 import { ProfilePhoto } from "@/components/profile-photo";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
@@ -30,12 +32,13 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { clampPage, pageOffset } from "@/lib/pagination";
+import { normalizeAdminPeopleReturnTo } from "@/lib/people-return-navigation";
 import { resolveStaffPosition } from "@/lib/people-directory-utils";
 import { dateInputValue, formatThaiDate } from "@/lib/school-time";
 
 type Props = {
   params: Promise<{ userId: string }>;
-  searchParams?: Promise<{ documentPage?: string }>;
+  searchParams?: Promise<{ documentPage?: string; returnTo?: string }>;
 };
 type Staff = RowDataPacket & {
   id: number;
@@ -132,6 +135,7 @@ export default async function StaffBasicProfilePage({ params, searchParams }: Pr
   const viewer = await requireRole(["admin", "teacher", "executive"]);
   const { userId } = await params;
   const query = await searchParams;
+  const returnHref = normalizeAdminPeopleReturnTo(query?.returnTo);
   const id = Number(userId);
   const [rows] = await db.execute<Staff[]>(
     `SELECT u.id,u.username,u.role,u.prefix,u.firstname,u.lastname,
@@ -241,7 +245,16 @@ export default async function StaffBasicProfilePage({ params, searchParams }: Pr
         ]}
       />
       <PageHeader
-        actions={isAdmin ? <DetailsToggleButton targetId="staff-profile-form">แก้ไขข้อมูล</DetailsToggleButton> : null}
+        actions={(
+          <>
+            {returnHref ? (
+              <Button asChild variant="outline">
+                <Link href={returnHref}><ArrowLeft className="h-4 w-4" />กลับผลการค้นหา</Link>
+              </Button>
+            ) : null}
+            {isAdmin ? <DetailsToggleButton targetId="staff-profile-form">แก้ไขข้อมูล</DetailsToggleButton> : null}
+          </>
+        )}
         description={isAdmin
           ? "ข้อมูลประวัติ ตำแหน่ง การศึกษา การติดต่อ และเอกสารบุคลากร"
           : "ข้อมูลสำหรับการติดต่อและการปฏิบัติงานภายในโรงเรียน"}

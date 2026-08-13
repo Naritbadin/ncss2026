@@ -5,9 +5,11 @@ import { AlertCircle, CheckCircle2, FileSpreadsheet, LoaderCircle, Upload } from
 import { useFormStatus } from "react-dom";
 
 import { importWorkflowAction, type ImportKind, type ImportWorkflowState } from "@/actions/import-export";
+import { ImportWorkflowSteps } from "@/components/import-workflow-steps";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { isCurrentImportPreview } from "@/lib/import-workflow-progress";
 
 const initialState: ImportWorkflowState = {
   errors: [],
@@ -31,17 +33,23 @@ export function ImportWorkflowCard({
   title: string;
 }) {
   const [state, formAction] = useActionState(importWorkflowAction, { ...initialState, kind });
-  const [csvInput, setCsvInput] = useState(sampleCsv);
+  const [csvInput, setCsvInput] = useState("");
   const [reasonInput, setReasonInput] = useState("");
   const [fileError, setFileError] = useState("");
   const [isReadingFile, setIsReadingFile] = useState(false);
+  const [previewSignature, setPreviewSignature] = useState("");
   const summary = state.summary;
+  const currentSignature = `${csvInput}\0${reasonInput}`;
+  const previewIsCurrent = isCurrentImportPreview(state.status, previewSignature, currentSignature);
+  const workflowStatus = state.status === "preview" && !previewIsCurrent ? "idle" : state.status;
+  const sourceId = `import-${kind}-source`;
 
   function submitPreview(formData: FormData) {
     formData.set("kind", kind);
     formData.set("intent", "preview");
     formData.set("csv", csvInput);
     formData.set("reason", reasonInput);
+    setPreviewSignature(currentSignature);
     formAction(formData);
   }
 
@@ -55,7 +63,7 @@ export function ImportWorkflowCard({
   }
 
   return (
-    <Card>
+    <Card className="min-w-0">
       <CardHeader className="gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <CardTitle className="flex items-center gap-2">
@@ -71,14 +79,22 @@ export function ImportWorkflowCard({
           </a>
         </Button>
       </CardHeader>
-      <CardContent className="space-y-4">
+      <CardContent className="min-w-0 space-y-4">
+        <ImportWorkflowSteps status={workflowStatus} />
+
         {state.status === "success" && summary ? (
           <ResultPanel created={summary.created} kind={kind} total={summary.total} updated={summary.updated} />
         ) : null}
 
-        {state.errors.length ? <ErrorPanel errors={state.errors} /> : null}
+        {state.errors.length ? <ErrorPanel errors={state.errors} sourceId={sourceId} /> : null}
 
-        {state.status === "preview" && summary && state.previewToken ? (
+        {state.status === "preview" && !previewIsCurrent ? (
+          <section aria-live="polite" className="rounded-md border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+            ไฟล์หรือเหตุผลเปลี่ยนหลังตรวจสอบ กรุณากดตรวจสอบข้อมูลอีกครั้งก่อนยืนยันนำเข้า
+          </section>
+        ) : null}
+
+        {previewIsCurrent && summary && state.previewToken ? (
           <PreviewPanel
             previewRows={state.previewRows}
             total={summary.total}
@@ -88,11 +104,19 @@ export function ImportWorkflowCard({
           />
         ) : null}
 
-        <form action={submitPreview} className="space-y-4">
+        <form action={submitPreview} className="min-w-0 space-y-4 scroll-mt-28" id={sourceId}>
           <div className="rounded-md border bg-muted/40 p-4 text-sm">
             <p className="font-medium">คอลัมน์ที่รองรับ</p>
             <p className="mt-1 break-words text-muted-foreground">{supportedColumns}</p>
           </div>
+
+          <details className="rounded-md border bg-white p-4 text-sm">
+            <summary className="cursor-pointer font-medium">ดูตัวอย่างรูปแบบ CSV</summary>
+            <pre className="mt-3 max-w-full overflow-x-auto whitespace-pre-wrap break-words rounded-md bg-muted/50 p-3 text-xs">
+              {sampleCsv}
+            </pre>
+            <p className="mt-2 text-muted-foreground">ตัวอย่างนี้ใช้ดูโครงสร้างเท่านั้น ระบบจะไม่นำเข้าจนกว่าจะเลือกไฟล์หรือวางข้อมูลจริง</p>
+          </details>
 
           <label className="space-y-1.5 text-sm font-medium">
             <span>ไฟล์ CSV UTF-8</span>
@@ -119,9 +143,10 @@ export function ImportWorkflowCard({
           <label className="space-y-1.5 text-sm font-medium">
             <span>หรือวางข้อมูล CSV</span>
             <textarea
-              className="min-h-44 w-full rounded-md border border-input bg-white px-3 py-2 text-sm shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="min-h-44 w-full min-w-0 max-w-full rounded-md border border-input bg-white px-3 py-2 text-sm shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
               name="csv"
               onChange={(event) => setCsvInput(event.currentTarget.value)}
+              placeholder="วางข้อมูล CSV ที่นี่ หรือเลือกไฟล์ด้านบน"
               value={csvInput}
             />
           </label>
@@ -137,7 +162,7 @@ export function ImportWorkflowCard({
             />
           </label>
 
-          <PreviewButton disabled={isReadingFile} />
+          <PreviewButton disabled={isReadingFile || !csvInput.trim()} />
         </form>
       </CardContent>
     </Card>
@@ -184,9 +209,9 @@ function CommitButton() {
   );
 }
 
-function ErrorPanel({ errors }: { errors: ImportWorkflowState["errors"] }) {
+function ErrorPanel({ errors, sourceId }: { errors: ImportWorkflowState["errors"]; sourceId: string }) {
   return (
-    <section className="rounded-md border border-red-200 bg-red-50/60 p-4 text-sm">
+    <section aria-live="assertive" className="rounded-md border border-red-200 bg-red-50/60 p-4 text-sm" role="alert">
       <div className="flex items-start gap-3">
         <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-red-700" />
         <div>
@@ -197,6 +222,9 @@ function ErrorPanel({ errors }: { errors: ImportWorkflowState["errors"] }) {
             ))}
           </ul>
           {errors.length > 8 ? <p className="mt-2 text-red-800">และข้อผิดพลาดอื่นอีก {errors.length - 8} รายการ</p> : null}
+          <Button asChild className="mt-3" size="sm" variant="outline">
+            <a href={`#${sourceId}`}>กลับไปแก้ไฟล์หรือเหตุผล</a>
+          </Button>
         </div>
       </div>
     </section>
@@ -221,7 +249,7 @@ function ResultPanel({
         <div>
           <p className="font-medium text-emerald-950">นำเข้าข้อมูลสำเร็จ</p>
           <p className="mt-1 text-emerald-900">
-            ทั้งหมด {total} รายการ · เพิ่มใหม่ {created} รายการ · อัปเดต {updated} รายการ
+            ทั้งหมด {total} รายการ · เพิ่มใหม่ {created} รายการ · อัปเดต {updated} รายการ · ข้าม 0 รายการ
           </p>
           {kind === "staff" && created > 0 ? (
             <p className="mt-1 text-emerald-900">
@@ -253,7 +281,7 @@ function PreviewPanel({
         <div>
           <p className="font-medium text-brand-foreground">ตรวจสอบแล้ว พร้อมนำเข้า</p>
           <p className="mt-1 text-sm text-muted-foreground">
-            ทั้งหมด {total} รายการ · เพิ่มใหม่ {created} รายการ · อัปเดต {updated} รายการ
+            ทั้งหมด {total} รายการ · เพิ่มใหม่ {created} รายการ · อัปเดต {updated} รายการ · ข้าม 0 รายการ
           </p>
         </div>
         <form action={formAction}>

@@ -8,6 +8,7 @@ import { requireRole } from "@/lib/auth";
 import { parseCsv, readCsvFormData, type CsvRow } from "@/lib/csv";
 import { db } from "@/lib/db";
 import { createImportPreviewToken, verifyImportPreviewToken } from "@/lib/import-preview-token";
+import { importErrorMessage } from "@/lib/import-error-message";
 import { staffImportColumns, studentImportColumns } from "@/lib/import-columns";
 import { hashPassword } from "@/lib/password";
 import { bangkokNow, normalizeDateInput } from "@/lib/school-time";
@@ -676,7 +677,7 @@ async function planStaffImport(
 }
 
 function stateFromError(kind: ImportKind | undefined, reason: string, error: unknown): ImportWorkflowState {
-  const rawMessage = error instanceof Error ? error.message : "เกิดข้อผิดพลาดระหว่างนำเข้า";
+  const rawMessage = importErrorMessage(error);
   const message = rawMessage === "LAST_ADMIN_REQUIRED"
     ? "ไม่สามารถเปลี่ยนบทบาทผู้ดูแลระบบคนสุดท้ายได้ กรุณาเพิ่มผู้ดูแลระบบอีกคนก่อน"
     : rawMessage;
