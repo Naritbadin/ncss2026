@@ -93,3 +93,4 @@ docs/                     เอกสารการออกแบบโมด
 - [`AGENTS.md`](AGENTS.md): ข้อกำหนดสำหรับการแก้โค้ด Next.js ใน repository นี้
 - [`assets/pdf/README.md`](assets/pdf/README.md): โครงสร้างและข้อควรระวังของ PDF assets
 - [`docs/vps-deployment.md`](docs/vps-deployment.md): release deployment และ rollback บน Oracle VPS
+- [`docs/ux-ui-release-checklist.md`](docs/ux-ui-release-checklist.md): local usability, responsive evidence และ release gate ก่อนขึ้น VPS

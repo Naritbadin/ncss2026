@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { chromium } from "@playwright/test";
 import { createHmac } from "node:crypto";
-import { mkdirSync, readFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import nextEnv from "@next/env";
@@ -143,7 +143,10 @@ const sharedStaffRoutes = [
 const roleRoutes = [
   {
     account: admin,
+    deniedRoutes: ["/student"],
+    home: "/teacher",
     name: "admin",
+    releaseRoutes: ["/admin", "/admin/import-export", "/admin/people", "/calendar"],
     routes: [
       ...sharedStaffRoutes,
       "/admin",
@@ -180,7 +183,10 @@ const roleRoutes = [
   },
   ...(executive ? [{
     account: executive,
+    deniedRoutes: ["/admin/import-export", "/homeroom", "/student"],
+    home: "/executive",
     name: "executive",
+    releaseRoutes: ["/executive", "/reports/attendance", "/reports/sdq"],
     routes: [
       "/account/password",
       "/account/profile",
@@ -206,7 +212,10 @@ const roleRoutes = [
   }] : []),
   {
     account: fallbackTeacher,
+    deniedRoutes: ["/admin/import-export", "/executive", "/student"],
+    home: "/teacher",
     name: "teacher",
+    releaseRoutes: ["/teacher", "/homeroom", "/student-care"],
     routes: [
       ...sharedStaffRoutes.filter((route) => !route.startsWith("/reports/staff/people/")),
       `/reports/staff/people/${fallbackTeacher.id}`,
@@ -224,7 +233,10 @@ const roleRoutes = [
   },
   {
     account: student,
+    deniedRoutes: ["/admin/import-export", "/people", "/reports/attendance"],
+    home: "/student",
     name: "student",
+    releaseRoutes: ["/student", "/student/profile", "/student/attendance", "/student/sdq"],
     routes: [
       "/student",
       "/student/attendance",
@@ -247,6 +259,8 @@ const viewports = [
 const onlyRole = process.env.QA_ROLE?.trim();
 const onlyRoute = process.env.QA_ROUTE?.trim();
 const onlyViewport = process.env.QA_VIEWPORT?.trim();
+const authorizationOnly = process.env.QA_AUTHORIZATION_ONLY === "1";
+const releaseMatrix = process.env.QA_RELEASE_MATRIX === "1";
 const captureSuccessful = process.env.QA_CAPTURE === "1";
 const exerciseHomeroomDraft = process.env.QA_HOMEROOM_DRAFT === "1";
 const simulateHomeroomFailure = process.env.QA_HOMEROOM_FAILURE === "1";
@@ -254,10 +268,15 @@ const exerciseImportPreview = process.env.QA_IMPORT_PREVIEW === "1";
 const exercisePeopleReturn = process.env.QA_PEOPLE_RETURN === "1";
 const exerciseStudentProfile = process.env.QA_STUDENT_PROFILE === "1";
 const browser = await chromium.launch();
-const screenshotDir = join(tmpdir(), "ncss2026-ui-role-qa");
+const startedAt = new Date();
+const runId = startedAt.toISOString().replace(/[:.]/g, "-");
+const screenshotDir = join(tmpdir(), "ncss2026-ui-role-qa", runId);
 mkdirSync(screenshotDir, { recursive: true });
 const failures = [];
+const results = [];
 let checks = 0;
+
+console.log(`QA evidence directory: ${screenshotDir}`);
 
 for (const role of roleRoutes.filter((item) => !onlyRole || item.name === onlyRole)) {
   for (const viewport of viewports.filter((item) => !onlyViewport || item.name === onlyViewport)) {
@@ -268,7 +287,13 @@ for (const role of roleRoutes.filter((item) => !onlyRole || item.name === onlyRo
       value: sessionCookie(role.account),
     }]);
 
-    const routes = onlyRoute ? [onlyRoute] : [...new Set(role.routes)];
+    const routes = authorizationOnly
+      ? []
+      : onlyRoute
+        ? [onlyRoute]
+        : releaseMatrix && viewport.name !== "desktop-compact"
+          ? role.releaseRoutes
+          : [...new Set(role.routes)];
     for (const route of routes) {
       const page = await context.newPage();
       const browserProblems = [];
@@ -467,17 +492,21 @@ for (const role of roleRoutes.filter((item) => !onlyRole || item.name === onlyRo
           ? browserProblems.filter((problem) => !problem.includes("net::ERR_FAILED"))
           : browserProblems;
         if (unexpectedBrowserProblems.length) throw new Error(unexpectedBrowserProblems.join(" | "));
+        let screenshot = null;
         if (captureSuccessful) {
           const slug = route.replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-|-$/g, "") || "home";
-          const screenshot = join(screenshotDir, `${role.name}-${viewport.name}-${slug}-passed.png`);
+          screenshot = join(screenshotDir, `${role.name}-${viewport.name}-${slug}-passed.png`);
           await page.screenshot({ fullPage: true, path: screenshot });
           console.log(`captured ${screenshot}`);
         }
+        results.push({ role: role.name, route, screenshot, status: "passed", viewport: viewport.name });
       } catch (error) {
         const slug = route.replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-|-$/g, "") || "home";
         const screenshot = join(screenshotDir, `${role.name}-${viewport.name}-${slug}.png`);
         await page.screenshot({ fullPage: true, path: screenshot }).catch(() => undefined);
-        failures.push({ error: error.message, role: role.name, route, screenshot, viewport: viewport.name });
+        const failure = { error: error.message, role: role.name, route, screenshot, status: "failed", viewport: viewport.name };
+        failures.push(failure);
+        results.push(failure);
       } finally {
         checks += 1;
         await page.close();
@@ -487,11 +516,83 @@ for (const role of roleRoutes.filter((item) => !onlyRole || item.name === onlyRo
     console.log(`checked ${role.name} ${viewport.name}: ${routes.length} routes`);
     await context.close();
   }
+
+  if (!onlyRoute && !onlyViewport) {
+    const authorizationViewport = viewports.find((viewport) => viewport.name === "desktop-compact");
+    const context = await browser.newContext({ viewport: authorizationViewport });
+    await context.addCookies([{
+      name: "ncss_session",
+      url: baseUrl,
+      value: sessionCookie(role.account),
+    }]);
+
+    for (const route of role.deniedRoutes) {
+      const page = await context.newPage();
+      try {
+        const response = await page.goto(new URL(route, baseUrl).toString(), { timeout: 60_000, waitUntil: "domcontentloaded" });
+        await page.waitForURL((url) => url.pathname === role.home, { timeout: 10_000 });
+        const finalPath = new URL(page.url()).pathname;
+        if (!response || response.status() >= 400 || finalPath !== role.home) {
+          throw new Error(`expected authorization redirect to ${role.home}, received ${response?.status() ?? "none"} at ${finalPath}`);
+        }
+        results.push({
+          expectedPath: role.home,
+          role: role.name,
+          route,
+          screenshot: null,
+          status: "passed",
+          type: "authorization",
+          viewport: authorizationViewport.name,
+        });
+      } catch (error) {
+        const slug = route.replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-|-$/g, "") || "home";
+        const screenshot = join(screenshotDir, `${role.name}-authorization-${slug}.png`);
+        await page.screenshot({ fullPage: true, path: screenshot }).catch(() => undefined);
+        const failure = {
+          error: error.message,
+          expectedPath: role.home,
+          role: role.name,
+          route,
+          screenshot,
+          status: "failed",
+          type: "authorization",
+          viewport: authorizationViewport.name,
+        };
+        failures.push(failure);
+        results.push(failure);
+      } finally {
+        checks += 1;
+        await page.close();
+      }
+    }
+
+    console.log(`checked ${role.name} authorization: ${role.deniedRoutes.length} denied routes`);
+    await context.close();
+  }
 }
 
 await browser.close();
 await pool.end();
+const completedAt = new Date();
+const reportPath = join(screenshotDir, "report.json");
+writeFileSync(reportPath, `${JSON.stringify({
+  baseUrl,
+  checks,
+  completedAt: completedAt.toISOString(),
+  durationMs: completedAt.getTime() - startedAt.getTime(),
+  failed: failures.length,
+  filters: {
+    authorizationOnly,
+    releaseMatrix,
+    role: onlyRole || null,
+    route: onlyRoute || null,
+    viewport: onlyViewport || null,
+  },
+  results,
+  startedAt: startedAt.toISOString(),
+}, null, 2)}\n`, "utf8");
 console.log(`completed ${checks} authenticated UI checks`);
+console.log(`QA report: ${reportPath}`);
 if (failures.length) {
   console.error(JSON.stringify(failures, null, 2));
   process.exitCode = 1;

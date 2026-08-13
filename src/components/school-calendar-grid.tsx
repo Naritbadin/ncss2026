@@ -58,7 +58,7 @@ export function SchoolCalendarGrid({ cells, days, events }: Props) {
       <div className="rounded-md">
       <div className="grid grid-cols-7 border-l border-t">
         {weekDays.map((day) => (
-          <div className="border-b border-r bg-muted px-1 py-2 text-center text-[11px] font-medium text-muted-foreground sm:px-2 sm:text-xs" key={day}>{day}</div>
+          <div className="border-b border-r bg-muted px-1 py-2 text-center text-xs font-medium text-muted-foreground sm:px-2" key={day}>{day}</div>
         ))}
         {cells.map((date, index) => {
           if (!date) return <div className="min-h-20 border-b border-r bg-muted/30 sm:min-h-24" key={`blank-${index}`} />;
@@ -66,16 +66,16 @@ export function SchoolCalendarGrid({ cells, days, events }: Props) {
           const dayEvents = eventMap.get(date) ?? [];
           return (
             <div className={`min-h-20 border-b border-r p-1 sm:min-h-28 sm:p-2 ${day?.holiday ? "bg-red-50/45" : day?.schoolDay ? "bg-emerald-50/45" : "bg-white"}`} key={date}>
-              <div className="flex items-start justify-between gap-1">
+              <div className="flex flex-col items-start justify-between gap-0.5 sm:flex-row sm:gap-1">
                 <span className="text-xs font-medium sm:text-sm">{Number(date.slice(-2))}</span>
-                {day?.holiday ? <span className="text-[10px] text-red-700">หยุด</span> : day?.schoolDay ? <span className="text-[10px] text-emerald-700">วันเรียน</span> : null}
+                {day?.holiday ? <span className="text-xs text-red-700">หยุด</span> : day?.schoolDay ? <span className="text-xs text-emerald-700">วันเรียน</span> : null}
               </div>
               {day?.title ? <p className="mt-1 hidden line-clamp-2 text-xs text-muted-foreground sm:block">{day.title}</p> : null}
               <div className="mt-1 space-y-1">
                 {dayEvents.slice(0, 3).map((event) => (
                   <div className="group/event relative" key={event.id}>
                     <button
-                      className="block min-h-8 w-full cursor-pointer truncate rounded bg-brand-soft px-1 py-1 text-left text-[11px] text-brand-foreground outline-none transition-colors hover:bg-brand-soft-hover focus-visible:ring-2 focus-visible:ring-ring sm:min-h-9 sm:px-2 sm:py-1.5 sm:text-xs"
+                      className="block min-h-11 w-full cursor-pointer truncate rounded bg-brand-soft px-1 py-1 text-left text-xs text-brand-foreground outline-none transition-colors hover:bg-brand-soft-hover focus-visible:ring-2 focus-visible:ring-ring sm:px-2 sm:py-1.5"
                       onClick={() => setSelected(event)}
                       type="button"
                     >
@@ -88,7 +88,7 @@ export function SchoolCalendarGrid({ cells, days, events }: Props) {
                     </div>
                   </div>
                 ))}
-                {dayEvents.length > 3 ? <button className="min-h-8 text-xs text-muted-foreground underline" onClick={() => setSelected(dayEvents[3])} type="button">อีก {dayEvents.length - 3} รายการ</button> : null}
+                {dayEvents.length > 3 ? <button className="min-h-11 text-xs text-muted-foreground underline" onClick={() => setSelected(dayEvents[3])} type="button">อีก {dayEvents.length - 3} รายการ</button> : null}
               </div>
             </div>
           );

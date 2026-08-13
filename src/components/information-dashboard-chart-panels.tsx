@@ -26,6 +26,7 @@ const chartColors = {
   female: "#c7360a",
   grid: "#e6e8ea",
   male: "#2c6f86",
+  selection: "var(--brand-soft)",
   text: "#61666b",
   unknown: "#8a7968",
 };
@@ -59,7 +60,7 @@ export function EnrollmentChartPanel({ data }: { data: EnrollmentChartItem[] }) 
           />
           <Tooltip
             contentStyle={{ borderColor: "#dfe3e6", borderRadius: 8, fontSize: 13 }}
-            cursor={{ fill: "#f8ead8" }}
+            cursor={{ fill: chartColors.selection }}
           />
           <Legend iconType="circle" wrapperStyle={{ fontSize: 13, paddingTop: 12 }} />
           <Bar dataKey="male" fill={chartColors.male} isAnimationActive={false} name="ชาย" stackId="students" />

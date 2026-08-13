@@ -1,6 +1,8 @@
 import { LockKeyhole, ShieldCheck, TimerReset, UserRound, UsersRound } from "lucide-react";
 import Image from "next/image";
 
+// impeccable-disable design-system-font-size: the signed-off login display size is tuned to keep the Thai school-system title on one line.
+
 import { loginAction } from "@/actions/auth";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { getSchoolProfile } from "@/lib/school-profile";

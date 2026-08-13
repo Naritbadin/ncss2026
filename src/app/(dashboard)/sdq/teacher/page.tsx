@@ -232,7 +232,7 @@ export default async function TeacherSdqPage({ searchParams }: TeacherSdqPagePro
       ]} />
 
       <FilterToolbar>
-          <form className="grid gap-3 xl:grid-cols-[260px_minmax(240px,1fr)_200px_200px_auto]">
+          <form className="grid gap-3 md:grid-cols-2 min-[1400px]:grid-cols-[260px_minmax(240px,1fr)_200px_200px_auto]">
             <input name="page" type="hidden" value="1" />
             <label className="space-y-1.5 text-sm font-medium">
               <span>รอบประเมิน</span>
@@ -274,7 +274,7 @@ export default async function TeacherSdqPage({ searchParams }: TeacherSdqPagePro
                 ))}
               </Select>
             </label>
-            <div className="flex items-end gap-2">
+            <div className="flex items-end gap-2 md:col-span-2 min-[1400px]:col-span-1">
               <Button className="flex-1 lg:flex-none" type="submit" variant="outline">
                 <Search className="h-4 w-4" />
                 ค้นหา

@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import mysql from "mysql2/promise";
 
+import { migrations } from "./migration-manifest.mjs";
+
 const databaseUrl = process.env.INTEGRATION_DATABASE_URL?.trim();
 
 if (!databaseUrl) {
@@ -20,7 +22,20 @@ try {
   const [migrationRows] = await connection.query(
     `SELECT version FROM schema_migrations ORDER BY version DESC LIMIT 1`,
   );
-  assert.equal(String(migrationRows[0]?.version), "018", "all migrations must be applied");
+  const latestMigration = migrations.at(-1)?.version;
+  assert.ok(latestMigration, "migration manifest must not be empty");
+  assert.equal(String(migrationRows[0]?.version), latestMigration, "all migrations must be applied");
+
+  const [dmcEnrichmentColumns] = await connection.query(
+    `SELECT table_name,column_name
+     FROM information_schema.columns
+     WHERE table_schema=DATABASE()
+       AND (table_name,column_name) IN (
+         ('students','disadvantage_status'),
+         ('student_parent_mappings','relationship_detail')
+       )`,
+  );
+  assert.equal(dmcEnrichmentColumns.length, 2, "DMC enrichment columns must be available");
 
   const [careDeleteColumns] = await connection.query(
     `SELECT table_name,column_name

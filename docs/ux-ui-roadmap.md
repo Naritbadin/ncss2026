@@ -225,7 +225,7 @@ priority queue และ drill-down แบบใดทำให้ผู้บ�
 ## executive-dense-data-slice: รายห้องและรายงานที่ไม่ทำให้ตาลาย
 
 Blocked by: executive-dashboard-slice
-Status: open
+Status: resolved
 Type: Prototype
 
 ### Question
@@ -267,7 +267,7 @@ Type: Prototype
 ## student-self-service-slice: ประสบการณ์นักเรียนบนมือถือ
 
 Blocked by: admin-data-slice
-Status: open
+Status: resolved
 Type: Prototype
 
 ### Question
@@ -276,7 +276,7 @@ Type: Prototype
 
 ### Answer
 
-ส่งมอบต้นแบบ Milestone 5 บน local branch แล้ว: หน้าแรกนักเรียนแสดงงานและข้อมูลเฉพาะตน, โปรไฟล์แบ่งหมวดสำหรับจอเล็กและใช้ action bar ที่แตะง่าย, validation ชี้หมวดและสาเหตุพร้อมเก็บค่าที่กรอกเมื่อบันทึกไม่สำเร็จ, ประวัติการมาเรียนอธิบายความหมายของแต่ละสถานะและทางแก้เมื่อข้อมูลไม่ตรง, SDQ อธิบายวัตถุประสงค์และแยก “ต้องทำ/ส่งแล้ว” ชัดเจน Automated QA ตรวจ student-only routes, guard ที่ต้องมี active enrollment, 390/768/1280/1440, keyboard, screen-reader naming และกรณี validation ล้มเหลวโดยไม่เขียนฐานข้อมูล ส่วนการบันทึกสำเร็จจริงยังรอนักเรียนทดสอบบน local ก่อนปิด Milestone
+ส่งมอบและผ่านการทดสอบ local แล้ว: หน้าแรกนักเรียนแสดงงานและข้อมูลเฉพาะตน, โปรไฟล์แบ่งหมวดสำหรับจอเล็กและใช้ action bar ที่แตะง่าย, validation ชี้หมวดและสาเหตุพร้อมเก็บค่าที่กรอกเมื่อบันทึกไม่สำเร็จ, ประวัติการมาเรียนอธิบายความหมายของแต่ละสถานะและทางแก้เมื่อข้อมูลไม่ตรง, SDQ อธิบายวัตถุประสงค์และแยก “ต้องทำ/ส่งแล้ว” ชัดเจน Automated QA ตรวจ student-only routes, guard ที่ต้องมี active enrollment, 390/768/1280/1440, keyboard, screen-reader naming และกรณี validation ล้มเหลวโดยไม่เขียนฐานข้อมูล ผู้ใช้ยืนยันผลการทดสอบ local และอนุมัติให้เดินหน้า Milestone 6 แล้ว
 
 ## release-gate: ยืนยันก่อนขึ้น VPS
 
@@ -290,4 +290,4 @@ Type: Task
 
 ### Answer
 
-ใช้ Milestone 6: user acceptance, responsive/accessibility evidence, automated verification, code review, backup, rollback และ health check พร้อมการอนุมัติ deploy แยกต่างหาก
+ใช้ Milestone 6 และ `docs/ux-ui-release-checklist.md`: user acceptance, responsive/accessibility evidence ที่สร้างรายงานต่อรอบ, automated verification, authorization probes, code review, backup, migration expectation, rollback command และ health check พร้อมการอนุมัติ deploy แยกต่างหาก

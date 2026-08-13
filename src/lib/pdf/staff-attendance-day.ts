@@ -1,6 +1,8 @@
 import type { RowDataPacket } from "mysql2";
 import { PDFDocument, rgb, type PDFPage } from "pdf-lib";
 
+// impeccable-disable design-system-color: pdf-lib rgb() channels are normalized 0-1 values; rgb(1, 1, 1) is the required white PDF surface.
+
 import { TEACHER_ATTENDANCE_STATUSES, TEACHER_LEAVE_STATUSES } from "@/lib/attendance-status";
 import { db } from "@/lib/db";
 import { embedThaiFonts, loadPdfTemplate } from "@/lib/pdf/assets";

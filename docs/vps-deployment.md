@@ -93,6 +93,14 @@ sudo journalctl -u ncss2026-maintenance@health-check.service -n 20 --no-pager
 
 การ rollback `current` ย้อนเฉพาะโค้ด ไม่สามารถย้อนข้อมูลหรือ schema ที่เปลี่ยนไปแล้ว
 
+หาก release ผ่าน health check แต่ภายหลังพบปัญหาที่ต้องย้อนโค้ด และไม่มี migration/data change ที่ทำให้โค้ดเดิมใช้ไม่ได้ ให้ใช้ tag ก่อนหน้าที่ยังอยู่ใต้ `releases/`:
+
+```bash
+sudo /opt/ncss2026/current/scripts/rollback-vps.sh v2.2.2
+```
+
+เปลี่ยน `v2.2.2` เป็น tag ที่บันทึกไว้ก่อน deploy Script ใช้ lock เดียวกับ deploy, ตรวจว่า release เป้าหมายมีอยู่, restart service และตรวจ local health หาก target ไม่ healthy จะคืน release เดิมโดยอัตโนมัติ
+
 ## Maintenance ระหว่างงานเสี่ยง
 
 เปิด Maintenance ก่อน migration, restore หรือการเปลี่ยน environment ที่อาจกระทบฐานข้อมูล:

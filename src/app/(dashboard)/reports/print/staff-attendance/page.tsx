@@ -1,5 +1,7 @@
 import type { RowDataPacket } from "mysql2";
 
+// impeccable-disable design-system-font-size: 12px is the intentional print-table size for fitting the official attendance sheet on paper.
+
 import { PrintButton } from "@/components/print-button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
