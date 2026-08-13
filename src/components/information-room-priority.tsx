@@ -128,6 +128,12 @@ export function InformationRoomPriority({ academicYearId, focus, rooms }: Props)
             <CheckCircle2 aria-hidden="true" className="mx-auto h-7 w-7" />
             <p className="mt-2 font-semibold">ไม่พบห้องในตัวกรองนี้</p>
             <p className="mt-1 text-sm text-emerald-800">เลือก “ทุกห้อง” เพื่อดูห้องเรียนทั้งหมดในปีการศึกษานี้</p>
+            <Link
+              className="mt-4 inline-flex min-h-11 items-center justify-center rounded-md border border-emerald-200 bg-white px-4 text-sm font-medium text-emerald-950 hover:bg-emerald-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              href={`?academicYearId=${academicYearId}&roomFocus=all#priority-rooms`}
+            >
+              ดูทุกห้อง
+            </Link>
           </div>
         )}
       </div>

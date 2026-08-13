@@ -3,8 +3,10 @@ import type { RowDataPacket } from "mysql2";
 import { db } from "@/lib/db";
 import {
   emptyAttendance,
+  filterInformationStudents,
   type AttendanceTotals,
   type InformationRoom,
+  type InformationStudentFocus,
 } from "@/lib/information-dashboard-utils";
 import { clampPage, pageOffset } from "@/lib/pagination";
 import { bangkokNow } from "@/lib/school-time";
@@ -16,9 +18,13 @@ export {
   attendanceRate,
   classLevelSortKey,
   filterInformationRooms,
+  filterInformationStudents,
   informationRoomReasons,
+  informationStudentReasons,
   normalizeInformationRoomFocus,
+  normalizeInformationStudentFocus,
   prioritizeInformationRooms,
+  prioritizeInformationStudents,
   sortClassLevels,
 } from "@/lib/information-dashboard-utils";
 export type {
@@ -26,6 +32,8 @@ export type {
   InformationLevel,
   InformationRoom,
   InformationRoomFocus,
+  InformationStudentFocus,
+  InformationStudentSignal,
 } from "@/lib/information-dashboard-utils";
 
 export type AcademicYearOption = {
@@ -244,26 +252,16 @@ export async function getInformationRooms(academicYearId: number) {
 export async function getClassroomStudents({
   academicYearId,
   classroomId,
+  focus = "all",
   page,
   pageSize = 25,
 }: {
   academicYearId: number;
   classroomId: number;
+  focus?: InformationStudentFocus;
   page: number;
   pageSize?: number;
 }) {
-  const [[countRow]] = await db.execute<(RowDataPacket & { total: number })[]>(
-    `SELECT COUNT(*) total
-     FROM student_enrollments se
-     INNER JOIN students s ON s.id=se.student_id AND s.deleted_at IS NULL
-     WHERE se.academic_year_id=:academicYearId
-       AND se.classroom_id=:classroomId
-       AND se.status='กำลังศึกษา'`,
-    { academicYearId, classroomId },
-  );
-  const total = numberValue(countRow?.total);
-  const safePage = clampPage(page, total, pageSize);
-  const offset = pageOffset(safePage, pageSize);
   const today = bangkokNow().date;
   const attendanceJoin = `LEFT JOIN (
          SELECT sar.student_id,
@@ -298,25 +296,37 @@ export async function getClassroomStudents({
      WHERE se.academic_year_id=:academicYearId
        AND se.classroom_id=:classroomId
        AND se.status='กำลังศึกษา'
-     ORDER BY se.student_number IS NULL,se.student_number,s.firstname,s.lastname
-     LIMIT ${pageSize} OFFSET ${offset}`,
+     ORDER BY se.student_number IS NULL,se.student_number,s.firstname,s.lastname`,
     { academicYearId, classroomId, today },
   );
 
+  const students = rows.map<InformationStudent>((row) => ({
+    ...rowAttendance(row),
+    birthDate: row.birth_date,
+    firstname: row.firstname,
+    gender: row.gender,
+    id: Number(row.id),
+    lastname: row.lastname,
+    prefix: row.prefix,
+    studentCode: row.student_code,
+    studentNumber: row.student_number === null ? null : Number(row.student_number),
+    todayStatus: row.today_status,
+  }));
+  const filteredStudents = filterInformationStudents(students, focus);
+  const total = filteredStudents.length;
+  const safePage = clampPage(page, total, pageSize);
+  const offset = pageOffset(safePage, pageSize);
+
   return {
+    counts: {
+      all: students.length,
+      attendance: filterInformationStudents(students, "attendance").length,
+      attention: filterInformationStudents(students, "attention").length,
+      profile: filterInformationStudents(students, "profile").length,
+      today: filterInformationStudents(students, "today").length,
+    },
     page: safePage,
-    students: rows.map<InformationStudent>((row) => ({
-      ...rowAttendance(row),
-      birthDate: row.birth_date,
-      firstname: row.firstname,
-      gender: row.gender,
-      id: Number(row.id),
-      lastname: row.lastname,
-      prefix: row.prefix,
-      studentCode: row.student_code,
-      studentNumber: row.student_number === null ? null : Number(row.student_number),
-      todayStatus: row.today_status,
-    })),
+    students: filteredStudents.slice(offset, offset + pageSize),
     total,
   };
 }

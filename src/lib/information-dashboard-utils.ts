@@ -28,6 +28,16 @@ export type InformationLevel = AttendanceTotals & {
 };
 
 export type InformationRoomFocus = "advisor" | "all" | "attendance" | "attention" | "profile";
+export type InformationStudentFocus = "all" | "attendance" | "attention" | "profile" | "today";
+export type InformationStudentSignal = AttendanceTotals & {
+  birthDate: string | null;
+  firstname: string;
+  gender: "M" | "F" | null;
+  id: number;
+  lastname: string;
+  studentNumber: number | null;
+  todayStatus: string | null;
+};
 
 const classLevelOrder = [
   "อ.1",
@@ -172,4 +182,67 @@ export function filterInformationRooms<T extends InformationRoom>(
     return true;
   });
   return prioritizeInformationRooms(filtered);
+}
+
+export function normalizeInformationStudentFocus(value: string | undefined): InformationStudentFocus {
+  return value === "all" || value === "attendance" || value === "profile" || value === "today"
+    ? value
+    : "attention";
+}
+
+function isStudentTodayException(student: InformationStudentSignal) {
+  return student.todayStatus === "ขาด" || student.todayStatus === "สาย";
+}
+
+export function informationStudentReasons(student: InformationStudentSignal) {
+  const reasons: string[] = [];
+  if (student.todayStatus === "ขาด") reasons.push("ขาดวันนี้");
+  if (student.todayStatus === "สาย") reasons.push("สายวันนี้");
+  if (student.absent > 0) reasons.push(`ขาดสะสม ${student.absent.toLocaleString("th-TH")}`);
+  if (student.late > 0) reasons.push(`สายสะสม ${student.late.toLocaleString("th-TH")}`);
+  if (!student.birthDate) reasons.push("ไม่มีวันเกิด");
+  if (!student.gender) reasons.push("ยังไม่ระบุเพศ");
+  return reasons;
+}
+
+export function prioritizeInformationStudents<T extends InformationStudentSignal>(students: readonly T[]) {
+  const priority = (student: InformationStudentSignal) => {
+    if (student.todayStatus === "ขาด") return 0;
+    if (student.todayStatus === "สาย") return 1;
+    if (student.absent > 0) return 2;
+    if (student.late > 0) return 3;
+    if (!student.birthDate || !student.gender) return 4;
+    return 5;
+  };
+
+  return [...students].sort((left, right) => {
+    const priorityDifference = priority(left) - priority(right);
+    if (priorityDifference) return priorityDifference;
+
+    const absentDifference = right.absent - left.absent;
+    if (absentDifference) return absentDifference;
+
+    const lateDifference = right.late - left.late;
+    if (lateDifference) return lateDifference;
+
+    const leftNumber = left.studentNumber ?? Number.MAX_SAFE_INTEGER;
+    const rightNumber = right.studentNumber ?? Number.MAX_SAFE_INTEGER;
+    if (leftNumber !== rightNumber) return leftNumber - rightNumber;
+
+    return `${left.firstname} ${left.lastname}`.localeCompare(`${right.firstname} ${right.lastname}`, "th");
+  });
+}
+
+export function filterInformationStudents<T extends InformationStudentSignal>(
+  students: readonly T[],
+  focus: InformationStudentFocus,
+) {
+  const filtered = students.filter((student) => {
+    if (focus === "today") return isStudentTodayException(student);
+    if (focus === "attendance") return student.absent > 0 || student.late > 0;
+    if (focus === "profile") return !student.birthDate || !student.gender;
+    if (focus === "attention") return informationStudentReasons(student).length > 0;
+    return true;
+  });
+  return prioritizeInformationStudents(filtered);
 }

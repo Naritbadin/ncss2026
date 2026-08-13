@@ -8,6 +8,7 @@ import {
   AttendanceTrendChart,
   type AttendanceChartItem,
 } from "@/components/information-dashboard-charts";
+import { InformationStudentPriority } from "@/components/information-student-priority";
 import { DashboardBreadcrumbs } from "@/components/dashboard-breadcrumbs";
 import { pageParam, PaginationControls } from "@/components/pagination-controls";
 import { ProfilePhoto } from "@/components/profile-photo";
@@ -26,6 +27,9 @@ import {
   getClassroomTrend,
   getInformationRooms,
   informationHref,
+  informationStudentReasons,
+  type InformationStudent,
+  normalizeInformationStudentFocus,
 } from "@/lib/information-dashboard";
 import { canManageStudentBirthDate } from "@/lib/student-birthdate-access";
 
@@ -33,7 +37,7 @@ export const dynamic = "force-dynamic";
 
 type Props = {
   params: Promise<{ classroomId: string }>;
-  searchParams?: Promise<{ academicYearId?: string; page?: string }>;
+  searchParams?: Promise<{ academicYearId?: string; page?: string; studentFocus?: string }>;
 };
 
 const PAGE_SIZE = 25;
@@ -56,6 +60,7 @@ export default async function ClassroomInformationPage({ params, searchParams }:
   const viewer = await requireRole(["admin", "teacher", "executive"]);
   const route = await params;
   const query = await searchParams;
+  const studentFocus = normalizeInformationStudentFocus(query?.studentFocus);
   const classroomId = Number(route.classroomId);
   if (!Number.isSafeInteger(classroomId) || classroomId < 1) notFound();
 
@@ -83,6 +88,7 @@ export default async function ClassroomInformationPage({ params, searchParams }:
     getClassroomStudents({
       academicYearId: selected.id,
       classroomId,
+      focus: studentFocus,
       page: pageParam(query?.page),
       pageSize: PAGE_SIZE,
     }),
@@ -131,7 +137,6 @@ export default async function ClassroomInformationPage({ params, searchParams }:
           </div>
         }
         description={`ครูที่ปรึกษา: ${room.advisorNames ?? "ยังไม่กำหนด"} · ปีการศึกษา ${selected.name}`}
-        eyebrow="Dashboard รายห้อง"
         title={`ห้อง ${room.name}`}
       />
 
@@ -145,31 +150,13 @@ export default async function ClassroomInformationPage({ params, searchParams }:
         <Metric label="บันทึกการมาเรียน" value={`${number(room.recorded)} รายการ`} />
       </section>
 
-      {room.recorded ? (
-        <section className="grid gap-6 xl:grid-cols-[1.15fr_0.85fr]">
-          <Card>
-            <CardHeader>
-              <CardTitle>แนวโน้ม 12 วันที่บันทึกล่าสุด</CardTitle>
-              <CardDescription>ใช้สังเกตวันที่มีนักเรียนสาย ลา หรือขาดมากกว่าปกติ</CardDescription>
-            </CardHeader>
-            <CardContent><AttendanceTrendChart data={trendChart} /></CardContent>
-          </Card>
-          <Card>
-            <CardHeader>
-              <CardTitle>สัดส่วนการมาเรียนสะสม</CardTitle>
-              <CardDescription>รวมสถานะจากปีการศึกษาที่เลือก</CardDescription>
-            </CardHeader>
-            <CardContent><AttendanceCompositionChart data={attendanceChart} /></CardContent>
-          </Card>
-        </section>
-      ) : (
-        <div className="rounded-md border bg-card px-5 py-6 text-center">
-          <p className="font-medium">ยังไม่มีข้อมูลการมาเรียนของห้อง {room.name}</p>
-          <p className="mt-1 text-sm text-muted-foreground">กราฟแนวโน้มและสัดส่วนจะแสดงเมื่อมีการบันทึกการมาเรียน</p>
-        </div>
-      )}
+      <InformationStudentPriority
+        academicYearId={selected.id}
+        counts={studentResult.counts}
+        focus={studentFocus}
+      />
 
-      <Card>
+      <Card id="student-list">
         <CardHeader>
           <CardTitle>รายชื่อนักเรียน</CardTitle>
           <CardDescription>
@@ -197,6 +184,7 @@ export default async function ClassroomInformationPage({ params, searchParams }:
                       </div>
                       <StatusBadge status={student.todayStatus ?? "ยังไม่ยืนยัน"} />
                     </div>
+                    <StudentReasonBadges student={student} />
                     <dl className="grid grid-cols-3 gap-2 text-sm">
                       <div><dt className="text-muted-foreground">มาเรียน</dt><dd className="font-medium">{number(student.present)}</dd></div>
                       <div><dt className="text-muted-foreground">ขาด</dt><dd className="font-medium">{number(student.absent)}</dd></div>
@@ -240,6 +228,7 @@ export default async function ClassroomInformationPage({ params, searchParams }:
                             <div>
                               <p className="font-medium">{student.prefix}{student.firstname} {student.lastname}</p>
                               <p className="text-xs text-muted-foreground">{student.studentCode}</p>
+                              <StudentReasonBadges compact student={student} />
                             </div>
                           </div>
                         </TableCell>
@@ -262,17 +251,50 @@ export default async function ClassroomInformationPage({ params, searchParams }:
               </div>
             </>
           ) : (
-            <EmptyState icon={UsersRound} title="ยังไม่มีนักเรียน" description="ห้องนี้ยังไม่มีนักเรียนที่กำลังศึกษาในปีการศึกษาที่เลือก" />
+            <EmptyState
+              action={studentResult.counts.all ? (
+                <Button asChild variant="outline">
+                  <Link href={`?academicYearId=${selected.id}&studentFocus=all#student-list`}>ดูนักเรียนทุกคน</Link>
+                </Button>
+              ) : undefined}
+              icon={UsersRound}
+              title={studentResult.counts.all ? "ไม่พบนักเรียนในตัวกรองนี้" : "ยังไม่มีนักเรียน"}
+              description={studentResult.counts.all ? "เลือก “ทุกคน” เพื่อดูรายชื่อนักเรียนทั้งหมดในห้องนี้" : "ห้องนี้ยังไม่มีนักเรียนที่กำลังศึกษาในปีการศึกษาที่เลือก"}
+            />
           )}
         </CardContent>
         <PaginationControls
           currentPage={studentResult.page}
           pageSize={PAGE_SIZE}
-          params={{ academicYearId: String(selected.id) }}
+          params={{ academicYearId: String(selected.id), studentFocus }}
           pathname={`/information/classrooms/${classroomId}`}
           total={studentResult.total}
         />
       </Card>
+
+      {room.recorded ? (
+        <section className="grid gap-6 xl:grid-cols-[1.15fr_0.85fr]">
+          <Card>
+            <CardHeader>
+              <CardTitle>แนวโน้ม 12 วันที่บันทึกล่าสุด</CardTitle>
+              <CardDescription>ใช้สังเกตวันที่มีนักเรียนสาย ลา หรือขาดมากกว่าปกติ</CardDescription>
+            </CardHeader>
+            <CardContent><AttendanceTrendChart data={trendChart} /></CardContent>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle>สัดส่วนการมาเรียนสะสม</CardTitle>
+              <CardDescription>รวมสถานะจากปีการศึกษาที่เลือก</CardDescription>
+            </CardHeader>
+            <CardContent><AttendanceCompositionChart data={attendanceChart} /></CardContent>
+          </Card>
+        </section>
+      ) : (
+        <div className="rounded-xl border bg-card px-5 py-6 text-center">
+          <p className="font-medium">ยังไม่มีข้อมูลการมาเรียนของห้อง {room.name}</p>
+          <p className="mt-1 text-sm text-muted-foreground">กราฟแนวโน้มและสัดส่วนจะแสดงเมื่อมีการบันทึกการมาเรียน</p>
+        </div>
+      )}
     </div>
   );
 }
@@ -282,6 +304,23 @@ function Metric({ label, value }: { label: string; value: string }) {
     <div className="min-h-24 rounded-lg border bg-card px-4 py-3">
       <p className="text-sm text-muted-foreground">{label}</p>
       <p className="mt-1 text-2xl font-semibold tabular-nums">{value}</p>
+    </div>
+  );
+}
+
+function StudentReasonBadges({ compact = false, student }: { compact?: boolean; student: InformationStudent }) {
+  const reasons = informationStudentReasons(student);
+  if (!reasons.length) return null;
+  return (
+    <div className={compact ? "mt-2 flex max-w-md flex-wrap gap-1.5" : "flex flex-wrap gap-2"}>
+      {reasons.map((reason) => (
+        <span
+          className={compact ? "rounded-md bg-rose-50 px-2 py-1 text-xs font-medium text-rose-900" : "rounded-md bg-rose-50 px-2.5 py-1.5 text-sm font-medium text-rose-900"}
+          key={reason}
+        >
+          {reason}
+        </span>
+      ))}
     </div>
   );
 }

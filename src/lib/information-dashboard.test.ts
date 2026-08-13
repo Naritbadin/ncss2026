@@ -7,9 +7,13 @@ import {
   aggregateSchool,
   attendanceRate,
   filterInformationRooms,
+  filterInformationStudents,
   informationRoomReasons,
+  informationStudentReasons,
+  normalizeInformationStudentFocus,
   normalizeInformationRoomFocus,
   prioritizeInformationRooms,
+  prioritizeInformationStudents,
   sortClassLevels,
   type InformationRoom,
 } from "./information-dashboard-utils.ts";
@@ -99,4 +103,26 @@ test("information rooms prioritize urgent exceptions without mutating input", ()
   assert.deepEqual(filterInformationRooms(rooms, "attention").map((item) => item.id), [3, 2, 4]);
   assert.deepEqual(filterInformationRooms(rooms, "advisor").map((item) => item.id), [4]);
   assert.deepEqual(filterInformationRooms(rooms, "profile").map((item) => item.id), []);
+});
+
+test("student focus defaults to attention and accepts known filters", () => {
+  assert.equal(normalizeInformationStudentFocus(undefined), "attention");
+  assert.equal(normalizeInformationStudentFocus("today"), "today");
+  assert.equal(normalizeInformationStudentFocus("unknown"), "attention");
+});
+
+test("student priority explains today's exceptions before accumulated and profile issues", () => {
+  const students = [
+    { absent: 0, birthDate: "2012-01-01", firstname: "ปกติ", gender: "F" as const, id: 1, lastname: "หนึ่ง", late: 0, leave: 0, present: 10, recorded: 10, studentNumber: 1, todayStatus: "มาเรียน" },
+    { absent: 1, birthDate: "2012-01-02", firstname: "ขาด", gender: "M" as const, id: 2, lastname: "สอง", late: 0, leave: 0, present: 9, recorded: 10, studentNumber: 2, todayStatus: "ขาด" },
+    { absent: 0, birthDate: null, firstname: "ข้อมูล", gender: null, id: 3, lastname: "สาม", late: 0, leave: 0, present: 0, recorded: 0, studentNumber: 3, todayStatus: null },
+    { absent: 0, birthDate: "2012-01-04", firstname: "สาย", gender: "F" as const, id: 4, lastname: "สี่", late: 2, leave: 0, present: 8, recorded: 10, studentNumber: 4, todayStatus: "สาย" },
+  ];
+
+  assert.deepEqual(informationStudentReasons(students[1]!), ["ขาดวันนี้", "ขาดสะสม 1"]);
+  assert.deepEqual(informationStudentReasons(students[2]!), ["ไม่มีวันเกิด", "ยังไม่ระบุเพศ"]);
+  assert.deepEqual(prioritizeInformationStudents(students).map((student) => student.id), [2, 4, 3, 1]);
+  assert.deepEqual(filterInformationStudents(students, "today").map((student) => student.id), [2, 4]);
+  assert.deepEqual(filterInformationStudents(students, "profile").map((student) => student.id), [3]);
+  assert.deepEqual(students.map((student) => student.id), [1, 2, 3, 4]);
 });
