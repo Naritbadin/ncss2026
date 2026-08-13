@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { RowDataPacket } from "mysql2";
-import { BarChart3, CalendarDays, CheckCircle2, ChevronRight, ClipboardCheck, UsersRound } from "lucide-react";
+import { BarChart3, CalendarDays, CheckCircle2, ChevronRight, ClipboardCheck, ShieldCheck, UsersRound } from "lucide-react";
 
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
@@ -39,6 +39,16 @@ export default async function StudentSdqPage() {
         title="สุขภาพใจและพฤติกรรม"
       />
 
+      <section className="rounded-lg border border-brand-border bg-brand-soft p-4 sm:p-5" aria-labelledby="sdq-explanation-title">
+        <div className="flex items-start gap-3">
+          <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-brand" aria-hidden="true" />
+          <div>
+            <h2 className="font-semibold text-brand-foreground" id="sdq-explanation-title">แบบประเมินนี้ใช้เพื่อช่วยดูแลนักเรียน</h2>
+            <p className="mt-1 text-sm text-muted-foreground">ตอบตามสิ่งที่เกิดขึ้นจริง ไม่มีคำตอบถูกหรือผิด สถานะ “ส่งแล้ว” หมายถึงระบบได้รับแบบประเมินเรียบร้อย ส่วนผลจะแสดงเมื่อโรงเรียนประมวลผลรอบนั้น</p>
+          </div>
+        </div>
+      </section>
+
       {round ? (
         <section className="overflow-hidden rounded-lg border bg-card" aria-labelledby="active-sdq-round-title">
           <header className="flex flex-col gap-3 border-b bg-table-header px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
@@ -75,7 +85,7 @@ export default async function StudentSdqPage() {
 function AssessmentStatus({ complete, href, icon: Icon, title }: { complete: boolean; href: string; icon: React.ElementType; title: string }) {
   return <Link className="group flex min-h-24 items-center gap-4 px-4 py-4 transition-colors hover:bg-brand-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/40 sm:px-5" href={href}>
     <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md bg-brand-soft text-brand-foreground"><Icon className="h-5 w-5 text-brand" aria-hidden="true" /></span>
-    <span className="min-w-0 flex-1"><span className="block font-semibold">{title}</span><span className={`mt-1 inline-flex items-center gap-1.5 text-sm ${complete ? "text-emerald-700" : "text-amber-800"}`}>{complete ? <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> : null}{complete ? "ส่งแล้ว" : "ยังไม่ได้ส่ง"}</span></span>
+    <span className="min-w-0 flex-1"><span className="block font-semibold">{title}</span><span className={`mt-1 inline-flex items-center gap-1.5 text-sm ${complete ? "text-emerald-700" : "text-brand-foreground"}`}>{complete ? <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> : null}{complete ? "ส่งแล้ว ไม่ต้องทำซ้ำ" : "ต้องทำ · ยังไม่ได้ส่ง"}</span></span>
     <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
   </Link>;
 }

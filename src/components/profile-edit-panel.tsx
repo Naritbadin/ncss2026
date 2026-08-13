@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 export const OPEN_PROFILE_EDITOR_EVENT = "ncss:open-profile-editor";
+export const PROFILE_EDITOR_SECTION_EVENT = "ncss:profile-editor-section";
+export const PROFILE_SAVED_EVENT = "ncss:profile-saved";
 
 type EditorSection = {
   id: string;
@@ -40,6 +42,25 @@ export function ProfileEditPanel({
     window.addEventListener(OPEN_PROFILE_EDITOR_EVENT, handleOpen);
     return () => window.removeEventListener(OPEN_PROFILE_EDITOR_EVENT, handleOpen);
   }, [id]);
+
+  useEffect(() => {
+    function handleSection(event: Event) {
+      if (!(event instanceof CustomEvent) || event.detail?.panelId !== id) return;
+      if (!sections.some((section) => section.id === event.detail.sectionId)) return;
+      setOpen(true);
+      setActiveSection(event.detail.sectionId);
+    }
+    function handleSaved(event: Event) {
+      if (!(event instanceof CustomEvent) || event.detail !== id) return;
+      setDirty(false);
+    }
+    window.addEventListener(PROFILE_EDITOR_SECTION_EVENT, handleSection);
+    window.addEventListener(PROFILE_SAVED_EVENT, handleSaved);
+    return () => {
+      window.removeEventListener(PROFILE_EDITOR_SECTION_EVENT, handleSection);
+      window.removeEventListener(PROFILE_SAVED_EVENT, handleSaved);
+    };
+  }, [id, sections]);
 
   useEffect(() => {
     if (!open) return;

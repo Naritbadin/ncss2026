@@ -11,13 +11,13 @@ import {
   UsersRound,
 } from "lucide-react";
 
-import { updateStudentSelfProfileAction } from "@/actions/student";
 import { DetailsToggleButton } from "@/components/details-toggle-button";
-import { InlineActionForm } from "@/components/inline-action-form";
 import { ProfileEditPanel } from "@/components/profile-edit-panel";
 import { ProfilePhoto } from "@/components/profile-photo";
+import { StudentProfileForm } from "@/components/student-profile-form";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { MobileActionBar } from "@/components/ui/mobile-action-bar";
 import { PageHeader } from "@/components/ui/page-header";
 import { SectionNav } from "@/components/ui/section-nav";
 import { Select } from "@/components/ui/select";
@@ -320,14 +320,9 @@ export default async function StudentProfilePage() {
         ]}
         title="แก้ไขข้อมูลของฉัน"
       >
-        <InlineActionForm
-          action={updateStudentSelfProfileAction}
-          className="grid gap-6"
-          errorMessage="ไม่สามารถบันทึกข้อมูลได้ กรุณาตรวจสอบวันเกิด เลขประชาชน อีเมล เบอร์โทร และข้อมูลที่กรอก"
-          successMessage="บันทึกข้อมูลโปรไฟล์เรียบร้อยแล้ว"
-        >
+        <StudentProfileForm>
           <FormGroup id="identity" title="ข้อมูลส่วนตัว">
-            <Field label="เลขประจำตัวประชาชน"><Input defaultValue={profile.citizen_id ?? ""} inputMode="numeric" maxLength={13} name="citizenId" /></Field>
+            <Field hint="กรอกตัวเลข 13 หลัก ไม่ต้องเว้นวรรคหรือใส่ขีด" label="เลขประจำตัวประชาชน"><Input defaultValue={profile.citizen_id ?? ""} inputMode="numeric" maxLength={13} name="citizenId" /></Field>
             <Field label="ชื่อเล่น"><Input defaultValue={profile.nickname ?? ""} name="nickname" /></Field>
             <Field label="เพศ"><Select defaultValue={profile.gender ?? ""} name="gender"><option value="">ไม่ระบุ</option><option value="M">ชาย</option><option value="F">หญิง</option></Select></Field>
             <div className="space-y-1.5 text-sm font-medium md:col-span-2">
@@ -361,8 +356,8 @@ export default async function StudentProfilePage() {
             <Field label="กลุ่มเลือด"><Select defaultValue={profile.blood_type ?? ""} name="bloodType"><option value="">ไม่ระบุ</option>{bloodTypes.map((item) => <option key={item.code} value={item.code}>{item.code}</option>)}</Select></Field>
             <Field label="น้ำหนัก (กก.)"><Input defaultValue={profile.weight_kg ?? ""} min={0} name="weightKg" step="0.01" type="number" /></Field>
             <Field label="ส่วนสูง (ซม.)"><Input defaultValue={profile.height_cm ?? ""} min={0} name="heightCm" step="0.01" type="number" /></Field>
-            <Field label="เบอร์นักเรียน"><Input defaultValue={profile.primary_phone_number ?? ""} inputMode="tel" name="primaryPhoneNumber" /></Field>
-            <Field label="E-mail"><Input defaultValue={profile.email ?? ""} name="email" type="email" /></Field>
+            <Field hint="ใช้เบอร์ที่โรงเรียนติดต่อได้" label="เบอร์นักเรียน"><Input defaultValue={profile.primary_phone_number ?? ""} inputMode="tel" name="primaryPhoneNumber" /></Field>
+            <Field hint="เช่น student@example.com" label="E-mail"><Input defaultValue={profile.email ?? ""} name="email" type="email" /></Field>
             <Field label="LINE ID"><Input defaultValue={profile.line_id ?? ""} name="lineId" /></Field>
             <Field className="md:col-span-2" label="ความสามารถพิเศษ"><Input defaultValue={profile.talent ?? ""} name="talent" /></Field>
           </FormGroup>
@@ -385,11 +380,11 @@ export default async function StudentProfilePage() {
           <ParentForm parent={mother} prefix="mother" title="มารดา" />
           <ParentForm parent={guardian} prefix="guardian" title="ผู้ปกครอง" />
 
-          <div className="sticky bottom-0 z-10 flex flex-col gap-2 border-t bg-card/95 py-4 backdrop-blur-sm sm:flex-row sm:items-center sm:justify-between">
+          <MobileActionBar className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-sm text-muted-foreground">การเปลี่ยนแปลงจะบันทึกในประวัติการแก้ไขของระบบ</p>
-            <SubmitButton pendingText="กำลังบันทึก">บันทึกข้อมูลของฉัน</SubmitButton>
-          </div>
-        </InlineActionForm>
+            <SubmitButton className="w-full sm:w-auto" pendingText="กำลังบันทึก">บันทึกข้อมูลของฉัน</SubmitButton>
+          </MobileActionBar>
+        </StudentProfileForm>
       </ProfileEditPanel>
     </div>
   );
@@ -483,8 +478,8 @@ function ParentForm({ parent, prefix, title }: { parent: Parent | null; prefix: 
   </FormGroup>;
 }
 
-function Field({ children, className = "", label }: { children: React.ReactNode; className?: string; label: string }) {
-  return <label className={`space-y-1.5 text-sm font-medium ${className}`}><span>{label}</span>{children}</label>;
+function Field({ children, className = "", hint, label }: { children: React.ReactNode; className?: string; hint?: string; label: string }) {
+  return <label className={`space-y-1.5 text-sm font-medium ${className}`}><span>{label}</span>{children}{hint ? <span className="block text-xs font-normal leading-5 text-muted-foreground">{hint}</span> : null}</label>;
 }
 
 function LookupSelect({ items, name, value }: { items: Lookup[]; name: string; value: number | null }) {

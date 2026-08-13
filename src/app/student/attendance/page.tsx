@@ -1,5 +1,5 @@
 import type { RowDataPacket } from "mysql2";
-import { CalendarCheck } from "lucide-react";
+import { CalendarCheck, Info } from "lucide-react";
 
 import { pageParam, PaginationControls } from "@/components/pagination-controls";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -84,6 +84,22 @@ export default async function StudentAttendancePage({ searchParams }: StudentAtt
         ]}
       />
 
+      <section aria-labelledby="attendance-meaning-title" className="rounded-lg border border-brand-border bg-brand-soft p-4 sm:p-5">
+        <div className="flex items-start gap-3">
+          <Info className="mt-0.5 h-5 w-5 shrink-0 text-brand" aria-hidden="true" />
+          <div>
+            <h2 className="font-semibold text-brand-foreground" id="attendance-meaning-title">ความหมายของสถานะ</h2>
+            <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-2 xl:grid-cols-4">
+              <div><dt className="font-medium">มาเรียน</dt><dd className="mt-1 text-muted-foreground">เข้าเรียนตามปกติ</dd></div>
+              <div><dt className="font-medium">สาย</dt><dd className="mt-1 text-muted-foreground">มาโรงเรียนหลังเวลาที่กำหนด</dd></div>
+              <div><dt className="font-medium">ลา</dt><dd className="mt-1 text-muted-foreground">ครูบันทึกเป็นลาป่วยหรือลากิจ</dd></div>
+              <div><dt className="font-medium">ขาด</dt><dd className="mt-1 text-muted-foreground">ไม่มีการมาเรียนหรือลาที่บันทึกไว้</dd></div>
+            </dl>
+            <p className="mt-3 text-xs text-muted-foreground">หากข้อมูลไม่ตรงกับความจริง ให้แจ้งครูที่ปรึกษาพร้อมวันที่ที่ต้องการตรวจสอบ นักเรียนไม่สามารถแก้สถานะเองได้</p>
+          </div>
+        </div>
+      </section>
+
       <section aria-labelledby="student-attendance-list-heading" className="space-y-4">
         <div>
           <h2 className="flex items-center gap-2 text-lg font-semibold" id="student-attendance-list-heading">
@@ -100,7 +116,7 @@ export default async function StudentAttendancePage({ searchParams }: StudentAtt
                     <div className="min-w-0">
                       <p className="font-medium">{formatThaiDate(row.attendance_date)}</p>
                       <p className="mt-1 text-sm text-muted-foreground">ห้อง {row.classroom_name ?? "-"}</p>
-                      {row.note ? <p className="mt-2 text-sm">{row.note}</p> : null}
+                      {row.note ? <p className="mt-2 text-sm"><span className="text-muted-foreground">หมายเหตุจากครู:</span> {row.note}</p> : null}
                     </div>
                     <StatusBadge status={row.status} />
                   </article>

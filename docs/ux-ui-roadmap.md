@@ -253,7 +253,7 @@ Type: Prototype
 ## admin-data-slice: งานบุคคลและนำเข้าข้อมูล
 
 Blocked by: teacher-mobile-slice
-Status: open
+Status: resolved
 Type: Prototype
 
 ### Question
@@ -276,7 +276,7 @@ Type: Prototype
 
 ### Answer
 
-ดำเนินการตาม Milestone 5 และทดสอบ enrollment/session guards ร่วมกับ UI
+ส่งมอบต้นแบบ Milestone 5 บน local branch แล้ว: หน้าแรกนักเรียนแสดงงานและข้อมูลเฉพาะตน, โปรไฟล์แบ่งหมวดสำหรับจอเล็กและใช้ action bar ที่แตะง่าย, validation ชี้หมวดและสาเหตุพร้อมเก็บค่าที่กรอกเมื่อบันทึกไม่สำเร็จ, ประวัติการมาเรียนอธิบายความหมายของแต่ละสถานะและทางแก้เมื่อข้อมูลไม่ตรง, SDQ อธิบายวัตถุประสงค์และแยก “ต้องทำ/ส่งแล้ว” ชัดเจน พร้อม automated QA ยืนยัน student-only routes, enrollment/session guard, 390/768/1280/1440, keyboard และ screen-reader naming ก่อนให้นักเรียนทดสอบจริง
 
 ## release-gate: ยืนยันก่อนขึ้น VPS
 

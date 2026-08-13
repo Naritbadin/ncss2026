@@ -22,8 +22,28 @@ import {
 } from "@/lib/form-validation";
 import { bangkokNow, BANGKOK_DATE_SQL } from "@/lib/school-time";
 import { isStudentBirthDateAllowed } from "@/lib/student-birthdate-access";
+import { studentProfileErrorFeedback } from "@/lib/student-profile-feedback";
 
-export async function updateStudentSelfProfileAction(formData: FormData) {
+export type StudentProfileActionState = {
+  message: string;
+  ok: boolean;
+  sectionId: "identity" | "health" | "addresses" | "family" | "parents" | null;
+  sectionLabel: string | null;
+};
+
+export async function updateStudentSelfProfileWorkflowAction(
+  _previousState: StudentProfileActionState,
+  formData: FormData,
+): Promise<StudentProfileActionState> {
+  try {
+    await updateStudentSelfProfileAction(formData);
+    return { message: "บันทึกข้อมูลโปรไฟล์เรียบร้อยแล้ว", ok: true, sectionId: null, sectionLabel: null };
+  } catch (error) {
+    return { ...studentProfileErrorFeedback(error), ok: false };
+  }
+}
+
+async function updateStudentSelfProfileAction(formData: FormData) {
   const account = await requireStudentReady();
   const citizenId = optionalCitizenId(formData.get("citizenId"), "STUDENT_CITIZEN_ID");
   const nickname = nullableText(formData.get("nickname"), "STUDENT_NICKNAME", 80);

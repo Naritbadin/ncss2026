@@ -252,6 +252,7 @@ const exerciseHomeroomDraft = process.env.QA_HOMEROOM_DRAFT === "1";
 const simulateHomeroomFailure = process.env.QA_HOMEROOM_FAILURE === "1";
 const exerciseImportPreview = process.env.QA_IMPORT_PREVIEW === "1";
 const exercisePeopleReturn = process.env.QA_PEOPLE_RETURN === "1";
+const exerciseStudentProfile = process.env.QA_STUDENT_PROFILE === "1";
 const browser = await chromium.launch();
 const screenshotDir = join(tmpdir(), "ncss2026-ui-role-qa");
 mkdirSync(screenshotDir, { recursive: true });
@@ -371,6 +372,23 @@ for (const role of roleRoutes.filter((item) => !onlyRole || item.name === onlyRo
           if (returnedUrl.pathname !== sourceUrl.pathname || returnedUrl.search !== sourceUrl.search) {
             throw new Error(`people search context was lost: ${sourceUrl.pathname}${sourceUrl.search} -> ${returnedUrl.pathname}${returnedUrl.search}`);
           }
+        }
+
+        if (exerciseStudentProfile && finalPath === "/student/profile") {
+          await page.locator("#student-self-profile-form").getByRole("button", { name: "แก้ไขข้อมูล" }).click();
+          const citizenInput = page.locator('input[name="citizenId"]');
+          await citizenInput.fill("123");
+          await page.getByRole("button", { name: "สุขภาพและติดต่อ" }).click();
+          await page.getByRole("button", { name: "บันทึกข้อมูลของฉัน" }).click();
+          const alert = page.getByRole("alert").filter({ hasText: "เลขประจำตัวประชาชนต้องเป็นตัวเลข 13 หลัก" });
+          await alert.waitFor();
+          await alert.getByRole("button", { name: "เปิดหมวดข้อมูลส่วนตัว" }).click();
+          await citizenInput.waitFor({ state: "visible" });
+          if (await citizenInput.inputValue() !== "123") {
+            throw new Error("student profile discarded the entered value after validation failed");
+          }
+          const identityStep = page.locator('[aria-current="step"]').filter({ hasText: "ข้อมูลส่วนตัว" });
+          if (await identityStep.count() !== 1) throw new Error("student profile error did not return to the affected section");
         }
 
         const structure = await page.evaluate(() => ({
