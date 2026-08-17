@@ -14,7 +14,7 @@ export function FilterToolbar({
   return (
     <section
       aria-label={label}
-      className={cn("rounded-lg border bg-card p-4", className)}
+      className={cn("rounded-xl border bg-slate-50/80 p-4 sm:p-5", className)}
     >
       {children}
     </section>

@@ -53,15 +53,15 @@ export function AttendanceSchoolOverview({ classroomId, date, focus, rooms }: Pr
     <section className="scroll-mt-24 space-y-4" id="school-overview" aria-labelledby="school-overview-title">
       <div className="overflow-hidden rounded-xl border bg-card">
         <div className="grid lg:grid-cols-[minmax(17rem,0.8fr)_minmax(0,1.2fr)]">
-          <div className="bg-brand-soft/55 p-5 sm:p-6">
-            <div className="flex items-center gap-2 text-sm font-medium text-brand-foreground">
+          <div className="bg-sky-50 p-5 sm:p-6">
+            <div className="flex items-center gap-2 text-sm font-medium text-sky-800">
               <School className="h-5 w-5" aria-hidden="true" />
               ภาพรวมโรงเรียน
             </div>
             <h2 className="mt-3 text-2xl font-semibold" id="school-overview-title">
               เช็กชื่อแล้ว {totals.checkedRooms}/{totals.totalRooms} ห้อง
             </h2>
-            <p className="mt-2 max-w-xl text-sm leading-6 text-brand-foreground/75">
+            <p className="mt-2 max-w-xl text-sm leading-6 text-slate-600">
               เริ่มจากห้องที่ยังไม่เช็กชื่อ แล้วติดตามห้องที่มีนักเรียนขาดหรือสาย
             </p>
           </div>

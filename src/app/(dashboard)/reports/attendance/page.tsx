@@ -221,11 +221,11 @@ export default async function AttendanceReportPage({ searchParams }: Props) {
         </div>
       </div>
       <MetricStrip className="lg:grid-cols-5" items={[
-        { detail: total ? `อัตรามาเรียน ${attendanceRate}%` : "ยังไม่มีข้อมูล", label: "ผลที่บันทึก", value: total.toLocaleString("th-TH") },
-        { label: "มาเรียน", value: presentCount.toLocaleString("th-TH") },
-        { label: "สาย", value: lateCount.toLocaleString("th-TH") },
-        { label: "ลา", value: leaveCount.toLocaleString("th-TH") },
-        { label: "ขาด", value: absentCount.toLocaleString("th-TH") },
+        { detail: total ? `อัตรามาเรียน ${attendanceRate}%` : "ยังไม่มีข้อมูล", label: "ผลที่บันทึก", tone: "info", value: total.toLocaleString("th-TH") },
+        { label: "มาเรียน", tone: "success", value: presentCount.toLocaleString("th-TH") },
+        { label: "สาย", tone: "warning", value: lateCount.toLocaleString("th-TH") },
+        { label: "ลา", tone: "info", value: leaveCount.toLocaleString("th-TH") },
+        { label: "ขาด", tone: "danger", value: absentCount.toLocaleString("th-TH") },
       ]} />
       <FilterToolbar className="space-y-4" label="ตัวกรองรายงานการมาเรียน">
         <header>

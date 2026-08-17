@@ -15,10 +15,16 @@ export function ReportHeader({
   views?: SectionNavItem[];
 }) {
   return (
-    <div className="space-y-4">
+    <div className="panel-surface relative space-y-5 overflow-hidden rounded-xl p-5 pt-7 sm:p-7 sm:pt-8">
+      <div aria-hidden="true" className="absolute inset-x-0 top-0 h-1 bg-brand" />
       <PageHeader actions={actions} description={description} title={title} />
       {views?.length ? (
-        <SectionNav activeHref={activeView} items={views} label="มุมมองรายงาน" />
+        <SectionNav
+          activeHref={activeView}
+          className="border-0 bg-slate-100/80 shadow-none"
+          items={views}
+          label="มุมมองรายงาน"
+        />
       ) : null}
     </div>
   );

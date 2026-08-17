@@ -81,27 +81,33 @@ export default async function TeacherPage() {
           : { href: "/reports/attendance", label: "ดูสรุปห้องที่ปรึกษา" };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <PageHeader
         actions={<Button asChild variant="outline"><Link href="/calendar"><CalendarDays className="h-4 w-4" />ปฏิทินโรงเรียน</Link></Button>}
-        description={formatThaiDate(now.date)}
-        eyebrow="งานของฉัน"
+        description={<span className="inline-flex items-center gap-2"><CalendarDays className="h-4 w-4" aria-hidden="true" />{formatThaiDate(now.date)}</span>}
         title="งานวันนี้"
       />
 
       {holiday ? (
-        <div className="rounded-lg border bg-white p-4 text-sm">
+        <div className="panel-surface rounded-lg bg-surface p-4 text-sm">
           <p className="font-medium">วันนี้เป็นวันหยุด</p>
           <p className="mt-1 text-muted-foreground">{holiday.title ?? "วันหยุดของโรงเรียน"}</p>
         </div>
       ) : null}
 
-      <section className="flex flex-col gap-4 rounded-lg border border-brand-border bg-brand-soft p-4 sm:flex-row sm:items-center sm:justify-between" aria-labelledby="teacher-next-action-title">
+      <section className="panel-surface relative flex flex-col gap-5 overflow-hidden rounded-xl p-5 pt-7 sm:flex-row sm:items-center sm:justify-between sm:p-6 sm:pt-8" aria-labelledby="teacher-next-action-title">
+          <div aria-hidden="true" className="absolute inset-x-0 top-0 h-1 bg-brand" />
           <div>
             <h2 className="font-semibold" id="teacher-next-action-title">เริ่มใช้งานวันนี้</h2>
             <p className="mt-1 text-sm text-muted-foreground">
               ทำตามลำดับนี้ได้เลย เสร็จแล้ว {completedTasks}/3 รายการ ระบบจะแสดงงานที่ควรทำต่อไว้ด้านบนเสมอ
             </p>
+            <div className="mt-4 flex items-center gap-3" aria-label={`ทำเสร็จแล้ว ${completedTasks} จาก 3 รายการ`}>
+              <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-200">
+                <div className="h-full rounded-full bg-emerald-500 transition-[width]" style={{ width: `${(completedTasks / 3) * 100}%` }} />
+              </div>
+              <span className="shrink-0 text-sm font-semibold tabular-nums text-slate-700">{completedTasks}/3</span>
+            </div>
           </div>
           {nextAction ? (
             <Button asChild className="w-full sm:w-auto">
@@ -111,21 +117,21 @@ export default async function TeacherPage() {
       </section>
 
       <div className="grid gap-4 lg:grid-cols-3">
-        <Card>
-          <CardHeader>
+        <Card className="overflow-hidden">
+          <CardHeader className="border-b bg-sky-50">
             <TaskHeading done={checkInDone || Boolean(holiday)} icon={Clock3} title="1. ลงเวลามาทำงาน" />
           </CardHeader>
-          <CardContent>
+          <CardContent className="pt-5 sm:pt-6">
             <p className="mb-2 text-sm text-muted-foreground">เวลาเข้าวันนี้</p>
             <p className="mb-4 text-3xl font-semibold tabular-nums">{today?.time_in ?? "--:--"}</p>
             <TeacherCheckInForm disabled={Boolean(today?.time_in) || Boolean(holiday)} />
           </CardContent>
         </Card>
-        <Card>
-          <CardHeader>
+        <Card className="overflow-hidden">
+          <CardHeader className="border-b bg-amber-50">
             <TaskHeading done={!hasHomeroom || homeroomDone || Boolean(holiday)} icon={ClipboardCheck} title="2. เช็คชื่อนักเรียน" />
           </CardHeader>
-          <CardContent>
+          <CardContent className="pt-5 sm:pt-6">
             {hasHomeroom ? (
               <div className="overflow-hidden rounded-md border bg-card">
                 {homeroomTasks.map((task) => (
@@ -150,11 +156,11 @@ export default async function TeacherPage() {
             )}
           </CardContent>
         </Card>
-        <Card>
-          <CardHeader>
+        <Card className="overflow-hidden">
+          <CardHeader className="border-b bg-indigo-50">
             <TaskHeading done={checkOutDone || Boolean(holiday)} icon={LogOut} title="3. ลงเวลากลับ" />
           </CardHeader>
-          <CardContent>
+          <CardContent className="pt-5 sm:pt-6">
             <p className="mb-2 text-sm text-muted-foreground">เวลาออกวันนี้</p>
             <p className="mb-4 text-3xl font-semibold tabular-nums">{today?.time_out ?? "--:--"}</p>
             <TeacherCheckOutForm disabled={!today?.time_in || Boolean(today?.time_out)} />
@@ -169,9 +175,9 @@ export default async function TeacherPage() {
         <QuickAction href="/reports/staff" icon={Clock3} label="ประวัติลงเวลาของฉัน" />
       </div>
 
-      <Card>
-        <CardHeader><CardTitle>ประวัติ 10 วันล่าสุด</CardTitle></CardHeader>
-        <CardContent>
+      <Card className="overflow-hidden">
+        <CardHeader className="border-b bg-slate-50"><CardTitle>ประวัติ 10 วันล่าสุด</CardTitle></CardHeader>
+        <CardContent className="pt-5 sm:pt-6">
           {history.length ? (
             <>
               <TeacherHistoryMobileList history={history} />
@@ -255,9 +261,11 @@ function TaskHeading({
 
 function QuickAction({ href, icon: Icon, label }: { href: string; icon: React.ElementType; label: string }) {
   return (
-    <Button asChild className="h-14 justify-start bg-white" variant="outline">
+    <Button asChild className="interactive-lift h-14 justify-start bg-card" variant="outline">
       <Link href={href}>
-        <Icon className="h-5 w-5" />
+        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-100 text-sky-700">
+          <Icon className="h-4 w-4" />
+        </span>
         {label}
       </Link>
     </Button>

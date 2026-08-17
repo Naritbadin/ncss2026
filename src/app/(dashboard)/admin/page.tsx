@@ -1,5 +1,5 @@
 import type { RowDataPacket } from "mysql2";
-import { AlertCircle, CalendarDays, CheckCircle2, ClipboardCheck, DatabaseZap, ExternalLink, Search, ShieldCheck, Upload, UserRoundCheck, UsersRound } from "lucide-react";
+import { AlertCircle, CalendarDays, CheckCircle2, ClipboardCheck, Search, ShieldCheck, Upload, UserRoundCheck, UsersRound } from "lucide-react";
 import Link from "next/link";
 
 import { verifyTeacherAttendanceFromForm } from "@/actions/attendance";
@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
+import { MetricStrip } from "@/components/ui/metric-strip";
 import { PageHeader } from "@/components/ui/page-header";
 import { Select } from "@/components/ui/select";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -165,46 +166,6 @@ async function getAdminDashboard() {
   };
 }
 
-function TaskMetric({
-  href,
-  icon: Icon,
-  label,
-  tone = "ok",
-  value,
-}: {
-  href: string;
-  icon: React.ElementType;
-  label: string;
-  tone?: "ok" | "warning" | "danger";
-  value: number;
-}) {
-  return (
-    <Card>
-      <CardContent className="flex items-center justify-between gap-4 pt-5 sm:pt-6">
-        <div>
-          <p className="text-2xl font-semibold tabular-nums">{value}</p>
-          <p className="text-sm text-muted-foreground">{label}</p>
-        </div>
-        <div className={
-          tone === "danger"
-            ? "rounded-full bg-red-50 p-3 text-red-700"
-            : tone === "warning"
-              ? "rounded-full bg-amber-50 p-3 text-amber-700"
-              : "rounded-full bg-brand-soft p-3 text-brand"
-        }>
-          <Icon className="h-6 w-6" />
-        </div>
-      </CardContent>
-      <div className="border-t px-5 py-3 sm:px-6">
-        <Link className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-brand hover:underline" href={href}>
-          เปิดรายละเอียด
-          <ExternalLink className="h-3.5 w-3.5" />
-        </Link>
-      </div>
-    </Card>
-  );
-}
-
 function TodayAction({
   description,
   done,
@@ -307,7 +268,7 @@ export default async function AdminPage() {
         : "งานตรวจวันนี้เรียบร้อย";
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <PageHeader
         actions={
           <>
@@ -316,20 +277,19 @@ export default async function AdminPage() {
             <Button asChild variant="outline"><Link href="/admin/passwords">รีเซ็ตรหัสผ่านครู</Link></Button>
           </>
         }
-        description={`${formatThaiDate(today)} · งานต่อไปที่ควรทำ: ${priorityAction}`}
-        eyebrow="งานธุรการวันนี้"
+        description={<span className="inline-flex items-center gap-2"><CalendarDays className="h-4 w-4" aria-hidden="true" />{formatThaiDate(today)} · งานต่อไปที่ควรทำ: {priorityAction}</span>}
         title="ตรวจงานวันนี้"
       />
 
       <section aria-labelledby="admin-inbox-title" className="space-y-3">
         <div>
-          <h2 className="text-lg font-semibold" id="admin-inbox-title">กล่องงานธุรการ</h2>
+          <h2 className="text-xl font-semibold" id="admin-inbox-title">กล่องงานธุรการ</h2>
           <p className="mt-1 text-sm text-muted-foreground">เริ่มจากงานค้าง ค้นหาคนที่ต้องแก้ แล้วจึงตรวจหรือนำเข้าข้อมูล</p>
         </div>
-        <div className="grid gap-3 xl:grid-cols-4">
-          <article className="rounded-lg border border-brand-border bg-brand-soft p-6">
+        <div className="grid gap-4 xl:grid-cols-[0.85fr_1.5fr_0.95fr]">
+          <article className="rounded-xl border border-amber-200 bg-amber-50 p-5 sm:p-6">
             <div className="flex items-start gap-3">
-              <AlertCircle aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-brand" />
+              <AlertCircle aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" />
               <div>
                 <h3 className="font-semibold text-brand-foreground">งานต้องทำวันนี้</h3>
                 <p className="mt-1 text-sm text-brand-foreground">มี {pendingWork.toLocaleString("th-TH")} รายการจากการเช็คชื่อและลงเวลา</p>
@@ -338,9 +298,9 @@ export default async function AdminPage() {
             <Button asChild className="mt-4 w-full" variant="outline"><Link href="#today-work-title">เปิดลำดับงานวันนี้</Link></Button>
           </article>
 
-          <article className="rounded-lg border bg-card p-6 xl:col-span-2">
+          <article className="rounded-xl border border-sky-200 bg-sky-50 p-5 sm:p-6">
             <div className="flex items-start gap-3">
-              <Search aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-brand" />
+              <Search aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-sky-700" />
               <div>
                 <h3 className="font-semibold">ค้นหาแล้วเปิดงานแก้ไข</h3>
                 <p className="mt-1 text-sm text-muted-foreground">ค้นหานักเรียนหรือบุคลากรจากชื่อ รหัส เลขบัตร หรือ username</p>
@@ -356,26 +316,16 @@ export default async function AdminPage() {
             </form>
           </article>
 
-          <article className="rounded-lg border border-brand-border bg-brand-soft p-6">
+          <article className="rounded-xl border border-emerald-200 bg-emerald-50 p-5 sm:p-6">
             <div className="flex items-start gap-3">
-              <AlertCircle aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-brand" />
+              <ShieldCheck aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700" />
               <div>
-                <h3 className="font-semibold text-brand-foreground">คำเตือนข้อมูล</h3>
-                <p className="mt-1 text-sm text-brand-foreground">มี {warningCount.toLocaleString("th-TH")} รายการที่ข้อมูลประจำตัวสำคัญยังไม่ครบ</p>
-              </div>
-            </div>
-            <Button asChild className="mt-4 w-full" variant="outline"><Link href="/admin/data-health"><DatabaseZap aria-hidden="true" className="h-4 w-4" />เปิดรายการคำเตือน</Link></Button>
-          </article>
-
-          <article className="rounded-lg border bg-card p-6">
-            <div className="flex items-start gap-3">
-              <ShieldCheck aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-brand" />
-              <div>
-                <h3 className="font-semibold">สุขภาพระบบข้อมูล</h3>
+                <h3 className="font-semibold">สุขภาพข้อมูล</h3>
+                <p className="mt-1 text-sm text-muted-foreground">ข้อมูลสำคัญยังไม่ครบ {warningCount.toLocaleString("th-TH")} รายการ</p>
                 <p className="mt-1 text-sm text-muted-foreground">{blockingCount ? `มี ${blockingCount.toLocaleString("th-TH")} เรื่องที่ต้องแก้ก่อนใช้งาน` : "ไม่พบเรื่องที่กีดขวางงานประจำวัน"}</p>
               </div>
             </div>
-            <div className="mt-4 grid gap-2">
+            <div className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-1">
               <Button asChild variant="outline"><Link href="/admin/data-health"><ShieldCheck aria-hidden="true" className="h-4 w-4" />ตรวจสุขภาพข้อมูล</Link></Button>
               <Button asChild variant="outline"><Link href="/admin/import-export"><Upload aria-hidden="true" className="h-4 w-4" />นำเข้า / ส่งออก</Link></Button>
             </div>
@@ -388,7 +338,7 @@ export default async function AdminPage() {
           <h2 className="text-lg font-semibold" id="today-work-title">เริ่มใช้งานวันนี้</h2>
           <p className="mt-1 text-sm text-muted-foreground">ตรวจห้องที่ยังไม่เช็คชื่อ ตรวจเวลาบุคลากร แล้วค่อยเปิดรายงานสรุปส่งผู้บริหาร</p>
         </header>
-        <div className="rounded-lg border bg-card px-4">
+        <div className="panel-surface rounded-xl px-4 sm:px-5">
           <TodayAction
             done={missingRooms === 0}
             href="/reports/attendance"
@@ -413,35 +363,12 @@ export default async function AdminPage() {
         </div>
       </section>
 
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <TaskMetric
-          href="/reports/attendance"
-          icon={ClipboardCheck}
-          label="ห้องที่ยังไม่เช็คชื่อ"
-          tone={missingRooms ? "danger" : "ok"}
-          value={missingRooms}
-        />
-        <TaskMetric
-          href="/reports/staff"
-          icon={UsersRound}
-          label="บุคลากรยังไม่ลงเวลา"
-          tone={missingCheckin ? "warning" : "ok"}
-          value={missingCheckin}
-        />
-        <TaskMetric
-          href="#staff-verification"
-          icon={ShieldCheck}
-          label="รายการรอตรวจสอบ"
-          tone={unverified ? "warning" : "ok"}
-          value={unverified}
-        />
-        <TaskMetric
-          href="/calendar"
-          icon={CalendarDays}
-          label="กิจกรรมวันนี้"
-          value={events.length}
-        />
-      </div>
+      <MetricStrip items={[
+        { href: "/reports/attendance", icon: ClipboardCheck, label: "ห้องที่ยังไม่เช็คชื่อ", tone: "warning", value: missingRooms.toLocaleString("th-TH") },
+        { href: "/reports/staff", icon: UsersRound, label: "บุคลากรยังไม่ลงเวลา", tone: "danger", value: missingCheckin.toLocaleString("th-TH") },
+        { href: "#staff-verification", icon: ShieldCheck, label: "รายการรอตรวจสอบ", tone: "info", value: unverified.toLocaleString("th-TH") },
+        { href: "/calendar", icon: CalendarDays, label: "กิจกรรมวันนี้", tone: "success", value: events.length.toLocaleString("th-TH") },
+      ]} />
 
       <div className="grid gap-4 xl:grid-cols-[1.2fr_0.8fr]">
         <section className="space-y-4" aria-labelledby="missing-rooms-title">
@@ -456,7 +383,7 @@ export default async function AdminPage() {
               <div className="grid gap-3 sm:grid-cols-2">
                 {rooms.map((room) => (
                   <Link
-                    className="rounded-md border bg-white p-4 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="panel-surface interactive-lift rounded-md p-4 hover:bg-table-row-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     href={`/homeroom?classroomId=${room.classroom_id}&date=${today}`}
                     key={room.classroom_id}
                   >
@@ -486,7 +413,7 @@ export default async function AdminPage() {
             <p className="mt-1 text-sm text-muted-foreground">ข้อมูลจากปฏิทินโรงเรียน</p>
           </header>
             {events.length ? (
-              <div className="divide-y rounded-lg border bg-card px-4">
+              <div className="panel-surface divide-y rounded-lg px-4">
                 {events.map((event, index) => (
                   <div className="py-3" key={`${event.title}-${index}`}>
                     <p className="font-medium">{event.title}</p>
@@ -507,8 +434,8 @@ export default async function AdminPage() {
         </section>
       </div>
 
-      <Card id="staff-verification">
-        <CardHeader>
+      <Card className="overflow-hidden" id="staff-verification">
+        <CardHeader className="border-b bg-surface-strong">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <CardTitle className="flex items-center gap-2 text-lg">
               <UserRoundCheck className="h-5 w-5" aria-hidden="true" />
@@ -522,7 +449,7 @@ export default async function AdminPage() {
             แสดงสูงสุด 8 คนที่ยังไม่ลงเวลาหรือยังไม่ผ่านการยืนยัน
           </CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="pt-5 sm:pt-6">
           <StaffVerificationMobileList teachers={teachers} />
           <div className="hidden overflow-hidden rounded-md border lg:block">
             <Table className="min-w-[760px]" scrollLabel="ข้อยกเว้นการลงเวลาบุคลากร">

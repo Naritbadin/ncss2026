@@ -1,37 +1,37 @@
 @import "tailwindcss";
 
 :root {
-  --background: #f6f7f8;
-  --foreground: #241514;
+  --background: #f3f6fa;
+  --foreground: #182033;
   --card: #ffffff;
-  --card-foreground: #241514;
+  --card-foreground: #182033;
   --popover: #ffffff;
-  --popover-foreground: #241514;
+  --popover-foreground: #182033;
   --primary: #9b0f06;
   --primary-foreground: #fff7ec;
-  --secondary: #f2f3f4;
-  --secondary-foreground: #3f211d;
-  --muted: #f1f3f4;
-  --muted-foreground: #52575c;
-  --accent: #f5e6d0;
+  --secondary: #eef2f7;
+  --secondary-foreground: #263247;
+  --muted: #eef2f6;
+  --muted-foreground: #596579;
+  --accent: #fff0e5;
   --accent-foreground: #5e0006;
   --destructive: #9b0f06;
   --destructive-foreground: #ffffff;
-  --border: #dfe3e6;
-  --input: #cfd5d9;
+  --border: #dfe5ec;
+  --input: #cfd8e3;
   --ring: #b52a08;
   --radius: 0.5rem;
   --surface: #ffffff;
-  --surface-strong: #f8f9fa;
+  --surface-strong: #f7f9fc;
   --brand: #b52a08;
   --brand-foreground: #5e0006;
   --brand-solid-foreground: #ffffff;
-  --brand-soft: #f8ead8;
-  --brand-soft-hover: #f1d6b5;
-  --brand-border: #e7bd8d;
+  --brand-soft: #fff0e7;
+  --brand-soft-hover: #ffe0cf;
+  --brand-border: #f3b99e;
   --brand-border-strong: #c7360a;
-  --table-header: #f5f6f7;
-  --table-row-hover: #fbf6ef;
+  --table-header: #eef3f8;
+  --table-row-hover: #f6f9fc;
 }
 
 @theme inline {
@@ -111,9 +111,10 @@ select {
 }
 
 .panel-surface {
-  border: 1px solid var(--border);
   background: var(--card);
-  box-shadow: 0 1px 2px rgba(36, 21, 20, 0.05);
+  box-shadow:
+    0 1px 3px rgba(24, 32, 51, 0.08),
+    0 10px 28px rgba(24, 32, 51, 0.05);
 }
 
 @media (prefers-reduced-motion: no-preference) {

@@ -127,7 +127,7 @@ async function getDashboardData() {
        AND COALESCE(t.employment_status,'ปฏิบัติงาน')='ปฏิบัติงาน'
        AND (ta.id IS NULL OR ta.status IN ('สาย','ขาด'))
      ORDER BY FIELD(COALESCE(ta.status,'ยังไม่ลงเวลา'),'ยังไม่ลงเวลา','ขาด','สาย'),u.firstname
-     LIMIT 8`,
+     LIMIT 5`,
     { today },
   );
   const [monthTrendRows] = await db.execute<MonthTrend[]>(
@@ -207,14 +207,14 @@ export default async function ExecutiveDashboardPage() {
     uncheckedRooms,
   });
   const summaryTone = {
-    danger: "bg-rose-50 text-rose-950",
-    good: "bg-emerald-50 text-emerald-950",
-    warning: "bg-amber-50 text-amber-950",
+    danger: "bg-rose-100 text-rose-900",
+    good: "bg-emerald-100 text-emerald-900",
+    warning: "bg-amber-100 text-amber-900",
   }[dayState.tone];
   const SummaryIcon = dayState.tone === "good" ? CheckCircle2 : AlertTriangle;
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-10">
       <PageHeader
         actions={
           <>
@@ -226,30 +226,37 @@ export default async function ExecutiveDashboardPage() {
             </Button>
           </>
         }
-        description={`${formatThaiDate(today)} · ข้อมูลจากรอบเช็กชื่อและการลงเวลาของวันนี้`}
+        description={
+          <span className="inline-flex items-center gap-2">
+            <CalendarDays className="h-4 w-4" aria-hidden="true" />
+            {formatThaiDate(today)} · ข้อมูลจากรอบเช็กชื่อและการลงเวลาของวันนี้
+          </span>
+        }
         title="สถานการณ์โรงเรียนวันนี้"
       />
 
-      <section className="overflow-hidden rounded-xl border bg-card shadow-[0_10px_30px_-28px_rgba(36,21,20,0.45)]" aria-labelledby="executive-alert-title">
+      <section className="panel-surface overflow-hidden rounded-xl text-card-foreground" aria-labelledby="executive-alert-title">
         <div className="grid lg:grid-cols-[minmax(18rem,0.78fr)_minmax(0,1.22fr)]">
-          <div className={`p-5 sm:p-6 ${summaryTone}`}>
-            <div className="flex items-center gap-2 text-sm font-medium">
+          <div className="flex min-h-full flex-col justify-between bg-sky-50 p-5 sm:p-7 lg:p-8">
+            <div>
+              <div className={`inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-sm font-medium ${summaryTone}`}>
               <SummaryIcon className="h-5 w-5" aria-hidden="true" />
               สถานการณ์วันนี้
+              </div>
+              <h2 className="mt-5 max-w-xl text-3xl font-semibold leading-tight sm:text-4xl" id="executive-alert-title">{dayState.label}</h2>
+              <p className="mt-3 max-w-xl text-sm leading-6 text-slate-600 sm:text-base">
+                {dayState.activeSignals
+                  ? `พบ ${dayState.activeSignals} กลุ่มงานที่ควรเปิดตรวจสอบก่อนดูรายงานภาพรวม`
+                  : "ไม่พบห้อง นักเรียน หรือบุคลากรที่ต้องติดตามจากข้อมูลที่บันทึกวันนี้"}
+              </p>
             </div>
-            <h2 className="mt-3 text-2xl font-semibold sm:text-3xl" id="executive-alert-title">{dayState.label}</h2>
-            <p className="mt-2 max-w-xl text-sm leading-6 opacity-80">
-              {dayState.activeSignals
-                ? `พบ ${dayState.activeSignals} กลุ่มงานที่ควรเปิดตรวจสอบก่อนดูรายงานภาพรวม`
-                : "ไม่พบห้อง นักเรียน หรือบุคลากรที่ต้องติดตามจากข้อมูลที่บันทึกวันนี้"}
-            </p>
-            <dl className="mt-6 grid grid-cols-3 gap-3 border-t border-current/15 pt-4">
+            <dl className="mt-8 grid grid-cols-3 gap-3 border-t border-sky-200 pt-5">
               <SummaryStat label="ห้องเช็กแล้ว" value={pct(stats.checkedRooms, stats.totalRooms)} />
               <SummaryStat label="นักเรียนมีผล" value={pct(stats.recorded, stats.totalStudents)} />
               <SummaryStat label="บุคลากรลงเวลา" value={pct(Number(staff.checked_in), Number(staff.total_staff))} />
             </dl>
           </div>
-          <nav className="grid gap-px bg-border sm:grid-cols-2" aria-label="เปิดรายการที่ต้องติดตามวันนี้">
+          <nav className="grid gap-px bg-border text-card-foreground sm:grid-cols-2" aria-label="เปิดรายการที่ต้องติดตามวันนี้">
             <ActionSignalLink
               action="เปิดภาพรวม"
               detail={`${stats.checkedRooms}/${stats.totalRooms} ห้องเช็กแล้ว`}
@@ -294,14 +301,19 @@ export default async function ExecutiveDashboardPage() {
         </div>
       </section>
 
-      <section className="grid gap-6 xl:grid-cols-[minmax(0,1.35fr)_minmax(19rem,0.65fr)]">
+      <section className="grid gap-8 xl:grid-cols-[minmax(0,1.35fr)_minmax(19rem,0.65fr)]">
         <section className="space-y-4" aria-labelledby="rooms-follow-up-title">
           <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-            <div>
-              <h2 className="text-lg font-semibold" id="rooms-follow-up-title">ห้องที่ควรเปิดดูก่อน</h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                เรียงจากยังไม่เช็กชื่อ ตามด้วยจำนวนขาด สาย และผลที่ยังไม่ครบ
-              </p>
+            <div className="flex items-start gap-3">
+              <span className="flex min-h-11 min-w-11 items-center justify-center rounded-lg bg-sky-100 px-2 text-lg font-semibold tabular-nums text-sky-800" aria-hidden="true">
+                {compactNumber(allRoomsNeedAction.length)}
+              </span>
+              <div>
+                <h2 className="text-xl font-semibold" id="rooms-follow-up-title">ห้องที่ควรเปิดดูก่อน</h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  เรียงจากยังไม่เช็กชื่อ ตามด้วยจำนวนขาด สาย และผลที่ยังไม่ครบ
+                </p>
+              </div>
             </div>
             <Button asChild className="self-start" variant="outline">
               <Link href={`/reports/attendance?view=daily&date=${today}`}>ดูรายงานทั้งหมด</Link>
@@ -321,27 +333,27 @@ export default async function ExecutiveDashboardPage() {
 
       <section className="space-y-4" aria-labelledby="executive-insights-title">
         <header>
-          <h2 className="text-lg font-semibold" id="executive-insights-title">บริบทและแนวโน้ม</h2>
+          <h2 className="text-xl font-semibold" id="executive-insights-title">บริบทและแนวโน้ม</h2>
           <p className="mt-1 text-sm text-muted-foreground">ใช้ตรวจความต่อเนื่องหลังจัดการรายการเร่งด่วนแล้ว · เดือน {month}</p>
         </header>
         <div className="grid gap-6 xl:grid-cols-[1.15fr_0.85fr]">
-          <Card>
-            <CardHeader>
+          <Card className="overflow-hidden">
+            <CardHeader className="border-b bg-sky-50/70">
               <CardTitle>ห้องที่มีประเด็นสูงสุด</CardTitle>
               <CardDescription>8 ห้องแรก เรียงตามผลที่ยังไม่ครบ ขาด และสาย</CardDescription>
             </CardHeader>
-            <CardContent>
+            <CardContent className="pt-5 sm:pt-6">
               <ExecutiveRoomChart data={roomChart} />
               <RoomChartTextSummary data={roomChart} />
             </CardContent>
           </Card>
 
-          <Card>
-            <CardHeader>
+          <Card className="overflow-hidden">
+            <CardHeader className="border-b bg-indigo-50/70">
               <CardTitle className="flex items-center gap-2"><CalendarDays className="h-5 w-5" aria-hidden="true" />แนวโน้ม 10 วันที่บันทึกล่าสุด</CardTitle>
               <CardDescription>จำนวนมาเรียน สาย และขาดในเดือนนี้</CardDescription>
             </CardHeader>
-            <CardContent>
+            <CardContent className="pt-5 sm:pt-6">
               <ExecutiveTrendChart data={trendChart} />
               <TrendChartTextSummary data={trendChart} />
             </CardContent>
@@ -355,8 +367,8 @@ export default async function ExecutiveDashboardPage() {
 function SummaryStat({ label, value }: { label: string; value: string }) {
   return (
     <div className="min-w-0">
-      <dt className="text-xs opacity-70">{label}</dt>
-      <dd className="mt-1 text-lg font-semibold tabular-nums">{value}</dd>
+      <dt className="text-xs text-brand-foreground/65">{label}</dt>
+      <dd className="mt-1 text-xl font-semibold tabular-nums">{value}</dd>
     </div>
   );
 }
@@ -387,7 +399,7 @@ function ActionSignalLink({
   }[tone];
 
   return (
-    <Link className="group flex min-h-36 flex-col justify-between bg-card p-4 transition-colors hover:bg-table-row-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:p-5" href={href}>
+    <Link className="interactive-lift group flex min-h-36 flex-col justify-between bg-card p-4 hover:bg-table-row-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:p-5" href={href}>
       <div className="flex items-start justify-between gap-3">
         <div className={`flex h-10 w-10 items-center justify-center rounded-md ${toneClass}`}>
           <Icon className="h-5 w-5" aria-hidden="true" />
@@ -398,8 +410,8 @@ function ActionSignalLink({
         </span>
       </div>
       <div className="mt-4">
-        <p className="text-sm text-muted-foreground">{label}</p>
-        <p className="mt-1 text-2xl font-semibold tabular-nums">{compactNumber(value)} <span className="text-sm font-normal text-muted-foreground">{unit}</span></p>
+        <p className="font-medium">{label}</p>
+        <p className="mt-1 text-3xl font-semibold tabular-nums">{compactNumber(value)} <span className="text-sm font-normal text-muted-foreground">{unit}</span></p>
         <p className="mt-1 text-xs text-muted-foreground">{detail}</p>
       </div>
     </Link>
@@ -424,7 +436,7 @@ function RoomsPriorityList({
   }
 
   return (
-    <div className="divide-y overflow-hidden rounded-xl border bg-card">
+    <div className="panel-surface divide-y overflow-hidden rounded-xl">
       {rooms.map((room, index) => (
         <Link
           className="group grid min-h-20 gap-3 px-4 py-4 transition-colors hover:bg-table-row-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:grid-cols-[2.5rem_minmax(0,1fr)_auto] sm:items-center"
@@ -468,7 +480,7 @@ function RoomIssueTags({ room }: { room: ClassroomOverview }) {
 
 function StaffFollowUp({ people, today }: { people: StaffIssue[]; today: string }) {
   return (
-    <section className="overflow-hidden rounded-xl border bg-card" aria-labelledby="staff-follow-up-title">
+    <section className="panel-surface overflow-hidden rounded-xl" aria-labelledby="staff-follow-up-title">
       <header className="flex items-start justify-between gap-3 border-b p-4">
         <div>
           <h2 className="font-semibold" id="staff-follow-up-title">บุคลากรที่ควรติดตาม</h2>
@@ -504,7 +516,7 @@ function StaffFollowUp({ people, today }: { people: StaffIssue[]; today: string 
 
 function TodayEvents({ events }: { events: CalendarEvent[] }) {
   return (
-    <section className="overflow-hidden rounded-xl border bg-card" aria-labelledby="executive-events-title">
+    <section className="panel-surface overflow-hidden rounded-xl" aria-labelledby="executive-events-title">
       <header className="flex items-start justify-between gap-3 border-b p-4">
         <div>
           <h2 className="font-semibold" id="executive-events-title">บริบทจากปฏิทิน</h2>

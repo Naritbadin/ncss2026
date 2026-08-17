@@ -31,7 +31,7 @@ export function SectionNav({
           aria-current={activeHref === item.href ? "page" : undefined}
           className={cn(
             "inline-flex min-h-10 shrink-0 items-center rounded-md px-3 text-sm font-medium text-muted-foreground hover:bg-brand-soft hover:text-brand-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40",
-            activeHref === item.href && "bg-brand-soft text-brand-foreground",
+            activeHref === item.href && "bg-primary text-primary-foreground shadow-sm",
           )}
           href={item.href}
           key={item.href}
