@@ -15,12 +15,15 @@ import {
 } from "@/lib/form-validation";
 import { bangkokNow, isWeekend, timeToMinutes } from "@/lib/school-time";
 import {
+  hasValidStudentAttendanceNotes,
   isCompleteStudentAttendanceSubmission,
+  STUDENT_ATTENDANCE_STATUSES,
   type StudentAttendanceStatus,
 } from "@/lib/student-attendance";
 import { teacherCheckInDecision } from "@/lib/teacher-attendance-state";
 
 type StudentAttendanceInput = {
+  note?: string | null;
   studentId: number;
   status: StudentAttendanceStatus;
   classroomId?: number;
@@ -37,6 +40,7 @@ function actionErrorMessage(error: unknown) {
   const message = error instanceof Error ? error.message : String(error);
   const messages: Record<string, string> = {
     ACTIVE_TERM_REQUIRED: "ยังไม่ได้กำหนดภาคเรียนที่ใช้งานอยู่ กรุณาตรวจสอบปีการศึกษาและภาคเรียน",
+    AUTHORIZED_LATE_NOTE_REQUIRED: "กรุณาระบุเหตุผลสั้น ๆ สำหรับนักเรียนที่ขออนุญาตเข้าสาย",
     CHECK_IN_REQUIRED: "ยังไม่พบเวลาเข้าทำงานของวันนี้ กรุณาบันทึกเวลาเข้าก่อนบันทึกเวลากลับ",
     INVALID_ATTENDANCE_PAYLOAD: "ข้อมูลการเช็กชื่อไม่ถูกต้อง กรุณาเปิดหน้ารายชื่อใหม่แล้วลองอีกครั้ง",
     ATTENDANCE_LOCKED: "เลยเวลาที่ครูสามารถแก้ไขการเช็คชื่อได้แล้ว กรุณาแจ้งผู้ดูแลระบบ",
@@ -56,6 +60,7 @@ function adminAttendanceErrorMessage(error: unknown) {
     ATTENDANCE_RECORD_NOT_FOUND: "ไม่พบรายการเช็คชื่อที่ต้องการแก้ไข",
     INVALID_ADMIN_EDIT: "ข้อมูลเวลา/สถานะไม่ถูกต้อง หรือยังไม่ได้กรอกเหตุผล",
     INVALID_STUDENT_ATTENDANCE_EDIT: "ข้อมูลการมาเรียนไม่ถูกต้อง หรือยังไม่ได้กรอกเหตุผล",
+    AUTHORIZED_LATE_NOTE_REQUIRED: "สถานะขออนุญาตเข้าสายต้องมีหมายเหตุสั้น ๆ",
   };
 
   return messages[message] ?? "บันทึกไม่สำเร็จ กรุณาตรวจสอบข้อมูลแล้วลองอีกครั้ง";
@@ -253,15 +258,20 @@ export async function saveHomeroomAttendance(input: StudentAttendanceInput[] | F
   const rows: StudentAttendanceInput[] = input instanceof FormData
     ? Array.from(input.entries())
         .filter(([key]) => key.startsWith("status:"))
-        .map(([key, value]) => ({
-          studentId: Number(key.slice(7)),
-          status: String(value) as StudentAttendanceStatus,
-        }))
+        .map(([key, value]) => {
+          const studentId = Number(key.slice(7));
+          return {
+            note: optionalText(input.get(`note:${studentId}`), "ATTENDANCE_NOTE", 255),
+            studentId,
+            status: String(value) as StudentAttendanceStatus,
+          };
+        })
     : input;
 
   if (!Number.isInteger(classroomId) || classroomId <= 0 || !attendanceDate || rows.length === 0) {
     throw new Error("INVALID_ATTENDANCE_PAYLOAD");
   }
+  if (!hasValidStudentAttendanceNotes(rows)) throw new Error("AUTHORIZED_LATE_NOTE_REQUIRED");
   const connection = await db.getConnection();
 
   try {
@@ -340,10 +350,11 @@ export async function saveHomeroomAttendance(input: StudentAttendanceInput[] | F
     const sessionId = sessionRows[0].sessionId;
     await connection.query(
       `INSERT INTO student_attendance_records
-        (session_id, student_id, status, recorded_by_teacher_id) VALUES ?
+        (session_id, student_id, status, note, recorded_by_teacher_id) VALUES ?
        ON DUPLICATE KEY UPDATE status = VALUES(status),
-        recorded_by_teacher_id = VALUES(recorded_by_teacher_id), updated_at = CURRENT_TIMESTAMP`,
-      [rows.map((row) => [sessionId, row.studentId, row.status, user.id])],
+        note = VALUES(note), recorded_by_teacher_id = VALUES(recorded_by_teacher_id),
+        updated_at = CURRENT_TIMESTAMP`,
+      [rows.map((row) => [sessionId, row.studentId, row.status, row.note ?? null, user.id])],
     );
     await connection.execute(
       `INSERT INTO audit_logs
@@ -556,8 +567,12 @@ export async function updateStudentAttendanceRecordAdmin(formData: FormData) {
   const status = String(formData.get("status") ?? "");
   const note = optionalText(formData.get("note"), "ATTENDANCE_NOTE", 255);
   const reason = requiredText(formData.get("reason"), "REASON", 255);
-  const allowed = ["มาเรียน", "สาย", "ลาป่วย", "ลากิจ", "ขาด"];
-  if (!allowed.includes(status)) throw new Error("INVALID_STUDENT_ATTENDANCE_EDIT");
+  if (!STUDENT_ATTENDANCE_STATUSES.includes(status as StudentAttendanceStatus)) {
+    throw new Error("INVALID_STUDENT_ATTENDANCE_EDIT");
+  }
+  if (!hasValidStudentAttendanceNotes([{ note, status, studentId: 0 }])) {
+    throw new Error("AUTHORIZED_LATE_NOTE_REQUIRED");
+  }
   const connection = await db.getConnection();
   let studentId = 0;
   try {

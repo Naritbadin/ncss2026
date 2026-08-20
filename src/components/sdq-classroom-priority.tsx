@@ -41,7 +41,7 @@ export function SdqClassroomPriority({ counts, focus, query, tableView, visibleC
                 : "การประเมิน SDQ ทุกห้องเรียบร้อย"}
             </h2>
             <p className="mt-1 max-w-3xl text-sm leading-6 text-muted-foreground">
-              เรียงห้องที่พบนักเรียนมีปัญหาและกลุ่มเสี่ยงก่อน แล้วจึงแสดงห้องที่แบบประเมินจากนักเรียน ผู้ปกครอง หรือครูยังไม่ครบ
+              กรองห้องที่พบนักเรียนมีปัญหา กลุ่มเสี่ยง หรือแบบประเมินยังไม่ครบ แล้วเรียงตามระดับชั้นและเลขห้องจากน้อยไปมาก
             </p>
           </div>
         </div>

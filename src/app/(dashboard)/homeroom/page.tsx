@@ -47,7 +47,7 @@ export default async function HomeroomPage({ searchParams }: Props) {
   const [students] = classroomId
     ? await db.execute<StudentRow[]>(
         `SELECT s.id,s.student_code,s.prefix,s.firstname,s.lastname,se.student_number,
-                COALESCE(sar.status,'มาเรียน') attendance_status
+                COALESCE(sar.status,'มาเรียน') attendance_status,sar.note attendance_note
          FROM student_enrollments se
          INNER JOIN students s ON s.id=se.student_id
          INNER JOIN academic_years ay ON ay.id=se.academic_year_id AND ay.is_active=TRUE

@@ -18,6 +18,7 @@ export type AttendanceChartItem = {
 
 export type AttendanceTrendChartItem = {
   absent: number;
+  authorizedLate: number;
   date: string;
   late: number;
   leave: number;

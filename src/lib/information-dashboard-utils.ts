@@ -1,5 +1,6 @@
 export type AttendanceTotals = {
   absent: number;
+  authorizedLate: number;
   late: number;
   leave: number;
   present: number;
@@ -39,26 +40,9 @@ export type InformationStudentSignal = AttendanceTotals & {
   todayStatus: string | null;
 };
 
-const classLevelOrder = [
-  "อ.1",
-  "อ.2",
-  "อ.3",
-  "ป.1",
-  "ป.2",
-  "ป.3",
-  "ป.4",
-  "ป.5",
-  "ป.6",
-  "ม.1",
-  "ม.2",
-  "ม.3",
-  "ม.4",
-  "ม.5",
-  "ม.6",
-] as const;
-
 export const emptyAttendance = (): AttendanceTotals => ({
   absent: 0,
+  authorizedLate: 0,
   late: 0,
   leave: 0,
   present: 0,
@@ -67,11 +51,12 @@ export const emptyAttendance = (): AttendanceTotals => ({
 
 export function attendanceRate(attendance: AttendanceTotals) {
   if (!attendance.recorded) return null;
-  return Math.round(((attendance.present + attendance.late) / attendance.recorded) * 1000) / 10;
+  return Math.round(((attendance.present + attendance.authorizedLate + attendance.late) / attendance.recorded) * 1000) / 10;
 }
 
 export function addAttendance(target: AttendanceTotals, source: AttendanceTotals) {
   target.absent += source.absent;
+  target.authorizedLate += source.authorizedLate;
   target.late += source.late;
   target.leave += source.leave;
   target.present += source.present;
@@ -79,18 +64,7 @@ export function addAttendance(target: AttendanceTotals, source: AttendanceTotals
   return target;
 }
 
-export function classLevelSortKey(level: string) {
-  const index = classLevelOrder.indexOf(level as (typeof classLevelOrder)[number]);
-  return index === -1 ? classLevelOrder.length : index;
-}
-
-export function sortClassLevels<T extends { classLevel: string }>(items: T[]) {
-  return [...items].sort(
-    (left, right) =>
-      classLevelSortKey(left.classLevel) - classLevelSortKey(right.classLevel) ||
-      left.classLevel.localeCompare(right.classLevel, "th"),
-  );
-}
+export { classLevelSortKey, sortClassLevels };
 
 export function aggregateLevels(rooms: InformationRoom[]) {
   const levelMap = new Map<string, InformationLevel>();
@@ -148,26 +122,8 @@ export function informationRoomReasons(room: InformationRoom) {
   return reasons;
 }
 
-export function prioritizeInformationRooms<T extends InformationRoom>(rooms: readonly T[]) {
-  return [...rooms].sort((left, right) => {
-    const absentDifference = right.absent - left.absent;
-    if (absentDifference) return absentDifference;
-
-    const lateDifference = right.late - left.late;
-    if (lateDifference) return lateDifference;
-
-    const advisorDifference = Number(!right.advisorNames) - Number(!left.advisorNames);
-    if (advisorDifference) return advisorDifference;
-
-    const profileDifference = right.unknownGenderCount - left.unknownGenderCount;
-    if (profileDifference) return profileDifference;
-
-    const leftRate = attendanceRate(left) ?? 101;
-    const rightRate = attendanceRate(right) ?? 101;
-    if (leftRate !== rightRate) return leftRate - rightRate;
-
-    return left.name.localeCompare(right.name, "th");
-  });
+export function sortInformationRooms<T extends InformationRoom>(rooms: readonly T[]) {
+  return sortClassrooms(rooms);
 }
 
 export function filterInformationRooms<T extends InformationRoom>(
@@ -181,7 +137,7 @@ export function filterInformationRooms<T extends InformationRoom>(
     if (focus === "attention") return informationRoomReasons(room).length > 0;
     return true;
   });
-  return prioritizeInformationRooms(filtered);
+  return sortInformationRooms(filtered);
 }
 
 export function normalizeInformationStudentFocus(value: string | undefined): InformationStudentFocus {
@@ -246,3 +202,4 @@ export function filterInformationStudents<T extends InformationStudentSignal>(
   });
   return prioritizeInformationStudents(filtered);
 }
+import { classLevelSortKey, sortClassrooms, sortClassLevels } from "./classroom-order.ts";

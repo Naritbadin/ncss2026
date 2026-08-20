@@ -39,6 +39,7 @@ export function AttendanceSchoolOverview({ classroomId, date, focus, rooms }: Pr
   };
   const chartData = focusedRooms.map((room) => ({
     absent: Number(room.absent_count),
+    authorizedLate: Number(room.authorized_late_count),
     confirmed: Boolean(room.session_id),
     id: Number(room.id),
     late: Number(room.late_count),
@@ -68,8 +69,8 @@ export function AttendanceSchoolOverview({ classroomId, date, focus, rooms }: Pr
           <dl className="grid gap-px bg-border sm:grid-cols-2 lg:grid-cols-4">
             <OverviewStat label="นักเรียนทั้งหมด" value={totals.totalStudents} />
             <OverviewStat label="บันทึกผลแล้ว" value={totals.recorded} />
-            <OverviewStat label="ขาด" tone={totals.absent > 0 ? "danger" : "neutral"} value={totals.absent} />
-            <OverviewStat label="สาย" tone={totals.late > 0 ? "warning" : "neutral"} value={totals.late} />
+            <OverviewStat label="ขออนุญาตเข้าสาย" value={totals.authorizedLate} />
+            <OverviewStat label="ขาด / สาย" tone={totals.absent + totals.late > 0 ? "warning" : "neutral"} value={`${totals.absent} / ${totals.late}`} />
           </dl>
         </div>
       </div>
@@ -94,7 +95,7 @@ export function AttendanceSchoolOverview({ classroomId, date, focus, rooms }: Pr
       <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h3 className="text-lg font-semibold">{focusLabels[focus]}</h3>
-          <p className="text-sm text-muted-foreground">เรียงห้องที่ยังไม่เช็กชื่อ ขาด สาย และผลยังไม่ครบก่อน</p>
+          <p className="text-sm text-muted-foreground">เรียงตามระดับชั้นและเลขห้องจากน้อยไปมาก เพื่อให้ค้นหาและเปรียบเทียบห้องได้คงที่</p>
         </div>
         <p className="text-sm tabular-nums text-muted-foreground">{focusedRooms.length} ห้อง</p>
       </div>
@@ -167,12 +168,12 @@ export function AttendanceSchoolOverview({ classroomId, date, focus, rooms }: Pr
   );
 }
 
-function OverviewStat({ label, tone = "neutral", value }: { label: string; tone?: "danger" | "neutral" | "warning"; value: number }) {
+function OverviewStat({ label, tone = "neutral", value }: { label: string; tone?: "danger" | "neutral" | "warning"; value: number | string }) {
   const valueClass = tone === "danger" ? "text-rose-800" : tone === "warning" ? "text-amber-800" : "text-foreground";
   return (
     <div className="bg-card p-4 sm:p-5">
       <dt className="text-sm text-muted-foreground">{label}</dt>
-      <dd className={cn("mt-1 text-2xl font-semibold tabular-nums", valueClass)}>{value.toLocaleString("th-TH")}</dd>
+      <dd className={cn("mt-1 text-2xl font-semibold tabular-nums", valueClass)}>{typeof value === "number" ? value.toLocaleString("th-TH") : value}</dd>
     </div>
   );
 }

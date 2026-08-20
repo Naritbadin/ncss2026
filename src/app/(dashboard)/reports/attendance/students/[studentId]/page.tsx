@@ -15,6 +15,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { bangkokNow, formatThaiDate, monthRange, normalizeMonthInput } from "@/lib/school-time";
+import { countsAsAttended } from "@/lib/student-attendance";
 
 type Props = {
   params: Promise<{ studentId: string }>;
@@ -125,7 +126,7 @@ export default async function StudentAttendancePage({ params, searchParams }: Pr
   );
 
   const count = (statuses: string[]) => history.filter((item) => statuses.includes(item.status)).length;
-  const attended = count(["มาเรียน", "สาย"]);
+  const attended = history.filter((item) => countsAsAttended(item.status)).length;
   const rate = history.length ? Math.round((attended / history.length) * 100) : 0;
   const isAdmin = user.role === "admin";
 
@@ -156,10 +157,11 @@ export default async function StudentAttendancePage({ params, searchParams }: Pr
       </FilterToolbar>
 
       <MetricStrip
-        className="sm:grid-cols-3 xl:grid-cols-5"
+        className="sm:grid-cols-3 xl:grid-cols-6"
         items={[
           { label: "บันทึก", value: history.length },
           { label: "มาเรียน", value: count(["มาเรียน"]) },
+          { label: "ขออนุญาตเข้าสาย", value: count(["ขออนุญาตเข้าสาย"]) },
           { label: "สาย", value: count(["สาย"]) },
           { label: "ลา", value: count(["ลาป่วย", "ลากิจ"]) },
           { label: "อัตรามาเรียน", value: `${rate}%` },

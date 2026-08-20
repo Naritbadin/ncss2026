@@ -16,10 +16,10 @@ import {
 } from "./sdq-report-utils.ts";
 
 const classrooms = [
-  { id: 1, name: "ม.1/1", parentDone: 20, problemCount: 0, riskCount: 0, studentDone: 20, teacherDone: 20, totalStudents: 20 },
-  { id: 2, name: "ม.1/2", parentDone: 19, problemCount: 2, riskCount: 1, studentDone: 20, teacherDone: 20, totalStudents: 20 },
-  { id: 3, name: "ม.1/3", parentDone: 20, problemCount: 0, riskCount: 3, studentDone: 20, teacherDone: 20, totalStudents: 20 },
-  { id: 4, name: "ม.1/4", parentDone: 14, problemCount: 0, riskCount: 0, studentDone: 18, teacherDone: 16, totalStudents: 20 },
+  { classLevel: "ม.4", id: 1, name: "ม.4/2", parentDone: 20, problemCount: 0, riskCount: 0, room: 2, studentDone: 20, teacherDone: 20, totalStudents: 20 },
+  { classLevel: "ม.2", id: 2, name: "ม.2/1", parentDone: 19, problemCount: 2, riskCount: 1, room: 1, studentDone: 20, teacherDone: 20, totalStudents: 20 },
+  { classLevel: "ม.1", id: 3, name: "ม.1/2", parentDone: 20, problemCount: 0, riskCount: 3, room: 2, studentDone: 20, teacherDone: 20, totalStudents: 20 },
+  { classLevel: "ม.1", id: 4, name: "ม.1/1", parentDone: 14, problemCount: 0, riskCount: 0, room: 1, studentDone: 18, teacherDone: 16, totalStudents: 20 },
 ];
 
 test("SDQ classroom focus defaults to attention and accepts known filters", () => {
@@ -29,8 +29,8 @@ test("SDQ classroom focus defaults to attention and accepts known filters", () =
   assert.equal(normalizeSdqClassroomFocus("unknown"), "attention");
 });
 
-test("SDQ rooms put problems before risk and incomplete submissions", () => {
-  assert.deepEqual(filterSdqClassrooms(classrooms, "attention").map((room) => room.id), [2, 3, 4]);
+test("SDQ rooms use fixed classroom order after applying attention filters", () => {
+  assert.deepEqual(filterSdqClassrooms(classrooms, "attention").map((room) => room.id), [4, 3, 2]);
   assert.deepEqual(sdqClassroomReasons(classrooms[1]), ["มีปัญหา 2 คน", "กลุ่มเสี่ยง 1 คน", "ผู้ปกครองยังไม่ส่ง 1 คน"]);
 });
 
@@ -57,7 +57,7 @@ test("SDQ severity preserves missing submissions and maps the strongest result",
 
 test("SDQ report search matches room names and student identity safely", () => {
   assert.equal(normalizeSdqReportQuery(`  ${"ก".repeat(100)}  `).length, 80);
-  assert.deepEqual(filterSdqClassroomsByQuery(classrooms, "ม.1/3").map((room) => room.id), [3]);
+  assert.deepEqual(filterSdqClassroomsByQuery(classrooms, "ม.1/2").map((room) => room.id), [3]);
   assert.deepEqual(filterSdqStudentsByQuery([
     { id: 1, name: "เด็กชายกิตติ ใจดี", parentResult: null, studentCode: "07030", studentResult: null, teacherResult: null },
     { id: 2, name: "เด็กหญิงมาลี แสงงาม", parentResult: null, studentCode: "07031", studentResult: null, teacherResult: null },

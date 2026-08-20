@@ -186,11 +186,12 @@ const roleRoutes = [
     deniedRoutes: ["/admin/import-export", "/homeroom", "/student"],
     home: "/executive",
     name: "executive",
-    releaseRoutes: ["/executive", "/reports/attendance", "/reports/sdq"],
+    releaseRoutes: ["/calendar", "/executive", "/reports/attendance", "/reports/sdq"],
     routes: [
       "/account/password",
       "/account/profile",
       "/calendar",
+      ...(event ? [`/calendar/events/${event.id}/edit`] : []),
       "/executive",
       "/help",
       "/information",
@@ -329,16 +330,26 @@ for (const role of roleRoutes.filter((item) => !onlyRole || item.name === onlyRo
           if (viewport.width < 768) {
             const statusButtons = page.getByRole("button", { name: /ตั้งสถานะของ.+เป็น/ });
             const buttonHeights = await statusButtons.evaluateAll((buttons) => (
-              buttons.slice(0, 5).map((button) => button.getBoundingClientRect().height)
+              buttons.slice(0, 6).map((button) => button.getBoundingClientRect().height)
             ));
             if (buttonHeights.some((height) => height < 44)) {
               throw new Error(`homeroom touch target is below 44px: ${buttonHeights.join(",")}`);
             }
-            await page.getByRole("button", { name: /ตั้งสถานะของ.+เป็นขาด/ }).first().click();
+            await page.getByRole("button", { name: /ตั้งสถานะของ.+เป็นขออนุญาตเข้าสาย/ }).first().click();
           } else {
             const statusSelect = page.getByLabel(/สถานะของ/).first();
             await statusSelect.focus();
-            await statusSelect.selectOption("ขาด");
+            await statusSelect.selectOption("ขออนุญาตเข้าสาย");
+          }
+          const authorizedLateNote = page.getByLabel(/เหตุผลที่.+ขออนุญาตเข้าสาย/).filter({ visible: true }).first();
+          await authorizedLateNote.waitFor();
+          const submitButton = page.getByRole("button", { name: /บันทึกการ(แก้ไข)?เช็คชื่อวันนี้/ });
+          if (await submitButton.isEnabled()) {
+            throw new Error("homeroom allowed authorized late without its required note");
+          }
+          await authorizedLateNote.fill("ผู้ปกครองพาไปทำฟัน เข้ามาเรียนคาบ 3");
+          if (!(await submitButton.isEnabled())) {
+            throw new Error("homeroom stayed blocked after the authorized-late note was filled");
           }
           await page.getByText("เปลี่ยนจากข้อมูลเดิม 1 คน").waitFor();
 
@@ -357,19 +368,21 @@ for (const role of roleRoutes.filter((item) => !onlyRole || item.name === onlyRo
             if (simulateHomeroomFailure) await dialog.accept();
             else await dialog.dismiss();
           });
-          const submitButton = page.getByRole("button", { name: /บันทึกการ(แก้ไข)?เช็คชื่อวันนี้/ });
           if (viewport.width < 768) {
             await submitButton.click();
           } else {
             await submitButton.focus();
             await submitButton.press("Enter");
           }
-          if (!confirmation.includes("ขาด 1")) {
+          if (!confirmation.includes("ขออนุญาตเข้าสาย 1")) {
             throw new Error(`homeroom confirmation did not summarize the draft: ${confirmation}`);
           }
           if (simulateHomeroomFailure) {
             await page.getByText("ส่งข้อมูลไม่สำเร็จ ค่าที่เลือกยังอยู่ในหน้านี้").waitFor();
             await page.getByText("เปลี่ยนจากข้อมูลเดิม 1 คน").waitFor();
+            if (await authorizedLateNote.inputValue() !== "ผู้ปกครองพาไปทำฟัน เข้ามาเรียนคาบ 3") {
+              throw new Error("homeroom discarded the authorized-late note after a failed request");
+            }
           }
         }
 
@@ -386,6 +399,12 @@ for (const role of roleRoutes.filter((item) => !onlyRole || item.name === onlyRo
           }
           const currentStep = page.locator('[aria-current="step"]').filter({ hasText: "ตรวจสอบ" });
           if (await currentStep.count() < 1) throw new Error("import workflow did not identify the validation step");
+        }
+
+        if (role.name === "executive" && finalPath === "/calendar") {
+          await page.getByRole("button", { name: "เพิ่มกิจกรรม" }).waitFor();
+          await page.getByRole("heading", { name: "จัดการวันหยุดและวันเรียนชดเชย" }).waitFor();
+          await page.getByRole("button", { name: "บันทึกปฏิทิน" }).waitFor();
         }
 
         if (exercisePeopleReturn && finalPath === "/admin/people") {

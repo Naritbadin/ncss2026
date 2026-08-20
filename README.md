@@ -17,7 +17,7 @@ Production: [https://2026.ncss.ac.th](https://2026.ncss.ac.th)
 
 - `admin`: จัดการข้อมูลและงานปฏิบัติการของโรงเรียน
 - `teacher`: ดูข้อมูลนักเรียนทั้งหมดทั้งโรงเรียน รวมข้อมูลอ่อนไหว สุขภาพ ครอบครัว และ student-care แต่แก้ไขข้อมูลได้เฉพาะขอบเขตที่รับผิดชอบ
-- `executive`: ดู dashboard และรายงานโดยไม่มีสิทธิ์แก้ไขข้อมูล
+- `executive`: ดู dashboard และรายงานทั้งโรงเรียน โดยไม่มีสิทธิ์แก้ไขข้อมูล ยกเว้นจัดการปฏิทินโรงเรียนได้เทียบเท่า `admin`
 - `student`: ดู portal, การมาเรียน, บัตรนักเรียน, SDQ และโปรไฟล์ของตนเอง
 
 สิทธิ์ของ route และ mutation ต้องตรวจบนเซิร์ฟเวอร์เสมอ การซ่อนปุ่มหรือเมนูไม่ถือเป็นการควบคุมสิทธิ์
@@ -65,7 +65,7 @@ src/app/                  routes, layouts, API และ route handlers
 src/actions/              server actions และ mutation
 src/components/           shared UI และฟอร์ม
 src/lib/                  authentication, domain rules, queries และ PDF
-database/migrations/      migration ตามลำดับ 001-019
+database/migrations/      migration ตามลำดับ 001-020
 database/scripts/         migration runners, imports และ integration checks
 assets/pdf/               แม่แบบ PDF และฟอนต์ฝั่งเซิร์ฟเวอร์
 scripts/                  QA, performance และ asset checks

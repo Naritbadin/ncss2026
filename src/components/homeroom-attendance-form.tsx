@@ -24,6 +24,7 @@ import { cn } from "@/lib/utils";
 const statuses = STUDENT_ATTENDANCE_STATUSES;
 const mobileStatusLabels: Record<AttendanceStatus, string> = {
   "มาเรียน": "มา",
+  "ขออนุญาตเข้าสาย": "ขอเข้าสาย",
   "สาย": "สาย",
   "ลาป่วย": "ป่วย",
   "ลากิจ": "กิจ",
@@ -33,6 +34,7 @@ type AttendanceStatus = StudentAttendanceStatus;
 type StatusFilter = "all" | AttendanceStatus;
 
 export type HomeroomStudent = {
+  attendance_note: string | null;
   attendance_status: AttendanceStatus;
   firstname: string;
   id: number;
@@ -93,6 +95,9 @@ export function HomeroomAttendanceForm({
   const [studentStatuses, setStudentStatuses] = useState<Record<number, AttendanceStatus>>(() =>
     Object.fromEntries(students.map((student) => [student.id, student.attendance_status])),
   );
+  const [studentNotes, setStudentNotes] = useState<Record<number, string>>(() =>
+    Object.fromEntries(students.map((student) => [student.id, student.attendance_note ?? ""])),
+  );
 
   const filteredStudents = useMemo(() => {
     const keyword = query.trim().toLocaleLowerCase("th-TH");
@@ -110,9 +115,10 @@ export function HomeroomAttendanceForm({
     return summarizeStudentAttendanceDraft(
       students.map((student) => ({ id: student.id, initialStatus: student.attendance_status })),
       studentStatuses,
+      studentNotes,
     );
-  }, [studentStatuses, students]);
-  const { attentionCount, changedCount, counts, incompleteCount } = draft;
+  }, [studentNotes, studentStatuses, students]);
+  const { attentionCount, changedCount, counts, incompleteCount, missingRequiredNoteCount } = draft;
   const filteredCount = filteredStudents.length;
   const allPresent = attentionCount === 0;
 
@@ -124,6 +130,25 @@ export function HomeroomAttendanceForm({
       }
       return next;
     });
+    if (status !== "ขออนุญาตเข้าสาย") {
+      setStudentNotes((current) => {
+        const next = { ...current };
+        for (const student of filteredStudents) {
+          if ((studentStatuses[student.id] ?? student.attendance_status) === "ขออนุญาตเข้าสาย") {
+            next[student.id] = "";
+          }
+        }
+        return next;
+      });
+    }
+  }
+
+  function setStudentStatus(student: HomeroomStudent, status: AttendanceStatus) {
+    const previous = studentStatuses[student.id] ?? student.attendance_status;
+    setStudentStatuses((current) => ({ ...current, [student.id]: status }));
+    if (previous === "ขออนุญาตเข้าสาย" && status !== "ขออนุญาตเข้าสาย") {
+      setStudentNotes((current) => ({ ...current, [student.id]: "" }));
+    }
   }
 
   return (
@@ -131,12 +156,10 @@ export function HomeroomAttendanceForm({
       <input name="classroomId" type="hidden" value={classroomId} />
       <input name="attendanceDate" type="hidden" value={attendanceDate} />
       {students.map((student) => (
-        <input
-          key={student.id}
-          name={`status:${student.id}`}
-          type="hidden"
-          value={studentStatuses[student.id] ?? student.attendance_status}
-        />
+        <span className="hidden" key={student.id}>
+          <input name={`status:${student.id}`} type="hidden" value={studentStatuses[student.id] ?? student.attendance_status} />
+          <input name={`note:${student.id}`} type="hidden" value={studentNotes[student.id] ?? ""} />
+        </span>
       ))}
 
       <ActionFeedback state={state} />
@@ -153,8 +176,8 @@ export function HomeroomAttendanceForm({
           active={students.length > 0}
           done={attentionCount > 0}
           number="2"
-          title="แก้เฉพาะคนที่ไม่มา"
-          description={allPresent ? "ถ้าทุกคนมาเรียน ไม่ต้องแก้ทีละคน" : `มี ${attentionCount} คนที่ต้องติดตาม`}
+          title="แก้เฉพาะสถานะที่ต้องติดตาม"
+          description={allPresent ? "ถ้าทุกคนมาเรียน ไม่ต้องแก้ทีละคน" : `มี ${attentionCount} คนที่ต้องตรวจทาน`}
         />
         <StepCard
           active={!disabled && students.length > 0}
@@ -165,7 +188,7 @@ export function HomeroomAttendanceForm({
         />
       </section>
 
-      <div className="grid grid-cols-5 gap-1.5 md:hidden" aria-label="สรุปและกรองสถานะการมาเรียน">
+      <div className="grid grid-cols-3 gap-1.5 md:hidden" aria-label="สรุปและกรองสถานะการมาเรียน">
         {statuses.map((status) => (
           <button
             aria-label={`กรองรายชื่อนักเรียนสถานะ${status}`}
@@ -184,7 +207,7 @@ export function HomeroomAttendanceForm({
         ))}
       </div>
 
-      <div className="hidden gap-3 md:grid sm:grid-cols-2 lg:grid-cols-5">
+      <div className="hidden gap-3 md:grid sm:grid-cols-2 lg:grid-cols-6">
         {statuses.map((status) => (
           <button
             className={cn(
@@ -208,7 +231,7 @@ export function HomeroomAttendanceForm({
             <div>
               <CardTitle>รายชื่อนักเรียน {students.length} คน</CardTitle>
               <CardDescription>
-                ระบบตั้งค่าเริ่มต้นเป็นมาเรียนทั้งห้อง ครูแก้เฉพาะนักเรียนที่สาย ลา หรือขาด แล้วกดยืนยันครั้งเดียว
+                ระบบตั้งค่าเริ่มต้นเป็นมาเรียนทั้งห้อง ครูแก้เฉพาะนักเรียนที่ขออนุญาตเข้าสาย สาย ลา หรือขาด แล้วกดยืนยันครั้งเดียว
               </CardDescription>
             </div>
             <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
@@ -283,7 +306,7 @@ export function HomeroomAttendanceForm({
                       <TableHead className="w-16">เลขที่</TableHead>
                       <TableHead className="w-28">รหัส</TableHead>
                       <TableHead>ชื่อ-สกุล</TableHead>
-                      <TableHead className="w-44">สถานะ</TableHead>
+                      <TableHead className="w-72">สถานะและรายละเอียด</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -292,15 +315,29 @@ export function HomeroomAttendanceForm({
                         <TableCell>{student.student_number ?? "-"}</TableCell>
                         <TableCell>{student.student_code}</TableCell>
                         <TableCell className="font-medium">{student.prefix}{student.firstname} {student.lastname}</TableCell>
-                        <TableCell>
+                        <TableCell className="space-y-2">
                           <Select
                             aria-label={`สถานะของ ${student.firstname}`}
                             disabled={disabled}
-                            onChange={(event) => setStudentStatuses((current) => ({ ...current, [student.id]: event.target.value as AttendanceStatus }))}
+                            onChange={(event) => setStudentStatus(student, event.target.value as AttendanceStatus)}
                             value={studentStatuses[student.id] ?? student.attendance_status}
                           >
                             {statuses.map((status) => <option key={status}>{status}</option>)}
                           </Select>
+                          {(studentStatuses[student.id] ?? student.attendance_status) === "ขออนุญาตเข้าสาย" ? (
+                            <label className="block space-y-1 text-xs font-medium text-sky-900">
+                              <span>เหตุผลที่ขออนุญาตเข้าสาย <span aria-hidden="true">*</span></span>
+                              <Input
+                                aria-label={`เหตุผลที่ ${student.firstname} ขออนุญาตเข้าสาย`}
+                                disabled={disabled}
+                                maxLength={255}
+                                onChange={(event) => setStudentNotes((current) => ({ ...current, [student.id]: event.target.value }))}
+                                placeholder="เช่น ผู้ปกครองพาไปทำฟัน เข้ามาเรียนคาบ 3"
+                                required
+                                value={studentNotes[student.id] ?? ""}
+                              />
+                            </label>
+                          ) : null}
                         </TableCell>
                       </TableRow>
                     ))}
@@ -322,7 +359,7 @@ export function HomeroomAttendanceForm({
                     </div>
                     <div
                       aria-label={`เลือกสถานะการมาเรียนของ ${student.firstname} ${student.lastname}`}
-                      className="mt-3 grid grid-cols-5 gap-1.5"
+                      className="mt-3 grid grid-cols-3 gap-1.5"
                       role="group"
                     >
                       {statuses.map((status) => {
@@ -338,7 +375,7 @@ export function HomeroomAttendanceForm({
                             )}
                             disabled={disabled}
                             key={status}
-                            onClick={() => setStudentStatuses((current) => ({ ...current, [student.id]: status }))}
+                            onClick={() => setStudentStatus(student, status)}
                             type="button"
                           >
                             {mobileStatusLabels[status]}
@@ -346,6 +383,21 @@ export function HomeroomAttendanceForm({
                         );
                       })}
                     </div>
+                    {(studentStatuses[student.id] ?? student.attendance_status) === "ขออนุญาตเข้าสาย" ? (
+                      <label className="mt-3 block space-y-1.5 text-sm font-medium text-sky-950">
+                        <span>เหตุผลที่ขออนุญาตเข้าสาย <span className="text-rose-700">*</span></span>
+                        <Input
+                          aria-label={`เหตุผลที่ ${student.firstname} ขออนุญาตเข้าสาย`}
+                          disabled={disabled}
+                          maxLength={255}
+                          onChange={(event) => setStudentNotes((current) => ({ ...current, [student.id]: event.target.value }))}
+                          placeholder="เช่น ผู้ปกครองพาไปทำฟัน เข้ามาเรียนคาบ 3"
+                          required
+                          value={studentNotes[student.id] ?? ""}
+                        />
+                        <span className="block text-xs font-normal text-muted-foreground">จำเป็นต้องระบุ เพื่อให้ครูและผู้บริหารตรวจสอบย้อนหลังได้</span>
+                      </label>
+                    ) : null}
                   </article>
                 ))}
               </div>
@@ -373,14 +425,14 @@ export function HomeroomAttendanceForm({
 
           <section aria-live="polite" className={cn(
             "rounded-lg border p-4",
-            incompleteCount > 0
+            incompleteCount > 0 || missingRequiredNoteCount > 0
               ? "border-red-200 bg-red-50/70"
               : allPresent
                 ? "border-emerald-200 bg-emerald-50/70"
                 : "border-amber-200 bg-amber-50/70",
           )}>
             <div className="flex items-start gap-3">
-              {incompleteCount > 0 ? (
+              {incompleteCount > 0 || missingRequiredNoteCount > 0 ? (
                 <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-red-700" />
               ) : allPresent ? (
                 <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700" />
@@ -388,18 +440,20 @@ export function HomeroomAttendanceForm({
                 <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" />
               )}
               <div className="min-w-0 flex-1">
-                <p className={cn("font-medium", incompleteCount > 0 ? "text-red-900" : allPresent ? "text-emerald-900" : "text-amber-900")}>
+                <p className={cn("font-medium", incompleteCount > 0 || missingRequiredNoteCount > 0 ? "text-red-900" : allPresent ? "text-emerald-900" : "text-amber-900")}>
                   {incompleteCount > 0
                     ? `ยังส่งไม่ได้: นักเรียน ${incompleteCount} คนยังไม่มีสถานะ`
+                    : missingRequiredNoteCount > 0
+                      ? `ยังส่งไม่ได้: กรุณาระบุเหตุผลขออนุญาตเข้าสายอีก ${missingRequiredNoteCount} คน`
                     : allPresent
                       ? "พร้อมยืนยัน: ทุกคนถูกตั้งเป็นมาเรียน"
                       : "ตรวจทานก่อนยืนยัน: มีนักเรียนที่ไม่ใช่สถานะมาเรียน"}
                 </p>
-                <p className={cn("mt-1 text-sm", incompleteCount > 0 ? "text-red-800" : allPresent ? "text-emerald-800" : "text-amber-800")}>
-                  รวม {students.length} คน · มาเรียน {counts["มาเรียน"]} · สาย {counts["สาย"]} · ลาป่วย {counts["ลาป่วย"]} · ลากิจ {counts["ลากิจ"]} · ขาด {counts["ขาด"]}
+                <p className={cn("mt-1 text-sm", incompleteCount > 0 || missingRequiredNoteCount > 0 ? "text-red-800" : allPresent ? "text-emerald-800" : "text-amber-800")}>
+                  รวม {students.length} คน · มาเรียน {counts["มาเรียน"]} · ขอเข้าสาย {counts["ขออนุญาตเข้าสาย"]} · สาย {counts["สาย"]} · ลาป่วย {counts["ลาป่วย"]} · ลากิจ {counts["ลากิจ"]} · ขาด {counts["ขาด"]}
                 </p>
                 {changedCount > 0 ? (
-                  <p className={cn("mt-1 text-sm font-medium", incompleteCount > 0 ? "text-red-800" : allPresent ? "text-emerald-800" : "text-amber-800")}>
+                  <p className={cn("mt-1 text-sm font-medium", incompleteCount > 0 || missingRequiredNoteCount > 0 ? "text-red-800" : allPresent ? "text-emerald-800" : "text-amber-800")}>
                     เปลี่ยนจากข้อมูลเดิม {changedCount} คน
                   </p>
                 ) : null}
@@ -411,13 +465,13 @@ export function HomeroomAttendanceForm({
             <div className="mb-3 flex items-start justify-between gap-3 text-sm md:hidden">
               <ClipboardCheck className="mt-0.5 h-4 w-4 shrink-0" />
               <span className="min-w-0 flex-1 text-muted-foreground">
-                ครบ {students.length - incompleteCount}/{students.length} · มา {counts["มาเรียน"]} · สาย {counts["สาย"]} · ลา {counts["ลาป่วย"] + counts["ลากิจ"]} · ขาด {counts["ขาด"]}
+                ครบ {students.length - incompleteCount}/{students.length} · มา {counts["มาเรียน"]} · ขอสาย {counts["ขออนุญาตเข้าสาย"]} · สาย {counts["สาย"]} · ลา {counts["ลาป่วย"] + counts["ลากิจ"]} · ขาด {counts["ขาด"]}
               </span>
               {changedCount > 0 ? <span className="shrink-0 font-medium text-foreground">แก้ {changedCount}</span> : null}
             </div>
             <ConfirmSubmitButton
               className="w-full md:w-auto"
-              confirmMessage={`ยืนยันบันทึกรอบเช็คชื่อหรือไม่? นักเรียน ${students.length} คน: มาเรียน ${counts["มาเรียน"]}, สาย ${counts["สาย"]}, ลาป่วย ${counts["ลาป่วย"]}, ลากิจ ${counts["ลากิจ"]}, ขาด ${counts["ขาด"]}`}
+              confirmMessage={`ยืนยันบันทึกรอบเช็คชื่อหรือไม่? นักเรียน ${students.length} คน: มาเรียน ${counts["มาเรียน"]}, ขออนุญาตเข้าสาย ${counts["ขออนุญาตเข้าสาย"]}, สาย ${counts["สาย"]}, ลาป่วย ${counts["ลาป่วย"]}, ลากิจ ${counts["ลากิจ"]}, ขาด ${counts["ขาด"]}`}
               disabled={disabled || !draft.canSubmit}
               pendingText="กำลังบันทึก"
               size="lg"

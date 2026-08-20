@@ -133,6 +133,7 @@ export function AttendanceTrendPanel({ data }: { data: AttendanceTrendChartItem[
           <Tooltip contentStyle={{ borderColor: "#dfe3e6", borderRadius: 8, fontSize: 13 }} />
           <Legend iconType="circle" wrapperStyle={{ fontSize: 13, paddingTop: 12 }} />
           <Area dataKey="present" fill="#2f855a" fillOpacity={0.1} isAnimationActive={false} name="มาเรียน" stroke="#2f855a" strokeWidth={2} type="monotone" />
+          <Area dataKey="authorizedLate" fill="#0284c7" fillOpacity={0.08} isAnimationActive={false} name="ขออนุญาตเข้าสาย" stroke="#0284c7" strokeWidth={2} type="monotone" />
           <Area dataKey="late" fill="#c7360a" fillOpacity={0.08} isAnimationActive={false} name="สาย" stroke="#c7360a" strokeWidth={2} type="monotone" />
           <Area dataKey="leave" fill="#2c6f86" fillOpacity={0.08} isAnimationActive={false} name="ลา" stroke="#2c6f86" strokeWidth={2} type="monotone" />
           <Area dataKey="absent" fill="#9b0f06" fillOpacity={0.08} isAnimationActive={false} name="ขาด" stroke="#9b0f06" strokeWidth={2} type="monotone" />

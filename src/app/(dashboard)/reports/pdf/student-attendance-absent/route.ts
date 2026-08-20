@@ -12,6 +12,7 @@ export const runtime = "nodejs";
 
 const VALID_STATUS_FILTERS = new Set<StudentAbsentStatusFilter>([
   "all",
+  "authorized-late",
   "late",
   "leave",
   "absent",

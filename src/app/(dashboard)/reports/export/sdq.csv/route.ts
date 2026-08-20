@@ -23,9 +23,11 @@ import {
 type ClassroomRow = RowDataPacket & {
   classroom_id: number;
   classroom_name: string;
+  class_level: string;
   parent_done: number;
   problem_count: number;
   risk_count: number;
+  room: number;
   student_done: number;
   teacher_done: number;
   total_students: number;
@@ -59,7 +61,7 @@ async function exportClassrooms(url: URL, query: string, tableView: ReturnType<t
   const focus = normalizeSdqClassroomFocus(url.searchParams.get("sdqFocus") ?? undefined);
   const [rows] = await db.execute<ClassroomRow[]>(
     `SELECT c.id classroom_id,
-            c.name classroom_name,
+            c.name classroom_name,c.class_level,c.room,
             COUNT(DISTINCT s.id) total_students,
             COUNT(DISTINCT CASE WHEN a.evaluator_role = 'student' THEN s.id END) student_done,
             COUNT(DISTINCT CASE WHEN a.evaluator_role = 'parent' THEN s.id END) parent_done,
@@ -87,11 +89,13 @@ async function exportClassrooms(url: URL, query: string, tableView: ReturnType<t
      ORDER BY c.class_level, c.room`,
   );
   const classrooms = rows.map<SdqClassroomSignal>((row) => ({
+    classLevel: row.class_level,
     id: Number(row.classroom_id),
     name: row.classroom_name,
     parentDone: Number(row.parent_done ?? 0),
     problemCount: Number(row.problem_count ?? 0),
     riskCount: Number(row.risk_count ?? 0),
+    room: Number(row.room),
     studentDone: Number(row.student_done ?? 0),
     teacherDone: Number(row.teacher_done ?? 0),
     totalStudents: Number(row.total_students ?? 0),

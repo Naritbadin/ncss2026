@@ -15,12 +15,14 @@ type DraftStudent = {
 export function summarizeStudentAttendanceDraft(
   students: readonly DraftStudent[],
   selectedStatuses: Readonly<Record<number, StudentAttendanceStatus | undefined>>,
+  notes: Readonly<Record<number, string | undefined>> = {},
 ) {
   const counts = Object.fromEntries(
     STUDENT_ATTENDANCE_STATUSES.map((status) => [status, 0]),
   ) as Record<StudentAttendanceStatus, number>;
   let changedCount = 0;
   let incompleteCount = 0;
+  let missingRequiredNoteCount = 0;
 
   for (const student of students) {
     const status = selectedStatuses[student.id];
@@ -29,16 +31,20 @@ export function summarizeStudentAttendanceDraft(
       continue;
     }
     counts[status] += 1;
+    if (status === "ขออนุญาตเข้าสาย" && !notes[student.id]?.trim()) {
+      missingRequiredNoteCount += 1;
+    }
     if (status !== student.initialStatus) changedCount += 1;
   }
 
-  const attentionCount = counts["สาย"] + counts["ลาป่วย"] + counts["ลากิจ"] + counts["ขาด"];
+  const attentionCount = counts["ขออนุญาตเข้าสาย"] + counts["สาย"] + counts["ลาป่วย"] + counts["ลากิจ"] + counts["ขาด"];
   return {
     attentionCount,
-    canSubmit: students.length > 0 && incompleteCount === 0,
+    canSubmit: students.length > 0 && incompleteCount === 0 && missingRequiredNoteCount === 0,
     changedCount,
     counts,
     incompleteCount,
+    missingRequiredNoteCount,
   };
 }
 

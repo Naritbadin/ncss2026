@@ -27,7 +27,7 @@ import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
 import {
   executiveDayState,
-  prioritizeAttendanceRooms,
+  sortAttendanceRooms,
   roomUnrecordedCount,
 } from "@/lib/attendance-dashboard";
 import { bangkokNow, formatThaiDate, monthRange } from "@/lib/school-time";
@@ -36,11 +36,14 @@ export const dynamic = "force-dynamic";
 
 type ClassroomOverview = RowDataPacket & {
   absent_count: number;
+  authorized_late_count: number;
+  class_level: string;
   id: number;
   late_count: number;
   leave_count: number;
   name: string;
   present_count: number;
+  room: number;
   session_id: number | null;
   student_count: number;
 };
@@ -63,6 +66,7 @@ type StaffIssue = RowDataPacket & {
 type MonthTrend = RowDataPacket & {
   absent_count: number;
   attendance_date: string;
+  authorized_late_count: number;
   late_count: number;
   leave_count: number;
   present_count: number;
@@ -88,8 +92,9 @@ async function getDashboardData() {
   const month = today.slice(0, 7);
   const selectedMonthRange = monthRange(month)!;
   const [classrooms] = await db.execute<ClassroomOverview[]>(
-    `SELECT c.id,c.name,COUNT(DISTINCT se.student_id) student_count,sas.id session_id,
+    `SELECT c.id,c.name,c.class_level,c.room,COUNT(DISTINCT se.student_id) student_count,sas.id session_id,
             COUNT(DISTINCT CASE WHEN sar.status='มาเรียน' THEN sar.id END) present_count,
+            COUNT(DISTINCT CASE WHEN sar.status='ขออนุญาตเข้าสาย' THEN sar.id END) authorized_late_count,
             COUNT(DISTINCT CASE WHEN sar.status='สาย' THEN sar.id END) late_count,
             COUNT(DISTINCT CASE WHEN sar.status IN ('ลาป่วย','ลากิจ') THEN sar.id END) leave_count,
             COUNT(DISTINCT CASE WHEN sar.status='ขาด' THEN sar.id END) absent_count
@@ -111,7 +116,7 @@ async function getDashboardData() {
      LEFT JOIN teachers t ON t.user_id=u.id
      LEFT JOIN teacher_attendance ta ON ta.teacher_id=u.id AND ta.attendance_date=:today
      WHERE u.deleted_at IS NULL
-       AND u.role IN ('teacher','admin','executive')
+       AND u.role IN ('teacher','admin')
        AND COALESCE(t.employment_status,'ปฏิบัติงาน')='ปฏิบัติงาน'`,
     { today },
   );
@@ -123,16 +128,17 @@ async function getDashboardData() {
      LEFT JOIN teachers t ON t.user_id=u.id
      LEFT JOIN teacher_attendance ta ON ta.teacher_id=u.id AND ta.attendance_date=:today
      WHERE u.deleted_at IS NULL
-       AND u.role IN ('teacher','admin','executive')
+       AND u.role IN ('teacher','admin')
        AND COALESCE(t.employment_status,'ปฏิบัติงาน')='ปฏิบัติงาน'
        AND (ta.id IS NULL OR ta.status IN ('สาย','ขาด'))
-     ORDER BY FIELD(COALESCE(ta.status,'ยังไม่ลงเวลา'),'ยังไม่ลงเวลา','ขาด','สาย'),u.firstname
+     ORDER BY ta.time_in IS NULL,ta.time_in,ta.id IS NULL,u.firstname,u.lastname
      LIMIT 5`,
     { today },
   );
   const [monthTrendRows] = await db.execute<MonthTrend[]>(
     `SELECT DATE_FORMAT(sas.attendance_date,'%Y-%m-%d') attendance_date,
             COUNT(CASE WHEN sar.status='มาเรียน' THEN 1 END) present_count,
+            COUNT(CASE WHEN sar.status='ขออนุญาตเข้าสาย' THEN 1 END) authorized_late_count,
             COUNT(CASE WHEN sar.status='สาย' THEN 1 END) late_count,
             COUNT(CASE WHEN sar.status IN ('ลาป่วย','ลากิจ') THEN 1 END) leave_count,
             COUNT(CASE WHEN sar.status='ขาด' THEN 1 END) absent_count
@@ -157,15 +163,17 @@ async function getDashboardData() {
   const totalStudents = classrooms.reduce((sum, room) => sum + Number(room.student_count), 0);
   const checkedRooms = classrooms.filter((room) => Boolean(room.session_id)).length;
   const present = classrooms.reduce((sum, room) => sum + Number(room.present_count), 0);
+  const authorizedLate = classrooms.reduce((sum, room) => sum + Number(room.authorized_late_count), 0);
   const late = classrooms.reduce((sum, room) => sum + Number(room.late_count), 0);
   const leave = classrooms.reduce((sum, room) => sum + Number(room.leave_count), 0);
   const absent = classrooms.reduce((sum, room) => sum + Number(room.absent_count), 0);
-  const recorded = present + late + leave + absent;
+  const recorded = present + authorizedLate + late + leave + absent;
   const unrecorded = Math.max(totalStudents - recorded, 0);
   const staff = staffRows[0] ?? { absent_or_missing: 0, checked_in: 0, late_count: 0, total_staff: 0 };
 
-  const roomChart: ExecutiveRoomChartItem[] = prioritizeAttendanceRooms(classrooms).slice(0, 8).map((room) => ({
+  const roomChart: ExecutiveRoomChartItem[] = sortAttendanceRooms(classrooms).map((room) => ({
     absent: Number(room.absent_count),
+    authorizedLate: Number(room.authorized_late_count),
     late: Number(room.late_count),
     name: room.name,
     present: Number(room.present_count),
@@ -174,6 +182,7 @@ async function getDashboardData() {
   }));
   const trendChart: ExecutiveTrendChartItem[] = [...monthTrendRows].reverse().map((day) => ({
     absent: Number(day.absent_count),
+    authorizedLate: Number(day.authorized_late_count),
     date: day.attendance_date.slice(5),
     late: Number(day.late_count),
     present: Number(day.present_count),
@@ -186,7 +195,7 @@ async function getDashboardData() {
     roomChart,
     staff,
     staffIssues,
-    stats: { absent, checkedRooms, late, leave, present, recorded, totalRooms: classrooms.length, totalStudents, unrecorded },
+    stats: { absent, authorizedLate, checkedRooms, late, leave, present, recorded, totalRooms: classrooms.length, totalStudents, unrecorded },
     today,
     trendChart,
   };
@@ -196,7 +205,7 @@ export default async function ExecutiveDashboardPage() {
   await requireRole(["admin", "executive"]);
   const { classrooms, events, month, roomChart, staff, staffIssues, stats, today, trendChart } = await getDashboardData();
   const uncheckedRooms = Math.max(stats.totalRooms - stats.checkedRooms, 0);
-  const allRoomsNeedAction = prioritizeAttendanceRooms(
+  const allRoomsNeedAction = sortAttendanceRooms(
     classrooms.filter((room) => !room.session_id || Number(room.absent_count) > 0 || Number(room.late_count) > 0 || roomUnrecordedCount(room) > 0),
   );
   const roomsNeedAction = allRoomsNeedAction.slice(0, 6);
@@ -252,7 +261,7 @@ export default async function ExecutiveDashboardPage() {
             </div>
             <dl className="mt-8 grid grid-cols-3 gap-3 border-t border-sky-200 pt-5">
               <SummaryStat label="ห้องเช็กแล้ว" value={pct(stats.checkedRooms, stats.totalRooms)} />
-              <SummaryStat label="นักเรียนมีผล" value={pct(stats.recorded, stats.totalStudents)} />
+              <SummaryStat label={`มีผล · ขอเข้าสาย ${stats.authorizedLate}`} value={pct(stats.recorded, stats.totalStudents)} />
               <SummaryStat label="บุคลากรลงเวลา" value={pct(Number(staff.checked_in), Number(staff.total_staff))} />
             </dl>
           </div>
@@ -309,9 +318,9 @@ export default async function ExecutiveDashboardPage() {
                 {compactNumber(allRoomsNeedAction.length)}
               </span>
               <div>
-                <h2 className="text-xl font-semibold" id="rooms-follow-up-title">ห้องที่ควรเปิดดูก่อน</h2>
+                <h2 className="text-xl font-semibold" id="rooms-follow-up-title">ห้องที่ต้องติดตามตามลำดับชั้น</h2>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  เรียงจากยังไม่เช็กชื่อ ตามด้วยจำนวนขาด สาย และผลที่ยังไม่ครบ
+                  เรียงระดับชั้น ม.1 ถึง ม.6 และเลขห้องจากน้อยไปมาก
                 </p>
               </div>
             </div>
@@ -339,8 +348,8 @@ export default async function ExecutiveDashboardPage() {
         <div className="grid gap-6 xl:grid-cols-[1.15fr_0.85fr]">
           <Card className="overflow-hidden">
             <CardHeader className="border-b bg-sky-50/70">
-              <CardTitle>ห้องที่มีประเด็นสูงสุด</CardTitle>
-              <CardDescription>8 ห้องแรก เรียงตามผลที่ยังไม่ครบ ขาด และสาย</CardDescription>
+              <CardTitle>สถานะการมาเรียนทุกห้อง</CardTitle>
+              <CardDescription>เรียงระดับชั้น ม.1 ถึง ม.6 และเลขห้องจากน้อยไปมาก</CardDescription>
             </CardHeader>
             <CardContent className="pt-5 sm:pt-6">
               <ExecutiveRoomChart data={roomChart} />
@@ -351,7 +360,7 @@ export default async function ExecutiveDashboardPage() {
           <Card className="overflow-hidden">
             <CardHeader className="border-b bg-indigo-50/70">
               <CardTitle className="flex items-center gap-2"><CalendarDays className="h-5 w-5" aria-hidden="true" />แนวโน้ม 10 วันที่บันทึกล่าสุด</CardTitle>
-              <CardDescription>จำนวนมาเรียน สาย และขาดในเดือนนี้</CardDescription>
+            <CardDescription>จำนวนมาเรียน ขออนุญาตเข้าสาย สาย และขาดในเดือนนี้</CardDescription>
             </CardHeader>
             <CardContent className="pt-5 sm:pt-6">
               <ExecutiveTrendChart data={trendChart} />
@@ -553,7 +562,7 @@ function RoomChartTextSummary({ data }: { data: ExecutiveRoomChartItem[] }) {
         {data.map((room) => (
           <li className="flex flex-wrap justify-between gap-2" key={room.name}>
             <span>ห้อง {room.name}</span>
-            <span className="tabular-nums">ยังไม่ครบ {room.unrecorded} · ขาด {room.absent} · สาย {room.late}</span>
+            <span className="tabular-nums">ขอเข้าสาย {room.authorizedLate} · ยังไม่ครบ {room.unrecorded} · ขาด {room.absent} · สาย {room.late}</span>
           </li>
         ))}
         {!data.length ? <li>ยังไม่มีข้อมูลห้องเรียน</li> : null}
@@ -570,7 +579,7 @@ function TrendChartTextSummary({ data }: { data: ExecutiveTrendChartItem[] }) {
         {data.map((day) => (
           <li className="flex flex-wrap justify-between gap-2" key={day.date}>
             <span>วันที่ {day.date}</span>
-            <span className="tabular-nums">มา {day.present} · สาย {day.late} · ขาด {day.absent}</span>
+            <span className="tabular-nums">มา {day.present} · ขอเข้าสาย {day.authorizedLate} · สาย {day.late} · ขาด {day.absent}</span>
           </li>
         ))}
         {!data.length ? <li>ยังไม่มีข้อมูลแนวโน้มในเดือนนี้</li> : null}

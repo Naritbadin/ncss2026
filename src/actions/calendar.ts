@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import type { RowDataPacket } from "mysql2";
 import { requireRole } from "@/lib/auth";
+import { canManageCalendarEvent } from "@/lib/calendar-access";
 import { withTransaction } from "@/lib/db-transaction";
 import { normalizeDateInput } from "@/lib/school-time";
 
@@ -45,7 +46,7 @@ function eventId(formData: FormData) {
 }
 
 export async function createCalendarEvent(formData: FormData) {
-  const user = await requireRole(["admin", "teacher"]);
+  const user = await requireRole(["admin", "teacher", "executive"]);
   const data = eventData(formData);
   await withTransaction(async (connection) => {
     const [result] = await connection.execute(
@@ -70,7 +71,7 @@ export async function createCalendarEvent(formData: FormData) {
 }
 
 export async function updateCalendarEvent(formData: FormData) {
-  const user = await requireRole(["admin", "teacher"]);
+  const user = await requireRole(["admin", "teacher", "executive"]);
   const id = eventId(formData);
   const data = eventData(formData);
   await withTransaction(async (connection) => {
@@ -80,7 +81,7 @@ export async function updateCalendarEvent(formData: FormData) {
       { id },
     );
     const existing = rows[0];
-    if (!existing || (user.role !== "admin" && Number(existing.created_by_user_id) !== user.id)) {
+    if (!existing || !canManageCalendarEvent(user.role, user.id, Number(existing.created_by_user_id))) {
       throw new Error("EVENT_ACCESS_DENIED");
     }
     await connection.execute(
@@ -110,7 +111,7 @@ export async function updateCalendarEvent(formData: FormData) {
 }
 
 export async function deleteCalendarEvent(formData: FormData) {
-  const user = await requireRole(["admin", "teacher"]);
+  const user = await requireRole(["admin", "teacher", "executive"]);
   const id = eventId(formData);
   await withTransaction(async (connection) => {
     const [rows] = await connection.execute<RowDataPacket[]>(
@@ -119,7 +120,7 @@ export async function deleteCalendarEvent(formData: FormData) {
       { id },
     );
     const existing = rows[0];
-    if (!existing || (user.role !== "admin" && Number(existing.created_by_user_id) !== user.id)) {
+    if (!existing || !canManageCalendarEvent(user.role, user.id, Number(existing.created_by_user_id))) {
       throw new Error("EVENT_ACCESS_DENIED");
     }
     await connection.execute(`DELETE FROM school_calendar_events WHERE id=:id`, { id });
@@ -134,7 +135,7 @@ export async function deleteCalendarEvent(formData: FormData) {
 }
 
 export async function deleteSchoolCalendarDay(formData: FormData) {
-  const admin = await requireRole(["admin"]);
+  const actor = await requireRole(["admin", "executive"]);
   const date = normalizeDateInput(String(formData.get("date") ?? ""));
   if (!date) throw new Error("INVALID_DATE");
   await withTransaction(async (connection) => {
@@ -146,10 +147,10 @@ export async function deleteSchoolCalendarDay(formData: FormData) {
     await connection.execute(`DELETE FROM school_calendar WHERE calendar_date=:date`, { date });
     await connection.execute(
       `INSERT INTO audit_logs(actor_user_id,action,entity_table,old_values)
-       VALUES(:adminId,'delete_school_calendar_day','school_calendar',
+       VALUES(:actorId,'delete_school_calendar_day','school_calendar',
               JSON_OBJECT('date',:date,'day_type',:dayType,'title',:title))`,
       {
-        adminId: admin.id,
+        actorId: actor.id,
         date,
         dayType: rows[0].day_type,
         title: rows[0].title,

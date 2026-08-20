@@ -81,6 +81,7 @@ export default async function StudentInformationPage({ params, searchParams }: P
   const insights = await getStudentInsights(selected.id, student.id);
   const attendanceChart: AttendanceChartItem[] = [
     { color: "#2f855a", name: "มาเรียน", value: insights.attendance.present },
+    { color: "#0284c7", name: "ขออนุญาตเข้าสาย", value: insights.attendance.authorizedLate },
     { color: "#c7360a", name: "สาย", value: insights.attendance.late },
     { color: "#2c6f86", name: "ลา", value: insights.attendance.leave },
     { color: "#9b0f06", name: "ขาด", value: insights.attendance.absent },
@@ -141,9 +142,10 @@ export default async function StudentInformationPage({ params, searchParams }: P
       </section>
 
       <>
-          <section className="grid grid-cols-2 gap-3 xl:grid-cols-5">
+          <section className="grid grid-cols-2 gap-3 xl:grid-cols-6">
             <Metric label="บันทึกทั้งหมด" value={number(insights.attendance.recorded)} />
             <Metric label="มาเรียน" value={number(insights.attendance.present)} tone="good" />
+            <Metric label="ขออนุญาตเข้าสาย" value={number(insights.attendance.authorizedLate)} />
             <Metric label="สาย" value={number(insights.attendance.late)} tone="warning" />
             <Metric label="ลา / ขาด" value={`${number(insights.attendance.leave)} / ${number(insights.attendance.absent)}`} tone="danger" />
             <div className="col-span-2 xl:col-span-1">

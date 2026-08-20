@@ -67,6 +67,7 @@ export default async function LevelInformationPage({ params, searchParams }: Pro
   }));
   const attendanceChart: AttendanceChartItem[] = [
     { color: "#2f855a", name: "มาเรียน", value: summary.present },
+    { color: "#0284c7", name: "ขออนุญาตเข้าสาย", value: summary.authorizedLate },
     { color: "#c7360a", name: "สาย", value: summary.late },
     { color: "#2c6f86", name: "ลา", value: summary.leave },
     { color: "#9b0f06", name: "ขาด", value: summary.absent },

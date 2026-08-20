@@ -38,12 +38,13 @@ export function ExecutiveRoomChartPanel({ data }: { data: ExecutiveRoomChartItem
     ...item,
     issueRate: percent(item.absent + item.late + item.unrecorded, item.total),
   }));
+  const chartHeight = Math.max(288, data.length * 34);
 
   return (
-    <div className="h-72 min-h-72 min-w-0 w-full">
+    <div className="min-h-72 min-w-0 w-full" style={{ height: chartHeight }}>
       <ResponsiveContainer
         height="100%"
-        initialDimension={{ height: 288, width: 280 }}
+        initialDimension={{ height: chartHeight, width: 280 }}
         minHeight={288}
         minWidth={0}
         width="100%"
@@ -100,6 +101,7 @@ export function ExecutiveTrendChartPanel({ data }: { data: ExecutiveTrendChartIt
           <YAxis allowDecimals={false} tick={{ fill: "#61666b", fontSize: 12 }} />
           <Tooltip contentStyle={{ borderColor: "#cfd5d9", borderRadius: 8, boxShadow: "none" }} />
           <Line dataKey="present" dot={false} name="มาเรียน" stroke="#2f855a" strokeWidth={2} type="monotone" />
+          <Line dataKey="authorizedLate" dot={false} name="ขออนุญาตเข้าสาย" stroke="#0284c7" strokeWidth={2} type="monotone" />
           <Line dataKey="late" dot={false} name="สาย" stroke="#d53e0f" strokeWidth={2} type="monotone" />
           <Line dataKey="absent" dot={false} name="ขาด" stroke="#9b0f06" strokeWidth={2} type="monotone" />
         </LineChart>

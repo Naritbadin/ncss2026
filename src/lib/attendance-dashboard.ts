@@ -1,10 +1,15 @@
+import { compareClassroomOrder } from "./classroom-order.ts";
+
 export type AttendanceRoomSignal = {
   absent_count: number;
+  authorized_late_count: number;
+  class_level: string;
   id: number;
   late_count: number;
   leave_count: number;
   name: string;
   present_count: number;
+  room: number;
   session_id: number | null;
   student_count: number;
 };
@@ -16,6 +21,7 @@ export type StaffDailySignal = {
   fullname: string;
   is_verified: number;
   status: string;
+  time_in: string | null;
   user_id: number;
 };
 
@@ -46,30 +52,18 @@ function isStaffDailyAttention(row: StaffDailySignal) {
 }
 
 export function roomRecordedCount(room: AttendanceRoomSignal) {
-  return Number(room.present_count) + Number(room.late_count) + Number(room.leave_count) + Number(room.absent_count);
+  return Number(room.present_count) + Number(room.authorized_late_count) + Number(room.late_count) + Number(room.leave_count) + Number(room.absent_count);
 }
 
 export function roomUnrecordedCount(room: AttendanceRoomSignal) {
   return Math.max(Number(room.student_count) - roomRecordedCount(room), 0);
 }
 
-export function prioritizeAttendanceRooms<T extends AttendanceRoomSignal>(rooms: readonly T[]) {
-  return [...rooms].sort((left, right) => {
-    const leftUnchecked = left.session_id ? 0 : 1;
-    const rightUnchecked = right.session_id ? 0 : 1;
-    if (leftUnchecked !== rightUnchecked) return rightUnchecked - leftUnchecked;
-
-    const absentDifference = Number(right.absent_count) - Number(left.absent_count);
-    if (absentDifference) return absentDifference;
-
-    const lateDifference = Number(right.late_count) - Number(left.late_count);
-    if (lateDifference) return lateDifference;
-
-    const unrecordedDifference = roomUnrecordedCount(right) - roomUnrecordedCount(left);
-    if (unrecordedDifference) return unrecordedDifference;
-
-    return left.name.localeCompare(right.name, "th");
-  });
+export function sortAttendanceRooms<T extends AttendanceRoomSignal>(rooms: readonly T[]) {
+  return [...rooms].sort((left, right) => compareClassroomOrder(
+    { classLevel: left.class_level, name: left.name, room: left.room },
+    { classLevel: right.class_level, name: right.name, room: right.room },
+  ));
 }
 
 export function normalizeAttendanceRoomFocus(value: string | undefined): AttendanceRoomFocus {
@@ -87,7 +81,7 @@ export function filterAttendanceRooms<T extends AttendanceRoomSignal>(
     return true;
   });
 
-  return prioritizeAttendanceRooms(filtered);
+  return sortAttendanceRooms(filtered);
 }
 
 export function attendanceOverviewTotals(rooms: readonly AttendanceRoomSignal[]) {
@@ -97,6 +91,7 @@ export function attendanceOverviewTotals(rooms: readonly AttendanceRoomSignal[])
       totals.checkedRooms += room.session_id ? 1 : 0;
       totals.totalStudents += Number(room.student_count);
       totals.recorded += roomRecordedCount(room);
+      totals.authorizedLate += Number(room.authorized_late_count);
       totals.late += Number(room.late_count);
       totals.leave += Number(room.leave_count);
       totals.absent += Number(room.absent_count);
@@ -105,6 +100,7 @@ export function attendanceOverviewTotals(rooms: readonly AttendanceRoomSignal[])
     },
     {
       absent: 0,
+      authorizedLate: 0,
       checkedRooms: 0,
       late: 0,
       leave: 0,
@@ -126,18 +122,18 @@ export function normalizeStaffDailyFocus(
 }
 
 export function prioritizeStaffDailyRows<T extends StaffDailySignal>(rows: readonly T[]) {
-  const priority = (row: StaffDailySignal) => {
-    if (row.status === "ยังไม่ลงเวลา") return 0;
-    if (row.status === "ขาด") return 1;
-    if (row.status === "ไม่ทราบสาเหตุ") return 2;
-    if (row.status === "สาย") return 3;
-    if (isStaffDailyUnverified(row)) return 4;
-    if (leaveStatuses.includes(row.status)) return 5;
-    if (row.status === "ไปราชการ") return 6;
-    return 7;
-  };
+  return [...rows].sort((left, right) => {
+    const timePresenceDifference = Number(left.time_in === null) - Number(right.time_in === null);
+    if (timePresenceDifference) return timePresenceDifference;
 
-  return [...rows].sort((left, right) => priority(left) - priority(right) || left.fullname.localeCompare(right.fullname, "th"));
+    const timeDifference = (left.time_in ?? "").localeCompare(right.time_in ?? "");
+    if (timeDifference) return timeDifference;
+
+    const attendanceDifference = Number(left.attendance_id === null) - Number(right.attendance_id === null);
+    if (attendanceDifference) return attendanceDifference;
+
+    return left.fullname.localeCompare(right.fullname, "th");
+  });
 }
 
 export function filterStaffDailyRows<T extends StaffDailySignal>(

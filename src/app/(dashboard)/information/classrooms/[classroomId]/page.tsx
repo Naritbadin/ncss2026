@@ -96,12 +96,14 @@ export default async function ClassroomInformationPage({ params, searchParams }:
   ]);
   const attendanceChart: AttendanceChartItem[] = [
     { color: "#2f855a", name: "มาเรียน", value: room.present },
+    { color: "#0284c7", name: "ขออนุญาตเข้าสาย", value: room.authorizedLate },
     { color: "#c7360a", name: "สาย", value: room.late },
     { color: "#2c6f86", name: "ลา", value: room.leave },
     { color: "#9b0f06", name: "ขาด", value: room.absent },
   ];
   const trendChart = trend.map((item) => ({
     absent: item.absent,
+    authorizedLate: item.authorizedLate,
     date: item.date.slice(5).split("-").reverse().join("/"),
     late: item.late,
     leave: item.leave,
@@ -186,7 +188,7 @@ export default async function ClassroomInformationPage({ params, searchParams }:
                     </div>
                     <StudentReasonBadges student={student} />
                     <dl className="grid grid-cols-3 gap-2 text-sm">
-                      <div><dt className="text-muted-foreground">มาเรียน</dt><dd className="font-medium">{number(student.present)}</dd></div>
+                      <div><dt className="text-muted-foreground">มาเรียน / ขอเข้าสาย</dt><dd className="font-medium">{number(student.present)} / {number(student.authorizedLate)}</dd></div>
                       <div><dt className="text-muted-foreground">ขาด</dt><dd className="font-medium">{number(student.absent)}</dd></div>
                       <div><dt className="text-muted-foreground">อัตรารวม</dt><dd className="font-medium">{rateLabel(attendanceRate(student))}</dd></div>
                     </dl>
@@ -234,7 +236,7 @@ export default async function ClassroomInformationPage({ params, searchParams }:
                         </TableCell>
                         <TableCell>{genderLabel(student.gender)}</TableCell>
                         <TableCell><StatusBadge status={student.todayStatus ?? "ยังไม่ยืนยัน"} /></TableCell>
-                        <TableCell>{number(student.present + student.late)}</TableCell>
+                        <TableCell>{number(student.present + student.authorizedLate + student.late)}</TableCell>
                         <TableCell>{number(student.absent)}</TableCell>
                         <TableCell>{rateLabel(attendanceRate(student))}</TableCell>
                         <TableCell className="text-right">

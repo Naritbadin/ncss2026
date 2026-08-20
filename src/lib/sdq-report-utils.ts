@@ -2,11 +2,13 @@ export type SdqClassroomFocus = "all" | "attention" | "incomplete" | "risk";
 export type SdqTableView = "all" | "attention" | "completion";
 
 export type SdqClassroomSignal = {
+  classLevel: string;
   id: number;
   name: string;
   parentDone: number;
   problemCount: number;
   riskCount: number;
+  room: number;
   studentDone: number;
   teacherDone: number;
   totalStudents: number;
@@ -54,18 +56,8 @@ function hasIncompleteAssessment(room: SdqClassroomSignal) {
     || room.teacherDone < room.totalStudents;
 }
 
-export function prioritizeSdqClassrooms<T extends SdqClassroomSignal>(rooms: readonly T[]) {
-  return [...rooms].sort((left, right) => {
-    const problemDifference = right.problemCount - left.problemCount;
-    if (problemDifference) return problemDifference;
-    const riskDifference = right.riskCount - left.riskCount;
-    if (riskDifference) return riskDifference;
-
-    const leftMissing = (left.totalStudents - left.studentDone) + (left.totalStudents - left.parentDone) + (left.totalStudents - left.teacherDone);
-    const rightMissing = (right.totalStudents - right.studentDone) + (right.totalStudents - right.parentDone) + (right.totalStudents - right.teacherDone);
-    if (leftMissing !== rightMissing) return rightMissing - leftMissing;
-    return left.name.localeCompare(right.name, "th");
-  });
+export function sortSdqClassrooms<T extends SdqClassroomSignal>(rooms: readonly T[]) {
+  return sortClassrooms(rooms);
 }
 
 export function filterSdqClassrooms<T extends SdqClassroomSignal>(rooms: readonly T[], focus: SdqClassroomFocus) {
@@ -75,7 +67,7 @@ export function filterSdqClassrooms<T extends SdqClassroomSignal>(rooms: readonl
     if (focus === "attention") return room.problemCount > 0 || room.riskCount > 0 || hasIncompleteAssessment(room);
     return true;
   });
-  return prioritizeSdqClassrooms(filtered);
+  return sortSdqClassrooms(filtered);
 }
 
 export function filterSdqClassroomsByQuery<T extends SdqClassroomSignal>(rooms: readonly T[], query: string) {
@@ -152,3 +144,4 @@ export function filterSdqStudentsByQuery<T extends SdqStudentSignal & { studentC
     || (student.studentCode ?? "").toLocaleLowerCase("th-TH").includes(normalized)
   ));
 }
+import { sortClassrooms } from "./classroom-order.ts";

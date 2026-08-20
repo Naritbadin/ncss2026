@@ -21,7 +21,7 @@ import { bangkokNow, formatThaiDate, normalizeDateInput } from "@/lib/school-tim
 export const dynamic = "force-dynamic";
 
 const PAGE_SIZE = 25;
-const FILTERS = ["all", "late", "leave", "absent"] as const;
+const FILTERS = ["all", "authorized-late", "late", "leave", "absent"] as const;
 
 type Props = {
   searchParams?: Promise<{ date?: string; page?: string; status?: string }>;
@@ -50,6 +50,8 @@ export default async function StudentAttendanceAbsentPage({ searchParams }: Prop
     : "";
   const statusWhere = statusFilter === "late"
     ? "AND sar.status='สาย'"
+    : statusFilter === "authorized-late"
+      ? "AND sar.status='ขออนุญาตเข้าสาย'"
     : statusFilter === "leave"
       ? "AND sar.status IN ('ลาป่วย','ลากิจ')"
       : statusFilter === "absent"
@@ -93,7 +95,7 @@ export default async function StudentAttendanceAbsentPage({ searchParams }: Prop
           </>
         )}
         description={`${formatThaiDate(date)} · แสดงเฉพาะนักเรียนที่ต้องติดตาม`}
-        title="นักเรียนสาย ลา และขาด"
+        title="รายการที่ต้องติดตามจากการเช็กชื่อ"
       />
 
       <FilterToolbar label="เลือกวันที่และสถานะ">
@@ -105,7 +107,8 @@ export default async function StudentAttendanceAbsentPage({ searchParams }: Prop
             <label className="space-y-1.5 text-sm font-medium">
               <span>สถานะ</span>
               <Select defaultValue={statusFilter} name="status">
-                <option value="all">สาย ลา และขาดทั้งหมด</option>
+                <option value="all">ทุกรายการที่ต้องติดตาม</option>
+                <option value="authorized-late">ขออนุญาตเข้าสาย</option>
                 <option value="late">สาย</option>
                 <option value="leave">ลา</option>
                 <option value="absent">ขาด</option>
@@ -120,6 +123,7 @@ export default async function StudentAttendanceAbsentPage({ searchParams }: Prop
       <MetricStrip
         items={[
           { label: "ทั้งหมด", value: rows.length },
+          { label: "ขออนุญาตเข้าสาย", value: count(["ขออนุญาตเข้าสาย"]) },
           { label: "สาย", value: count(["สาย"]) },
           { label: "ลา", value: count(["ลาป่วย", "ลากิจ"]) },
           { label: "ขาด", value: count(["ขาด"]) },
@@ -150,7 +154,7 @@ export default async function StudentAttendanceAbsentPage({ searchParams }: Prop
                 ))}
               </div>
               <div className="hidden md:block">
-                <Table scrollLabel="รายชื่อนักเรียนสาย ลา และขาด">
+                <Table scrollLabel="รายชื่อนักเรียนที่ต้องติดตามจากการเช็กชื่อ">
                   <TableHeader>
                     <TableRow>
                       <TableHead>ลำดับ</TableHead>

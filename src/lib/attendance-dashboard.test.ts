@@ -8,7 +8,7 @@ import {
   filterStaffDailyRows,
   normalizeAttendanceRoomFocus,
   normalizeStaffDailyFocus,
-  prioritizeAttendanceRooms,
+  sortAttendanceRooms,
   prioritizeStaffMonthlyRows,
   roomUnrecordedCount,
   staffDailyTotals,
@@ -16,11 +16,14 @@ import {
 
 const baseRoom = {
   absent_count: 0,
+  authorized_late_count: 0,
+  class_level: "ม.1",
   id: 1,
   late_count: 0,
   leave_count: 0,
   name: "ม.1/1",
   present_count: 30,
+  room: 1,
   session_id: 1,
   student_count: 30,
 };
@@ -31,23 +34,24 @@ test("roomUnrecordedCount never returns a negative value", () => {
   assert.equal(roomUnrecordedCount({ ...baseRoom, present_count: 31 }), 0);
 });
 
-test("priority list puts unchecked rooms before absence and lateness", () => {
-  const lateRoom = { ...baseRoom, id: 2, late_count: 3, name: "ม.1/2", present_count: 27 };
-  const absentRoom = { ...baseRoom, absent_count: 2, id: 3, name: "ม.1/3", present_count: 28 };
+test("attendance rooms use fixed classroom order instead of issue severity", () => {
+  const lateRoom = { ...baseRoom, class_level: "ม.4", id: 2, late_count: 3, name: "ม.4/2", present_count: 27, room: 2 };
+  const absentRoom = { ...baseRoom, absent_count: 2, class_level: "ม.2", id: 3, name: "ม.2/1", present_count: 28, room: 1 };
   const uncheckedRoom = {
     ...baseRoom,
     id: 4,
-    name: "ม.1/4",
+    name: "ม.1/2",
     present_count: 0,
+    room: 2,
     session_id: null,
   };
   const input = [lateRoom, absentRoom, uncheckedRoom];
 
   assert.deepEqual(
-    prioritizeAttendanceRooms(input).map((room) => room.name),
-    ["ม.1/4", "ม.1/3", "ม.1/2"],
+    sortAttendanceRooms(input).map((room) => room.name),
+    ["ม.1/2", "ม.2/1", "ม.4/2"],
   );
-  assert.deepEqual(input.map((room) => room.name), ["ม.1/2", "ม.1/3", "ม.1/4"]);
+  assert.deepEqual(input.map((room) => room.name), ["ม.4/2", "ม.2/1", "ม.1/2"]);
 });
 
 test("day state distinguishes urgent work, lateness watch, and all clear", () => {
@@ -77,6 +81,7 @@ test("attendance overview totals keep school and recording counts distinct", () 
 
   assert.deepEqual(attendanceOverviewTotals([baseRoom, uncheckedRoom]), {
     absent: 0,
+    authorizedLate: 0,
     checkedRooms: 1,
     late: 0,
     leave: 0,
@@ -98,15 +103,15 @@ test("attendance room focus accepts known values and filters prioritized rooms",
   assert.deepEqual(filterAttendanceRooms(rooms, "unchecked").map((room) => room.id), [2]);
   assert.deepEqual(filterAttendanceRooms(rooms, "absent").map((room) => room.id), [3]);
   assert.deepEqual(filterAttendanceRooms(rooms, "late").map((room) => room.id), [4]);
-  assert.deepEqual(filterAttendanceRooms(rooms, "all").map((room) => room.id), [2, 3, 4, 1]);
+  assert.deepEqual(filterAttendanceRooms(rooms, "all").map((room) => room.id), [1, 2, 3, 4]);
 });
 
 const staffRows = [
-  { attendance_id: 1, fullname: "ครูมา", is_verified: 1, status: "มาปฏิบัติงาน", user_id: 1 },
-  { attendance_id: null, fullname: "ครูยังไม่ลง", is_verified: 0, status: "ยังไม่ลงเวลา", user_id: 2 },
-  { attendance_id: 3, fullname: "ครูสาย", is_verified: 0, status: "สาย", user_id: 3 },
-  { attendance_id: 4, fullname: "ครูลา", is_verified: 1, status: "ลากิจ", user_id: 4 },
-  { attendance_id: 5, fullname: "ครูขาด", is_verified: 0, status: "ขาด", user_id: 5 },
+  { attendance_id: 1, fullname: "ครูมา", is_verified: 1, status: "มาปฏิบัติงาน", time_in: "07:30:00", user_id: 1 },
+  { attendance_id: null, fullname: "ครูยังไม่ลง", is_verified: 0, status: "ยังไม่ลงเวลา", time_in: null, user_id: 2 },
+  { attendance_id: 3, fullname: "ครูสาย", is_verified: 0, status: "สาย", time_in: "08:05:00", user_id: 3 },
+  { attendance_id: 4, fullname: "ครูลา", is_verified: 1, status: "ลากิจ", time_in: null, user_id: 4 },
+  { attendance_id: 5, fullname: "ครูขาด", is_verified: 0, status: "ขาด", time_in: null, user_id: 5 },
 ];
 
 test("staff daily totals separate missing and unverified work", () => {
@@ -123,17 +128,17 @@ test("staff daily totals separate missing and unverified work", () => {
   });
 });
 
-test("staff attention focus prioritizes missing, absence, and lateness", () => {
+test("staff daily lists put earlier check-ins first and missing check-ins last", () => {
   assert.equal(normalizeStaffDailyFocus("attention", "executive"), "attention");
   assert.equal(normalizeStaffDailyFocus(undefined, "executive"), "attention");
   assert.equal(normalizeStaffDailyFocus(undefined, "teacher"), "all");
   assert.equal(normalizeStaffDailyFocus("unknown", "admin"), "attention");
   assert.deepEqual(
     filterStaffDailyRows(staffRows, "attention").map((row) => row.user_id),
-    [2, 5, 3],
+    [3, 5, 2],
   );
   assert.deepEqual(filterStaffDailyRows(staffRows, "leave").map((row) => row.user_id), [4]);
-  assert.deepEqual(filterStaffDailyRows(staffRows, "unverified").map((row) => row.user_id), [5, 3]);
+  assert.deepEqual(filterStaffDailyRows(staffRows, "unverified").map((row) => row.user_id), [3, 5]);
 });
 
 test("monthly staff summary puts the lowest attendance rate first", () => {

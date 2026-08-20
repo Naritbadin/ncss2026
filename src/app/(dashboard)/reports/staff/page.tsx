@@ -2,7 +2,9 @@ import Link from "next/link";
 import type { RowDataPacket } from "mysql2";
 import { CheckCircle2, Settings2 } from "lucide-react";
 
+import { verifyTeacherAttendanceFromForm } from "@/actions/attendance";
 import { StaffAttendanceEditActionForm, StaffAttendanceResetActionForm } from "@/components/admin-attendance-forms";
+import { InlineActionForm } from "@/components/inline-action-form";
 import { pageParam, PaginationControls } from "@/components/pagination-controls";
 import { PdfExportButton } from "@/components/pdf-export-button";
 import { ReportHeader } from "@/components/report-header";
@@ -66,13 +68,16 @@ export default async function StaffReport({ searchParams }: Props) {
   const dailyFilter = normalizeStaffDailyFocus(params?.filter, user.role);
   const baseWhere = user.role === "teacher"
     ? "u.id=:userId"
-    : "u.role IN ('teacher','admin') AND u.deleted_at IS NULL";
+    : `u.role IN ('teacher','admin')
+       AND u.deleted_at IS NULL
+       AND COALESCE(t.employment_status,'ปฏิบัติงาน')='ปฏิบัติงาน'`;
 
   const [daily] = view === "daily"
     ? await db.execute<DailyRow[]>(
         `SELECT u.id user_id,ta.id attendance_id,CONCAT(u.prefix,u.firstname,' ',u.lastname) fullname,
          ta.time_in,ta.time_out,COALESCE(ta.status,'ยังไม่ลงเวลา') status,COALESCE(ta.is_verified,FALSE) is_verified
          FROM users u
+         LEFT JOIN teachers t ON t.user_id=u.id
          LEFT JOIN teacher_attendance ta ON ta.teacher_id=u.id AND ta.attendance_date=:date
          WHERE ${baseWhere} ORDER BY u.firstname`,
         user.role === "teacher" ? { date, userId: user.id } : { date },
@@ -87,6 +92,7 @@ export default async function StaffReport({ searchParams }: Props) {
          SUM(ta.status='ไปราชการ') official_count,SUM(ta.status='ขาด') absent_count,
          SUM(ta.status='ไม่ทราบสาเหตุ') unknown_count,COUNT(ta.id) total_count
          FROM users u
+         LEFT JOIN teachers t ON t.user_id=u.id
          LEFT JOIN teacher_attendance ta ON ta.teacher_id=u.id
            AND ta.attendance_date >= :monthStart
            AND ta.attendance_date < :monthEnd
@@ -211,7 +217,7 @@ export default async function StaffReport({ searchParams }: Props) {
 
         {view === "daily" ? (
           <>
-            <StaffDailyMobileList canManage={manageMode} date={date} rows={pagedDaily} />
+            <StaffDailyMobileList canManage={manageMode} canVerify={user.role === "admin"} date={date} rows={pagedDaily} />
             <div className="hidden lg:block">
               <Table className="min-w-[960px]" scrollLabel="รายชื่อและเวลาปฏิบัติงานของบุคลากร">
                 <TableHeader>
@@ -231,7 +237,7 @@ export default async function StaffReport({ searchParams }: Props) {
                       <TableCell>{row.time_in ?? "-"}</TableCell>
                       <TableCell>{row.time_out ?? "-"}</TableCell>
                       <TableCell><StatusBadge status={row.status} /></TableCell>
-                      <TableCell>{row.attendance_id ? <StatusBadge status={row.is_verified ? "ตรวจสอบแล้ว" : "รอตรวจสอบ"} /> : <span className="text-muted-foreground">-</span>}</TableCell>
+                      <TableCell><StaffVerificationControl canVerify={user.role === "admin"} row={row} /></TableCell>
                       {manageMode ? (
                         <TableCell className="space-y-2">
                           <StaffAttendanceEditForm date={date} row={row} />
@@ -278,10 +284,12 @@ export default async function StaffReport({ searchParams }: Props) {
 
 function StaffDailyMobileList({
   canManage,
+  canVerify,
   date,
   rows,
 }: {
   canManage: boolean;
+  canVerify: boolean;
   date: string;
   rows: DailyRow[];
 }) {
@@ -302,7 +310,7 @@ function StaffDailyMobileList({
               <StatusBadge status={row.status} />
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              {row.attendance_id ? <StatusBadge status={row.is_verified ? "ตรวจสอบแล้ว" : "รอตรวจสอบ"} /> : <span className="text-sm text-muted-foreground">ยังไม่มีรายการให้ตรวจ</span>}
+              <StaffVerificationControl canVerify={canVerify} row={row} />
               <Link className="inline-flex min-h-11 items-center text-sm font-medium text-brand hover:underline" href={`/reports/staff/people/${row.user_id}`}>
                 ดูประวัติ
               </Link>
@@ -326,6 +334,26 @@ function StaffDailyMobileList({
         </div>
       )}
     </div>
+  );
+}
+
+function StaffVerificationControl({ canVerify, row }: { canVerify: boolean; row: DailyRow }) {
+  if (!row.attendance_id) {
+    return <span className="text-sm text-muted-foreground">ยังไม่มีรายการให้ตรวจ</span>;
+  }
+  if (row.is_verified) {
+    return <StatusBadge status="ตรวจสอบแล้ว" />;
+  }
+  if (!canVerify) {
+    return <StatusBadge status="รอตรวจสอบ" />;
+  }
+  return (
+    <InlineActionForm action={verifyTeacherAttendanceFromForm} successMessage="ตรวจสอบรายการเรียบร้อยแล้ว">
+      <input name="attendanceId" type="hidden" value={row.attendance_id} />
+      <SubmitButton pendingText="กำลังตรวจสอบ" size="sm">
+        ตรวจสอบแล้ว
+      </SubmitButton>
+    </InlineActionForm>
   );
 }
 

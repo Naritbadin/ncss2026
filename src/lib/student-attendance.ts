@@ -1,5 +1,6 @@
 export const STUDENT_ATTENDANCE_STATUSES = [
   "มาเรียน",
+  "ขออนุญาตเข้าสาย",
   "สาย",
   "ลาป่วย",
   "ลากิจ",
@@ -8,10 +9,28 @@ export const STUDENT_ATTENDANCE_STATUSES = [
 
 export type StudentAttendanceStatus = (typeof STUDENT_ATTENDANCE_STATUSES)[number];
 
+export const AUTHORIZED_LATE_STATUS = "ขออนุญาตเข้าสาย" as const;
+
 type AttendanceRow = {
+  note?: unknown;
   status: unknown;
   studentId: number;
 };
+
+export function countsAsAttended(status: unknown) {
+  return status === "มาเรียน" || status === "สาย" || status === AUTHORIZED_LATE_STATUS;
+}
+
+export function requiresStudentAttendanceNote(status: unknown) {
+  return status === AUTHORIZED_LATE_STATUS;
+}
+
+export function hasValidStudentAttendanceNotes(rows: readonly AttendanceRow[]) {
+  return rows.every((row) => {
+    if (!requiresStudentAttendanceNote(row.status)) return true;
+    return typeof row.note === "string" && row.note.trim().length > 0 && row.note.trim().length <= 255;
+  });
+}
 
 export function isCompleteStudentAttendanceSubmission(
   rows: readonly AttendanceRow[],

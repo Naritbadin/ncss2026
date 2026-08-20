@@ -20,6 +20,7 @@ type ClassroomContextRow = RowDataPacket & {
 
 type StudentMonthlyAttendanceRow = RowDataPacket & {
   absent_count: number;
+  authorized_late_count: number;
   expected_count: number;
   fullname: string;
   late_count: number;
@@ -110,7 +111,8 @@ async function getStudentMonthlyAttendanceRows(
        CONCAT(COALESCE(s.prefix, ''), s.firstname, ' ', s.lastname) AS fullname,
        COUNT(DISTINCT sas.id) AS expected_count,
        COUNT(sar.id) AS total_count,
-       SUM(sar.status = 'มาเรียน') AS present_count,
+       SUM(sar.status IN ('มาเรียน', 'ขออนุญาตเข้าสาย')) AS present_count,
+       SUM(sar.status = 'ขออนุญาตเข้าสาย') AS authorized_late_count,
        SUM(sar.status = 'สาย') AS late_count,
        SUM(sar.status IN ('ลาป่วย', 'ลากิจ')) AS leave_count,
        SUM(sar.status = 'ขาด') AS absent_count
@@ -161,6 +163,7 @@ function drawRows(
   rows.forEach((row, index) => {
     const y = ROW_START_Y + index * ROW_STEP_Y;
     const present = Number(row.present_count ?? 0);
+    const authorizedLate = Number(row.authorized_late_count ?? 0);
     const late = Number(row.late_count ?? 0);
     const leave = Number(row.leave_count ?? 0);
     const absent = Number(row.absent_count ?? 0);
@@ -169,7 +172,7 @@ function drawRows(
 
     drawCenteredText(page, font, rowOffset + index + 1, 66.2, y);
     drawTopLeftText({ font, maxWidth: 130, page, size: TEXT_SIZE, text: row.fullname, x: 92.32, y });
-    drawCenteredText(page, font, present, 233.42, y);
+    drawCenteredText(page, font, authorizedLate ? `${present} (${authorizedLate})` : present, 233.42, y);
     drawCenteredText(page, font, late, 271.31, y);
     drawCenteredText(page, font, leave, 313.12, y);
     drawCenteredText(page, font, absent, 357.54, y);
@@ -196,7 +199,11 @@ function attendanceNote(row: StudentMonthlyAttendanceRow) {
   if (!expected || !total) return "ไม่มีข้อมูล";
 
   const missing = Math.max(expected - total, 0);
-  return missing ? `ข้อมูลไม่ครบ ${missing} วัน` : "";
+  const authorizedLate = Number(row.authorized_late_count ?? 0);
+  const details = [];
+  if (authorizedLate) details.push(`ขอสาย ${authorizedLate}`);
+  if (missing) details.push(`ข้อมูลไม่ครบ ${missing} วัน`);
+  return details.join(" · ");
 }
 
 function thaiMonthParts(month: string) {

@@ -68,7 +68,7 @@ export default async function StudentHomePage() {
     ),
     db.execute<AttendanceSummary[]>(
       `SELECT COUNT(*) total,
-              SUM(sar.status IN ('มาเรียน','สาย')) attended_count,
+              SUM(sar.status IN ('มาเรียน','ขออนุญาตเข้าสาย','สาย')) attended_count,
               SUM(sar.status='สาย') late_count,
               SUM(sar.status='ขาด') absent_count
        FROM student_attendance_records sar
@@ -118,7 +118,7 @@ export default async function StudentHomePage() {
         className="sm:grid-cols-2 lg:grid-cols-4"
         items={[
           { detail: "จากวันที่มีการเช็กชื่อ", icon: CalendarCheck, label: "บันทึกการมาเรียน", value: total },
-          { detail: "นับรวมมาเรียนและสาย", icon: CheckCircle2, label: "อัตรามาเรียน", value: attendanceRate },
+          { detail: "นับรวมมาเรียน ขออนุญาตเข้าสาย และสาย", icon: CheckCircle2, label: "อัตรามาเรียน", value: attendanceRate },
           { href: "/student/attendance", label: "มาสาย", value: Number(attendance?.late_count ?? 0) },
           { href: "/student/attendance", label: "ขาด", value: Number(attendance?.absent_count ?? 0) },
         ]}

@@ -18,17 +18,27 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { normalizeAttendanceRoomFocus } from "@/lib/attendance-dashboard";
+import {
+  attendancePercentage,
+  countExpectedSchoolDays,
+  formatAttendancePercentage,
+  monthlyAttendanceSummary,
+  monthlyRecordedResultsDetail,
+} from "@/lib/monthly-student-attendance";
 import { clampPage, pageOffset } from "@/lib/pagination";
 import { bangkokNow, formatThaiDate, monthRange, normalizeDateInput, normalizeMonthInput } from "@/lib/school-time";
 
 export const dynamic = "force-dynamic";
 
 type ClassroomRow = RowDataPacket & { id: number; name: string };
-type OverviewRow = RowDataPacket & { id:number;name:string;student_count:number;session_id:number|null;present_count:number;late_count:number;leave_count:number;absent_count:number };
+type OverviewRow = RowDataPacket & { id:number;name:string;class_level:string;room:number;student_count:number;session_id:number|null;present_count:number;authorized_late_count:number;late_count:number;leave_count:number;absent_count:number };
 type SummaryRow = RowDataPacket & { status: string; count: number };
+type CheckedDaysRow = RowDataPacket & { checked_days: number };
+type TermRangeRow = RowDataPacket & { ends_on: string; starts_on: string };
+type CalendarDayRow = RowDataPacket & { calendar_date: string; day_type: "holiday" | "school_day" };
 type PersonRow = RowDataPacket & {
   id: number; student_number: number | null; student_code: string; fullname: string;
-  status: string | null; note: string | null; present_count: number; late_count: number; leave_count: number; absent_count: number; total_count: number;
+  status: string | null; note: string | null; present_count: number; authorized_late_count: number; late_count: number; leave_count: number; absent_count: number; total_count: number;
 };
 type Props = { searchParams?: Promise<{ classroomId?: string; date?: string; focus?: string; mode?: string; month?: string; page?: string; view?: string }> };
 
@@ -56,7 +66,7 @@ function AttendancePersonMobileList({
   return (
     <div className="divide-y rounded-md border bg-card px-4 md:hidden">
       {people.map((person) => {
-        const attended = Number(person.present_count) + Number(person.late_count);
+        const attended = Number(person.present_count) + Number(person.authorized_late_count) + Number(person.late_count);
         const total = Number(person.total_count);
         const attendanceRate = total ? `${Math.round((attended / total) * 100)}%` : "-";
 
@@ -75,11 +85,12 @@ function AttendancePersonMobileList({
             </div>
 
             {view === "monthly" ? (
-              <div className="mt-3 grid grid-cols-4 gap-2 text-center text-sm">
-                <div className="rounded-md bg-muted px-2 py-2"><p className="text-xs text-muted-foreground">มา</p><p className="font-semibold tabular-nums">{person.present_count}</p></div>
-                <div className="rounded-md bg-muted px-2 py-2"><p className="text-xs text-muted-foreground">สาย</p><p className="font-semibold tabular-nums">{person.late_count}</p></div>
-                <div className="rounded-md bg-muted px-2 py-2"><p className="text-xs text-muted-foreground">ลา</p><p className="font-semibold tabular-nums">{person.leave_count}</p></div>
-                <div className="rounded-md bg-muted px-2 py-2"><p className="text-xs text-muted-foreground">ขาด</p><p className="font-semibold tabular-nums">{person.absent_count}</p></div>
+              <div className="mt-3 grid grid-cols-3 gap-2 text-center text-sm sm:grid-cols-5">
+                <div className="rounded-md bg-muted px-2 py-2"><p className="text-xs text-muted-foreground">มาเรียนปกติ</p><p className="font-semibold tabular-nums">{person.present_count} วัน</p></div>
+                <div className="rounded-md bg-sky-50 px-2 py-2"><p className="text-xs text-sky-800">ขอเข้าสาย</p><p className="font-semibold tabular-nums text-sky-900">{person.authorized_late_count} วัน</p></div>
+                <div className="rounded-md bg-muted px-2 py-2"><p className="text-xs text-muted-foreground">สาย</p><p className="font-semibold tabular-nums">{person.late_count} วัน</p></div>
+                <div className="rounded-md bg-muted px-2 py-2"><p className="text-xs text-muted-foreground">ลา</p><p className="font-semibold tabular-nums">{person.leave_count} วัน</p></div>
+                <div className="rounded-md bg-muted px-2 py-2"><p className="text-xs text-muted-foreground">ขาด</p><p className="font-semibold tabular-nums">{person.absent_count} วัน</p></div>
               </div>
             ) : null}
             {view === "daily" && person.note ? <p className="mt-3 text-sm text-muted-foreground">หมายเหตุ: {person.note}</p> : null}
@@ -120,8 +131,9 @@ export default async function AttendanceReportPage({ searchParams }: Props) {
   const classroom = classrooms.find((item) => item.id === requestedId) ?? classrooms[0];
   const classroomId = classroom?.id ?? 0;
   const [overview] = user.role !== "teacher" && view === "daily"
-    ? await db.execute<OverviewRow[]>(`SELECT c.id,c.name,COUNT(DISTINCT se.student_id) student_count,sas.id session_id,
+    ? await db.execute<OverviewRow[]>(`SELECT c.id,c.name,c.class_level,c.room,COUNT(DISTINCT se.student_id) student_count,sas.id session_id,
        COUNT(DISTINCT CASE WHEN sar.status='มาเรียน' THEN sar.id END) present_count,
+       COUNT(DISTINCT CASE WHEN sar.status='ขออนุญาตเข้าสาย' THEN sar.id END) authorized_late_count,
        COUNT(DISTINCT CASE WHEN sar.status='สาย' THEN sar.id END) late_count,
        COUNT(DISTINCT CASE WHEN sar.status IN ('ลาป่วย','ลากิจ') THEN sar.id END) leave_count,
        COUNT(DISTINCT CASE WHEN sar.status='ขาด' THEN sar.id END) absent_count
@@ -143,6 +155,7 @@ export default async function AttendanceReportPage({ searchParams }: Props) {
              WHERE sas.classroom_id=:classroomId
                AND sas.attendance_date >= :monthStart
                AND sas.attendance_date < :monthEnd
+               AND sas.status IN ('submitted','locked')
              GROUP BY sar.status`,
         view === "daily"
           ? { classroomId, date }
@@ -154,14 +167,15 @@ export default async function AttendanceReportPage({ searchParams }: Props) {
     ? await db.execute<PersonRow[]>(
         view === "daily"
           ? `SELECT s.id,se.student_number,s.student_code,CONCAT(s.prefix,s.firstname,' ',s.lastname) fullname,sar.status,sar.note,
-             0 present_count,0 late_count,0 leave_count,0 absent_count,0 total_count
+             0 present_count,0 authorized_late_count,0 late_count,0 leave_count,0 absent_count,0 total_count
              FROM student_enrollments se INNER JOIN students s ON s.id=se.student_id
              INNER JOIN academic_years ay ON ay.id=se.academic_year_id AND ay.is_active=TRUE
              LEFT JOIN student_attendance_sessions sas ON sas.classroom_id=se.classroom_id AND sas.attendance_date=:date
              LEFT JOIN student_attendance_records sar ON sar.session_id=sas.id AND sar.student_id=s.id
              WHERE se.classroom_id=:classroomId AND se.status='กำลังศึกษา' ORDER BY se.student_number`
           : `SELECT s.id,se.student_number,s.student_code,CONCAT(s.prefix,s.firstname,' ',s.lastname) fullname,NULL status,NULL note,
-             SUM(sar.status='มาเรียน') present_count,SUM(sar.status='สาย') late_count,
+             SUM(sar.status='มาเรียน') present_count,
+             SUM(sar.status='ขออนุญาตเข้าสาย') authorized_late_count,SUM(sar.status='สาย') late_count,
              SUM(sar.status IN ('ลาป่วย','ลากิจ')) leave_count,SUM(sar.status='ขาด') absent_count,
              COUNT(sar.id) total_count
              FROM student_enrollments se INNER JOIN students s ON s.id=se.student_id
@@ -169,6 +183,7 @@ export default async function AttendanceReportPage({ searchParams }: Props) {
              LEFT JOIN student_attendance_sessions sas ON sas.classroom_id=se.classroom_id
                AND sas.attendance_date >= :monthStart
                AND sas.attendance_date < :monthEnd
+               AND sas.status IN ('submitted','locked')
              LEFT JOIN student_attendance_records sar ON sar.session_id=sas.id AND sar.student_id=s.id
              WHERE se.classroom_id=:classroomId AND se.status='กำลังศึกษา'
              GROUP BY s.id,se.student_number,s.student_code,s.prefix,s.firstname,s.lastname ORDER BY se.student_number`,
@@ -178,16 +193,73 @@ export default async function AttendanceReportPage({ searchParams }: Props) {
       )
     : [[] as PersonRow[], []];
   const peopleTotal = people.length;
+  const monthlyContext = view === "monthly" && classroomId
+    ? await Promise.all([
+        db.execute<CheckedDaysRow[]>(
+          `SELECT COUNT(DISTINCT attendance_date) checked_days
+           FROM student_attendance_sessions
+           WHERE classroom_id=:classroomId
+             AND attendance_date>=:monthStart
+             AND attendance_date<:monthEnd
+             AND status IN ('submitted','locked')`,
+          { classroomId, monthEnd: selectedMonthRange.end, monthStart: selectedMonthRange.start },
+        ),
+        db.execute<TermRangeRow[]>(
+          `SELECT DATE_FORMAT(t.starts_on,'%Y-%m-%d') starts_on,
+                  DATE_FORMAT(t.ends_on,'%Y-%m-%d') ends_on
+           FROM terms t
+           INNER JOIN classrooms c ON c.academic_year_id=t.academic_year_id
+           WHERE c.id=:classroomId
+             AND t.starts_on<:monthEnd
+             AND t.ends_on>=:monthStart
+           ORDER BY t.starts_on`,
+          { classroomId, monthEnd: selectedMonthRange.end, monthStart: selectedMonthRange.start },
+        ),
+        db.execute<CalendarDayRow[]>(
+          `SELECT DATE_FORMAT(calendar_date,'%Y-%m-%d') calendar_date,day_type
+           FROM school_calendar
+           WHERE calendar_date>=:monthStart AND calendar_date<:monthEnd`,
+          { monthEnd: selectedMonthRange.end, monthStart: selectedMonthRange.start },
+        ),
+      ])
+    : null;
+  const checkedDays = Number(monthlyContext?.[0][0][0]?.checked_days ?? 0);
+  const expectedDays = monthlyContext
+    ? countExpectedSchoolDays({
+        calendarDays: monthlyContext[2][0].map((day) => ({ date: day.calendar_date, type: day.day_type })),
+        endExclusive: selectedMonthRange.end,
+        ranges: monthlyContext[1][0].map((term) => ({ end: term.ends_on, start: term.starts_on })),
+        start: selectedMonthRange.start,
+        through: today,
+      })
+    : 0;
   const page = clampPage(requestedPage, peopleTotal, PAGE_SIZE);
   const peopleOffset = pageOffset(page, PAGE_SIZE);
   const pagedPeople = people.slice(peopleOffset, peopleOffset + PAGE_SIZE);
   const total = Object.values(counts).reduce((sum, value) => sum + Number(value), 0);
-  const presentCount = Number(counts["มาเรียน"] ?? 0);
+  const authorizedLateCount = Number(counts["ขออนุญาตเข้าสาย"] ?? 0);
+  const ordinaryPresentCount = Number(counts["มาเรียน"] ?? 0);
+  const presentCount = ordinaryPresentCount + authorizedLateCount;
   const lateCount = Number(counts["สาย"] ?? 0);
   const leaveCount = Number(counts["ลาป่วย"] ?? 0) + Number(counts["ลากิจ"] ?? 0);
   const absentCount = Number(counts["ขาด"] ?? 0);
   const attendedCount = presentCount + lateCount;
   const attendanceRate = total ? Math.round((attendedCount / total) * 100) : 0;
+  const monthlySummary = monthlyAttendanceSummary({
+    absent: absentCount,
+    authorizedLate: authorizedLateCount,
+    checkedDays,
+    expectedDays,
+    late: lateCount,
+    leave: leaveCount,
+    present: ordinaryPresentCount,
+    studentCount: peopleTotal,
+    total,
+  });
+  const monthlyCompletionRate = attendancePercentage(
+    Math.min(monthlySummary.checkedDays, monthlySummary.expectedDays),
+    monthlySummary.expectedDays,
+  );
   const reportTitle = user.role === "teacher" ? "สรุปห้องที่ปรึกษา" : "รายงานการมาเรียน";
   const reportDescription = view === "daily"
     ? user.role === "teacher"
@@ -205,7 +277,7 @@ export default async function AttendanceReportPage({ searchParams }: Props) {
           { href: `?view=daily&classroomId=${classroomId}&date=${date}&focus=${focus}#school-overview`, label: "ภาพรวมรายวัน" },
           { href: `?view=daily&classroomId=${classroomId}&date=${date}&focus=${focus}#room-detail`, label: "รายห้องรายวัน" },
           { href: `?view=monthly&classroomId=${classroomId}&month=${month}#room-detail`, label: "รายห้องรายเดือน" },
-          { href: `/reports/attendance/absent?date=${date}`, label: "สาย / ลา / ขาด" },
+          { href: `/reports/attendance/absent?date=${date}`, label: "รายการติดตาม" },
         ]}
       />
 
@@ -220,13 +292,47 @@ export default async function AttendanceReportPage({ searchParams }: Props) {
           <p className="text-sm text-muted-foreground">{view === "daily" ? formatThaiDate(date) : `เดือน ${month}`}</p>
         </div>
       </div>
-      <MetricStrip className="lg:grid-cols-5" items={[
-        { detail: total ? `อัตรามาเรียน ${attendanceRate}%` : "ยังไม่มีข้อมูล", label: "ผลที่บันทึก", tone: "info", value: total.toLocaleString("th-TH") },
-        { label: "มาเรียน", tone: "success", value: presentCount.toLocaleString("th-TH") },
-        { label: "สาย", tone: "warning", value: lateCount.toLocaleString("th-TH") },
-        { label: "ลา", tone: "info", value: leaveCount.toLocaleString("th-TH") },
-        { label: "ขาด", tone: "danger", value: absentCount.toLocaleString("th-TH") },
-      ]} />
+      {view === "monthly" ? (
+        <div className="space-y-3">
+          <section aria-label="ฐานการคำนวณรายเดือน" className="grid overflow-hidden rounded-xl border bg-white sm:grid-cols-3 sm:divide-x">
+            <MonthlyBasis label="นักเรียนในห้อง" unit="คน" value={monthlySummary.studentCount} />
+            <MonthlyBasis
+              detail={monthlySummary.expectedDays ? `${formatAttendancePercentage(monthlyCompletionRate)} ของวันที่ควรเช็กถึงวันนี้` : "ยังไม่มีวันเรียนในช่วงที่เลือก"}
+              label="ความครบถ้วน"
+              unit="วัน"
+              value={monthlySummary.expectedDays
+                ? `${monthlySummary.checkedDays.toLocaleString("th-TH")} / ${monthlySummary.expectedDays.toLocaleString("th-TH")}`
+                : monthlySummary.checkedDays}
+            />
+            <MonthlyBasis
+              detail={monthlyRecordedResultsDetail({
+                checkedDays: monthlySummary.checkedDays,
+                recordedResults: monthlySummary.recordedStudentDays,
+                studentCount: monthlySummary.studentCount,
+              })}
+              label="ผลที่บันทึก"
+              unit="รายการ"
+              value={monthlySummary.recordedStudentDays}
+            />
+          </section>
+          <MetricStrip className="lg:grid-cols-5" items={[
+            { detail: total ? `มาเรียน ${attendedCount.toLocaleString("th-TH")} จาก ${total.toLocaleString("th-TH")} ผลที่บันทึก` : "ยังไม่มีผลเช็กชื่อ", label: "อัตรามาเรียน", tone: "success", value: formatAttendancePercentage(monthlySummary.attendanceRate) },
+            { detail: `${authorizedLateCount.toLocaleString("th-TH")} รายการ`, label: "ขออนุญาตเข้าสาย", tone: "info", value: formatAttendancePercentage(monthlySummary.authorizedLateRate) },
+            { detail: `${lateCount.toLocaleString("th-TH")} รายการ`, label: "สาย", tone: "warning", value: formatAttendancePercentage(monthlySummary.lateRate) },
+            { detail: `${leaveCount.toLocaleString("th-TH")} รายการ`, label: "ลา", tone: "info", value: formatAttendancePercentage(monthlySummary.leaveRate) },
+            { detail: `${absentCount.toLocaleString("th-TH")} รายการ`, label: "ขาด", tone: "danger", value: formatAttendancePercentage(monthlySummary.absentRate) },
+          ]} />
+        </div>
+      ) : (
+        <MetricStrip className="lg:grid-cols-6" items={[
+          { detail: total ? `อัตรามาเรียน ${attendanceRate}%` : "ยังไม่มีข้อมูล", label: "ผลที่บันทึก", tone: "info", value: total.toLocaleString("th-TH") },
+          { detail: "รวมผู้ขออนุญาตเข้าสาย", label: "มาเรียนรวม", tone: "success", value: presentCount.toLocaleString("th-TH") },
+          { label: "ขออนุญาตเข้าสาย", tone: "info", value: authorizedLateCount.toLocaleString("th-TH") },
+          { label: "สาย", tone: "warning", value: lateCount.toLocaleString("th-TH") },
+          { label: "ลา", tone: "info", value: leaveCount.toLocaleString("th-TH") },
+          { label: "ขาด", tone: "danger", value: absentCount.toLocaleString("th-TH") },
+        ]} />
+      )}
       <FilterToolbar className="space-y-4" label="ตัวกรองรายงานการมาเรียน">
         <header>
           <h2 className="flex items-center gap-2 font-semibold"><CalendarDays className="h-5 w-5" />เลือกช่วงรายงาน</h2>
@@ -289,7 +395,7 @@ export default async function AttendanceReportPage({ searchParams }: Props) {
         </header>
         <AttendancePersonMobileList classroomId={classroomId} month={month} people={pagedPeople} view={view} />
         <div className="hidden rounded-md border md:block">
-          <Table scrollLabel="ตารางประวัติการมาเรียนรายบุคคล"><TableHeader><TableRow><TableHead>เลขที่</TableHead><TableHead>ชื่อ-สกุล</TableHead>{view === "daily" ? <><TableHead>สถานะ</TableHead><TableHead>หมายเหตุ</TableHead></> : <><TableHead>มา</TableHead><TableHead>สาย</TableHead><TableHead>ลา</TableHead><TableHead>ขาด</TableHead><TableHead>อัตรามาเรียน</TableHead></>}</TableRow></TableHeader><TableBody>{pagedPeople.map((person) => <TableRow key={person.id}><TableCell>{person.student_number ?? "-"}</TableCell><TableCell><Link className="inline-flex min-h-11 items-center font-medium hover:underline" href={`/reports/attendance/students/${person.id}?classroomId=${classroomId}&month=${month}`}>{person.fullname}</Link></TableCell>{view === "daily" ? <><TableCell><StatusBadge status={person.status ?? "ยังไม่ยืนยัน"} /></TableCell><TableCell>{person.note ?? "-"}</TableCell></> : <><TableCell>{person.present_count}</TableCell><TableCell>{person.late_count}</TableCell><TableCell>{person.leave_count}</TableCell><TableCell>{person.absent_count}</TableCell><TableCell>{person.total_count ? `${Math.round(((Number(person.present_count)+Number(person.late_count))/Number(person.total_count))*100)}%` : "-"}</TableCell></>}</TableRow>)}</TableBody></Table>
+          <Table scrollLabel="ตารางประวัติการมาเรียนรายบุคคล"><TableHeader><TableRow><TableHead>เลขที่</TableHead><TableHead>ชื่อ-สกุล</TableHead>{view === "daily" ? <><TableHead>สถานะ</TableHead><TableHead>หมายเหตุ</TableHead></> : <><TableHead>มาเรียนปกติ (วัน)</TableHead><TableHead>ขอเข้าสาย (วัน)</TableHead><TableHead>สาย (วัน)</TableHead><TableHead>ลา (วัน)</TableHead><TableHead>ขาด (วัน)</TableHead><TableHead>อัตรามาเรียน</TableHead></>}</TableRow></TableHeader><TableBody>{pagedPeople.map((person) => <TableRow key={person.id}><TableCell>{person.student_number ?? "-"}</TableCell><TableCell><Link className="inline-flex min-h-11 items-center font-medium hover:underline" href={`/reports/attendance/students/${person.id}?classroomId=${classroomId}&month=${month}`}>{person.fullname}</Link></TableCell>{view === "daily" ? <><TableCell><StatusBadge status={person.status ?? "ยังไม่ยืนยัน"} /></TableCell><TableCell>{person.note ?? "-"}</TableCell></> : <><TableCell>{person.present_count}</TableCell><TableCell>{person.authorized_late_count}</TableCell><TableCell>{person.late_count}</TableCell><TableCell>{person.leave_count}</TableCell><TableCell>{person.absent_count}</TableCell><TableCell>{formatAttendancePercentage(attendancePercentage(Number(person.present_count)+Number(person.authorized_late_count)+Number(person.late_count), Number(person.total_count)))}</TableCell></>}</TableRow>)}</TableBody></Table>
         </div>
         <PaginationControls
           currentPage={page}
@@ -310,8 +416,19 @@ export default async function AttendanceReportPage({ searchParams }: Props) {
           </div>
         </details>
       ):null}
-      <p className="flex items-center gap-2 text-sm text-muted-foreground"><CalendarRange className="h-4 w-4" />รายเดือนคำนวณจากรอบเช็คชื่อที่ถูกยืนยันในเดือนที่เลือก</p>
+      <p className="flex items-center gap-2 text-sm text-muted-foreground"><CalendarRange className="h-4 w-4" />หนึ่งรายการหมายถึงผลเช็กชื่อของนักเรียน 1 คนใน 1 วัน และคำนวณเฉพาะรอบที่ส่งแล้วหรือถูกล็อก</p>
       </section>
+    </div>
+  );
+}
+
+function MonthlyBasis({ detail, label, unit, value }: { detail?: string; label: string; unit: string; value: number | string }) {
+  const displayValue = typeof value === "number" ? value.toLocaleString("th-TH") : value;
+  return (
+    <div className="p-4 sm:p-5">
+      <p className="text-sm text-muted-foreground">{label}</p>
+      <p className="mt-1 text-2xl font-semibold tabular-nums">{displayValue} <span className="text-sm font-medium text-muted-foreground">{unit}</span></p>
+      {detail ? <p className="mt-1 text-xs text-muted-foreground">{detail}</p> : null}
     </div>
   );
 }

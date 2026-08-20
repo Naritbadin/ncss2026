@@ -47,7 +47,7 @@ export default async function StaffAttendancePrintPage({ searchParams }: Props) 
          FROM users u
          LEFT JOIN teacher_attendance ta ON ta.teacher_id=u.id AND ta.attendance_date=:date
          WHERE ${baseWhere}
-         ORDER BY u.firstname,u.lastname`,
+         ORDER BY ta.time_in IS NULL,ta.time_in,ta.id IS NULL,u.firstname,u.lastname`,
         user.role === "teacher" ? { date, userId: user.id } : { date },
       )
     : await db.execute<MonthlyRow[]>(

@@ -19,6 +19,7 @@ type AcademicContextRow = RowDataPacket & {
 
 type StudentAttendanceRoomRow = RowDataPacket & {
   absent_count: number;
+  authorized_late_count: number;
   classroom_name: string;
   late_count: number;
   leave_count: number;
@@ -84,7 +85,8 @@ async function getStudentAttendanceRoomRows(date: string, academicYearId: number
         MAX(sas.id) AS session_id,
         MAX(sas.status) AS session_status,
         COUNT(DISTINCT sar.id) AS recorded_count,
-        COUNT(DISTINCT CASE WHEN sar.status = 'มาเรียน' THEN sar.id END) AS present_count,
+        COUNT(DISTINCT CASE WHEN sar.status IN ('มาเรียน', 'ขออนุญาตเข้าสาย') THEN sar.id END) AS present_count,
+        COUNT(DISTINCT CASE WHEN sar.status = 'ขออนุญาตเข้าสาย' THEN sar.id END) AS authorized_late_count,
         COUNT(DISTINCT CASE WHEN sar.status = 'สาย' THEN sar.id END) AS late_count,
         COUNT(DISTINCT CASE WHEN sar.status IN ('ลาป่วย', 'ลากิจ') THEN sar.id END) AS leave_count,
         COUNT(DISTINCT CASE WHEN sar.status = 'ขาด' THEN sar.id END) AS absent_count
@@ -143,6 +145,7 @@ function drawRows(page: PDFPage, font: PDFFont, rows: StudentAttendanceRoomRow[]
     const y = ROW_START_Y + index * ROW_STEP_Y;
     const studentCount = Number(row.student_count);
     const presentCount = Number(row.present_count);
+    const authorizedLateCount = Number(row.authorized_late_count);
     const lateCount = Number(row.late_count);
     const leaveCount = Number(row.leave_count);
     const absentCount = Number(row.absent_count);
@@ -150,7 +153,7 @@ function drawRows(page: PDFPage, font: PDFFont, rows: StudentAttendanceRoomRow[]
     const attendanceRate = studentCount ? ((attendedCount / studentCount) * 100).toFixed(2) : "0.00";
 
     drawCenteredText(page, font, row.classroom_name, 110.02, y);
-    drawCenteredText(page, font, presentCount, 195.81, y);
+    drawCenteredText(page, font, authorizedLateCount ? `${presentCount} (${authorizedLateCount})` : presentCount, 195.81, y);
     drawCenteredText(page, font, lateCount, 237.18, y);
     drawCenteredText(page, font, absentCount, 278.99, y);
     drawCenteredText(page, font, leaveCount, 320.36, y);
@@ -185,7 +188,11 @@ function attendanceNote(row: StudentAttendanceRoomRow) {
   if (row.session_status === "draft") return "ฉบับร่าง";
 
   const missingCount = Math.max(Number(row.student_count) - Number(row.recorded_count), 0);
-  return missingCount ? `ข้อมูลไม่ครบ ${missingCount} คน` : "";
+  const authorizedLateCount = Number(row.authorized_late_count ?? 0);
+  const details = [];
+  if (authorizedLateCount) details.push(`ขอสาย ${authorizedLateCount}`);
+  if (missingCount) details.push(`ข้อมูลไม่ครบ ${missingCount} คน`);
+  return details.join(" · ");
 }
 
 function thaiDateParts(date: string) {

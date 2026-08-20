@@ -7,6 +7,10 @@ import { TEACHER_ATTENDANCE_STATUSES, TEACHER_LEAVE_STATUSES } from "@/lib/atten
 import { db } from "@/lib/db";
 import { embedThaiFonts, loadPdfTemplate } from "@/lib/pdf/assets";
 import { drawTopLeftText, pdfYFromTop } from "@/lib/pdf/coordinates";
+import {
+  staffAttendancePageSequences,
+  sortStaffAttendanceDayRows,
+} from "@/lib/pdf/staff-attendance-day-layout";
 
 const TEMPLATE_FILE = "staff-attendance-day.pdf";
 const PAGE_ROW_LIMIT = 25;
@@ -29,6 +33,7 @@ const STATUS = {
 
 type StaffAttendanceDayRow = RowDataPacket & {
   admin_note: string | null;
+  attendance_id: number | null;
   fullname: string;
   status: string;
   time_in: string | null;
@@ -59,24 +64,29 @@ export async function createStaffAttendanceDayPdf(date: string, userId?: number)
 async function getStaffAttendanceRows(date: string, userId?: number) {
   const baseWhere = userId
     ? "u.id=:userId"
-    : "u.role IN ('teacher','admin') AND u.deleted_at IS NULL";
+    : `u.role IN ('teacher','admin')
+       AND u.deleted_at IS NULL
+       AND (t.employment_status IS NULL OR t.employment_status='ปฏิบัติงาน')`;
   const [rows] = await db.execute<StaffAttendanceDayRow[]>(
     `SELECT
+        ta.id AS attendance_id,
         CONCAT(COALESCE(u.prefix,''), u.firstname, ' ', u.lastname) AS fullname,
         ta.time_in,
         ta.time_out,
         COALESCE(ta.status, :missingStatus) AS status,
         ta.admin_note
      FROM users u
+     LEFT JOIN teachers t
+       ON t.user_id = u.id
+      AND t.deleted_at IS NULL
      LEFT JOIN teacher_attendance ta
        ON ta.teacher_id = u.id
       AND ta.attendance_date = :date
-     WHERE ${baseWhere}
-     ORDER BY u.firstname, u.lastname`,
+     WHERE ${baseWhere}`,
     userId ? { date, missingStatus: MISSING_STATUS, userId } : { date, missingStatus: MISSING_STATUS },
   );
 
-  return rows;
+  return sortStaffAttendanceDayRows(rows);
 }
 
 async function copyTemplatePages(pdfDoc: PDFDocument, count: number) {
@@ -109,9 +119,12 @@ function drawRows(
   rowOffset: number,
 ) {
   const size = DYNAMIC_TEXT_SIZE;
+  clearSequenceColumn(page);
+  const pageIndex = Math.floor(rowOffset / PAGE_ROW_LIMIT);
+  const sequences = staffAttendancePageSequences(rowOffset + rows.length, pageIndex, PAGE_ROW_LIMIT);
   rows.forEach((row, index) => {
     const y = ROW_START_Y + index * ROW_STEP_Y + (index >= 16 ? -0.3 : 0);
-    if (rowOffset) drawContinuedSequence(page, font, rowOffset + index + 1, y);
+    drawSequence(page, font, sequences[index]!, y);
     drawTopLeftText({ font, maxWidth: 140, page, size, text: row.fullname, x: 71.63, y });
     drawTopLeftText({ font, page, size, text: formatTime(row.time_in), x: 220.37, y });
     drawTopLeftText({ font, page, size, text: formatTime(row.time_out), x: 276.45, y });
@@ -119,19 +132,25 @@ function drawRows(
   });
 }
 
-function drawContinuedSequence(
+function clearSequenceColumn(page: PDFPage) {
+  for (let index = 0; index < PAGE_ROW_LIMIT; index += 1) {
+    const y = ROW_START_Y + index * ROW_STEP_Y + (index >= 16 ? -0.3 : 0);
+    page.drawRectangle({
+      color: rgb(1, 1, 1),
+      height: 14,
+      width: 17,
+      x: 45.5,
+      y: pdfYFromTop(page, y + 15.5),
+    });
+  }
+}
+
+function drawSequence(
   page: PDFPage,
   font: Parameters<typeof drawTopLeftText>[0]["font"],
   sequence: number,
   y: number,
 ) {
-  page.drawRectangle({
-    color: rgb(1, 1, 1),
-    height: 14,
-    width: 17,
-    x: 45.5,
-    y: pdfYFromTop(page, y + 15.5),
-  });
   const value = String(sequence);
   const x = 54 - font.widthOfTextAtSize(value, DYNAMIC_TEXT_SIZE) / 2;
   drawTopLeftText({ font, page, size: DYNAMIC_TEXT_SIZE, text: value, x, y });

@@ -23,7 +23,7 @@ export {
   informationStudentReasons,
   normalizeInformationRoomFocus,
   normalizeInformationStudentFocus,
-  prioritizeInformationRooms,
+  sortInformationRooms,
   prioritizeInformationStudents,
   sortClassLevels,
 } from "@/lib/information-dashboard-utils";
@@ -68,6 +68,7 @@ type AcademicYearRow = RowDataPacket & {
 
 type RoomRow = RowDataPacket & {
   absent_count: number;
+  authorized_late_count: number;
   advisor_names: string | null;
   class_level: string;
   female_count: number;
@@ -85,6 +86,7 @@ type RoomRow = RowDataPacket & {
 
 type StudentRow = RowDataPacket & {
   absent_count: number;
+  authorized_late_count: number;
   birth_date: string | null;
   firstname: string;
   gender: "M" | "F" | null;
@@ -117,6 +119,7 @@ type StudentProfileRow = RowDataPacket & {
 
 type TrendRow = RowDataPacket & {
   absent_count: number;
+  authorized_late_count: number;
   attendance_date: string;
   late_count: number;
   leave_count: number;
@@ -143,6 +146,7 @@ function numberValue(value: unknown) {
 
 function rowAttendance(row: {
   absent_count: unknown;
+  authorized_late_count: unknown;
   late_count: unknown;
   leave_count: unknown;
   present_count: unknown;
@@ -150,6 +154,7 @@ function rowAttendance(row: {
 }): AttendanceTotals {
   return {
     absent: numberValue(row.absent_count),
+    authorizedLate: numberValue(row.authorized_late_count),
     late: numberValue(row.late_count),
     leave: numberValue(row.leave_count),
     present: numberValue(row.present_count),
@@ -191,6 +196,7 @@ export async function getInformationRooms(academicYearId: number) {
             COALESCE(SUM(CASE WHEN s.id IS NOT NULL AND s.gender IS NULL THEN 1 ELSE 0 END),0) unknown_gender_count,
             COALESCE(att.recorded_count,0) recorded_count,
             COALESCE(att.present_count,0) present_count,
+            COALESCE(att.authorized_late_count,0) authorized_late_count,
             COALESCE(att.late_count,0) late_count,
             COALESCE(att.leave_count,0) leave_count,
             COALESCE(att.absent_count,0) absent_count,
@@ -205,6 +211,7 @@ export async function getInformationRooms(academicYearId: number) {
        SELECT sas.classroom_id,
               COUNT(sar.id) recorded_count,
               SUM(CASE WHEN sar.status='มาเรียน' THEN 1 ELSE 0 END) present_count,
+              SUM(CASE WHEN sar.status='ขออนุญาตเข้าสาย' THEN 1 ELSE 0 END) authorized_late_count,
               SUM(CASE WHEN sar.status='สาย' THEN 1 ELSE 0 END) late_count,
               SUM(CASE WHEN sar.status IN ('ลาป่วย','ลากิจ') THEN 1 ELSE 0 END) leave_count,
               SUM(CASE WHEN sar.status='ขาด' THEN 1 ELSE 0 END) absent_count
@@ -226,7 +233,7 @@ export async function getInformationRooms(academicYearId: number) {
      ) advisors ON advisors.classroom_id=c.id
      WHERE c.academic_year_id=:academicYearId
      GROUP BY c.id,c.name,c.class_level,c.room,
-              att.recorded_count,att.present_count,att.late_count,att.leave_count,att.absent_count,
+              att.recorded_count,att.present_count,att.authorized_late_count,att.late_count,att.leave_count,att.absent_count,
               advisors.advisor_names
      ORDER BY
        FIELD(c.class_level,'อ.1','อ.2','อ.3','ป.1','ป.2','ป.3','ป.4','ป.5','ป.6',
@@ -267,6 +274,7 @@ export async function getClassroomStudents({
          SELECT sar.student_id,
                 COUNT(sar.id) recorded_count,
                 SUM(CASE WHEN sar.status='มาเรียน' THEN 1 ELSE 0 END) present_count,
+                SUM(CASE WHEN sar.status='ขออนุญาตเข้าสาย' THEN 1 ELSE 0 END) authorized_late_count,
                 SUM(CASE WHEN sar.status='สาย' THEN 1 ELSE 0 END) late_count,
                 SUM(CASE WHEN sar.status IN ('ลาป่วย','ลากิจ') THEN 1 ELSE 0 END) leave_count,
                 SUM(CASE WHEN sar.status='ขาด' THEN 1 ELSE 0 END) absent_count
@@ -286,6 +294,7 @@ export async function getClassroomStudents({
             DATE_FORMAT(s.birth_date,'%Y-%m-%d') birth_date,se.student_number,
             COALESCE(att.recorded_count,0) recorded_count,
             COALESCE(att.present_count,0) present_count,
+            COALESCE(att.authorized_late_count,0) authorized_late_count,
             COALESCE(att.late_count,0) late_count,
             COALESCE(att.leave_count,0) leave_count,
             COALESCE(att.absent_count,0) absent_count,
@@ -336,6 +345,7 @@ export async function getClassroomTrend(academicYearId: number, classroomId: num
     `SELECT DATE_FORMAT(sas.attendance_date,'%Y-%m-%d') attendance_date,
             COUNT(sar.id) recorded_count,
             SUM(CASE WHEN sar.status='มาเรียน' THEN 1 ELSE 0 END) present_count,
+            SUM(CASE WHEN sar.status='ขออนุญาตเข้าสาย' THEN 1 ELSE 0 END) authorized_late_count,
             SUM(CASE WHEN sar.status='สาย' THEN 1 ELSE 0 END) late_count,
             SUM(CASE WHEN sar.status IN ('ลาป่วย','ลากิจ') THEN 1 ELSE 0 END) leave_count,
             SUM(CASE WHEN sar.status='ขาด' THEN 1 ELSE 0 END) absent_count
@@ -389,6 +399,7 @@ export async function getStudentInsights(academicYearId: number, studentId: numb
   const [[attendanceRow], [recentRows], [healthRows], [careRows]] = await Promise.all([
     db.execute<(RowDataPacket & {
       absent_count: number;
+      authorized_late_count: number;
       late_count: number;
       leave_count: number;
       present_count: number;
@@ -396,6 +407,7 @@ export async function getStudentInsights(academicYearId: number, studentId: numb
     })[]>(
       `SELECT COUNT(sar.id) recorded_count,
               SUM(CASE WHEN sar.status='มาเรียน' THEN 1 ELSE 0 END) present_count,
+              SUM(CASE WHEN sar.status='ขออนุญาตเข้าสาย' THEN 1 ELSE 0 END) authorized_late_count,
               SUM(CASE WHEN sar.status='สาย' THEN 1 ELSE 0 END) late_count,
               SUM(CASE WHEN sar.status IN ('ลาป่วย','ลากิจ') THEN 1 ELSE 0 END) leave_count,
               SUM(CASE WHEN sar.status='ขาด' THEN 1 ELSE 0 END) absent_count

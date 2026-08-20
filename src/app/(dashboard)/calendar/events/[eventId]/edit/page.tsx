@@ -8,12 +8,13 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { requireRole } from "@/lib/auth";
+import { canManageCalendarEvent } from "@/lib/calendar-access";
 import { db } from "@/lib/db";
 
 type Props = { params: Promise<{ eventId: string }> };
 
 export default async function EditEvent({ params }: Props) {
-  const user = await requireRole(["admin", "teacher"]);
+  const user = await requireRole(["admin", "teacher", "executive"]);
   const { eventId } = await params;
   const [rows] = await db.execute<RowDataPacket[]>(
     `SELECT id,DATE_FORMAT(event_date,'%Y-%m-%d') event_date,start_time,end_time,title,
@@ -21,7 +22,7 @@ export default async function EditEvent({ params }: Props) {
     { id: Number(eventId) },
   );
   const event = rows[0];
-  if (!event || (user.role !== "admin" && Number(event.created_by_user_id) !== user.id)) notFound();
+  if (!event || !canManageCalendarEvent(user.role, user.id, Number(event.created_by_user_id))) notFound();
 
   return (
     <div className="max-w-2xl space-y-6">

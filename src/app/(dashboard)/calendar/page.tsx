@@ -2,14 +2,18 @@ import type { RowDataPacket } from "mysql2";
 import { CalendarDays, MapPin, Trash2 } from "lucide-react";
 
 import { deleteCalendarEvent, deleteSchoolCalendarDay } from "@/actions/calendar";
+import { saveSchoolCalendarDay } from "@/actions/settings";
 import { CalendarEventDrawer } from "@/components/calendar-event-drawer";
 import { InlineActionForm } from "@/components/inline-action-form";
 import { Card, CardContent } from "@/components/ui/card";
+import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
 import { SchoolCalendarGrid, type CalendarGridDay, type CalendarGridEvent } from "@/components/school-calendar-grid";
+import { Select } from "@/components/ui/select";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { requireRole } from "@/lib/auth";
+import { canManageCalendarEvent, canManageSchoolCalendar } from "@/lib/calendar-access";
 import { db } from "@/lib/db";
 import { bangkokNow, isWeekend, monthRange } from "@/lib/school-time";
 
@@ -57,6 +61,7 @@ export default async function CalendarPage({ searchParams }: Props) {
   const range = selectedRange ?? monthRange(current);
   if (!range) throw new Error("INVALID_CURRENT_MONTH");
   const month = selectedMonth;
+  const canManageDays = canManageSchoolCalendar(user.role);
 
   const [events] = await db.execute<EventRow[]>(
     `SELECT e.id,DATE_FORMAT(e.event_date,'%Y-%m-%d') event_date,e.start_time,e.end_time,
@@ -93,7 +98,7 @@ export default async function CalendarPage({ searchParams }: Props) {
     location: event.location,
     eventType: event.event_type,
     creatorName: event.creator_name,
-    canEdit: user.role === "admin" || user.id === Number(event.created_by_user_id),
+    canEdit: canManageCalendarEvent(user.role, user.id, Number(event.created_by_user_id)),
   }));
   const monthLabel = new Intl.DateTimeFormat("th-TH", {
     month: "long",
@@ -111,7 +116,7 @@ export default async function CalendarPage({ searchParams }: Props) {
               <Input aria-label="เลือกเดือน" defaultValue={month} name="month" type="month" />
               <SubmitButton pendingText="กำลังเปิด" variant="outline">เปิดเดือน</SubmitButton>
             </form>
-            {user.role !== "executive" ? <CalendarEventDrawer defaultDate={defaultEventDate} /> : null}
+            <CalendarEventDrawer defaultDate={defaultEventDate} />
           </>
         }
         description={`${monthLabel} · กิจกรรม งาน วันเรียน และวันหยุดของโรงเรียน`}
@@ -139,7 +144,7 @@ export default async function CalendarPage({ searchParams }: Props) {
                   {event.location ? <p className="mt-1 flex items-center gap-1 text-sm text-muted-foreground"><MapPin className="h-4 w-4" />{event.location}</p> : null}
                   {event.description ? <p className="mt-2 text-sm">{event.description}</p> : null}
                 </div>
-                {user.role === "admin" || user.id === Number(event.created_by_user_id) ? (
+                {canManageCalendarEvent(user.role, user.id, Number(event.created_by_user_id)) ? (
                   <div className="flex gap-2">
                     <CalendarEventDrawer
                       defaultDate={event.event_date}
@@ -163,12 +168,37 @@ export default async function CalendarPage({ searchParams }: Props) {
           </div>
       </section>
 
-      {user.role === "admin" && days.length ? (
+      {canManageDays ? (
         <section className="space-y-4" aria-labelledby="calendar-days-title">
           <header>
             <h2 className="font-semibold" id="calendar-days-title">จัดการวันหยุดและวันเรียนชดเชย</h2>
-            <p className="mt-1 text-sm text-muted-foreground">รายการวันที่ถูกกำหนดต่างจากปฏิทินปกติ</p>
+            <p className="mt-1 text-sm text-muted-foreground">เพิ่มหรือแก้ไขวันที่ซึ่งต่างจากปฏิทินปกติ และลบรายการที่ไม่ใช้แล้ว</p>
           </header>
+          <Card>
+            <CardContent className="pt-6">
+              <InlineActionForm
+                action={saveSchoolCalendarDay}
+                className="grid gap-3 sm:grid-cols-[1fr_160px]"
+                feedbackClassName="sm:col-span-2"
+                successMessage="บันทึกวันในปฏิทินเรียบร้อย"
+              >
+                <FormField label="วันที่" required>
+                  <Input name="date" required type="date" />
+                </FormField>
+                <FormField label="ประเภทวัน" required>
+                  <Select name="dayType">
+                    <option value="holiday">วันหยุด</option>
+                    <option value="school_day">วันเรียน</option>
+                  </Select>
+                </FormField>
+                <FormField className="sm:col-span-2" label="ชื่อวันหรือหมายเหตุ">
+                  <Input name="title" placeholder="เช่น วันมาฆบูชา หรือเรียนชดเชย" />
+                </FormField>
+                <SubmitButton className="w-full sm:w-fit" pendingText="กำลังบันทึก">บันทึกปฏิทิน</SubmitButton>
+              </InlineActionForm>
+            </CardContent>
+          </Card>
+          {days.length ? (
             <div className="divide-y rounded-md border bg-card px-4">
               {days.map((day) => (
                 <div className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between" key={day.calendar_date}>
@@ -177,6 +207,11 @@ export default async function CalendarPage({ searchParams }: Props) {
                 </div>
               ))}
             </div>
+          ) : (
+            <p className="rounded-md border bg-card px-4 py-8 text-center text-sm text-muted-foreground">
+              ยังไม่มีวันหยุดพิเศษหรือวันเรียนชดเชยในเดือนนี้
+            </p>
+          )}
         </section>
       ) : null}
     </div>

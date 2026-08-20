@@ -20,7 +20,7 @@ export const PDF_REPORTS = {
     endpoint: "/reports/pdf/student-attendance-room-day",
   },
   studentAbsent: {
-    label: "PDF สาย / ลา / ขาด",
+    label: "PDF รายการติดตาม",
     template: "student-attendance-absent.pdf",
     endpoint: "/reports/pdf/student-attendance-absent",
   },

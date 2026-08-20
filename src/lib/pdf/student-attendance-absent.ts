@@ -11,7 +11,7 @@ const ROW_START_Y = 166.7;
 const ROW_STEP_Y = 19.8;
 const TEXT_SIZE = 14;
 
-export type StudentAbsentStatusFilter = "all" | "late" | "leave" | "absent";
+export type StudentAbsentStatusFilter = "all" | "authorized-late" | "late" | "leave" | "absent";
 
 interface AcademicContextRow extends RowDataPacket {
   buddhist_year: number;
@@ -21,7 +21,7 @@ interface AcademicContextRow extends RowDataPacket {
 interface StudentAttendanceExceptionRow extends RowDataPacket {
   fullname: string;
   classroom_name: string;
-  attendance_status: "สาย" | "ลาป่วย" | "ลากิจ" | "ขาด";
+  attendance_status: "ขออนุญาตเข้าสาย" | "สาย" | "ลาป่วย" | "ลากิจ" | "ขาด";
   attendance_note: string | null;
 }
 
@@ -122,6 +122,7 @@ async function getAttendanceRows(
 
   const statusWhere = {
     all: "sar.status <> 'มาเรียน'",
+    "authorized-late": "sar.status = 'ขออนุญาตเข้าสาย'",
     late: "sar.status = 'สาย'",
     leave: "sar.status IN ('ลาป่วย', 'ลากิจ')",
     absent: "sar.status = 'ขาด'",
@@ -239,6 +240,9 @@ function drawCenteredText(
 
 function formatNote(row: StudentAttendanceExceptionRow): string {
   const note = row.attendance_note?.trim();
+  if (row.attendance_status === "ขออนุญาตเข้าสาย") {
+    return note ? `ขอเข้าสาย ${note}` : "ขออนุญาตเข้าสาย";
+  }
   if (row.attendance_status === "ลาป่วย" || row.attendance_status === "ลากิจ") {
     return note ? `${row.attendance_status} ${note}` : row.attendance_status;
   }

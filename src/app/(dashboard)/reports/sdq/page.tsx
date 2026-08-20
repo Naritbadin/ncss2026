@@ -37,11 +37,13 @@ type SummaryRow = RowDataPacket & {
 type ClassroomRow = RowDataPacket & {
   classroom_id: number;
   classroom_name: string;
+  class_level: string;
   total_students: number;
   student_done: number;
   parent_done: number;
   teacher_done: number;
   risk_count: number;
+  room: number;
   problem_count: number;
 };
 
@@ -87,7 +89,7 @@ export default async function SdqReportPage({ searchParams }: Props) {
     ),
     db.execute<ClassroomRow[]>(
       `SELECT c.id classroom_id,
-              c.name classroom_name,
+              c.name classroom_name,c.class_level,c.room,
               COUNT(DISTINCT s.id) total_students,
               COUNT(DISTINCT CASE WHEN a.evaluator_role = 'student' THEN s.id END) student_done,
               COUNT(DISTINCT CASE WHEN a.evaluator_role = 'parent' THEN s.id END) parent_done,
@@ -124,11 +126,13 @@ export default async function SdqReportPage({ searchParams }: Props) {
   ]);
   const summary = summaryRows[0];
   const classroomSignals = classrooms.map<SdqClassroomSignal>((row) => ({
+    classLevel: row.class_level,
     id: Number(row.classroom_id),
     name: row.classroom_name,
     parentDone: Number(row.parent_done ?? 0),
     problemCount: Number(row.problem_count ?? 0),
     riskCount: Number(row.risk_count ?? 0),
+    room: Number(row.room),
     studentDone: Number(row.student_done ?? 0),
     teacherDone: Number(row.teacher_done ?? 0),
     totalStudents: Number(row.total_students ?? 0),
@@ -143,7 +147,7 @@ export default async function SdqReportPage({ searchParams }: Props) {
   };
   const page = clampPage(requestedPage, filteredClassrooms.length, PAGE_SIZE);
   const pagedClassrooms = filteredClassrooms.slice(pageOffset(page, PAGE_SIZE), pageOffset(page, PAGE_SIZE) + PAGE_SIZE);
-  const chartData = classroomSignals.map((row) => ({
+  const chartData = filterSdqClassrooms(classroomSignals, "all").map((row) => ({
     classroomName: row.name,
     parentDone: row.parentDone,
     problemCount: row.problemCount,

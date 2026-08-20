@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { AlertCircle, CheckCircle2 } from "lucide-react";
 
 import { updateStudentAttendanceRecordAdminAction, updateTeacherAttendanceAdminAction, type ActionResult } from "@/actions/attendance";
@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { TEACHER_ATTENDANCE_STATUSES } from "@/lib/attendance-status";
+import { STUDENT_ATTENDANCE_STATUSES } from "@/lib/student-attendance";
 import { cn } from "@/lib/utils";
 
 const initialState: ActionResult = { ok: false, message: "" };
@@ -191,19 +192,28 @@ export function StudentAttendanceEditActionForm({
   status: string;
 }) {
   const [state, action] = useActionState(updateStudentAttendanceRecordAdminAction, initialState);
+  const [selectedStatus, setSelectedStatus] = useState(status);
 
   return (
     <form action={action} className={cn("space-y-2", className)}>
       <div className={stacked ? "grid gap-2" : "grid min-w-[480px] grid-cols-[130px_1fr_1fr_auto] gap-2"}>
         <input name="recordId" type="hidden" value={recordId} />
-        <Select aria-label="สถานะการมาเรียน" name="status" defaultValue={status}>
-          <option>มาเรียน</option>
-          <option>สาย</option>
-          <option>ลาป่วย</option>
-          <option>ลากิจ</option>
-          <option>ขาด</option>
+        <Select
+          aria-label="สถานะการมาเรียน"
+          name="status"
+          onChange={(event) => setSelectedStatus(event.target.value)}
+          value={selectedStatus}
+        >
+          {STUDENT_ATTENDANCE_STATUSES.map((item) => <option key={item}>{item}</option>)}
         </Select>
-        <Input aria-label="หมายเหตุการมาเรียน" name="note" defaultValue={note ?? ""} placeholder="หมายเหตุ เช่น ผู้ปกครองแจ้งลา" />
+        <Input
+          aria-label="หมายเหตุการมาเรียน"
+          name="note"
+          defaultValue={note ?? ""}
+          maxLength={255}
+          placeholder={selectedStatus === "ขออนุญาตเข้าสาย" ? "จำเป็น เช่น ผู้ปกครองพาไปทำฟัน" : "หมายเหตุ เช่น ผู้ปกครองแจ้งลา"}
+          required={selectedStatus === "ขออนุญาตเข้าสาย"}
+        />
         <Input aria-label="เหตุผลที่แก้ไขการมาเรียน" name="reason" required placeholder="เช่น แก้ตามใบลา หรือครูแจ้งแก้ไข" />
         <SubmitButton pendingText="กำลังบันทึกสถานะ" size="sm">บันทึกสถานะนักเรียน</SubmitButton>
       </div>

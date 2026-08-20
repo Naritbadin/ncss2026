@@ -13,6 +13,7 @@ import {
 } from "recharts";
 
 export type AttendanceOverviewItem = {
+  authorizedLate: number;
   id: number;
   name: string;
   studentCount: number;
@@ -30,6 +31,7 @@ type Props = {
 };
 
 const colors = {
+  authorizedLate: "#0284c7",
   present: "#2f855a",
   late: "#c7360a",
   leave: "#2c6f86",
@@ -51,7 +53,8 @@ function ChartTooltip({ active, payload }: { active?: boolean; payload?: Array<{
       </div>
       <p className="mt-1 text-muted-foreground">นักเรียนทั้งหมด {room.studentCount} คน</p>
       <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 tabular-nums">
-        <span>มาเรียน {room.present}</span><span>สาย {room.late}</span>
+        <span>มาเรียน {room.present}</span><span>ขอเข้าสาย {room.authorizedLate}</span>
+        <span>สาย {room.late}</span>
         <span>ลา {room.leave}</span><span>ขาด {room.absent}</span>
         <span className="col-span-2">ยังไม่บันทึก {room.unrecorded}</span>
       </div>
@@ -83,6 +86,7 @@ export function AttendanceOverviewChart({ data, date }: Props) {
           <Tooltip content={<ChartTooltip />} cursor={{ fill: "#f5e6d0" }} />
           <Legend iconType="circle" wrapperStyle={{ fontSize: 13, paddingTop: 12 }} />
           <Bar activeBar={{ opacity: 0.86 }} dataKey="present" fill={colors.present} isAnimationActive={false} name="มาเรียน" stackId="attendance" />
+          <Bar activeBar={{ opacity: 0.86 }} dataKey="authorizedLate" fill={colors.authorizedLate} isAnimationActive={false} name="ขออนุญาตเข้าสาย" stackId="attendance" />
           <Bar activeBar={{ opacity: 0.86 }} dataKey="late" fill={colors.late} isAnimationActive={false} name="สาย" stackId="attendance" />
           <Bar activeBar={{ opacity: 0.86 }} dataKey="leave" fill={colors.leave} isAnimationActive={false} name="ลา" stackId="attendance" />
           <Bar activeBar={{ opacity: 0.86 }} dataKey="absent" fill={colors.absent} isAnimationActive={false} name="ขาด" stackId="attendance" />

@@ -73,6 +73,7 @@ export default async function InformationDashboardPage({ searchParams }: Props) 
   }));
   const attendanceChart: AttendanceChartItem[] = [
     { color: "#2f855a", name: "มาเรียน", value: school.present },
+    { color: "#0284c7", name: "ขออนุญาตเข้าสาย", value: school.authorizedLate },
     { color: "#c7360a", name: "สาย", value: school.late },
     { color: "#2c6f86", name: "ลา", value: school.leave },
     { color: "#9b0f06", name: "ขาด", value: school.absent },
@@ -117,7 +118,7 @@ export default async function InformationDashboardPage({ searchParams }: Props) 
           value={`${number(school.averageClassSize)} คน`}
         />
         <Metric
-          detail={`จาก ${number(school.recorded)} บันทึกการมาเรียน`}
+          detail={`ขออนุญาตเข้าสาย ${number(school.authorizedLate)} · จาก ${number(school.recorded)} บันทึก`}
           icon={School}
           label="อัตรามาเรียนสะสม"
           value={rateLabel(schoolAttendanceRate)}

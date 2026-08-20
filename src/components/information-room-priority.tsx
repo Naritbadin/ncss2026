@@ -52,7 +52,7 @@ export function InformationRoomPriority({ academicYearId, focus, rooms }: Props)
               {attentionCount ? `ห้องที่ควรติดตาม ${attentionCount.toLocaleString("th-TH")} ห้อง` : "ข้อมูลทุกห้องเรียบร้อย"}
             </h2>
             <p className="mt-1 max-w-3xl text-sm leading-6 text-muted-foreground">
-              จัดอันดับจากการขาดเรียน การมาสาย ห้องที่ยังไม่มีครูที่ปรึกษา และข้อมูลนักเรียนที่ยังไม่ครบ เพื่อให้เริ่มตรวจจากเรื่องสำคัญก่อน
+              กรองห้องที่ต้องติดตาม แล้วเรียงตามระดับชั้นและเลขห้องจากน้อยไปมาก เพื่อให้ค้นหาห้องได้คงที่
             </p>
           </div>
         </div>

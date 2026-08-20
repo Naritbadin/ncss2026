@@ -15,6 +15,7 @@ test("attendance draft reports totals, changes, attention, and roster completene
 
   assert.deepEqual(summary.counts, {
     "มาเรียน": 1,
+    "ขออนุญาตเข้าสาย": 0,
     "สาย": 1,
     "ลาป่วย": 0,
     "ลากิจ": 0,
@@ -24,6 +25,17 @@ test("attendance draft reports totals, changes, attention, and roster completene
   assert.equal(summary.changedCount, 1);
   assert.equal(summary.incompleteCount, 0);
   assert.equal(summary.canSubmit, true);
+});
+
+test("attendance draft blocks authorized late until its note is filled", () => {
+  const students = [{ id: 1, initialStatus: "มาเรียน" as const }];
+  const selected = { 1: "ขออนุญาตเข้าสาย" as const };
+
+  assert.equal(summarizeStudentAttendanceDraft(students, selected).canSubmit, false);
+  const summary = summarizeStudentAttendanceDraft(students, selected, { 1: "ผู้ปกครองพาไปพบแพทย์" });
+  assert.equal(summary.canSubmit, true);
+  assert.equal(summary.attentionCount, 1);
+  assert.equal(summary.missingRequiredNoteCount, 0);
 });
 
 test("attendance draft cannot submit while any roster status is missing", () => {

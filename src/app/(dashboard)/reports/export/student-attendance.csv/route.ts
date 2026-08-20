@@ -10,7 +10,9 @@ type Row = RowDataPacket & {
   student_number: number | null;
   student_code: string;
   fullname: string;
+  note: string | null;
   status: string | null;
+  authorized_late_count: number;
   present_count: number;
   late_count: number;
   leave_count: number;
@@ -42,7 +44,7 @@ export async function GET(request: Request) {
   const [rows] = await db.execute<Row[]>(
     view === "daily"
       ? `SELECT c.name classroom_name,se.student_number,s.student_code,CONCAT(s.prefix,s.firstname,' ',s.lastname) fullname,
-                sar.status,0 present_count,0 late_count,0 leave_count,0 absent_count,0 total_count
+                sar.status,sar.note,0 present_count,0 authorized_late_count,0 late_count,0 leave_count,0 absent_count,0 total_count
          FROM student_enrollments se
          ${teacherFilter}
          INNER JOIN students s ON s.id=se.student_id
@@ -53,8 +55,9 @@ export async function GET(request: Request) {
          WHERE se.status='กำลังศึกษา' ${classroomFilter}
          ORDER BY c.class_level,c.room,se.student_number`
       : `SELECT c.name classroom_name,se.student_number,s.student_code,CONCAT(s.prefix,s.firstname,' ',s.lastname) fullname,
-                NULL status,
-                SUM(sar.status='มาเรียน') present_count,
+                NULL status,NULL note,
+                SUM(sar.status IN ('มาเรียน','ขออนุญาตเข้าสาย')) present_count,
+                SUM(sar.status='ขออนุญาตเข้าสาย') authorized_late_count,
                 SUM(sar.status='สาย') late_count,
                 SUM(sar.status IN ('ลาป่วย','ลากิจ')) leave_count,
                 SUM(sar.status='ขาด') absent_count,
@@ -67,6 +70,7 @@ export async function GET(request: Request) {
          LEFT JOIN student_attendance_sessions sas ON sas.classroom_id=se.classroom_id
            AND sas.attendance_date >= :monthStart
            AND sas.attendance_date < :monthEnd
+           AND sas.status IN ('submitted','locked')
          LEFT JOIN student_attendance_records sar ON sar.session_id=sas.id AND sar.student_id=s.id
          WHERE se.status='กำลังศึกษา' ${classroomFilter}
          GROUP BY c.name,c.class_level,c.room,se.student_number,s.student_code,s.prefix,s.firstname,s.lastname
@@ -81,12 +85,12 @@ export async function GET(request: Request) {
   );
 
   const header = view === "daily"
-    ? ["classroom", "student_number", "student_code", "fullname", "status"]
-    : ["classroom", "student_number", "student_code", "fullname", "present", "late", "leave", "absent", "total"];
+    ? ["classroom", "student_number", "student_code", "fullname", "status", "note"]
+    : ["classroom", "student_number", "student_code", "fullname", "present_including_authorized_late", "authorized_late", "late", "leave", "absent", "total"];
   const body = rows.map((row) => (
     view === "daily"
-      ? [row.classroom_name, row.student_number, row.student_code, row.fullname, row.status ?? "ยังไม่ยืนยัน"]
-      : [row.classroom_name, row.student_number, row.student_code, row.fullname, row.present_count, row.late_count, row.leave_count, row.absent_count, row.total_count]
+      ? [row.classroom_name, row.student_number, row.student_code, row.fullname, row.status ?? "ยังไม่ยืนยัน", row.note ?? ""]
+      : [row.classroom_name, row.student_number, row.student_code, row.fullname, row.present_count, row.authorized_late_count, row.late_count, row.leave_count, row.absent_count, row.total_count]
   ));
   const csv = toCsv(header, body);
   return csvDownloadResponse(csv, `student-attendance-${view === "daily" ? date : month}.csv`);

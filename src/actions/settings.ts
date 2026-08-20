@@ -64,13 +64,14 @@ export async function updateAttendanceSettings(formData: FormData) {
 }
 
 export async function saveSchoolCalendarDay(formData: FormData) {
-  const admin=await requireRole(["admin"]); const date=normalizeDateInput(String(formData.get("date")??"")); const dayType=String(formData.get("dayType")??""); const title=String(formData.get("title")??"").trim();
+  const actor=await requireRole(["admin","executive"]); const date=normalizeDateInput(String(formData.get("date")??"")); const dayType=String(formData.get("dayType")??""); const title=String(formData.get("title")??"").trim();
   if(!date||!["school_day","holiday"].includes(dayType)||title.length>180)throw new Error("INVALID_CALENDAR_DAY");
   await withTransaction(async (connection) => {
-    await connection.execute(`INSERT INTO school_calendar(calendar_date,day_type,title,created_by_user_id) VALUES(:date,:dayType,:title,:adminId) ON DUPLICATE KEY UPDATE day_type=VALUES(day_type),title=VALUES(title),created_by_user_id=VALUES(created_by_user_id)`,{date,dayType,title:title||null,adminId:admin.id});
-    await connection.execute(`INSERT INTO audit_logs(actor_user_id,action,entity_table,new_values) VALUES(:adminId,'update_school_calendar','school_calendar',JSON_OBJECT('date',:date,'day_type',:dayType,'title',:title))`,{adminId:admin.id,date,dayType,title});
+    await connection.execute(`INSERT INTO school_calendar(calendar_date,day_type,title,created_by_user_id) VALUES(:date,:dayType,:title,:actorId) ON DUPLICATE KEY UPDATE day_type=VALUES(day_type),title=VALUES(title),created_by_user_id=VALUES(created_by_user_id)`,{date,dayType,title:title||null,actorId:actor.id});
+    await connection.execute(`INSERT INTO audit_logs(actor_user_id,action,entity_table,new_values) VALUES(:actorId,'update_school_calendar','school_calendar',JSON_OBJECT('date',:date,'day_type',:dayType,'title',:title))`,{actorId:actor.id,date,dayType,title});
   });
   revalidatePath("/admin/settings");
+  revalidatePath("/calendar");
 }
 
 export async function createExecutiveAccount(formData: FormData) {

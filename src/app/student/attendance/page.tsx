@@ -21,6 +21,7 @@ type AttendanceRow = RowDataPacket & {
 
 type SummaryRow = RowDataPacket & {
   absent_count: number;
+  authorized_late_count: number;
   late_count: number;
   leave_count: number;
   present_count: number;
@@ -39,7 +40,8 @@ export default async function StudentAttendancePage({ searchParams }: StudentAtt
   const requestedPage = pageParam(params?.page);
   const [countRows] = await db.execute<SummaryRow[]>(
     `SELECT COUNT(*) total,
-            SUM(status = 'มาเรียน') present_count,
+            SUM(status IN ('มาเรียน','ขออนุญาตเข้าสาย')) present_count,
+            SUM(status = 'ขออนุญาตเข้าสาย') authorized_late_count,
             SUM(status = 'สาย') late_count,
             SUM(status IN ('ลาป่วย','ลากิจ')) leave_count,
             SUM(status = 'ขาด') absent_count
@@ -74,10 +76,11 @@ export default async function StudentAttendancePage({ searchParams }: StudentAtt
       />
 
       <MetricStrip
-        className="sm:grid-cols-3 xl:grid-cols-5"
+        className="sm:grid-cols-3 xl:grid-cols-6"
         items={[
           { label: "บันทึกทั้งหมด", value: total },
-          { label: "มาเรียน", value: Number(summary?.present_count ?? 0) },
+          { detail: "รวมขออนุญาตเข้าสาย", label: "มาเรียนรวม", value: Number(summary?.present_count ?? 0) },
+          { label: "ขออนุญาตเข้าสาย", value: Number(summary?.authorized_late_count ?? 0) },
           { label: "สาย", value: Number(summary?.late_count ?? 0) },
           { label: "ลา", value: Number(summary?.leave_count ?? 0) },
           { label: "ขาด", value: Number(summary?.absent_count ?? 0) },

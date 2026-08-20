@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 
 export type ExecutiveRoomChartItem = {
   absent: number;
+  authorizedLate: number;
   late: number;
   name: string;
   present: number;
@@ -13,6 +14,7 @@ export type ExecutiveRoomChartItem = {
 
 export type ExecutiveTrendChartItem = {
   absent: number;
+  authorizedLate: number;
   date: string;
   late: number;
   present: number;

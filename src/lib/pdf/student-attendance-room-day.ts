@@ -19,7 +19,7 @@ type ClassroomContextRow = RowDataPacket & {
 
 type StudentAttendanceRow = RowDataPacket & {
   attendance_note: string | null;
-  attendance_status: "ขาด" | "มาเรียน" | "ลากิจ" | "ลาป่วย" | "สาย" | null;
+  attendance_status: "ขาด" | "ขออนุญาตเข้าสาย" | "มาเรียน" | "ลากิจ" | "ลาป่วย" | "สาย" | null;
   fullname: string;
   student_number: number | null;
 };
@@ -154,7 +154,7 @@ function drawRows(
     const sequence = row.student_number ?? rowOffset + index + 1;
     drawCenteredText(page, font, sequence, 91.74, y);
     drawTopLeftText({ font, maxWidth: 130, page, size: TEXT_SIZE, text: row.fullname, x: 117.96, y });
-    if (row.attendance_status === "มาเรียน") drawStatusMark(page, 259.73, y);
+    if (row.attendance_status === "มาเรียน" || row.attendance_status === "ขออนุญาตเข้าสาย") drawStatusMark(page, 259.73, y);
     if (row.attendance_status === "สาย") drawStatusMark(page, 301.54, y);
     if (leaveMark(row.attendance_status)) drawStatusMark(page, 344.73, y);
     if (row.attendance_status === "ขาด") drawStatusMark(page, 386.88, y);
@@ -214,6 +214,9 @@ function drawStatusMark(page: PDFPage, centerX: number, y: number) {
 function attendanceNote(row: StudentAttendanceRow) {
   const note = row.attendance_note?.trim();
   if (!row.attendance_status) return "ยังไม่ยืนยัน";
+  if (row.attendance_status === "ขออนุญาตเข้าสาย") {
+    return note ? `ขอเข้าสาย: ${note}` : "ขออนุญาตเข้าสาย";
+  }
   if (row.attendance_status === "ลาป่วย" || row.attendance_status === "ลากิจ") {
     return note ? `${row.attendance_status}: ${note}` : row.attendance_status;
   }
@@ -227,7 +230,9 @@ function summarizeRows(rows: StudentAttendanceRow[]) {
     leave: rows.filter(
       (row) => row.attendance_status === "ลาป่วย" || row.attendance_status === "ลากิจ",
     ).length,
-    present: rows.filter((row) => row.attendance_status === "มาเรียน").length,
+    present: rows.filter(
+      (row) => row.attendance_status === "มาเรียน" || row.attendance_status === "ขออนุญาตเข้าสาย",
+    ).length,
   };
 }
 

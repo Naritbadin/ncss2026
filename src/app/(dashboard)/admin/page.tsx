@@ -83,7 +83,7 @@ async function getAdminDashboard() {
        LEFT JOIN teachers t ON t.user_id=u.id
        LEFT JOIN teacher_attendance ta ON ta.teacher_id=u.id AND ta.attendance_date=:today
        WHERE u.deleted_at IS NULL
-         AND u.role IN ('admin','teacher','executive')
+         AND u.role IN ('admin','teacher')
          AND COALESCE(t.employment_status,'ปฏิบัติงาน')='ปฏิบัติงาน'`,
       { today },
     ),
@@ -113,21 +113,15 @@ async function getAdminDashboard() {
         COALESCE(ta.is_verified, FALSE) AS is_verified
        FROM users u
        LEFT JOIN teachers t ON t.user_id=u.id
-       LEFT JOIN staff_positions sp ON sp.name_th=t.position_name
        LEFT JOIN teacher_attendance ta ON ta.teacher_id = u.id AND ta.attendance_date = :today
        WHERE u.deleted_at IS NULL
-         AND u.role IN ('teacher', 'admin', 'executive')
+         AND u.role IN ('teacher', 'admin')
          AND COALESCE(t.employment_status,'ปฏิบัติงาน')='ปฏิบัติงาน'
          AND (ta.id IS NULL OR COALESCE(ta.is_verified,FALSE)=FALSE)
        ORDER BY
-         CASE COALESCE(sp.position_group,'teacher')
-           WHEN 'executive' THEN 1
-           WHEN 'teacher' THEN 2
-           WHEN 'support' THEN 3
-           WHEN 'temporary' THEN 4
-           ELSE 5
-         END,
-         COALESCE(sp.sort_order,100),
+         ta.time_in IS NULL,
+         ta.time_in,
+         ta.id IS NULL,
          u.firstname,u.lastname
        LIMIT 8`,
       { today },
@@ -442,7 +436,7 @@ export default async function AdminPage() {
               ข้อยกเว้นการลงเวลาที่ต้องตรวจ
             </CardTitle>
             <Button asChild size="sm" variant="outline">
-              <Link href="/reports/staff">ดูรายการทั้งหมด</Link>
+              <Link href={`/reports/staff?view=daily&date=${today}&filter=unverified#staff-list`}>ดูรายการรอตรวจทั้งหมด</Link>
             </Button>
           </div>
           <CardDescription>
