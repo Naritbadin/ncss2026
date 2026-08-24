@@ -1,10 +1,12 @@
 import { LogOut } from "lucide-react";
 
 import { logoutAction } from "@/actions/auth";
+import { AnnouncementPopup } from "@/components/announcement-popup";
 import { SchoolHomeLink } from "@/components/school-home-link";
 import { StudentMobileNavigation, StudentNavigation } from "@/components/student-navigation";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { requireStudent } from "@/lib/auth";
+import { getPopupAnnouncements } from "@/lib/announcement-data";
 import { getSchoolProfile } from "@/lib/school-profile";
 
 export default async function StudentLayout({
@@ -13,7 +15,10 @@ export default async function StudentLayout({
   children: React.ReactNode;
 }>) {
   const student = await requireStudent();
-  const school = await getSchoolProfile();
+  const [school, popupAnnouncements] = await Promise.all([
+    getSchoolProfile(),
+    getPopupAnnouncements(student),
+  ]);
 
   return (
     <div className="min-h-dvh bg-background">
@@ -49,6 +54,7 @@ export default async function StudentLayout({
         </header>
         <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-7xl px-4 py-6 text-card-foreground outline-none sm:px-6 sm:py-8 lg:px-8">{children}</main>
       </div>
+      <AnnouncementPopup announcements={popupAnnouncements} calendarHref="/student/calendar#announcements" />
     </div>
   );
 }

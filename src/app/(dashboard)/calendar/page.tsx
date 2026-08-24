@@ -1,56 +1,27 @@
-import type { RowDataPacket } from "mysql2";
 import { CalendarDays, MapPin, Trash2 } from "lucide-react";
 
 import { deleteCalendarEvent, deleteSchoolCalendarDay } from "@/actions/calendar";
 import { saveSchoolCalendarDay } from "@/actions/settings";
+import { AnnouncementFeed } from "@/components/announcement-feed";
 import { CalendarEventDrawer } from "@/components/calendar-event-drawer";
 import { InlineActionForm } from "@/components/inline-action-form";
 import { Card, CardContent } from "@/components/ui/card";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
-import { SchoolCalendarGrid, type CalendarGridDay, type CalendarGridEvent } from "@/components/school-calendar-grid";
+import { SchoolCalendarGrid } from "@/components/school-calendar-grid";
 import { Select } from "@/components/ui/select";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { requireRole } from "@/lib/auth";
+import { getCalendarAnnouncements } from "@/lib/announcement-data";
+import { canManageAnnouncements } from "@/lib/announcements";
 import { canManageCalendarEvent, canManageSchoolCalendar } from "@/lib/calendar-access";
-import { db } from "@/lib/db";
-import { bangkokNow, isWeekend, monthRange } from "@/lib/school-time";
+import { getCalendarMonthData } from "@/lib/calendar-data";
+import { bangkokNow, monthRange } from "@/lib/school-time";
 
 export const dynamic = "force-dynamic";
 
-type EventRow = RowDataPacket & {
-  id: number;
-  event_date: string;
-  start_time: string | null;
-  end_time: string | null;
-  title: string;
-  description: string | null;
-  location: string | null;
-  event_type: string;
-  created_by_user_id: number;
-  creator_name: string;
-};
-
-type DayRow = RowDataPacket & {
-  calendar_date: string;
-  day_type: "school_day" | "holiday";
-  title: string | null;
-};
-
 type Props = { searchParams?: Promise<{ month?: string }> };
-
-function monthCells(month: string) {
-  const [year, monthNumber] = month.split("-").map(Number);
-  const first = new Date(Date.UTC(year, monthNumber - 1, 1));
-  const count = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate();
-  const cells: Array<string | null> = Array(first.getUTCDay()).fill(null);
-  for (let day = 1; day <= count; day += 1) {
-    cells.push(`${year}-${String(monthNumber).padStart(2, "0")}-${String(day).padStart(2, "0")}`);
-  }
-  while (cells.length % 7) cells.push(null);
-  return cells;
-}
 
 export default async function CalendarPage({ searchParams }: Props) {
   const user = await requireRole(["admin", "teacher", "executive"]);
@@ -63,49 +34,23 @@ export default async function CalendarPage({ searchParams }: Props) {
   const month = selectedMonth;
   const canManageDays = canManageSchoolCalendar(user.role);
 
-  const [events] = await db.execute<EventRow[]>(
-    `SELECT e.id,DATE_FORMAT(e.event_date,'%Y-%m-%d') event_date,e.start_time,e.end_time,
-     e.title,e.description,e.location,e.event_type,e.created_by_user_id,
-     CONCAT(u.prefix,u.firstname,' ',u.lastname) creator_name
-     FROM school_calendar_events e INNER JOIN users u ON u.id=e.created_by_user_id
-     WHERE e.event_date>=:start AND e.event_date<:end ORDER BY e.event_date,e.start_time,e.id`,
-    range,
-  );
-  const [days] = await db.execute<DayRow[]>(
-    `SELECT DATE_FORMAT(calendar_date,'%Y-%m-%d') calendar_date,day_type,title
-     FROM school_calendar WHERE calendar_date>=:start AND calendar_date<:end`,
-    range,
-  );
-
-  const cells = monthCells(month);
-  const dayMap = new Map(days.map((day) => [day.calendar_date, day]));
-  const calendarDays: CalendarGridDay[] = cells.filter((date): date is string => Boolean(date)).map((date) => {
-    const override = dayMap.get(date);
-    return {
-      date,
-      holiday: override?.day_type === "holiday" || (!override && isWeekend(date)),
-      schoolDay: override?.day_type === "school_day",
-      title: override?.title ?? null,
-    };
-  });
-  const calendarEvents: CalendarGridEvent[] = events.map((event) => ({
-    id: Number(event.id),
-    eventDate: event.event_date,
-    startTime: event.start_time,
-    endTime: event.end_time,
-    title: event.title,
-    description: event.description,
-    location: event.location,
-    eventType: event.event_type,
-    creatorName: event.creator_name,
-    canEdit: canManageCalendarEvent(user.role, user.id, Number(event.created_by_user_id)),
-  }));
+  const [calendar, announcements] = await Promise.all([
+    getCalendarMonthData({
+      canEditEvent: (creatorId) => canManageCalendarEvent(user.role, user.id, creatorId),
+      month,
+      range,
+    }),
+    getCalendarAnnouncements(user),
+  ]);
+  const { calendarDays, calendarEvents, cells, days, events } = calendar;
   const monthLabel = new Intl.DateTimeFormat("th-TH", {
     month: "long",
     year: "numeric",
     timeZone: "Asia/Bangkok",
   }).format(new Date(`${month}-01T00:00:00+07:00`));
   const defaultEventDate = month === current ? bangkokNow().date : `${month}-01`;
+  const now = bangkokNow();
+  const defaultAnnouncementStartsAt = `${now.date}T${now.time.slice(0, 5)}`;
 
   return (
     <div className="space-y-6">
@@ -122,6 +67,12 @@ export default async function CalendarPage({ searchParams }: Props) {
         description={`${monthLabel} · กิจกรรม งาน วันเรียน และวันหยุดของโรงเรียน`}
         eyebrow="ปฏิทินโรงเรียน"
         title="ภาพรวมปฏิทิน"
+      />
+
+      <AnnouncementFeed
+        announcements={announcements}
+        canManage={canManageAnnouncements(user.role)}
+        defaultStartsAt={defaultAnnouncementStartsAt}
       />
 
       <Card>

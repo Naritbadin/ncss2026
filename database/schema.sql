@@ -848,6 +848,50 @@ CREATE TABLE IF NOT EXISTS `student_accounts` (
   CONSTRAINT `fk_student_accounts_student` FOREIGN KEY (`student_id`) REFERENCES `students` (`id`)
 );
 
+DROP TABLE IF EXISTS `announcement_daily_dismissals`;
+DROP TABLE IF EXISTS `announcements`;
+CREATE TABLE IF NOT EXISTS `announcements` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `title` varchar(180) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `body` text COLLATE utf8mb4_unicode_ci NOT NULL,
+  `kind` enum('news','update','urgent') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'news',
+  `audience` enum('all','staff','students') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'all',
+  `status` enum('draft','published','archived') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'draft',
+  `starts_at` datetime NOT NULL,
+  `ends_at` datetime DEFAULT NULL,
+  `created_by_user_id` bigint NOT NULL,
+  `updated_by_user_id` bigint NOT NULL,
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_announcements_status_window` (`status`,`starts_at`,`ends_at`),
+  KEY `idx_announcements_audience_status` (`audience`,`status`,`starts_at`),
+  KEY `fk_announcements_created_by` (`created_by_user_id`),
+  KEY `fk_announcements_updated_by` (`updated_by_user_id`),
+  CONSTRAINT `fk_announcements_created_by` FOREIGN KEY (`created_by_user_id`) REFERENCES `users` (`id`),
+  CONSTRAINT `fk_announcements_updated_by` FOREIGN KEY (`updated_by_user_id`) REFERENCES `users` (`id`),
+  CONSTRAINT `chk_announcements_window` CHECK ((`ends_at` is null) or (`ends_at` >= `starts_at`))
+);
+
+CREATE TABLE IF NOT EXISTS `announcement_daily_dismissals` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `announcement_id` bigint NOT NULL,
+  `staff_user_id` bigint DEFAULT NULL,
+  `student_account_id` bigint DEFAULT NULL,
+  `dismissed_on` date NOT NULL,
+  `dismissed_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_announcement_staff_day` (`announcement_id`,`staff_user_id`,`dismissed_on`),
+  UNIQUE KEY `uq_announcement_student_day` (`announcement_id`,`student_account_id`,`dismissed_on`),
+  KEY `idx_announcement_dismissals_day` (`dismissed_on`),
+  KEY `fk_announcement_dismissals_staff` (`staff_user_id`),
+  KEY `fk_announcement_dismissals_student` (`student_account_id`),
+  CONSTRAINT `fk_announcement_dismissals_announcement` FOREIGN KEY (`announcement_id`) REFERENCES `announcements` (`id`),
+  CONSTRAINT `fk_announcement_dismissals_staff` FOREIGN KEY (`staff_user_id`) REFERENCES `users` (`id`),
+  CONSTRAINT `fk_announcement_dismissals_student` FOREIGN KEY (`student_account_id`) REFERENCES `student_accounts` (`id`),
+  CONSTRAINT `chk_announcement_dismissal_account` CHECK (((`staff_user_id` is not null) and (`student_account_id` is null)) or ((`staff_user_id` is null) and (`student_account_id` is not null)))
+);
+
 DROP TABLE IF EXISTS `sdq_rounds`;
 CREATE TABLE IF NOT EXISTS `sdq_rounds` (
   `id` bigint NOT NULL AUTO_INCREMENT,

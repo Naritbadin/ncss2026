@@ -1,0 +1,64 @@
+import { CalendarDays, MapPin } from "lucide-react";
+
+import { AnnouncementFeed } from "@/components/announcement-feed";
+import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { PageHeader } from "@/components/ui/page-header";
+import { SchoolCalendarGrid } from "@/components/school-calendar-grid";
+import { SubmitButton } from "@/components/ui/submit-button";
+import { getCalendarAnnouncements } from "@/lib/announcement-data";
+import { requireStudent } from "@/lib/auth";
+import { getCalendarMonthData } from "@/lib/calendar-data";
+import { bangkokNow, formatThaiDate, monthRange } from "@/lib/school-time";
+
+export const dynamic = "force-dynamic";
+
+type Props = { searchParams?: Promise<{ month?: string }> };
+
+export default async function StudentCalendarPage({ searchParams }: Props) {
+  const student = await requireStudent();
+  const params = await searchParams;
+  const current = bangkokNow().date.slice(0, 7);
+  const selectedRange = monthRange(params?.month);
+  const month = selectedRange ? String(params?.month) : current;
+  const range = selectedRange ?? monthRange(current);
+  if (!range) throw new Error("INVALID_CURRENT_MONTH");
+
+  const [calendar, announcements] = await Promise.all([
+    getCalendarMonthData({ month, range }),
+    getCalendarAnnouncements(student),
+  ]);
+  const { calendarDays, calendarEvents, cells, events } = calendar;
+  const monthLabel = new Intl.DateTimeFormat("th-TH", { month: "long", year: "numeric", timeZone: "Asia/Bangkok" }).format(new Date(`${month}-01T00:00:00+07:00`));
+  const now = bangkokNow();
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        actions={<form className="grid w-full grid-cols-[1fr_auto] gap-2 sm:w-auto"><Input aria-label="เลือกเดือน" defaultValue={month} name="month" type="month" /><SubmitButton pendingText="กำลังเปิด" variant="outline">เปิดเดือน</SubmitButton></form>}
+        description={`${monthLabel} · ข่าวสาร กิจกรรม วันเรียน และวันหยุดของโรงเรียน`}
+        title="ข่าวสารและปฏิทิน"
+      />
+
+      <AnnouncementFeed announcements={announcements} canManage={false} defaultStartsAt={`${now.date}T${now.time.slice(0, 5)}`} />
+
+      <Card>
+        <CardContent className="p-3 sm:p-4"><SchoolCalendarGrid cells={cells} days={calendarDays} events={calendarEvents} /></CardContent>
+      </Card>
+
+      <section className="space-y-4" aria-labelledby="student-calendar-events-title">
+        <header><h2 className="flex items-center gap-2 font-semibold" id="student-calendar-events-title"><CalendarDays className="h-5 w-5" aria-hidden="true" />กิจกรรมเดือนนี้</h2><p className="mt-1 text-sm text-muted-foreground">เรียงตามวันที่และเวลา รวม {events.length} รายการ</p></header>
+        <div className="divide-y rounded-md border bg-card px-4">
+          {events.length ? events.map((event) => (
+            <article className="py-4" key={event.id}>
+              <h3 className="font-medium">{event.title}</h3>
+              <p className="mt-1 text-sm text-muted-foreground">{formatThaiDate(event.event_date)} {event.start_time?.slice(0, 5) ?? "ทั้งวัน"} · โดย {event.creator_name}</p>
+              {event.location ? <p className="mt-1 flex items-center gap-1 text-sm text-muted-foreground"><MapPin className="h-4 w-4" aria-hidden="true" />{event.location}</p> : null}
+              {event.description ? <p className="mt-2 whitespace-pre-line text-sm leading-6">{event.description}</p> : null}
+            </article>
+          )) : <p className="py-8 text-center text-sm text-muted-foreground">ยังไม่มีกิจกรรมในเดือนนี้</p>}
+        </div>
+      </section>
+    </div>
+  );
+}

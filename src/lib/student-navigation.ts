@@ -3,6 +3,7 @@ export const STUDENT_NAVIGATION_HREFS = [
   "/student/attendance",
   "/student/profile",
   "/student/card",
+  "/student/calendar",
   "/student/sdq",
   "/student/sdq/results",
 ] as const;

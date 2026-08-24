@@ -14,6 +14,7 @@ test("selects the closest matching nested student route", () => {
     "/student/attendance",
   );
   assert.equal(activeStudentNavigationHref("/student/sdq/self"), "/student/sdq");
+  assert.equal(activeStudentNavigationHref("/student/calendar"), "/student/calendar");
   assert.equal(
     activeStudentNavigationHref("/student/sdq/results/12"),
     "/student/sdq/results",

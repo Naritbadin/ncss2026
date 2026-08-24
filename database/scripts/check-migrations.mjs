@@ -23,6 +23,8 @@ const requiredTables = [
   "schema_migrations",
   "student_accounts",
   "login_rate_limits",
+  "announcements",
+  "announcement_daily_dismissals",
   "sdq_rounds",
   "sdq_questions",
   "sdq_assessments",

@@ -237,11 +237,12 @@ const roleRoutes = [
     deniedRoutes: ["/admin/import-export", "/people", "/reports/attendance"],
     home: "/student",
     name: "student",
-    releaseRoutes: ["/student", "/student/profile", "/student/attendance", "/student/sdq"],
+    releaseRoutes: ["/student", "/student/profile", "/student/attendance", "/student/sdq", "/student/calendar"],
     routes: [
       "/student",
       "/student/attendance",
       "/student/card",
+      "/student/calendar",
       "/student/profile",
       "/student/sdq",
       "/student/sdq/parent",
@@ -270,6 +271,21 @@ const exercisePeopleReturn = process.env.QA_PEOPLE_RETURN === "1";
 const exerciseStudentProfile = process.env.QA_STUDENT_PROFILE === "1";
 const exerciseStudentProfileSave = process.env.QA_STUDENT_PROFILE_SAVE === "1";
 const assertUniformTableRows = process.env.QA_TABLE_ROW_COLORS === "1";
+const exerciseAnnouncementPopup = process.env.QA_ANNOUNCEMENT_POPUP === "1";
+const exerciseAnnouncementManagement = process.env.QA_ANNOUNCEMENT_MANAGEMENT === "1";
+let qaAnnouncementId = null;
+const qaAnnouncementTitle = `ประกาศทดสอบ ${Date.now()}`;
+const qaManagedAnnouncementTitle = `ประกาศจัดการทดสอบ ${Date.now()}`;
+if (exerciseAnnouncementPopup) {
+  const [result] = await pool.execute(
+    `INSERT INTO announcements
+      (title,body,kind,audience,status,starts_at,ends_at,created_by_user_id,updated_by_user_id)
+     VALUES(:title,'ใช้ตรวจสอบการแสดงและการปิดประกาศประจำวัน','update','all','published',
+            NOW(),DATE_ADD(NOW(),INTERVAL 1 DAY),:adminId,:adminId)`,
+    { adminId: admin.id, title: qaAnnouncementTitle },
+  );
+  qaAnnouncementId = Number(result.insertId);
+}
 const browser = await chromium.launch();
 const startedAt = new Date();
 const runId = startedAt.toISOString().replace(/[:.]/g, "-");
@@ -344,6 +360,44 @@ for (const role of roleRoutes.filter((item) => !onlyRole || item.name === onlyRo
           if (mismatches.length) {
             throw new Error(`table row cells use different visible backgrounds: ${JSON.stringify(mismatches.slice(0, 5))}`);
           }
+        }
+
+        if (exerciseAnnouncementPopup) {
+          const announcementDialog = page.getByRole("dialog", { name: "ข่าวสารและประกาศ" });
+          await announcementDialog.getByText(qaAnnouncementTitle).waitFor();
+          if (captureSuccessful) {
+            const popupScreenshot = join(screenshotDir, `${role.name}-${viewport.name}-announcement-popup.png`);
+            await page.screenshot({ fullPage: true, path: popupScreenshot });
+            console.log(`captured ${popupScreenshot}`);
+          }
+          await announcementDialog.getByRole("button", { name: "ปิดประกาศวันนี้" }).last().click();
+          await announcementDialog.waitFor({ state: "hidden" });
+          await page.reload({ waitUntil: "domcontentloaded" });
+          if (await page.getByRole("dialog", { name: "ข่าวสารและประกาศ" }).count()) {
+            throw new Error("dismissed announcement appeared again on the same day");
+          }
+        }
+
+        if (exerciseAnnouncementManagement && role.name === "admin" && finalPath === "/calendar") {
+          await page.getByRole("button", { name: "เพิ่มประกาศ" }).click();
+          const announcementForm = page.getByRole("dialog", { name: "เพิ่มประกาศ" });
+          await announcementForm.getByLabel("หัวข้อประกาศ").fill(qaManagedAnnouncementTitle);
+          await announcementForm.getByLabel("รายละเอียด").fill("ประกาศนี้สร้างจากชุดทดสอบการจัดการประกาศ");
+          await announcementForm.getByLabel("ประเภท").selectOption("update");
+          await announcementForm.getByLabel("กลุ่มผู้รับ").selectOption("staff");
+          await announcementForm.getByLabel("สถานะ").selectOption("draft");
+          await announcementForm.getByRole("button", { name: "บันทึกประกาศ" }).click();
+          await page.getByRole("heading", { name: qaManagedAnnouncementTitle }).waitFor();
+
+          await page.getByRole("button", { name: `แก้ไขประกาศ ${qaManagedAnnouncementTitle}` }).click();
+          const editDialog = page.getByRole("dialog", { name: "แก้ไขประกาศ" });
+          await editDialog.getByLabel("หัวข้อประกาศ").fill(`${qaManagedAnnouncementTitle} แก้ไขแล้ว`);
+          await editDialog.getByRole("button", { name: "บันทึกการแก้ไข" }).click();
+          await page.getByRole("heading", { name: `${qaManagedAnnouncementTitle} แก้ไขแล้ว` }).waitFor();
+
+          page.once("dialog", (dialog) => dialog.accept());
+          await page.getByRole("button", { name: `เก็บประกาศ ${qaManagedAnnouncementTitle} แก้ไขแล้ว` }).click();
+          await page.getByText("เก็บถาวร", { exact: true }).waitFor();
         }
 
         if (exerciseHomeroomDraft && finalPath === "/homeroom") {
@@ -427,6 +481,7 @@ for (const role of roleRoutes.filter((item) => !onlyRole || item.name === onlyRo
         }
 
         if (role.name === "executive" && finalPath === "/calendar") {
+          await page.getByRole("button", { name: "เพิ่มประกาศ" }).waitFor();
           await page.getByRole("button", { name: "เพิ่มกิจกรรม" }).waitFor();
           await page.getByRole("heading", { name: "จัดการวันหยุดและวันเรียนชดเชย" }).waitFor();
           await page.getByRole("button", { name: "บันทึกปฏิทิน" }).waitFor();
@@ -636,6 +691,20 @@ for (const role of roleRoutes.filter((item) => !onlyRole || item.name === onlyRo
 }
 
 await browser.close();
+if (qaAnnouncementId) {
+  await pool.execute("DELETE FROM announcement_daily_dismissals WHERE announcement_id=:id", { id: qaAnnouncementId });
+  await pool.execute("DELETE FROM announcements WHERE id=:id", { id: qaAnnouncementId });
+}
+if (exerciseAnnouncementManagement) {
+  const [managedRows] = await pool.execute(
+    "SELECT id FROM announcements WHERE title LIKE :titlePrefix",
+    { titlePrefix: `${qaManagedAnnouncementTitle}%` },
+  );
+  for (const row of managedRows) {
+    await pool.execute("DELETE FROM announcement_daily_dismissals WHERE announcement_id=:id", { id: row.id });
+    await pool.execute("DELETE FROM announcements WHERE id=:id", { id: row.id });
+  }
+}
 await pool.end();
 const completedAt = new Date();
 const reportPath = join(screenshotDir, "report.json");
@@ -647,6 +716,8 @@ writeFileSync(reportPath, `${JSON.stringify({
   failed: failures.length,
   filters: {
     authorizationOnly,
+    exerciseAnnouncementPopup,
+    exerciseAnnouncementManagement,
     exerciseStudentProfileSave,
     releaseMatrix,
     role: onlyRole || null,

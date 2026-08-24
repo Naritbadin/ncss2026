@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useRef, useState } from "react";
 import {
   BarChart3,
+  CalendarDays,
   CalendarCheck,
   ClipboardList,
   Home,
@@ -33,6 +34,7 @@ const navigationItems: NavigationItem[] = [
   { href: "/student/card", label: "บัตรนักเรียน", icon: IdCard, primary: true },
   { href: "/student/sdq", label: "แบบประเมิน SDQ", mobileLabel: "SDQ", icon: ClipboardList, primary: true },
   { href: "/student/profile", label: "โปรไฟล์", icon: UserRound },
+  { href: "/student/calendar", label: "ข่าวสารและปฏิทิน", icon: CalendarDays },
   { href: "/student/sdq/results", label: "ผล SDQ", icon: BarChart3 },
 ];
 

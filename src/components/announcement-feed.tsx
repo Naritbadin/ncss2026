@@ -1,0 +1,70 @@
+import { Archive, BellRing, CalendarClock } from "lucide-react";
+
+import { archiveAnnouncement } from "@/actions/announcements";
+import { AnnouncementDrawer } from "@/components/announcement-drawer";
+import { announcementAudienceLabel, announcementKindLabel, announcementKindStyles, announcementStatusLabel } from "@/components/announcement-presentation";
+import { InlineActionForm } from "@/components/inline-action-form";
+import { ConfirmSubmitButton } from "@/components/ui/confirm-submit-button";
+import type { AnnouncementItem } from "@/lib/announcement-data";
+import { formatThaiDate } from "@/lib/school-time";
+import { cn } from "@/lib/utils";
+
+function announcementTime(value: string) {
+  return `${formatThaiDate(value.slice(0, 10))} เวลา ${value.slice(11, 16)} น.`;
+}
+
+export function AnnouncementFeed({ announcements, canManage, defaultStartsAt }: { announcements: AnnouncementItem[]; canManage: boolean; defaultStartsAt: string }) {
+  return (
+    <section className="scroll-mt-24 space-y-4" id="announcements" aria-labelledby="announcements-title">
+      <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <h2 className="flex items-center gap-2 text-lg font-semibold" id="announcements-title"><BellRing className="h-5 w-5 text-brand" aria-hidden="true" />ข่าวสารและประกาศ</h2>
+          <p className="mt-1 text-sm text-muted-foreground">ติดตามข่าวสำคัญและรายละเอียดการอัปเดตของโรงเรียน</p>
+        </div>
+        {canManage ? <AnnouncementDrawer defaultStartsAt={defaultStartsAt} /> : null}
+      </header>
+
+      {announcements.length ? (
+        <div className="divide-y overflow-hidden rounded-xl border bg-card">
+          {announcements.map((announcement) => (
+            <article className="p-4 sm:p-5" key={announcement.id}>
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className={cn("rounded-full px-2.5 py-1 text-xs font-medium ring-1 ring-inset", announcementKindStyles[announcement.kind])}>{announcementKindLabel[announcement.kind]}</span>
+                    <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground">{announcementAudienceLabel[announcement.audience]}</span>
+                    {canManage ? <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground">{announcementStatusLabel[announcement.status]}</span> : null}
+                  </div>
+                  <h3 className="mt-3 font-semibold">{announcement.title}</h3>
+                  <p className="mt-2 whitespace-pre-line text-sm leading-6 text-muted-foreground">{announcement.body}</p>
+                  <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                    <span className="inline-flex items-center gap-1"><CalendarClock className="h-3.5 w-3.5" aria-hidden="true" />เริ่ม {announcementTime(announcement.startsAt)}</span>
+                    {announcement.endsAt ? <span>ถึง {announcementTime(announcement.endsAt)}</span> : <span>ไม่กำหนดวันสิ้นสุด</span>}
+                    <span>โดย {announcement.creatorName}</span>
+                  </div>
+                </div>
+                {canManage ? (
+                  <div className="flex shrink-0 gap-2">
+                    <AnnouncementDrawer announcement={announcement} defaultStartsAt={defaultStartsAt} iconOnly />
+                    {announcement.status !== "archived" ? (
+                      <InlineActionForm action={archiveAnnouncement} errorMessage="ไม่สามารถเก็บประกาศได้" successMessage="เก็บประกาศแล้ว">
+                        <input name="announcementId" type="hidden" value={announcement.id} />
+                        <ConfirmSubmitButton aria-label={`เก็บประกาศ ${announcement.title}`} confirmMessage="เก็บประกาศนี้และหยุดแสดงต่อผู้ใช้หรือไม่" pendingText="..." size="icon" variant="outline"><Archive className="h-4 w-4" aria-hidden="true" /></ConfirmSubmitButton>
+                      </InlineActionForm>
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
+            </article>
+          ))}
+        </div>
+      ) : (
+        <div className="rounded-xl border border-dashed bg-card px-5 py-10 text-center">
+          <BellRing className="mx-auto h-8 w-8 text-muted-foreground" aria-hidden="true" />
+          <p className="mt-3 font-medium">ยังไม่มีประกาศ</p>
+          <p className="mt-1 text-sm text-muted-foreground">ประกาศใหม่ของโรงเรียนจะแสดงในส่วนนี้</p>
+        </div>
+      )}
+    </section>
+  );
+}
