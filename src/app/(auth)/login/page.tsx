@@ -1,11 +1,14 @@
 import { LockKeyhole, ShieldCheck, TimerReset, UserRound, UsersRound } from "lucide-react";
 import Image from "next/image";
+import { redirect } from "next/navigation";
 
 // impeccable-disable design-system-font-size: the signed-off login display size is tuned to keep the Thai school-system title on one line.
 
 import { loginAction } from "@/actions/auth";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { getCurrentUser } from "@/lib/auth";
 import { getSchoolProfile } from "@/lib/school-profile";
+import { staffHomePathForRole } from "@/lib/staff-home";
 
 type LoginPageProps = {
   searchParams?: Promise<{
@@ -14,6 +17,11 @@ type LoginPageProps = {
 };
 
 export default async function LoginPage({ searchParams }: LoginPageProps) {
+  const currentUser = await getCurrentUser();
+  if (currentUser) {
+    redirect(currentUser.accountType === "student" ? "/student" : staffHomePathForRole(currentUser.role));
+  }
+
   const school = await getSchoolProfile();
   const params = await searchParams;
   const errorMessage =
@@ -149,6 +157,17 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
                   />
                 </div>
               </div>
+
+              <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-md px-1 py-2 text-left">
+                <input
+                  className="mt-0.5 h-5 w-5 shrink-0 accent-sky-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2"
+                  defaultChecked
+                  name="remember"
+                  type="checkbox"
+                  value="yes"
+                />
+                <span className="block text-sm font-medium text-slate-700">จดจำการเข้าสู่ระบบ</span>
+              </label>
 
               {errorMessage ? (
                 <p className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">

@@ -116,6 +116,7 @@ function randomLoginPlaceholder() {
 export async function loginAction(formData: FormData) {
   const username = String(formData.get("username") ?? "").trim();
   const password = String(formData.get("password") ?? "");
+  const remember = formData.get("remember") === "yes";
   const normalizedPassword = normalizeStudentPasswordInput(password);
 
   if (!username || username.length > 50 || !password || password.length > 256) {
@@ -150,7 +151,7 @@ export async function loginAction(formData: FormData) {
 
   if (user && verifyPassword(password, user.password_hash)) {
     await clearLoginFailures(identifierHash);
-    await setSession(user.id, user.session_version);
+    await setSession(user.id, user.session_version, "staff", remember);
     redirect(staffHomePathForRole(user.role));
   }
 
@@ -203,7 +204,7 @@ export async function loginAction(formData: FormData) {
     if (studentReadiness !== "ready") redirect("/login?error=invalid");
     await clearLoginFailures(identifierHash);
     const account = await ensureStudentAccount(student);
-    await setSession(account.accountId, account.sessionVersion, "student");
+    await setSession(account.accountId, account.sessionVersion, "student", remember);
     redirect("/student");
   }
 
