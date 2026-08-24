@@ -22,9 +22,10 @@ const focusLabels: Record<StaffDailyFocus, string> = {
   late: "สาย",
   leave: "ลา / ราชการ",
   missing: "ยังไม่ลงเวลา",
+  recorded: "ลงเวลาแล้ว",
   unverified: "รอตรวจสอบ",
 };
-const focusOrder: StaffDailyFocus[] = ["attention", "all", "missing", "late", "absent", "unverified", "leave"];
+const focusOrder: StaffDailyFocus[] = ["all", "recorded", "attention", "missing", "late", "absent", "unverified", "leave"];
 
 export function StaffDailyOverview({ date, focus, manageMode, rows }: Props) {
   const totals = staffDailyTotals(rows);
@@ -35,6 +36,7 @@ export function StaffDailyOverview({ date, focus, manageMode, rows }: Props) {
     late: totals.late,
     leave: totals.leave,
     missing: totals.missing,
+    recorded: totals.recorded,
     unverified: totals.unverified,
   };
   const needsAttention = totals.attention > 0;

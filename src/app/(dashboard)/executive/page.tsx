@@ -19,6 +19,7 @@ import {
   type ExecutiveRoomChartItem,
   type ExecutiveTrendChartItem,
 } from "@/components/executive-dashboard-charts";
+import { DailyOperationsOverview, type DashboardStaffSignal } from "@/components/daily-operations-overview";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
@@ -27,6 +28,7 @@ import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
 import {
   executiveDayState,
+  filterStaffDailyRows,
   sortAttendanceRooms,
   roomUnrecordedCount,
 } from "@/lib/attendance-dashboard";
@@ -55,13 +57,7 @@ type StaffDaily = RowDataPacket & {
   total_staff: number;
 };
 
-type StaffIssue = RowDataPacket & {
-  employee_code: string;
-  fullname: string;
-  status: string;
-  time_in: string | null;
-  user_id: number;
-};
+type StaffPerson = RowDataPacket & DashboardStaffSignal;
 
 type MonthTrend = RowDataPacket & {
   absent_count: number;
@@ -120,19 +116,18 @@ async function getDashboardData() {
        AND COALESCE(t.employment_status,'ปฏิบัติงาน')='ปฏิบัติงาน'`,
     { today },
   );
-  const [staffIssues] = await db.execute<StaffIssue[]>(
+  const [staffPeople] = await db.execute<StaffPerson[]>(
     `SELECT u.id user_id,CONCAT(COALESCE(u.prefix,''),u.firstname,' ',u.lastname) fullname,
             COALESCE(t.employee_code,u.username) employee_code,
-            ta.time_in,COALESCE(ta.status,'ยังไม่ลงเวลา') status
+            ta.id attendance_id,ta.time_in,ta.time_out,
+            COALESCE(ta.status,'ยังไม่ลงเวลา') status,COALESCE(ta.is_verified,FALSE) is_verified
      FROM users u
      LEFT JOIN teachers t ON t.user_id=u.id
      LEFT JOIN teacher_attendance ta ON ta.teacher_id=u.id AND ta.attendance_date=:today
      WHERE u.deleted_at IS NULL
        AND u.role IN ('teacher','admin')
        AND COALESCE(t.employment_status,'ปฏิบัติงาน')='ปฏิบัติงาน'
-       AND (ta.id IS NULL OR ta.status IN ('สาย','ขาด'))
-     ORDER BY ta.time_in IS NULL,ta.time_in,ta.id IS NULL,u.firstname,u.lastname
-     LIMIT 5`,
+     ORDER BY ta.time_in IS NULL,ta.time_in,ta.id IS NULL,u.firstname,u.lastname`,
     { today },
   );
   const [monthTrendRows] = await db.execute<MonthTrend[]>(
@@ -194,7 +189,7 @@ async function getDashboardData() {
     month,
     roomChart,
     staff,
-    staffIssues,
+    staffPeople,
     stats: { absent, authorizedLate, checkedRooms, late, leave, present, recorded, totalRooms: classrooms.length, totalStudents, unrecorded },
     today,
     trendChart,
@@ -203,12 +198,13 @@ async function getDashboardData() {
 
 export default async function ExecutiveDashboardPage() {
   await requireRole(["admin", "executive"]);
-  const { classrooms, events, month, roomChart, staff, staffIssues, stats, today, trendChart } = await getDashboardData();
+  const { classrooms, events, month, roomChart, staff, staffPeople, stats, today, trendChart } = await getDashboardData();
   const uncheckedRooms = Math.max(stats.totalRooms - stats.checkedRooms, 0);
   const allRoomsNeedAction = sortAttendanceRooms(
     classrooms.filter((room) => !room.session_id || Number(room.absent_count) > 0 || Number(room.late_count) > 0 || roomUnrecordedCount(room) > 0),
   );
   const roomsNeedAction = allRoomsNeedAction.slice(0, 6);
+  const staffIssues = filterStaffDailyRows(staffPeople, "attention").slice(0, 5);
   const dayState = executiveDayState({
     absent: stats.absent,
     late: stats.late,
@@ -309,6 +305,8 @@ export default async function ExecutiveDashboardPage() {
           </nav>
         </div>
       </section>
+
+      <DailyOperationsOverview date={today} rooms={classrooms} staff={staffPeople} />
 
       <section className="grid gap-8 xl:grid-cols-[minmax(0,1.35fr)_minmax(19rem,0.65fr)]">
         <section className="space-y-4" aria-labelledby="rooms-follow-up-title">
@@ -487,7 +485,7 @@ function RoomIssueTags({ room }: { room: ClassroomOverview }) {
   );
 }
 
-function StaffFollowUp({ people, today }: { people: StaffIssue[]; today: string }) {
+function StaffFollowUp({ people, today }: { people: StaffPerson[]; today: string }) {
   return (
     <section className="panel-surface overflow-hidden rounded-xl" aria-labelledby="staff-follow-up-title">
       <header className="flex items-start justify-between gap-3 border-b p-4">

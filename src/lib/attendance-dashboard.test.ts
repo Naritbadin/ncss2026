@@ -99,8 +99,10 @@ test("attendance room focus accepts known values and filters prioritized rooms",
   const rooms = [lateRoom, baseRoom, absentRoom, uncheckedRoom];
 
   assert.equal(normalizeAttendanceRoomFocus("absent"), "absent");
+  assert.equal(normalizeAttendanceRoomFocus("checked"), "checked");
   assert.equal(normalizeAttendanceRoomFocus("unknown"), "all");
   assert.deepEqual(filterAttendanceRooms(rooms, "unchecked").map((room) => room.id), [2]);
+  assert.deepEqual(filterAttendanceRooms(rooms, "checked").map((room) => room.id), [1, 3, 4]);
   assert.deepEqual(filterAttendanceRooms(rooms, "absent").map((room) => room.id), [3]);
   assert.deepEqual(filterAttendanceRooms(rooms, "late").map((room) => room.id), [4]);
   assert.deepEqual(filterAttendanceRooms(rooms, "all").map((room) => room.id), [1, 2, 3, 4]);
@@ -130,6 +132,7 @@ test("staff daily totals separate missing and unverified work", () => {
 
 test("staff daily lists put earlier check-ins first and missing check-ins last", () => {
   assert.equal(normalizeStaffDailyFocus("attention", "executive"), "attention");
+  assert.equal(normalizeStaffDailyFocus("recorded", "executive"), "recorded");
   assert.equal(normalizeStaffDailyFocus(undefined, "executive"), "attention");
   assert.equal(normalizeStaffDailyFocus(undefined, "teacher"), "all");
   assert.equal(normalizeStaffDailyFocus("unknown", "admin"), "attention");
@@ -138,6 +141,7 @@ test("staff daily lists put earlier check-ins first and missing check-ins last",
     [3, 5, 2],
   );
   assert.deepEqual(filterStaffDailyRows(staffRows, "leave").map((row) => row.user_id), [4]);
+  assert.deepEqual(filterStaffDailyRows(staffRows, "recorded").map((row) => row.user_id), [1, 3, 5, 4]);
   assert.deepEqual(filterStaffDailyRows(staffRows, "unverified").map((row) => row.user_id), [3, 5]);
 });
 

@@ -23,10 +23,11 @@ type Props = {
 const focusLabels: Record<AttendanceRoomFocus, string> = {
   absent: "มีนักเรียนขาด",
   all: "ทุกห้อง",
+  checked: "เช็กชื่อแล้ว",
   late: "มีนักเรียนสาย",
   unchecked: "ยังไม่เช็กชื่อ",
 };
-const focusOrder: AttendanceRoomFocus[] = ["all", "unchecked", "absent", "late"];
+const focusOrder: AttendanceRoomFocus[] = ["all", "checked", "unchecked", "absent", "late"];
 
 export function AttendanceSchoolOverview({ classroomId, date, focus, rooms }: Props) {
   const totals = attendanceOverviewTotals(rooms);
@@ -34,6 +35,7 @@ export function AttendanceSchoolOverview({ classroomId, date, focus, rooms }: Pr
   const focusCounts: Record<AttendanceRoomFocus, number> = {
     absent: rooms.filter((room) => Number(room.absent_count) > 0).length,
     all: rooms.length,
+    checked: rooms.filter((room) => Boolean(room.session_id)).length,
     late: rooms.filter((room) => Number(room.late_count) > 0).length,
     unchecked: rooms.filter((room) => !room.session_id).length,
   };

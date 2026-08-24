@@ -3,6 +3,7 @@ import { AlertCircle, CalendarDays, CheckCircle2, ClipboardCheck, Search, Shield
 import Link from "next/link";
 
 import { verifyTeacherAttendanceFromForm } from "@/actions/attendance";
+import { DailyOperationsOverview, type DashboardStaffSignal } from "@/components/daily-operations-overview";
 import { InlineActionForm } from "@/components/inline-action-form";
 import { Button } from "@/components/ui/button";
 import {
@@ -28,6 +29,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { requireRole } from "@/lib/auth";
+import type { AttendanceRoomSignal } from "@/lib/attendance-dashboard";
 import { db } from "@/lib/db";
 import { bangkokNow, formatThaiDate } from "@/lib/school-time";
 
@@ -35,7 +37,9 @@ export const dynamic = "force-dynamic";
 
 type TeacherAttendanceRow = RowDataPacket & {
   attendance_id: number | null;
+  employee_code: string;
   firstname: string;
+  fullname: string;
   is_verified: number | null;
   lastname: string;
   prefix: string | null;
@@ -46,11 +50,8 @@ type TeacherAttendanceRow = RowDataPacket & {
   username: string;
 };
 
-type RoomTask = RowDataPacket & {
+type RoomTask = RowDataPacket & AttendanceRoomSignal & {
   classroom_id: number;
-  name: string;
-  student_count: number;
-  submitted_at: string | null;
 };
 
 type CalendarTask = RowDataPacket & {
@@ -88,21 +89,28 @@ async function getAdminDashboard() {
       { today },
     ),
     db.execute<RoomTask[]>(
-      `SELECT c.id classroom_id,c.name,COUNT(se.student_id) student_count,sas.submitted_at
+      `SELECT c.id,c.id classroom_id,c.name,c.class_level,c.room,COUNT(DISTINCT se.student_id) student_count,
+              sas.id session_id,
+              COUNT(DISTINCT CASE WHEN sar.status='มาเรียน' THEN sar.id END) present_count,
+              COUNT(DISTINCT CASE WHEN sar.status='ขออนุญาตเข้าสาย' THEN sar.id END) authorized_late_count,
+              COUNT(DISTINCT CASE WHEN sar.status='สาย' THEN sar.id END) late_count,
+              COUNT(DISTINCT CASE WHEN sar.status IN ('ลาป่วย','ลากิจ') THEN sar.id END) leave_count,
+              COUNT(DISTINCT CASE WHEN sar.status='ขาด' THEN sar.id END) absent_count
        FROM classrooms c
        INNER JOIN academic_years ay ON ay.id=c.academic_year_id AND ay.is_active=TRUE
        LEFT JOIN student_enrollments se ON se.classroom_id=c.id AND se.status='กำลังศึกษา'
        LEFT JOIN student_attendance_sessions sas ON sas.classroom_id=c.id AND sas.attendance_date=:today
-       GROUP BY c.id,c.name,sas.submitted_at
-       HAVING sas.submitted_at IS NULL
-       ORDER BY c.class_level,c.room
-       LIMIT 8`,
+       LEFT JOIN student_attendance_records sar ON sar.session_id=sas.id
+       GROUP BY c.id,c.name,c.class_level,c.room,sas.id
+       ORDER BY c.class_level,c.room`,
       { today },
     ),
     db.execute<TeacherAttendanceRow[]>(
       `SELECT
         u.id AS user_id,
         u.username,
+        COALESCE(t.employee_code,u.username) employee_code,
+        CONCAT(COALESCE(u.prefix,''),u.firstname,' ',u.lastname) fullname,
         ta.id AS attendance_id,
         u.prefix,
         u.firstname,
@@ -117,13 +125,11 @@ async function getAdminDashboard() {
        WHERE u.deleted_at IS NULL
          AND u.role IN ('teacher', 'admin')
          AND COALESCE(t.employment_status,'ปฏิบัติงาน')='ปฏิบัติงาน'
-         AND (ta.id IS NULL OR COALESCE(ta.is_verified,FALSE)=FALSE)
        ORDER BY
          ta.time_in IS NULL,
          ta.time_in,
          ta.id IS NULL,
-         u.firstname,u.lastname
-       LIMIT 8`,
+         u.firstname,u.lastname`,
       { today },
     ),
     db.execute<CalendarTask[]>(
@@ -253,6 +259,18 @@ export default async function AdminPage() {
   const pendingWork = missingRooms + missingCheckin + unverified;
   const warningCount = Number(dataHealth.warning_count ?? 0);
   const blockingCount = Number(dataHealth.blocking_count ?? 0);
+  const missingRoomRows = rooms.filter((room) => !room.session_id).slice(0, 8);
+  const verificationRows = teachers.filter((teacher) => !teacher.attendance_id || !teacher.is_verified).slice(0, 8);
+  const staffOverview: DashboardStaffSignal[] = teachers.map((teacher) => ({
+    attendance_id: teacher.attendance_id,
+    employee_code: teacher.employee_code,
+    fullname: teacher.fullname,
+    is_verified: Number(teacher.is_verified ?? 0),
+    status: teacher.status ?? "ยังไม่ลงเวลา",
+    time_in: teacher.time_in,
+    time_out: teacher.time_out,
+    user_id: teacher.user_id,
+  }));
   const priorityAction = missingRooms
     ? "ติดตามห้องที่ยังไม่เช็คชื่อ"
     : missingCheckin
@@ -364,6 +382,8 @@ export default async function AdminPage() {
         { href: "/calendar", icon: CalendarDays, label: "กิจกรรมวันนี้", tone: "success", value: events.length.toLocaleString("th-TH") },
       ]} />
 
+      <DailyOperationsOverview date={today} rooms={rooms} staff={staffOverview} />
+
       <div className="grid gap-4 xl:grid-cols-[1.2fr_0.8fr]">
         <section className="space-y-4" aria-labelledby="missing-rooms-title">
           <header>
@@ -373,9 +393,9 @@ export default async function AdminPage() {
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">แสดงสูงสุด 8 ห้องแรกที่ยังไม่ส่งข้อมูลวันนี้</p>
           </header>
-            {rooms.length ? (
+            {missingRoomRows.length ? (
               <div className="grid gap-3 sm:grid-cols-2">
-                {rooms.map((room) => (
+                {missingRoomRows.map((room) => (
                   <Link
                     className="panel-surface interactive-lift rounded-md p-4 hover:bg-table-row-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     href={`/homeroom?classroomId=${room.classroom_id}&date=${today}`}
@@ -444,7 +464,7 @@ export default async function AdminPage() {
           </CardDescription>
         </CardHeader>
         <CardContent className="pt-5 sm:pt-6">
-          <StaffVerificationMobileList teachers={teachers} />
+          <StaffVerificationMobileList teachers={verificationRows} />
           <div className="hidden overflow-hidden rounded-md border lg:block">
             <Table className="min-w-[760px]" scrollLabel="ข้อยกเว้นการลงเวลาบุคลากร">
               <TableHeader>
@@ -457,14 +477,14 @@ export default async function AdminPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {teachers.length === 0 ? (
+                {verificationRows.length === 0 ? (
                   <TableRow>
                     <TableCell className="text-muted-foreground" colSpan={5}>
                       ไม่มีรายการลงเวลาที่ต้องตรวจเพิ่มเติม
                     </TableCell>
                   </TableRow>
                 ) : (
-                  teachers.map((teacher) => (
+                  verificationRows.map((teacher) => (
                     <TableRow key={teacher.user_id}>
                       <TableCell>
                         <p className="font-medium">

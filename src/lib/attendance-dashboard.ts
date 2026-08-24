@@ -14,7 +14,7 @@ export type AttendanceRoomSignal = {
   student_count: number;
 };
 
-export type AttendanceRoomFocus = "absent" | "all" | "late" | "unchecked";
+export type AttendanceRoomFocus = "absent" | "all" | "checked" | "late" | "unchecked";
 
 export type StaffDailySignal = {
   attendance_id: number | null;
@@ -25,7 +25,7 @@ export type StaffDailySignal = {
   user_id: number;
 };
 
-export type StaffDailyFocus = "absent" | "all" | "attention" | "late" | "leave" | "missing" | "unverified";
+export type StaffDailyFocus = "absent" | "all" | "attention" | "late" | "leave" | "missing" | "recorded" | "unverified";
 
 export type StaffMonthlySignal = {
   absent_count: number;
@@ -67,7 +67,7 @@ export function sortAttendanceRooms<T extends AttendanceRoomSignal>(rooms: reado
 }
 
 export function normalizeAttendanceRoomFocus(value: string | undefined): AttendanceRoomFocus {
-  return value === "unchecked" || value === "absent" || value === "late" ? value : "all";
+  return value === "checked" || value === "unchecked" || value === "absent" || value === "late" ? value : "all";
 }
 
 export function filterAttendanceRooms<T extends AttendanceRoomSignal>(
@@ -75,6 +75,7 @@ export function filterAttendanceRooms<T extends AttendanceRoomSignal>(
   focus: AttendanceRoomFocus,
 ) {
   const filtered = rooms.filter((room) => {
+    if (focus === "checked") return Boolean(room.session_id);
     if (focus === "unchecked") return !room.session_id;
     if (focus === "absent") return Number(room.absent_count) > 0;
     if (focus === "late") return Number(room.late_count) > 0;
@@ -116,7 +117,7 @@ export function normalizeStaffDailyFocus(
   value: string | undefined,
   role: "admin" | "executive" | "teacher",
 ): StaffDailyFocus {
-  const known: StaffDailyFocus[] = ["attention", "all", "missing", "late", "leave", "absent", "unverified"];
+  const known: StaffDailyFocus[] = ["attention", "all", "recorded", "missing", "late", "leave", "absent", "unverified"];
   if (known.includes(value as StaffDailyFocus)) return value as StaffDailyFocus;
   return role === "teacher" ? "all" : "attention";
 }
@@ -142,6 +143,7 @@ export function filterStaffDailyRows<T extends StaffDailySignal>(
 ) {
   const filtered = rows.filter((row) => {
     if (focus === "attention") return isStaffDailyAttention(row);
+    if (focus === "recorded") return Boolean(row.attendance_id);
     if (focus === "missing") return row.status === "ยังไม่ลงเวลา";
     if (focus === "late") return row.status === "สาย";
     if (focus === "leave") return leaveStatuses.includes(row.status) || row.status === "ไปราชการ";
