@@ -258,7 +258,7 @@ export default async function SdqClassroomReportPage({ params, searchParams }: P
                 {pagedStudents.map((student) => (
                   <TableRow key={student.id}>
                     {tableView !== "attention" ? <TableCell>{student.studentCode}</TableCell> : null}
-                    <TableCell className="sticky left-0 z-10 bg-card font-medium">
+                    <TableCell className="sticky left-0 z-10 bg-inherit font-medium">
                       <p>{student.name}</p>
                     </TableCell>
                     {tableView !== "attention" ? <TableCell><StatusBadge status={student.studentResult ?? "ยังไม่ส่ง"} /></TableCell> : null}

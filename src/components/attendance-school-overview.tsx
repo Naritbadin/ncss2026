@@ -110,14 +110,15 @@ export function AttendanceSchoolOverview({ classroomId, date, focus, rooms }: Pr
             ))}
           </div>
           <div className="hidden overflow-hidden rounded-xl border bg-card md:block">
-            <Table scrollLabel={`ตาราง${focusLabels[focus]}`}>
+            <Table className="min-w-[700px]" containerClassName="max-h-[36rem]" scrollLabel={`ตาราง${focusLabels[focus]}`}>
+              <caption className="sr-only">{focusLabels[focus]} เรียงตามระดับชั้นและเลขห้อง</caption>
               <TableHeader>
                 <TableRow>
-                  <TableHead>ห้อง</TableHead>
+                  <TableHead className="sticky left-0 z-20 w-28 bg-table-header">ห้อง</TableHead>
                   <TableHead>สถานะ</TableHead>
-                  <TableHead className="text-right">บันทึกผล</TableHead>
-                  <TableHead className="text-right">สาย</TableHead>
-                  <TableHead className="text-right">ขาด</TableHead>
+                  <TableHead className="w-28 text-right">บันทึกผล</TableHead>
+                  <TableHead className="w-20 text-right text-amber-900">สาย</TableHead>
+                  <TableHead className="w-20 text-right text-rose-800">ขาด</TableHead>
                   <TableHead><span className="sr-only">เปิดรายละเอียด</span></TableHead>
                 </TableRow>
               </TableHeader>
@@ -125,8 +126,8 @@ export function AttendanceSchoolOverview({ classroomId, date, focus, rooms }: Pr
                 {focusedRooms.map((room) => {
                   const selected = Number(room.id) === classroomId;
                   return (
-                    <TableRow className={cn(selected && "bg-brand-soft/60")} key={room.id}>
-                      <TableCell className="font-semibold">{room.name}</TableCell>
+                    <TableRow className={cn("group", selected && "bg-brand-soft/60")} key={room.id}>
+                      <TableCell className="sticky left-0 z-[5] bg-inherit font-semibold">{room.name}</TableCell>
                       <TableCell><RoomStatus room={room} /></TableCell>
                       <TableCell className="text-right tabular-nums">{roomRecordedCount(room)}/{Number(room.student_count)}</TableCell>
                       <TableCell className={cn("text-right font-medium tabular-nums", Number(room.late_count) > 0 ? "text-amber-800" : "text-muted-foreground")}>{Number(room.late_count)}</TableCell>
@@ -185,7 +186,7 @@ function RoomLink({ classroomId, date, focus, room }: Omit<Props, "rooms"> & { r
   return (
     <Link
       aria-current={selected ? "location" : undefined}
-      className={cn("block min-h-20 p-4 transition-colors hover:bg-table-row-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring", selected && "bg-brand-soft/60")}
+      className={cn("block min-h-20 p-4 transition-colors odd:bg-card even:bg-table-row-stripe hover:bg-table-row-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring", selected && "bg-brand-soft/60")}
       href={`?view=daily&date=${date}&classroomId=${room.id}&focus=${focus}#room-detail`}
     >
       <div className="flex items-start justify-between gap-3">

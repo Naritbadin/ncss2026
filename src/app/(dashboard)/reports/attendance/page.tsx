@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { RowDataPacket } from "mysql2";
-import { CalendarRange, CalendarDays, Settings2, Users } from "lucide-react";
+import { CalendarRange, CalendarDays, ChevronRight, Settings2, Users } from "lucide-react";
 
 import { ClassAttendanceResetActionForm } from "@/components/admin-attendance-forms";
 import { AttendanceSchoolOverview } from "@/components/attendance-school-overview";
@@ -27,6 +27,7 @@ import {
 } from "@/lib/monthly-student-attendance";
 import { clampPage, pageOffset } from "@/lib/pagination";
 import { bangkokNow, formatThaiDate, monthRange, normalizeDateInput, normalizeMonthInput } from "@/lib/school-time";
+import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -64,45 +65,171 @@ function AttendancePersonMobileList({
   }
 
   return (
-    <div className="divide-y rounded-md border bg-card px-4 md:hidden">
+    <div className="divide-y overflow-hidden rounded-md border bg-card md:hidden">
       {people.map((person) => {
         const attended = Number(person.present_count) + Number(person.authorized_late_count) + Number(person.late_count);
         const total = Number(person.total_count);
         const attendanceRate = total ? `${Math.round((attended / total) * 100)}%` : "-";
 
         return (
-          <article className="py-4" key={person.id}>
+          <Link
+            aria-label={`เปิดประวัติการมาเรียนของ ${person.fullname}`}
+            className="group block px-4 py-4 odd:bg-card even:bg-table-row-stripe hover:bg-table-row-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+            href={`/reports/attendance/students/${person.id}?classroomId=${classroomId}&month=${month}`}
+            key={person.id}
+          >
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <Link className="inline-flex min-h-11 items-center font-semibold hover:underline" href={`/reports/attendance/students/${person.id}?classroomId=${classroomId}&month=${month}`}>
-                  {person.fullname}
-                </Link>
+                <p className="font-semibold group-hover:underline">{person.fullname}</p>
                 <p className="mt-1 text-xs text-muted-foreground">
                   เลขที่ {person.student_number ?? "-"} · {person.student_code}
                 </p>
               </div>
-              {view === "daily" ? <StatusBadge status={person.status ?? "ยังไม่ยืนยัน"} /> : <span className="rounded-full bg-muted px-2 py-1 text-xs font-medium text-muted-foreground">{attendanceRate}</span>}
+              <div className="flex shrink-0 items-center gap-2">
+                {view === "daily" ? <StatusBadge status={person.status ?? "ยังไม่ยืนยัน"} /> : <span className="rounded-full bg-emerald-100 px-2 py-1 text-xs font-medium text-emerald-800">มาเรียน {attendanceRate}</span>}
+                <ChevronRight aria-hidden="true" className="h-4 w-4 text-brand transition-transform group-hover:translate-x-0.5" />
+              </div>
             </div>
 
             {view === "monthly" ? (
-              <div className="mt-3 grid grid-cols-3 gap-2 text-center text-sm sm:grid-cols-5">
-                <div className="rounded-md bg-muted px-2 py-2"><p className="text-xs text-muted-foreground">มาเรียนปกติ</p><p className="font-semibold tabular-nums">{person.present_count} วัน</p></div>
-                <div className="rounded-md bg-sky-50 px-2 py-2"><p className="text-xs text-sky-800">ขอเข้าสาย</p><p className="font-semibold tabular-nums text-sky-900">{person.authorized_late_count} วัน</p></div>
-                <div className="rounded-md bg-muted px-2 py-2"><p className="text-xs text-muted-foreground">สาย</p><p className="font-semibold tabular-nums">{person.late_count} วัน</p></div>
-                <div className="rounded-md bg-muted px-2 py-2"><p className="text-xs text-muted-foreground">ลา</p><p className="font-semibold tabular-nums">{person.leave_count} วัน</p></div>
-                <div className="rounded-md bg-muted px-2 py-2"><p className="text-xs text-muted-foreground">ขาด</p><p className="font-semibold tabular-nums">{person.absent_count} วัน</p></div>
-              </div>
+              <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 rounded-lg bg-muted/55 p-3 text-sm sm:grid-cols-3">
+                <MobileAttendanceMetric label="มาปกติ" tone="success" value={person.present_count} />
+                <MobileAttendanceMetric label="ขอเข้าสาย" tone="info" value={person.authorized_late_count} />
+                <MobileAttendanceMetric label="สาย" tone="warning" value={person.late_count} />
+                <MobileAttendanceMetric label="ลา" tone="info" value={person.leave_count} />
+                <MobileAttendanceMetric label="ขาด" tone="danger" value={person.absent_count} />
+              </dl>
             ) : null}
             {view === "daily" && person.note ? <p className="mt-3 text-sm text-muted-foreground">หมายเหตุ: {person.note}</p> : null}
-
-            <Button asChild className="mt-3 w-full" size="sm" variant="outline">
-              <Link href={`/reports/attendance/students/${person.id}?classroomId=${classroomId}&month=${month}`}>
-                เปิดประวัติรายบุคคล
-              </Link>
-            </Button>
-          </article>
+          </Link>
         );
       })}
+    </div>
+  );
+}
+
+function MobileAttendanceMetric({ label, tone, value }: { label: string; tone: AttendanceNumberTone; value: number }) {
+  const numericValue = Number(value);
+  return (
+    <div className="flex items-center justify-between gap-2">
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className={cn("font-semibold tabular-nums", attendanceNumberTone(tone, numericValue))}>{numericValue} วัน</dd>
+    </div>
+  );
+}
+
+type AttendanceNumberTone = "danger" | "info" | "neutral" | "success" | "warning";
+
+function attendanceNumberTone(tone: AttendanceNumberTone, value: number) {
+  if (!value) return "text-muted-foreground";
+  return {
+    danger: "text-rose-800",
+    info: "text-sky-900",
+    neutral: "text-foreground",
+    success: "text-emerald-800",
+    warning: "text-amber-900",
+  }[tone];
+}
+
+function AttendanceNumberCell({ tone, value }: { tone: AttendanceNumberTone; value: number }) {
+  const numericValue = Number(value);
+  return (
+    <TableCell className={cn("whitespace-nowrap text-right font-medium tabular-nums", attendanceNumberTone(tone, numericValue))}>
+      {numericValue.toLocaleString("th-TH")}
+    </TableCell>
+  );
+}
+
+function AttendancePersonDesktopTable({
+  classroomId,
+  month,
+  people,
+  view,
+}: {
+  classroomId: number;
+  month: string;
+  people: PersonRow[];
+  view: "daily" | "monthly";
+}) {
+  const columnCount = view === "daily" ? 3 : 7;
+
+  return (
+    <div className="hidden md:block">
+      <Table
+        className={view === "monthly" ? "min-w-[920px]" : "min-w-[720px]"}
+        containerClassName="max-h-[70vh] border"
+        scrollLabel="ตารางประวัติการมาเรียนรายบุคคล"
+      >
+        <caption className="sr-only">
+          {view === "monthly" ? "สรุปการมาเรียนรายเดือนแยกตามนักเรียน" : "สถานะการมาเรียนรายวันแยกตามนักเรียน"}
+        </caption>
+        <TableHeader>
+          {view === "daily" ? (
+            <TableRow>
+              <TableHead className="sticky left-0 z-20 min-w-60 bg-table-header">นักเรียน</TableHead>
+              <TableHead className="w-44">สถานะ</TableHead>
+              <TableHead className="min-w-64">หมายเหตุ</TableHead>
+            </TableRow>
+          ) : (
+            <>
+              <TableRow>
+                <TableHead className="sticky left-0 z-20 min-w-60 bg-table-header" rowSpan={2}>นักเรียน</TableHead>
+                <TableHead className="border-l text-center text-foreground" colSpan={5} scope="colgroup">ผลรายเดือน (วัน)</TableHead>
+                <TableHead className="w-32 text-right" rowSpan={2}>อัตรามาเรียน</TableHead>
+              </TableRow>
+              <TableRow>
+                <TableHead className="w-28 text-right text-emerald-800">มาปกติ</TableHead>
+                <TableHead className="w-28 text-right text-sky-900">ขอเข้าสาย</TableHead>
+                <TableHead className="w-24 text-right text-amber-900">สาย</TableHead>
+                <TableHead className="w-24 text-right text-sky-900">ลา</TableHead>
+                <TableHead className="w-24 text-right text-rose-800">ขาด</TableHead>
+              </TableRow>
+            </>
+          )}
+        </TableHeader>
+        <TableBody>
+          {people.length ? people.map((person) => {
+            const attended = Number(person.present_count) + Number(person.authorized_late_count) + Number(person.late_count);
+            const attendanceRate = formatAttendancePercentage(attendancePercentage(attended, Number(person.total_count)));
+            return (
+              <TableRow className="group" key={person.id}>
+                <TableCell className="sticky left-0 z-[5] min-w-60 bg-inherit">
+                  <div className="flex items-center gap-3">
+                    <span className="flex h-8 min-w-8 items-center justify-center rounded-md bg-muted px-2 text-xs font-semibold tabular-nums text-muted-foreground">
+                      {person.student_number ?? "-"}
+                    </span>
+                    <div className="min-w-0">
+                      <Link className="inline-flex min-h-11 items-center font-medium hover:underline" href={`/reports/attendance/students/${person.id}?classroomId=${classroomId}&month=${month}`}>
+                        {person.fullname}
+                      </Link>
+                      <p className="text-xs text-muted-foreground">{person.student_code}</p>
+                    </div>
+                  </div>
+                </TableCell>
+                {view === "daily" ? (
+                  <>
+                    <TableCell><StatusBadge status={person.status ?? "ยังไม่ยืนยัน"} /></TableCell>
+                    <TableCell className="max-w-md whitespace-normal break-words text-muted-foreground">{person.note ?? "-"}</TableCell>
+                  </>
+                ) : (
+                  <>
+                    <AttendanceNumberCell tone="success" value={person.present_count} />
+                    <AttendanceNumberCell tone="info" value={person.authorized_late_count} />
+                    <AttendanceNumberCell tone="warning" value={person.late_count} />
+                    <AttendanceNumberCell tone="info" value={person.leave_count} />
+                    <AttendanceNumberCell tone="danger" value={person.absent_count} />
+                    <TableCell className="whitespace-nowrap text-right font-semibold tabular-nums">{attendanceRate}</TableCell>
+                  </>
+                )}
+              </TableRow>
+            );
+          }) : (
+            <TableRow>
+              <TableCell className="h-24 text-center text-muted-foreground" colSpan={columnCount}>ไม่พบรายชื่อนักเรียนตามเงื่อนไขนี้</TableCell>
+            </TableRow>
+          )}
+        </TableBody>
+      </Table>
     </div>
   );
 }
@@ -394,9 +521,7 @@ export default async function AttendanceReportPage({ searchParams }: Props) {
           {manageMode && view === "daily" ? <Button asChild className="self-start sm:self-auto" variant="outline"><Link href={`/homeroom?classroomId=${classroomId}&date=${date}`}>แก้ไขข้อมูล</Link></Button> : null}
         </header>
         <AttendancePersonMobileList classroomId={classroomId} month={month} people={pagedPeople} view={view} />
-        <div className="hidden rounded-md border md:block">
-          <Table scrollLabel="ตารางประวัติการมาเรียนรายบุคคล"><TableHeader><TableRow><TableHead>เลขที่</TableHead><TableHead>ชื่อ-สกุล</TableHead>{view === "daily" ? <><TableHead>สถานะ</TableHead><TableHead>หมายเหตุ</TableHead></> : <><TableHead>มาเรียนปกติ (วัน)</TableHead><TableHead>ขอเข้าสาย (วัน)</TableHead><TableHead>สาย (วัน)</TableHead><TableHead>ลา (วัน)</TableHead><TableHead>ขาด (วัน)</TableHead><TableHead>อัตรามาเรียน</TableHead></>}</TableRow></TableHeader><TableBody>{pagedPeople.map((person) => <TableRow key={person.id}><TableCell>{person.student_number ?? "-"}</TableCell><TableCell><Link className="inline-flex min-h-11 items-center font-medium hover:underline" href={`/reports/attendance/students/${person.id}?classroomId=${classroomId}&month=${month}`}>{person.fullname}</Link></TableCell>{view === "daily" ? <><TableCell><StatusBadge status={person.status ?? "ยังไม่ยืนยัน"} /></TableCell><TableCell>{person.note ?? "-"}</TableCell></> : <><TableCell>{person.present_count}</TableCell><TableCell>{person.authorized_late_count}</TableCell><TableCell>{person.late_count}</TableCell><TableCell>{person.leave_count}</TableCell><TableCell>{person.absent_count}</TableCell><TableCell>{formatAttendancePercentage(attendancePercentage(Number(person.present_count)+Number(person.authorized_late_count)+Number(person.late_count), Number(person.total_count)))}</TableCell></>}</TableRow>)}</TableBody></Table>
-        </div>
+        <AttendancePersonDesktopTable classroomId={classroomId} month={month} people={pagedPeople} view={view} />
         <PaginationControls
           currentPage={page}
           pageSize={PAGE_SIZE}

@@ -242,7 +242,7 @@ export default async function SdqReportPage({ searchParams }: Props) {
               <TableBody>
                 {pagedClassrooms.map((row) => (
                   <TableRow key={row.id}>
-                    <TableCell className="sticky left-0 z-10 bg-card font-medium group-hover:bg-table-row-hover">{row.name}</TableCell>
+                    <TableCell className="sticky left-0 z-10 bg-inherit font-medium">{row.name}</TableCell>
                     {tableView !== "attention" ? <TableCell>{row.totalStudents}</TableCell> : null}
                     {tableView !== "attention" ? <TableCell>{row.studentDone}</TableCell> : null}
                     {tableView !== "attention" ? <TableCell>{row.parentDone}</TableCell> : null}

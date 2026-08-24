@@ -269,6 +269,7 @@ const exerciseImportPreview = process.env.QA_IMPORT_PREVIEW === "1";
 const exercisePeopleReturn = process.env.QA_PEOPLE_RETURN === "1";
 const exerciseStudentProfile = process.env.QA_STUDENT_PROFILE === "1";
 const exerciseStudentProfileSave = process.env.QA_STUDENT_PROFILE_SAVE === "1";
+const assertUniformTableRows = process.env.QA_TABLE_ROW_COLORS === "1";
 const browser = await chromium.launch();
 const startedAt = new Date();
 const runId = startedAt.toISOString().replace(/[:.]/g, "-");
@@ -319,6 +320,30 @@ for (const role of roleRoutes.filter((item) => !onlyRole || item.name === onlyRo
         const finalPath = new URL(page.url()).pathname;
         if (!response || response.status() >= 400 || finalPath === "/login" || finalPath === "/inactive") {
           throw new Error(`unexpected response ${response?.status() ?? "none"} at ${finalPath}`);
+        }
+
+        if (assertUniformTableRows) {
+          const mismatches = await page.locator("table tbody tr").evaluateAll((rows) => {
+            function visibleBackground(element) {
+              let current = element;
+              while (current && current !== document.documentElement) {
+                const color = getComputedStyle(current).backgroundColor;
+                if (color !== "transparent" && color !== "rgba(0, 0, 0, 0)") return color;
+                current = current.parentElement;
+              }
+              return "transparent";
+            }
+
+            return rows.flatMap((row, rowIndex) => {
+              const cells = [...row.children].filter((cell) => cell.tagName === "TD" && cell.colSpan === 1);
+              if (cells.length < 2) return [];
+              const colors = cells.map((cell) => visibleBackground(cell));
+              return new Set(colors).size > 1 ? [{ colors, row: rowIndex + 1 }] : [];
+            });
+          });
+          if (mismatches.length) {
+            throw new Error(`table row cells use different visible backgrounds: ${JSON.stringify(mismatches.slice(0, 5))}`);
+          }
         }
 
         if (exerciseHomeroomDraft && finalPath === "/homeroom") {

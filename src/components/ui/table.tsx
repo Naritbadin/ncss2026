@@ -34,7 +34,10 @@ export function TableHeader({
 }: React.ComponentProps<"thead">) {
   return (
     <thead
-      className={cn("sticky top-0 z-10 bg-table-header text-card-foreground [&_tr]:border-b", className)}
+      className={cn(
+        "sticky top-0 z-10 bg-table-header text-card-foreground [&_tr]:border-b [&_tr]:bg-transparent [&_tr]:hover:bg-transparent [&_tr]:focus-within:bg-transparent",
+        className,
+      )}
       {...props}
     />
   );
