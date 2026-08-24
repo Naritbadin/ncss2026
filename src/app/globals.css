@@ -31,7 +31,8 @@
   --brand-border: #f3b99e;
   --brand-border-strong: #c7360a;
   --table-header: #eef3f8;
-  --table-row-hover: #f6f9fc;
+  --table-row-stripe: #f8fafc;
+  --table-row-hover: #edf4fb;
 }
 
 @theme inline {
@@ -64,6 +65,7 @@
   --color-brand-border: var(--brand-border);
   --color-brand-border-strong: var(--brand-border-strong);
   --color-table-header: var(--table-header);
+  --color-table-row-stripe: var(--table-row-stripe);
   --color-table-row-hover: var(--table-row-hover);
   --font-sans: var(--font-kanit);
 }

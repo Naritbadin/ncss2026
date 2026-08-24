@@ -50,7 +50,10 @@ export function TableBody({
 export function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
   return (
     <tr
-      className={cn("border-b transition-colors hover:bg-table-row-hover focus-within:bg-table-row-hover", className)}
+      className={cn(
+        "border-b even:bg-table-row-stripe transition-colors hover:bg-table-row-hover focus-within:bg-table-row-hover",
+        className,
+      )}
       {...props}
     />
   );
