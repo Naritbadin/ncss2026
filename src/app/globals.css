@@ -119,6 +119,14 @@ select {
     0 10px 28px rgba(24, 32, 51, 0.05);
 }
 
+@media (min-width: 1280px) and (hover: hover) and (pointer: fine) {
+  .daily-operations-scroll-region {
+    max-height: 42rem;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .interactive-lift {
     transition:

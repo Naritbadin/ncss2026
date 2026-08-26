@@ -152,7 +152,7 @@ function OverviewPanel({
           ))}
         </div>
       </header>
-      <div className="max-h-[42rem] overflow-y-auto overscroll-contain">{children}</div>
+      <div className="daily-operations-scroll-region">{children}</div>
     </section>
   );
 }
