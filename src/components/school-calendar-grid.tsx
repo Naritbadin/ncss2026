@@ -5,10 +5,16 @@ import { CalendarDays, Clock3, MapPin, X } from "lucide-react";
 
 import { CalendarEventDrawer } from "@/components/calendar-event-drawer";
 import { Button } from "@/components/ui/button";
+import {
+  calendarEventDayNumber,
+  calendarEventTotalDays,
+  formatCalendarEventDateRange,
+} from "@/lib/calendar-event";
 
 export type CalendarGridEvent = {
   id: number;
   eventDate: string;
+  endDate: string | null;
   startTime: string | null;
   endTime: string | null;
   title: string;
@@ -37,21 +43,50 @@ const weekDays = ["อา", "จ", "อ", "พ", "พฤ", "ศ", "ส"];
 function eventTime(event: CalendarGridEvent) {
   const start = event.startTime?.slice(0, 5);
   const end = event.endTime?.slice(0, 5);
-  return start ? `${start}${end ? ` - ${end}` : ""} น.` : "ตลอดวัน";
+  const multipleDays = calendarEventTotalDays(event.eventDate, event.endDate) > 1;
+  if (multipleDays) {
+    if (start && end) return `เริ่ม ${start} น. วันแรก · สิ้นสุด ${end} น. วันสุดท้าย`;
+    if (start) return `เริ่ม ${start} น. ในวันแรก`;
+    if (end) return `สิ้นสุด ${end} น. ในวันสุดท้าย`;
+    return "ไม่ระบุเวลา";
+  }
+  if (start && end) return `${start} - ${end} น.`;
+  if (start) return `เริ่ม ${start} น.`;
+  if (end) return `สิ้นสุด ${end} น.`;
+  return "ไม่ระบุเวลา";
+}
+
+function eventDayMarker(event: CalendarGridEvent, date: string) {
+  const totalDays = calendarEventTotalDays(event.eventDate, event.endDate);
+  const dayNumber = calendarEventDayNumber(event.eventDate, event.endDate, date);
+  if (!dayNumber || totalDays <= 1) return "";
+  if (dayNumber === 1) return "เริ่ม · ";
+  if (dayNumber === totalDays) return "จบ · ";
+  return `ต่อ ${dayNumber}/${totalDays} · `;
 }
 
 export function SchoolCalendarGrid({ cells, days, events }: Props) {
   const [selected, setSelected] = useState<CalendarGridEvent | null>(null);
+  const [overflowDay, setOverflowDay] = useState<{ date: string; events: CalendarGridEvent[] } | null>(null);
   const dayMap = new Map(days.map((day) => [day.date, day]));
   const eventMap = new Map<string, CalendarGridEvent[]>();
-  for (const event of events) eventMap.set(event.eventDate, [...(eventMap.get(event.eventDate) ?? []), event]);
+  for (const event of events) {
+    for (const date of cells) {
+      if (!date || date < event.eventDate || date > (event.endDate ?? event.eventDate)) continue;
+      eventMap.set(date, [...(eventMap.get(date) ?? []), event]);
+    }
+  }
 
   useEffect(() => {
-    if (!selected) return;
-    const close = (event: KeyboardEvent) => event.key === "Escape" && setSelected(null);
+    if (!selected && !overflowDay) return;
+    const close = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      if (selected) setSelected(null);
+      else setOverflowDay(null);
+    };
     window.addEventListener("keydown", close);
     return () => window.removeEventListener("keydown", close);
-  }, [selected]);
+  }, [overflowDay, selected]);
 
   return (
     <>
@@ -79,22 +114,54 @@ export function SchoolCalendarGrid({ cells, days, events }: Props) {
                       onClick={() => setSelected(event)}
                       type="button"
                     >
-                      {event.startTime?.slice(0, 5)} {event.title}
+                      {eventDayMarker(event, date)}{event.eventDate === date && event.startTime ? `${event.startTime.slice(0, 5)} ` : ""}{event.title}
                     </button>
                     <div className="pointer-events-none absolute bottom-full left-0 z-30 mb-2 hidden w-64 rounded-md border bg-white p-3 text-left shadow-lg group-hover/event:block group-focus-within/event:block">
                       <p className="text-sm font-semibold text-foreground">{event.title}</p>
+                      <p className="mt-1 text-xs text-muted-foreground">{formatCalendarEventDateRange(event.eventDate, event.endDate)}</p>
                       <p className="mt-1 text-xs text-muted-foreground">{eventTime(event)}</p>
                       {event.description ? <p className="mt-2 line-clamp-3 text-xs text-foreground">{event.description}</p> : null}
                     </div>
                   </div>
                 ))}
-                {dayEvents.length > 3 ? <button className="min-h-11 text-xs text-muted-foreground underline" onClick={() => setSelected(dayEvents[3])} type="button">อีก {dayEvents.length - 3} รายการ</button> : null}
+                {dayEvents.length > 3 ? <button className="min-h-11 text-xs text-muted-foreground underline" onClick={() => setOverflowDay({ date, events: dayEvents })} type="button">ดูอีก {dayEvents.length - 3} รายการ</button> : null}
               </div>
             </div>
           );
         })}
       </div>
       </div>
+
+      {overflowDay ? (
+        <div aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4 backdrop-blur-sm" role="dialog">
+          <button aria-label="ปิดรายการกิจกรรม" className="absolute inset-0 cursor-default" onClick={() => setOverflowDay(null)} type="button" />
+          <div className="relative z-10 flex max-h-[min(38rem,calc(100dvh-2rem))] w-full max-w-md flex-col overflow-hidden rounded-lg border bg-white shadow-xl">
+            <div className="flex items-start justify-between gap-4 border-b px-5 py-4">
+              <div>
+                <p className="text-xs font-medium text-brand">กิจกรรมทั้งหมดในวันนี้</p>
+                <h3 className="mt-1 font-semibold">{formatCalendarEventDateRange(overflowDay.date, null)} · {overflowDay.events.length} รายการ</h3>
+              </div>
+              <Button aria-label="ปิดรายการกิจกรรม" onClick={() => setOverflowDay(null)} size="icon" type="button" variant="ghost"><X className="h-5 w-5" /></Button>
+            </div>
+            <div className="min-h-0 flex-1 divide-y overflow-y-auto px-3 py-2">
+              {overflowDay.events.map((event) => (
+                <button
+                  className="block min-h-11 w-full rounded-md px-3 py-3 text-left outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+                  key={event.id}
+                  onClick={() => {
+                    setOverflowDay(null);
+                    setSelected(event);
+                  }}
+                  type="button"
+                >
+                  <span className="block font-medium">{eventDayMarker(event, overflowDay.date)}{event.title}</span>
+                  <span className="mt-1 block text-xs text-muted-foreground">{eventTime(event)}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       {selected ? (
         <div aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4 backdrop-blur-sm" role="dialog">
@@ -108,7 +175,7 @@ export function SchoolCalendarGrid({ cells, days, events }: Props) {
               <Button aria-label="ปิด" onClick={() => setSelected(null)} size="icon" type="button" variant="ghost"><X className="h-5 w-5" /></Button>
             </div>
             <div className="mt-4 space-y-2 text-sm">
-              <p className="flex items-center gap-2"><CalendarDays className="h-4 w-4 text-muted-foreground" />{selected.eventDate}</p>
+              <p className="flex items-start gap-2"><CalendarDays className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />{formatCalendarEventDateRange(selected.eventDate, selected.endDate)}</p>
               <p className="flex items-center gap-2"><Clock3 className="h-4 w-4 text-muted-foreground" />{eventTime(selected)}</p>
               {selected.location ? <p className="flex items-center gap-2"><MapPin className="h-4 w-4 text-muted-foreground" />{selected.location}</p> : null}
               {selected.description ? <p className="rounded-md bg-muted p-3 leading-6">{selected.description}</p> : <p className="text-muted-foreground">ไม่มีรายละเอียดเพิ่มเติม</p>}
@@ -120,6 +187,7 @@ export function SchoolCalendarGrid({ cells, days, events }: Props) {
                   defaultDate={selected.eventDate}
                   event={{
                     description: selected.description,
+                    endDate: selected.endDate,
                     endTime: selected.endTime,
                     eventDate: selected.eventDate,
                     eventType: selected.eventType,

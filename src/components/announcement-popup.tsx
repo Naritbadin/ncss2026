@@ -19,8 +19,22 @@ const calendarEventTypeLabels: Record<PopupCalendarEvent["eventType"], string> =
 };
 
 function calendarEventTime(event: PopupCalendarEvent) {
-  if (!event.startTime) return "ทั้งวัน";
-  return event.endTime ? `${event.startTime}–${event.endTime} น.` : `${event.startTime} น.`;
+  if (event.totalDays > 1) {
+    if (event.dayNumber === 1 && event.startTime) return `เริ่ม ${event.startTime} น.`;
+    if (event.dayNumber === event.totalDays && event.endTime) return `สิ้นสุด ${event.endTime} น.`;
+    return null;
+  }
+  if (event.startTime && event.endTime) return `${event.startTime}–${event.endTime} น.`;
+  if (event.startTime) return `เริ่ม ${event.startTime} น.`;
+  if (event.endTime) return `สิ้นสุด ${event.endTime} น.`;
+  return null;
+}
+
+function calendarEventProgress(event: PopupCalendarEvent) {
+  if (event.totalDays <= 1) return null;
+  if (event.dayNumber === 1) return `วันแรก · 1/${event.totalDays}`;
+  if (event.dayNumber === event.totalDays) return `วันสุดท้าย · ${event.totalDays}/${event.totalDays}`;
+  return `กิจกรรมต่อเนื่อง · วันที่ ${event.dayNumber}/${event.totalDays}`;
 }
 
 export function AnnouncementPopup({
@@ -105,7 +119,8 @@ export function AnnouncementPopup({
                   <article className="min-w-0 rounded-lg border border-sky-200 bg-sky-50/70 p-4" key={event.id}>
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-sky-900">
                       <span className="font-medium">{calendarEventTypeLabels[event.eventType]}</span>
-                      <span className="inline-flex items-center gap-1"><Clock3 className="h-3.5 w-3.5" aria-hidden="true" />{calendarEventTime(event)}</span>
+                      {calendarEventProgress(event) ? <span className="rounded-full bg-sky-100 px-2 py-0.5 font-medium">{calendarEventProgress(event)}</span> : null}
+                      {calendarEventTime(event) ? <span className="inline-flex items-center gap-1"><Clock3 className="h-3.5 w-3.5" aria-hidden="true" />{calendarEventTime(event)}</span> : null}
                       {event.location ? <span className="inline-flex min-w-0 items-center gap-1"><MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /><span className="break-words">{event.location}</span></span> : null}
                     </div>
                     <h4 className="mt-2 break-words font-semibold">{event.title}</h4>

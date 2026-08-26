@@ -8,6 +8,7 @@ import { isWeekend } from "@/lib/school-time";
 export type CalendarEventRecord = RowDataPacket & {
   id: number;
   event_date: string;
+  end_date: string | null;
   start_time: string | null;
   end_time: string | null;
   title: string;
@@ -33,11 +34,13 @@ type CalendarMonthOptions = {
 export async function getCalendarMonthData({ month, range, canEditEvent }: CalendarMonthOptions) {
   const [[events], [days]] = await Promise.all([
     db.execute<CalendarEventRecord[]>(
-      `SELECT e.id,DATE_FORMAT(e.event_date,'%Y-%m-%d') event_date,e.start_time,e.end_time,
+      `SELECT e.id,DATE_FORMAT(e.event_date,'%Y-%m-%d') event_date,
+              DATE_FORMAT(e.end_date,'%Y-%m-%d') end_date,e.start_time,e.end_time,
               e.title,e.description,e.location,e.event_type,e.created_by_user_id,
               CONCAT(u.prefix,u.firstname,' ',u.lastname) creator_name
        FROM school_calendar_events e INNER JOIN users u ON u.id=e.created_by_user_id
-       WHERE e.event_date>=:start AND e.event_date<:end ORDER BY e.event_date,e.start_time,e.id`,
+       WHERE e.event_date<:end AND COALESCE(e.end_date,e.event_date)>=:start
+       ORDER BY e.event_date,e.start_time IS NOT NULL,e.start_time,e.id`,
       range,
     ),
     db.execute<CalendarDayRecord[]>(
@@ -64,6 +67,7 @@ export async function getCalendarMonthData({ month, range, canEditEvent }: Calen
     canEdit: canEditEvent?.(Number(event.created_by_user_id)) ?? false,
     creatorName: event.creator_name,
     description: event.description,
+    endDate: event.end_date,
     endTime: event.end_time,
     eventDate: event.event_date,
     eventType: event.event_type,

@@ -9,7 +9,8 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { getCalendarAnnouncements } from "@/lib/announcement-data";
 import { requireStudent } from "@/lib/auth";
 import { getCalendarMonthData } from "@/lib/calendar-data";
-import { bangkokNow, formatThaiDate, monthRange } from "@/lib/school-time";
+import { formatCalendarEventDateRange } from "@/lib/calendar-event";
+import { bangkokNow, monthRange } from "@/lib/school-time";
 
 export const dynamic = "force-dynamic";
 
@@ -52,7 +53,12 @@ export default async function StudentCalendarPage({ searchParams }: Props) {
           {events.length ? events.map((event) => (
             <article className="py-4" key={event.id}>
               <h3 className="font-medium">{event.title}</h3>
-              <p className="mt-1 text-sm text-muted-foreground">{formatThaiDate(event.event_date)} {event.start_time?.slice(0, 5) ?? "ทั้งวัน"} · โดย {event.creator_name}</p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {formatCalendarEventDateRange(event.event_date, event.end_date)}
+                {event.start_time ? ` · เริ่ม ${event.start_time.slice(0, 5)} น.` : ""}
+                {event.end_time ? ` · สิ้นสุด ${event.end_time.slice(0, 5)} น.` : ""}
+                {` · โดย ${event.creator_name}`}
+              </p>
               {event.location ? <p className="mt-1 flex items-center gap-1 text-sm text-muted-foreground"><MapPin className="h-4 w-4" aria-hidden="true" />{event.location}</p> : null}
               {event.description ? <p className="mt-2 whitespace-pre-line text-sm leading-6">{event.description}</p> : null}
             </article>

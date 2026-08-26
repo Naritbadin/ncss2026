@@ -17,6 +17,7 @@ import { getCalendarAnnouncements } from "@/lib/announcement-data";
 import { canManageAnnouncements } from "@/lib/announcements";
 import { canManageCalendarEvent, canManageSchoolCalendar } from "@/lib/calendar-access";
 import { getCalendarMonthData } from "@/lib/calendar-data";
+import { formatCalendarEventDateRange } from "@/lib/calendar-event";
 import { bangkokNow, monthRange } from "@/lib/school-time";
 
 export const dynamic = "force-dynamic";
@@ -91,7 +92,12 @@ export default async function CalendarPage({ searchParams }: Props) {
               <div className="flex flex-col gap-3 py-4 sm:flex-row sm:items-start sm:justify-between" key={event.id}>
                 <div className="min-w-0">
                   <p className="font-medium">{event.title}</p>
-                  <p className="text-sm text-muted-foreground">{event.event_date} {event.start_time?.slice(0, 5) ?? ""} · โดย {event.creator_name}</p>
+                  <p className="text-sm text-muted-foreground">
+                    {formatCalendarEventDateRange(event.event_date, event.end_date)}
+                    {event.start_time ? ` · เริ่ม ${event.start_time.slice(0, 5)} น.` : ""}
+                    {event.end_time ? ` · สิ้นสุด ${event.end_time.slice(0, 5)} น.` : ""}
+                    {` · โดย ${event.creator_name}`}
+                  </p>
                   {event.location ? <p className="mt-1 flex items-center gap-1 text-sm text-muted-foreground"><MapPin className="h-4 w-4" />{event.location}</p> : null}
                   {event.description ? <p className="mt-2 text-sm">{event.description}</p> : null}
                 </div>
@@ -101,6 +107,7 @@ export default async function CalendarPage({ searchParams }: Props) {
                       defaultDate={event.event_date}
                       event={{
                         description: event.description,
+                        endDate: event.end_date,
                         endTime: event.end_time,
                         eventDate: event.event_date,
                         eventType: event.event_type,

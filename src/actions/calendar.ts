@@ -11,8 +11,10 @@ import { normalizeDateInput } from "@/lib/school-time";
 const eventTypes = ["activity", "work", "meeting", "other"];
 
 function eventData(formData: FormData) {
+  const rawEndDate = String(formData.get("endDate") ?? "").trim();
   const data = {
     eventDate: normalizeDateInput(String(formData.get("eventDate") ?? "")) ?? "",
+    endDate: rawEndDate ? normalizeDateInput(rawEndDate) : null,
     startTime: String(formData.get("startTime") ?? "") || null,
     endTime: String(formData.get("endTime") ?? "") || null,
     title: String(formData.get("title") ?? "").trim(),
@@ -22,9 +24,11 @@ function eventData(formData: FormData) {
   };
   const validTime = (value: string | null) =>
     value === null || /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
-  const validTimeRange = !data.startTime || !data.endTime || data.endTime >= data.startTime;
+  const validDateRange = !rawEndDate || (data.endDate !== null && data.endDate > data.eventDate);
+  const validTimeRange = Boolean(data.endDate) || !data.startTime || !data.endTime || data.endTime >= data.startTime;
   if (
     !data.eventDate ||
+    !validDateRange ||
     !validTime(data.startTime) ||
     !validTime(data.endTime) ||
     !validTimeRange ||
@@ -51,14 +55,15 @@ export async function createCalendarEvent(formData: FormData) {
   await withTransaction(async (connection) => {
     const [result] = await connection.execute(
       `INSERT INTO school_calendar_events(event_date,end_date,start_time,end_time,title,description,location,event_type,created_by_user_id)
-       VALUES(:eventDate,NULL,:startTime,:endTime,:title,:description,:location,:eventType,:userId)`,
+       VALUES(:eventDate,:endDate,:startTime,:endTime,:title,:description,:location,:eventType,:userId)`,
       { ...data, userId: user.id },
     );
     await connection.execute(
       `INSERT INTO audit_logs(actor_user_id,action,entity_table,entity_id,new_values)
        VALUES(:userId,'create_calendar_event','school_calendar_events',:id,
-              JSON_OBJECT('title',:title,'date',:eventDate))`,
+              JSON_OBJECT('title',:title,'date',:eventDate,'end_date',:endDate))`,
       {
+        endDate: data.endDate,
         eventDate: data.eventDate,
         id: "insertId" in result ? result.insertId : null,
         title: data.title,
@@ -76,7 +81,8 @@ export async function updateCalendarEvent(formData: FormData) {
   const data = eventData(formData);
   await withTransaction(async (connection) => {
     const [rows] = await connection.execute<RowDataPacket[]>(
-      `SELECT created_by_user_id,title,DATE_FORMAT(event_date,'%Y-%m-%d') event_date
+      `SELECT created_by_user_id,title,DATE_FORMAT(event_date,'%Y-%m-%d') event_date,
+              DATE_FORMAT(end_date,'%Y-%m-%d') end_date
        FROM school_calendar_events WHERE id=:id LIMIT 1 FOR UPDATE`,
       { id },
     );
@@ -86,7 +92,7 @@ export async function updateCalendarEvent(formData: FormData) {
     }
     await connection.execute(
       `UPDATE school_calendar_events
-       SET event_date=:eventDate,end_date=NULL,start_time=:startTime,end_time=:endTime,
+       SET event_date=:eventDate,end_date=:endDate,start_time=:startTime,end_time=:endTime,
            title=:title,description=:description,location=:location,event_type=:eventType
        WHERE id=:id`,
       { ...data, id },
@@ -94,12 +100,14 @@ export async function updateCalendarEvent(formData: FormData) {
     await connection.execute(
       `INSERT INTO audit_logs(actor_user_id,action,entity_table,entity_id,old_values,new_values)
        VALUES(:userId,'update_calendar_event','school_calendar_events',:id,
-              JSON_OBJECT('title',:oldTitle,'date',:oldDate),
-              JSON_OBJECT('title',:title,'date',:eventDate))`,
+              JSON_OBJECT('title',:oldTitle,'date',:oldDate,'end_date',:oldEndDate),
+              JSON_OBJECT('title',:title,'date',:eventDate,'end_date',:endDate))`,
       {
+        endDate: data.endDate,
         eventDate: data.eventDate,
         id,
         oldDate: existing.event_date,
+        oldEndDate: existing.end_date,
         oldTitle: existing.title,
         title: data.title,
         userId: user.id,
@@ -115,7 +123,8 @@ export async function deleteCalendarEvent(formData: FormData) {
   const id = eventId(formData);
   await withTransaction(async (connection) => {
     const [rows] = await connection.execute<RowDataPacket[]>(
-      `SELECT created_by_user_id,title,DATE_FORMAT(event_date,'%Y-%m-%d') event_date
+      `SELECT created_by_user_id,title,DATE_FORMAT(event_date,'%Y-%m-%d') event_date,
+              DATE_FORMAT(end_date,'%Y-%m-%d') end_date
        FROM school_calendar_events WHERE id=:id LIMIT 1 FOR UPDATE`,
       { id },
     );
@@ -127,8 +136,14 @@ export async function deleteCalendarEvent(formData: FormData) {
     await connection.execute(
       `INSERT INTO audit_logs(actor_user_id,action,entity_table,entity_id,old_values)
        VALUES(:userId,'delete_calendar_event','school_calendar_events',:id,
-              JSON_OBJECT('title',:title,'date',:date))`,
-      { date: existing.event_date, id, title: existing.title, userId: user.id },
+              JSON_OBJECT('title',:title,'date',:date,'end_date',:endDate))`,
+      {
+        date: existing.event_date,
+        endDate: existing.end_date,
+        id,
+        title: existing.title,
+        userId: user.id,
+      },
     );
   });
   revalidatePath("/calendar");
