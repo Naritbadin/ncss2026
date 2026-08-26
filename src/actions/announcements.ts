@@ -143,33 +143,62 @@ export async function archiveAnnouncement(formData: FormData) {
   revalidateAnnouncementPages();
 }
 
-export async function dismissAnnouncementsForToday(ids: number[]) {
+export async function dismissDailyPopupForToday(announcementIdsInput: number[], calendarEventIdsInput: number[]) {
   const user = await requireUser();
-  const announcementIds = [...new Set(ids)].filter((id) => Number.isSafeInteger(id) && id > 0);
-  if (!announcementIds.length || announcementIds.length > 20) return;
+  const announcementIds = [...new Set(announcementIdsInput)].filter((id) => Number.isSafeInteger(id) && id > 0);
+  const calendarEventIds = [...new Set(calendarEventIdsInput)].filter((id) => Number.isSafeInteger(id) && id > 0);
+  if (
+    (!announcementIds.length && !calendarEventIds.length) ||
+    announcementIds.length > 20 ||
+    calendarEventIds.length > 20
+  ) return;
 
-  const placeholders = announcementIds.map(() => "?").join(",");
   const targetAudience = announcementTargetAudienceFor(user.accountType);
   await withTransaction(async (connection) => {
-    const [rows] = await connection.query<RowDataPacket[]>(
-      `SELECT id FROM announcements
-       WHERE id IN (${placeholders})
-         AND status='published'
-         AND starts_at<=NOW()
-         AND (ends_at IS NULL OR ends_at>=NOW())
-         AND audience IN ('all',?)`,
-      [...announcementIds, targetAudience],
-    );
-    const visibleIds = rows.map((row) => Number(row.id));
-    if (!visibleIds.length) return;
     const today = bangkokNow().date;
-    const values = visibleIds.map((id) => user.accountType === "student"
-      ? [id, null, user.id, today]
-      : [id, user.id, null, today]);
-    await connection.query(
-      `INSERT IGNORE INTO announcement_daily_dismissals
-        (announcement_id,staff_user_id,student_account_id,dismissed_on) VALUES ?`,
-      [values],
-    );
+
+    if (announcementIds.length) {
+      const placeholders = announcementIds.map(() => "?").join(",");
+      const [rows] = await connection.query<RowDataPacket[]>(
+        `SELECT id FROM announcements
+         WHERE id IN (${placeholders})
+           AND status='published'
+           AND starts_at<=NOW()
+           AND (ends_at IS NULL OR ends_at>=NOW())
+           AND audience IN ('all',?)`,
+        [...announcementIds, targetAudience],
+      );
+      const values = rows.map((row) => user.accountType === "student"
+        ? [Number(row.id), null, user.id, today]
+        : [Number(row.id), user.id, null, today]);
+      if (values.length) {
+        await connection.query(
+          `INSERT IGNORE INTO announcement_daily_dismissals
+            (announcement_id,staff_user_id,student_account_id,dismissed_on) VALUES ?`,
+          [values],
+        );
+      }
+    }
+
+    if (calendarEventIds.length) {
+      const placeholders = calendarEventIds.map(() => "?").join(",");
+      const [rows] = await connection.query<RowDataPacket[]>(
+        `SELECT id FROM school_calendar_events
+         WHERE id IN (${placeholders})
+           AND event_date<=?
+           AND COALESCE(end_date,event_date)>=?`,
+        [...calendarEventIds, today, today],
+      );
+      const values = rows.map((row) => user.accountType === "student"
+        ? [Number(row.id), null, user.id, today]
+        : [Number(row.id), user.id, null, today]);
+      if (values.length) {
+        await connection.query(
+          `INSERT IGNORE INTO calendar_event_daily_dismissals
+            (calendar_event_id,staff_user_id,student_account_id,dismissed_on) VALUES ?`,
+          [values],
+        );
+      }
+    }
   });
 }

@@ -271,10 +271,13 @@ const exercisePeopleReturn = process.env.QA_PEOPLE_RETURN === "1";
 const exerciseStudentProfile = process.env.QA_STUDENT_PROFILE === "1";
 const exerciseStudentProfileSave = process.env.QA_STUDENT_PROFILE_SAVE === "1";
 const assertUniformTableRows = process.env.QA_TABLE_ROW_COLORS === "1";
+const assertPageScrollOwnership = process.env.QA_PAGE_SCROLL_OWNERSHIP === "1";
 const exerciseAnnouncementPopup = process.env.QA_ANNOUNCEMENT_POPUP === "1";
 const exerciseAnnouncementManagement = process.env.QA_ANNOUNCEMENT_MANAGEMENT === "1";
 let qaAnnouncementId = null;
+let qaCalendarEventId = null;
 const qaAnnouncementTitle = `ประกาศทดสอบ ${Date.now()}`;
+const qaCalendarEventTitle = `กิจกรรมวันนี้ทดสอบ ${Date.now()}`;
 const qaManagedAnnouncementTitle = `ประกาศจัดการทดสอบ ${Date.now()}`;
 if (exerciseAnnouncementPopup) {
   const [result] = await pool.execute(
@@ -285,6 +288,14 @@ if (exerciseAnnouncementPopup) {
     { adminId: admin.id, title: qaAnnouncementTitle },
   );
   qaAnnouncementId = Number(result.insertId);
+  const [calendarResult] = await pool.execute(
+    `INSERT INTO school_calendar_events
+      (event_date,start_time,end_time,title,description,location,event_type,created_by_user_id)
+     VALUES(CURRENT_DATE(),'07:30:00','08:15:00',:title,'ใช้ตรวจสอบกิจกรรมวันนี้ใน Popup',
+            'ห้องประชุม','meeting',:adminId)`,
+    { adminId: admin.id, title: qaCalendarEventTitle },
+  );
+  qaCalendarEventId = Number(calendarResult.insertId);
 }
 const browser = await chromium.launch();
 const startedAt = new Date();
@@ -365,6 +376,7 @@ for (const role of roleRoutes.filter((item) => !onlyRole || item.name === onlyRo
         if (exerciseAnnouncementPopup) {
           const announcementDialog = page.getByRole("dialog", { name: "ข่าวสารและประกาศ" });
           await announcementDialog.getByText(qaAnnouncementTitle).waitFor();
+          await announcementDialog.getByText(qaCalendarEventTitle).waitFor();
           if (captureSuccessful) {
             const popupScreenshot = join(screenshotDir, `${role.name}-${viewport.name}-announcement-popup.png`);
             await page.screenshot({ fullPage: true, path: popupScreenshot });
@@ -555,6 +567,24 @@ for (const role of roleRoutes.filter((item) => !onlyRole || item.name === onlyRo
           }
         }
 
+        if (assertPageScrollOwnership && finalPath === "/admin" && viewport.width <= 1024) {
+          const nestedVerticalScrollers = await page
+            .getByRole("region", { name: "ภาพรวมการดำเนินงานวันนี้" })
+            .evaluate((region) => [...region.querySelectorAll("*")].flatMap((element) => {
+              const style = getComputedStyle(element);
+              const scrollsVertically = ["auto", "scroll"].includes(style.overflowY)
+                && element.scrollHeight > element.clientHeight + 1;
+              return scrollsVertically ? [{
+                className: typeof element.className === "string" ? element.className : "",
+                clientHeight: element.clientHeight,
+                scrollHeight: element.scrollHeight,
+              }] : [];
+            }));
+          if (nestedVerticalScrollers.length) {
+            throw new Error(`daily operations traps vertical page scrolling: ${JSON.stringify(nestedVerticalScrollers)}`);
+          }
+        }
+
         const structure = await page.evaluate(() => ({
           h1: document.querySelectorAll("h1").length,
           overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
@@ -694,6 +724,10 @@ await browser.close();
 if (qaAnnouncementId) {
   await pool.execute("DELETE FROM announcement_daily_dismissals WHERE announcement_id=:id", { id: qaAnnouncementId });
   await pool.execute("DELETE FROM announcements WHERE id=:id", { id: qaAnnouncementId });
+}
+if (qaCalendarEventId) {
+  await pool.execute("DELETE FROM calendar_event_daily_dismissals WHERE calendar_event_id=:id", { id: qaCalendarEventId });
+  await pool.execute("DELETE FROM school_calendar_events WHERE id=:id", { id: qaCalendarEventId });
 }
 if (exerciseAnnouncementManagement) {
   const [managedRows] = await pool.execute(

@@ -34,6 +34,7 @@
     "db:migrate:dmc-student-enrichment": "node database/scripts/apply-dmc-student-enrichment.mjs",
     "db:migrate:authorized-late": "node database/scripts/apply-authorized-late-status.mjs",
     "db:migrate:announcements": "node database/scripts/apply-announcements.mjs",
+    "db:migrate:calendar-event-dismissals": "node database/scripts/apply-calendar-event-daily-dismissals.mjs",
     "db:prepare:deploy": "npm run db:migrate",
     "db:backfill:student-accounts": "node database/scripts/backfill-student-accounts.mjs",
     "db:reset:students": "node database/scripts/reset-student-data.mjs",

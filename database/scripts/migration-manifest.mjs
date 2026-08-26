@@ -34,4 +34,5 @@ export const migrations = [
   migration("019", "dmc_student_enrichment", "apply-dmc-student-enrichment.mjs"),
   migration("020", "authorized_late_status", "apply-authorized-late-status.mjs"),
   migration("021", "announcements", "apply-announcements.mjs"),
+  migration("022", "calendar_event_daily_dismissals", "apply-calendar-event-daily-dismissals.mjs"),
 ];

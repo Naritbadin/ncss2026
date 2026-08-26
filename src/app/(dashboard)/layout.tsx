@@ -12,7 +12,7 @@ import {
 import { SchoolHomeLink } from "@/components/school-home-link";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { requireRole, type StaffRole } from "@/lib/auth";
-import { getPopupAnnouncements } from "@/lib/announcement-data";
+import { getPopupAnnouncements, getPopupCalendarEvents } from "@/lib/announcement-data";
 import { getSchoolProfile, schoolShortName } from "@/lib/school-profile";
 import { staffHomePathForRole } from "@/lib/staff-home";
 
@@ -230,9 +230,10 @@ export default async function DashboardLayout({
   children: React.ReactNode;
 }>) {
   const user = await requireRole(["admin", "teacher", "executive"]);
-  const [school, popupAnnouncements] = await Promise.all([
+  const [school, popupAnnouncements, popupCalendarEvents] = await Promise.all([
     getSchoolProfile(),
     getPopupAnnouncements(user),
+    getPopupCalendarEvents(user),
   ]);
   const homeHref = staffHomePathForRole(user.role);
   const visibleNavItems = navItems.filter((item) => item.roles.includes(user.role));
@@ -308,7 +309,7 @@ export default async function DashboardLayout({
         </header>
         <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-7xl px-4 py-6 text-card-foreground outline-none sm:px-6 sm:py-8 lg:px-8">{children}</main>
       </div>
-      <AnnouncementPopup announcements={popupAnnouncements} calendarHref="/calendar#announcements" />
+      <AnnouncementPopup announcements={popupAnnouncements} calendarEvents={popupCalendarEvents} calendarHref="/calendar#announcements" />
     </div>
   );
 }

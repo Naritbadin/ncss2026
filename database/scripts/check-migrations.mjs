@@ -25,6 +25,7 @@ const requiredTables = [
   "login_rate_limits",
   "announcements",
   "announcement_daily_dismissals",
+  "calendar_event_daily_dismissals",
   "sdq_rounds",
   "sdq_questions",
   "sdq_assessments",

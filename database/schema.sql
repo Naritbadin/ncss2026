@@ -848,6 +848,7 @@ CREATE TABLE IF NOT EXISTS `student_accounts` (
   CONSTRAINT `fk_student_accounts_student` FOREIGN KEY (`student_id`) REFERENCES `students` (`id`)
 );
 
+DROP TABLE IF EXISTS `calendar_event_daily_dismissals`;
 DROP TABLE IF EXISTS `announcement_daily_dismissals`;
 DROP TABLE IF EXISTS `announcements`;
 CREATE TABLE IF NOT EXISTS `announcements` (
@@ -890,6 +891,25 @@ CREATE TABLE IF NOT EXISTS `announcement_daily_dismissals` (
   CONSTRAINT `fk_announcement_dismissals_staff` FOREIGN KEY (`staff_user_id`) REFERENCES `users` (`id`),
   CONSTRAINT `fk_announcement_dismissals_student` FOREIGN KEY (`student_account_id`) REFERENCES `student_accounts` (`id`),
   CONSTRAINT `chk_announcement_dismissal_account` CHECK (((`staff_user_id` is not null) and (`student_account_id` is null)) or ((`staff_user_id` is null) and (`student_account_id` is not null)))
+);
+
+CREATE TABLE IF NOT EXISTS `calendar_event_daily_dismissals` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `calendar_event_id` bigint NOT NULL,
+  `staff_user_id` bigint DEFAULT NULL,
+  `student_account_id` bigint DEFAULT NULL,
+  `dismissed_on` date NOT NULL,
+  `dismissed_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_calendar_event_staff_day` (`calendar_event_id`,`staff_user_id`,`dismissed_on`),
+  UNIQUE KEY `uq_calendar_event_student_day` (`calendar_event_id`,`student_account_id`,`dismissed_on`),
+  KEY `idx_calendar_event_dismissals_day` (`dismissed_on`),
+  KEY `fk_calendar_event_dismissals_staff` (`staff_user_id`),
+  KEY `fk_calendar_event_dismissals_student` (`student_account_id`),
+  CONSTRAINT `fk_calendar_event_dismissals_event` FOREIGN KEY (`calendar_event_id`) REFERENCES `school_calendar_events` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_calendar_event_dismissals_staff` FOREIGN KEY (`staff_user_id`) REFERENCES `users` (`id`),
+  CONSTRAINT `fk_calendar_event_dismissals_student` FOREIGN KEY (`student_account_id`) REFERENCES `student_accounts` (`id`),
+  CONSTRAINT `chk_calendar_event_dismissal_account` CHECK (((`staff_user_id` is not null) and (`student_account_id` is null)) or ((`staff_user_id` is null) and (`student_account_id` is not null)))
 );
 
 DROP TABLE IF EXISTS `sdq_rounds`;
