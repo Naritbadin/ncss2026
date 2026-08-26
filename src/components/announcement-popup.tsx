@@ -4,10 +4,11 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { BellRing, CalendarDays, Clock3, MapPin, X } from "lucide-react";
 
-import { dismissDailyPopupForToday } from "@/actions/announcements";
+import { dismissDailyPopupForToday } from "@/actions/daily-popup";
 import { announcementKindLabel, announcementKindStyles } from "@/components/announcement-presentation";
 import { Button } from "@/components/ui/button";
-import type { AnnouncementItem, PopupCalendarEvent } from "@/lib/announcement-data";
+import type { AnnouncementItem } from "@/lib/announcement-data";
+import type { PopupCalendarEvent } from "@/lib/daily-popup-data";
 import { cn } from "@/lib/utils";
 
 const calendarEventTypeLabels: Record<PopupCalendarEvent["eventType"], string> = {

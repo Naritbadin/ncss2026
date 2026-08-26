@@ -12,7 +12,8 @@ import {
 import { SchoolHomeLink } from "@/components/school-home-link";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { requireRole, type StaffRole } from "@/lib/auth";
-import { getPopupAnnouncements, getPopupCalendarEvents } from "@/lib/announcement-data";
+import { getPopupAnnouncements } from "@/lib/announcement-data";
+import { getPopupCalendarEvents } from "@/lib/daily-popup-data";
 import { getSchoolProfile, schoolShortName } from "@/lib/school-profile";
 import { staffHomePathForRole } from "@/lib/staff-home";
 

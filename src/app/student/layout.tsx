@@ -6,7 +6,8 @@ import { SchoolHomeLink } from "@/components/school-home-link";
 import { StudentMobileNavigation, StudentNavigation } from "@/components/student-navigation";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { requireStudent } from "@/lib/auth";
-import { getPopupAnnouncements, getPopupCalendarEvents } from "@/lib/announcement-data";
+import { getPopupAnnouncements } from "@/lib/announcement-data";
+import { getPopupCalendarEvents } from "@/lib/daily-popup-data";
 import { getSchoolProfile } from "@/lib/school-profile";
 
 export default async function StudentLayout({

@@ -127,6 +127,14 @@ select {
   }
 }
 
+@media (any-pointer: coarse) {
+  .daily-operations-scroll-region {
+    max-height: none;
+    overflow-y: visible;
+    overscroll-behavior-y: auto;
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .interactive-lift {
     transition:
