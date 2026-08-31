@@ -6,6 +6,11 @@ import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { nextCalendarDate } from "@/lib/calendar-event";
+import {
+  formatThaiDateTypingInput,
+  normalizeDateInput,
+  thaiDateInputValue,
+} from "@/lib/school-time";
 
 export type EditableCalendarEvent = {
   description: string | null;
@@ -19,6 +24,41 @@ export type EditableCalendarEvent = {
   title: string;
 };
 
+function nextValidEndDate(startInput: string, endInput: string) {
+  const start = normalizeDateInput(startInput);
+  const end = normalizeDateInput(endInput);
+  if (!start || (end && end > start)) return null;
+  return thaiDateInputValue(nextCalendarDate(start));
+}
+
+function CalendarDateInput({
+  example,
+  name,
+  onChange,
+  value,
+}: {
+  example: string;
+  name: string;
+  onChange: (value: string) => void;
+  value: string;
+}) {
+  return (
+    <Input
+      autoComplete="off"
+      inputMode="numeric"
+      maxLength={10}
+      name={name}
+      onChange={(event) => onChange(formatThaiDateTypingInput(event.target.value))}
+      pattern="[0-9๐-๙]{1,2}/[0-9๐-๙]{1,2}/[0-9๐-๙]{4}"
+      placeholder="วว/ดด/พ.ศ."
+      required
+      title={`กรอกวันที่รูปแบบ วว/ดด/พ.ศ. เช่น ${example}`}
+      type="text"
+      value={value}
+    />
+  );
+}
+
 export function CalendarEventFormFields({
   defaultDate,
   event,
@@ -26,18 +66,20 @@ export function CalendarEventFormFields({
   defaultDate: string;
   event?: EditableCalendarEvent;
 }) {
-  const [eventDate, setEventDate] = useState(event?.eventDate ?? defaultDate);
-  const [endDate, setEndDate] = useState(event?.endDate ?? "");
+  const [eventDate, setEventDate] = useState(() => thaiDateInputValue(event?.eventDate ?? defaultDate));
+  const [endDate, setEndDate] = useState(() => thaiDateInputValue(event?.endDate));
   const [multipleDays, setMultipleDays] = useState(Boolean(event?.endDate));
 
   function selectMultipleDays() {
     setMultipleDays(true);
-    if (!endDate || endDate <= eventDate) setEndDate(nextCalendarDate(eventDate));
+    const nextEndDate = nextValidEndDate(eventDate, endDate);
+    if (nextEndDate) setEndDate(nextEndDate);
   }
 
   function changeEventDate(value: string) {
     setEventDate(value);
-    if (multipleDays && (!endDate || endDate <= value)) setEndDate(nextCalendarDate(value));
+    const nextEndDate = nextValidEndDate(value, endDate);
+    if (multipleDays && nextEndDate) setEndDate(nextEndDate);
   }
 
   return (
@@ -57,11 +99,21 @@ export function CalendarEventFormFields({
         </div>
       </fieldset>
       <FormField className={multipleDays ? "" : "sm:col-span-2"} label={multipleDays ? "วันที่เริ่ม" : "วันที่จัดกิจกรรม"} required>
-        <Input name="eventDate" onChange={(inputEvent) => changeEventDate(inputEvent.target.value)} required type="date" value={eventDate} />
+        <CalendarDateInput
+          example="01/09/2569"
+          name="eventDate"
+          onChange={changeEventDate}
+          value={eventDate}
+        />
       </FormField>
       {multipleDays ? (
         <FormField label="วันที่สิ้นสุด" required>
-          <Input min={nextCalendarDate(eventDate)} name="endDate" onChange={(inputEvent) => setEndDate(inputEvent.target.value)} required type="date" value={endDate} />
+          <CalendarDateInput
+            example="05/09/2569"
+            name="endDate"
+            onChange={setEndDate}
+            value={endDate}
+          />
         </FormField>
       ) : null}
       <FormField hint={multipleDays ? "ไม่บังคับ · เวลาเริ่มของวันแรก" : "ไม่บังคับ"} label={multipleDays ? "เวลาเริ่มวันแรก" : "เวลาเริ่ม"}>

@@ -6,7 +6,6 @@ import { CalendarDays, Clock3, MapPin, X } from "lucide-react";
 import { CalendarEventDrawer } from "@/components/calendar-event-drawer";
 import { Button } from "@/components/ui/button";
 import {
-  calendarEventDayNumber,
   calendarEventTotalDays,
   formatCalendarEventDateRange,
 } from "@/lib/calendar-event";
@@ -56,15 +55,6 @@ function eventTime(event: CalendarGridEvent) {
   return "ไม่ระบุเวลา";
 }
 
-function eventDayMarker(event: CalendarGridEvent, date: string) {
-  const totalDays = calendarEventTotalDays(event.eventDate, event.endDate);
-  const dayNumber = calendarEventDayNumber(event.eventDate, event.endDate, date);
-  if (!dayNumber || totalDays <= 1) return "";
-  if (dayNumber === 1) return "เริ่ม · ";
-  if (dayNumber === totalDays) return "จบ · ";
-  return `ต่อ ${dayNumber}/${totalDays} · `;
-}
-
 export function SchoolCalendarGrid({ cells, days, events }: Props) {
   const [selected, setSelected] = useState<CalendarGridEvent | null>(null);
   const [overflowDay, setOverflowDay] = useState<{ date: string; events: CalendarGridEvent[] } | null>(null);
@@ -110,11 +100,11 @@ export function SchoolCalendarGrid({ cells, days, events }: Props) {
                 {dayEvents.slice(0, 3).map((event) => (
                   <div className="group/event relative" key={event.id}>
                     <button
-                      className="block min-h-11 w-full cursor-pointer truncate rounded bg-brand-soft px-1 py-1 text-left text-xs text-brand-foreground outline-none transition-colors hover:bg-brand-soft-hover focus-visible:ring-2 focus-visible:ring-ring sm:px-2 sm:py-1.5"
+                      className="min-h-10 w-full cursor-pointer rounded bg-brand-soft px-0.5 py-0.5 text-left text-brand-foreground outline-none transition-colors hover:bg-brand-soft-hover focus-visible:ring-2 focus-visible:ring-ring sm:min-h-8 sm:px-1.5"
                       onClick={() => setSelected(event)}
                       type="button"
                     >
-                      {eventDayMarker(event, date)}{event.eventDate === date && event.startTime ? `${event.startTime.slice(0, 5)} ` : ""}{event.title}
+                      <span className="line-clamp-3 text-[9px] leading-3 sm:line-clamp-2 sm:text-[11px] sm:leading-4">{event.title}</span>
                     </button>
                     <div className="pointer-events-none absolute bottom-full left-0 z-30 mb-2 hidden w-64 rounded-md border bg-white p-3 text-left shadow-lg group-hover/event:block group-focus-within/event:block">
                       <p className="text-sm font-semibold text-foreground">{event.title}</p>
@@ -154,7 +144,7 @@ export function SchoolCalendarGrid({ cells, days, events }: Props) {
                   }}
                   type="button"
                 >
-                  <span className="block font-medium">{eventDayMarker(event, overflowDay.date)}{event.title}</span>
+                  <span className="block font-medium">{event.title}</span>
                   <span className="mt-1 block text-xs text-muted-foreground">{eventTime(event)}</span>
                 </button>
               ))}
