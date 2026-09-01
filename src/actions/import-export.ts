@@ -1066,13 +1066,6 @@ async function commitStaffImport(
   );
 
   const userIds = [...userIdByUsername.values()];
-  const traineeUserIds = plans
-    .filter((plan) => plan.row.role === "trainee")
-    .map((plan) => userIdByUsername.get(plan.row.username))
-    .filter((userId): userId is number => Boolean(userId));
-  if (traineeUserIds.length) {
-    await connection.query(`DELETE FROM classroom_advisors WHERE teacher_user_id IN (?)`, [traineeUserIds]);
-  }
   const [teacherRows] = await connection.query<RowDataPacket[]>(
     `SELECT id,user_id FROM teachers WHERE user_id IN (?) FOR UPDATE`,
     [userIds],

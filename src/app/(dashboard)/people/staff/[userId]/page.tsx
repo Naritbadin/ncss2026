@@ -134,7 +134,7 @@ const employmentTypeLabels: Record<string, string> = {
 const employmentStatuses = ["ปฏิบัติงาน", "ย้ายออก", "ลาออก", "เกษียณ", "สิ้นสุดสัญญา"];
 
 export default async function StaffBasicProfilePage({ params, searchParams }: Props) {
-  const viewer = await requireRole(["admin", "teacher", "executive"]);
+  const viewer = await requireRole(["admin", "teacher", "executive", "trainee"]);
   const { userId } = await params;
   const query = await searchParams;
   const returnHref = normalizeAdminPeopleReturnTo(query?.returnTo);

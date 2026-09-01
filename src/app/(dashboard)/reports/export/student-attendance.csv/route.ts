@@ -4,6 +4,7 @@ import { requireRole } from "@/lib/auth";
 import { csvDownloadResponse, toCsv } from "@/lib/csv";
 import { db } from "@/lib/db";
 import { bangkokNow, monthRange, normalizeDateInput, normalizeMonthInput } from "@/lib/school-time";
+import { hasTeacherPermissions } from "@/lib/staff-role";
 
 type Row = RowDataPacket & {
   classroom_name: string;
@@ -29,7 +30,7 @@ function validMonth(value: string | null) {
 }
 
 export async function GET(request: Request) {
-  const user = await requireRole(["admin", "teacher", "executive"]);
+  const user = await requireRole(["admin", "teacher", "executive", "trainee"]);
   const url = new URL(request.url);
   const view = url.searchParams.get("view") === "monthly" ? "monthly" : "daily";
   const date = validDate(url.searchParams.get("date"));
@@ -37,7 +38,7 @@ export async function GET(request: Request) {
   const selectedMonthRange = monthRange(month)!;
   const classroomId = Number(url.searchParams.get("classroomId"));
   const classroomFilter = Number.isInteger(classroomId) && classroomId > 0 ? "AND se.classroom_id=:classroomId" : "";
-  const teacherFilter = user.role === "teacher"
+  const teacherFilter = hasTeacherPermissions(user.role)
     ? `INNER JOIN classroom_advisors ca ON ca.classroom_id=se.classroom_id AND ca.teacher_user_id=:userId`
     : "";
 

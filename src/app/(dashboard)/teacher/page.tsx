@@ -13,6 +13,7 @@ import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { bangkokNow, formatThaiDate, isWeekend } from "@/lib/school-time";
 import { staffCheckoutAvailableAt, staffSelfCheckoutDecision } from "@/lib/staff-checkout-policy";
+import { hasTeacherPermissions } from "@/lib/staff-role";
 
 export const dynamic = "force-dynamic";
 
@@ -46,7 +47,7 @@ export default async function TeacherPage() {
       `SELECT day_type,title FROM school_calendar WHERE calendar_date=:date LIMIT 1`,
       { date: now.date },
     ),
-    user.role === "teacher"
+    hasTeacherPermissions(user.role)
       ? db.execute<HomeroomTask[]>(
           `SELECT c.id classroom_id,c.name classroom_name,sas.submitted_at
            FROM classrooms c
@@ -79,22 +80,21 @@ export default async function TeacherPage() {
   const checkOutAvailableAt = !checkOutDecision.allowed && checkOutDecision.reason === "TOO_EARLY"
     ? staffCheckoutAvailableAt(now.date)
     : undefined;
-  const isTrainee = user.role === "trainee";
-  const totalTasks = isTrainee ? 2 : 3;
+  const totalTasks = 3;
   const completedTasks = [
     checkInDone || Boolean(holiday),
-    ...(!isTrainee ? [!hasHomeroom || homeroomDone || Boolean(holiday)] : []),
+    !hasHomeroom || homeroomDone || Boolean(holiday),
     checkOutDone || Boolean(holiday),
   ].filter(Boolean).length;
   const nextAction = holiday
     ? { href: "/calendar", label: "เปิดปฏิทินโรงเรียน" }
     : !checkInDone
       ? null
-      : !isTrainee && hasHomeroom && !homeroomDone
+      : hasHomeroom && !homeroomDone
         ? { href: `/homeroom?classroomId=${homeroomTasks[0]?.classroom_id ?? ""}`, label: "ไปเช็คชื่อนักเรียน" }
         : !checkOutDone
           ? null
-          : { href: isTrainee ? "/reports/staff" : "/reports/attendance", label: isTrainee ? "ดูประวัติลงเวลาของฉัน" : "ดูสรุปห้องที่ปรึกษา" };
+          : { href: "/reports/attendance", label: "ดูสรุปห้องที่ปรึกษา" };
 
   return (
     <div className="space-y-8">
@@ -132,7 +132,7 @@ export default async function TeacherPage() {
           ) : null}
       </section>
 
-      <div className={`grid gap-4 ${isTrainee ? "lg:grid-cols-2" : "lg:grid-cols-3"}`}>
+      <div className="grid gap-4 lg:grid-cols-3">
         <Card className="overflow-hidden">
           <CardHeader className="border-b bg-sky-50">
             <TaskHeading done={checkInDone || Boolean(holiday)} icon={Clock3} title="1. ลงเวลามาทำงาน" />
@@ -143,7 +143,7 @@ export default async function TeacherPage() {
             <TeacherCheckInForm disabled={Boolean(today?.time_in) || Boolean(holiday)} />
           </CardContent>
         </Card>
-        {!isTrainee ? <Card className="overflow-hidden">
+        <Card className="overflow-hidden">
           <CardHeader className="border-b bg-amber-50">
             <TaskHeading done={!hasHomeroom || homeroomDone || Boolean(holiday)} icon={ClipboardCheck} title="2. เช็คชื่อนักเรียน" />
           </CardHeader>
@@ -171,10 +171,10 @@ export default async function TeacherPage() {
               </div>
             )}
           </CardContent>
-        </Card> : null}
+        </Card>
         <Card className="overflow-hidden">
           <CardHeader className="border-b bg-indigo-50">
-            <TaskHeading done={checkOutDone || Boolean(holiday)} icon={LogOut} title={`${isTrainee ? "2" : "3"}. ลงเวลากลับ`} />
+            <TaskHeading done={checkOutDone || Boolean(holiday)} icon={LogOut} title="3. ลงเวลากลับ" />
           </CardHeader>
           <CardContent className="pt-5 sm:pt-6">
             <p className="mb-2 text-sm text-muted-foreground">เวลาออกวันนี้</p>
@@ -188,9 +188,9 @@ export default async function TeacherPage() {
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {!isTrainee ? <QuickAction href="/reports/attendance" icon={BarChart3} label="สรุปห้องที่ปรึกษา" /> : null}
+        <QuickAction href="/reports/attendance" icon={BarChart3} label="สรุปห้องที่ปรึกษา" />
         <QuickAction href="/people?type=students" icon={UsersRound} label="ค้นหานักเรียน" />
-        {!isTrainee ? <QuickAction href="/people?type=staff" icon={UsersRound} label="ค้นหาบุคลากร" /> : <QuickAction href="/calendar" icon={CalendarDays} label="ปฏิทินโรงเรียน" />}
+        <QuickAction href="/people?type=staff" icon={UsersRound} label="ค้นหาบุคลากร" />
         <QuickAction href="/reports/staff" icon={Clock3} label="ประวัติลงเวลาของฉัน" />
       </div>
 

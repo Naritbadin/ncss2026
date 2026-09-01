@@ -35,7 +35,7 @@ export async function updateStudentBirthDateAction(
   formData: FormData,
 ): Promise<ActionResult> {
   void previousState;
-  const user = await requireRole(["admin", "teacher"]);
+  const user = await requireRole(["admin", "teacher", "trainee"]);
 
   try {
     const studentId = requiredPositiveInteger(formData.get("studentId"), "STUDENT_ID");

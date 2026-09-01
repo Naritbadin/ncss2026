@@ -218,7 +218,6 @@ async function planDmcImport(connection: PoolConnection, rows: DmcStudentRow[], 
              JOIN users u ON u.id=ca.teacher_user_id AND u.deleted_at IS NULL
              JOIN teachers t ON t.user_id=u.id AND t.deleted_at IS NULL
              WHERE ca.classroom_id=c.id AND t.employment_status='ปฏิบัติงาน'
-               AND u.role<>'trainee'
              ORDER BY ca.is_primary DESC,ca.id LIMIT 1) advisor_id
      FROM classrooms c WHERE c.academic_year_id=?`,
     [academicYearId],

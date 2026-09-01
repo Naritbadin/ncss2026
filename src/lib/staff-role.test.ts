@@ -8,7 +8,7 @@ test("only active non-deleted staff can be assigned as classroom advisors", () =
   assert.equal(isEligibleClassroomAdvisor("teacher", "ย้าย", false), false);
   assert.equal(isEligibleClassroomAdvisor("teacher", "เกษียณ", false), false);
   assert.equal(isEligibleClassroomAdvisor("teacher", "ปฏิบัติงาน", true), false);
-  assert.equal(isEligibleClassroomAdvisor("trainee", "ปฏิบัติงาน", false), false);
+  assert.equal(isEligibleClassroomAdvisor("trainee", "ปฏิบัติงาน", false), true);
 });
 
 test("wouldRemoveLastActiveAdmin protects the final usable administrator", () => {

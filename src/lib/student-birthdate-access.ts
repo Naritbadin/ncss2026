@@ -1,10 +1,11 @@
 import type { StaffRole } from "@/lib/auth";
+import { hasTeacherPermissions } from "./staff-role.ts";
 
 export type StudentBirthDateScope = "all" | "advisee" | "none";
 
 export function studentBirthDateScope(role: StaffRole): StudentBirthDateScope {
   if (role === "admin") return "all";
-  if (role === "teacher") return "advisee";
+  if (hasTeacherPermissions(role)) return "advisee";
   return "none";
 }
 

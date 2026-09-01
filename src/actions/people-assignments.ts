@@ -30,7 +30,7 @@ export async function updateAdvisorAssignmentAdmin(formData: FormData) {
               DATE_FORMAT(t.deleted_at,'%Y-%m-%d %H:%i:%s') teacher_deleted_at
        FROM users u
        LEFT JOIN teachers t ON t.user_id=u.id
-       WHERE u.id=:teacherUserId AND u.role IN ('teacher','admin','executive') AND u.deleted_at IS NULL
+       WHERE u.id=:teacherUserId AND u.role IN ('teacher','admin','executive','trainee') AND u.deleted_at IS NULL
        FOR UPDATE`,
       { teacherUserId },
     );

@@ -1,4 +1,5 @@
 import type { StaffRole } from "@/lib/auth";
+import { hasTeacherPermissions } from "./staff-role.ts";
 
 export type StudentCareScope = "all" | "advisee" | "none";
 export type StudentCareWriteScope = "all" | "advisee" | "none";
@@ -8,14 +9,14 @@ export function studentCareScope(role: StaffRole): StudentCareScope {
     admin: "all",
     executive: "all",
     teacher: "all",
-    trainee: "none",
+    trainee: "all",
   } satisfies Record<StaffRole, StudentCareScope>;
   return scopes[role];
 }
 
 export function studentCareWriteScope(role: StaffRole): StudentCareWriteScope {
   if (role === "admin") return "all";
-  if (role === "teacher") return "advisee";
+  if (hasTeacherPermissions(role)) return "advisee";
   return "none";
 }
 

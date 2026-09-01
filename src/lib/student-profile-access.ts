@@ -5,7 +5,7 @@ export function canAccessSensitiveStudentProfile(role: StaffRole) {
     admin: true,
     executive: true,
     teacher: true,
-    trainee: false,
+    trainee: true,
   } satisfies Record<StaffRole, boolean>;
   return access[role];
 }

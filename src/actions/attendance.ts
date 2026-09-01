@@ -19,6 +19,7 @@ import {
   staffAdminEarlyCheckoutDecision,
   staffSelfCheckoutDecision,
 } from "@/lib/staff-checkout-policy";
+import { hasTeacherPermissions } from "@/lib/staff-role";
 import {
   hasValidStudentAttendanceNotes,
   isCompleteStudentAttendanceSubmission,
@@ -261,7 +262,7 @@ export async function checkOutTeacherAction(
 }
 
 export async function saveHomeroomAttendance(input: StudentAttendanceInput[] | FormData) {
-  const user = await requireRole(["admin", "teacher"]);
+  const user = await requireRole(["admin", "teacher", "trainee"]);
   const now = bangkokNow();
   const classroomId = input instanceof FormData
     ? Number(input.get("classroomId"))
@@ -310,7 +311,7 @@ export async function saveHomeroomAttendance(input: StudentAttendanceInput[] | F
       { classroomId, attendanceDate },
     );
 
-    if (user.role === "teacher") {
+    if (hasTeacherPermissions(user.role)) {
       if (attendanceDate !== now.date) throw new Error("TODAY_ONLY");
       if (await isHoliday(attendanceDate)) throw new Error("SCHOOL_HOLIDAY");
       const [access] = await connection.execute<RowDataPacket[]>(

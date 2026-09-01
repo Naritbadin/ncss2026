@@ -13,7 +13,7 @@ import { db } from "@/lib/db";
 type Props = { params: Promise<{ eventId: string }> };
 
 export default async function EditEvent({ params }: Props) {
-  const user = await requireRole(["admin", "teacher", "executive"]);
+  const user = await requireRole(["admin", "teacher", "executive", "trainee"]);
   const { eventId } = await params;
   const [rows] = await db.execute<RowDataPacket[]>(
     `SELECT id,DATE_FORMAT(event_date,'%Y-%m-%d') event_date,

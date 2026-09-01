@@ -40,7 +40,7 @@ const navItems: NavItem[] = [
     label: "เช็คชื่อนักเรียน",
     mobileLabel: "เช็คชื่อ",
     icon: "clipboard-check",
-    roles: ["admin", "teacher"],
+    roles: ["admin", "teacher", "trainee"],
   },
   {
     group: "งานธุรการวันนี้",
@@ -88,7 +88,7 @@ const navItems: NavItem[] = [
     label: "สรุปห้องที่ปรึกษา",
     mobileLabel: "สรุปห้อง",
     icon: "bar-chart",
-    roles: ["teacher"],
+    roles: ["teacher", "trainee"],
   },
   {
     group: "งานของฉัน",
@@ -104,7 +104,7 @@ const navItems: NavItem[] = [
     label: "แบบประเมิน SDQ",
     mobileLabel: "SDQ",
     icon: "clipboard-list",
-    roles: ["admin", "teacher"],
+    roles: ["admin", "teacher", "trainee"],
   },
   {
     group: "ข้อมูล",
@@ -120,7 +120,7 @@ const navItems: NavItem[] = [
     label: "สารสนเทศ",
     mobileLabel: "สารสนเทศ",
     icon: "bar-chart",
-    roles: ["admin", "executive", "teacher"],
+    roles: ["admin", "executive", "teacher", "trainee"],
   },
   {
     group: "ข้อมูล",
@@ -128,7 +128,7 @@ const navItems: NavItem[] = [
     label: "ดูแลช่วยเหลือนักเรียน",
     mobileLabel: "ดูแลนักเรียน",
     icon: "heart-handshake",
-    roles: ["admin", "executive", "teacher"],
+    roles: ["admin", "executive", "teacher", "trainee"],
   },
   {
     group: "ข้อมูล",
@@ -240,11 +240,9 @@ export default async function DashboardLayout({
   const visibleNavItems = navItems.filter((item) => item.roles.includes(user.role));
   const mobileHrefs = user.role === "admin"
     ? ["/teacher", "/homeroom", "/admin", "/information"]
-    : user.role === "teacher"
+    : user.role === "teacher" || user.role === "trainee"
       ? ["/teacher", "/homeroom", "/information", "/calendar"]
-      : user.role === "trainee"
-        ? ["/teacher", "/reports/staff", "/people", "/calendar"]
-        : ["/executive", "/information", "/reports/attendance", "/calendar"];
+      : ["/executive", "/information", "/reports/attendance", "/calendar"];
   const mobileNavItems = visibleNavItems.filter((item) => mobileHrefs.includes(item.href));
   const navGroups = Array.from(new Set(visibleNavItems.map((item) => item.group))).map((group) => ({
     group,

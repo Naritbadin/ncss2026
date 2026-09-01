@@ -62,7 +62,7 @@ export default async function CalendarPage({ searchParams }: Props) {
               <Input aria-label="เลือกเดือน" defaultValue={month} name="month" type="month" />
               <SubmitButton pendingText="กำลังเปิด" variant="outline">เปิดเดือน</SubmitButton>
             </form>
-            {user.role !== "trainee" ? <CalendarEventDrawer defaultDate={defaultEventDate} /> : null}
+            <CalendarEventDrawer defaultDate={defaultEventDate} />
           </>
         }
         description={`${monthLabel} · กิจกรรม งาน วันเรียน และวันหยุดของโรงเรียน`}

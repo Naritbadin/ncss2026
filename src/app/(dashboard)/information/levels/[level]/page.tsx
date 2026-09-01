@@ -46,7 +46,7 @@ function normalizedLevel(value: string) {
 }
 
 export default async function LevelInformationPage({ params, searchParams }: Props) {
-  await requireRole(["admin", "teacher", "executive"]);
+  await requireRole(["admin", "teacher", "executive", "trainee"]);
   const route = await params;
   const query = await searchParams;
   const roomFocus = normalizeInformationRoomFocus(query?.roomFocus);

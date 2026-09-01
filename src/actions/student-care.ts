@@ -63,7 +63,7 @@ async function assertStudentCareAccess(
 }
 
 export async function saveStudentHealthRecord(formData: FormData) {
-  const actor = await requireRole(["admin", "teacher"]);
+  const actor = await requireRole(["admin", "teacher", "trainee"]);
   const studentId = requiredPositiveInteger(formData.get("studentId"), "STUDENT_ID");
   const termId = requiredPositiveInteger(formData.get("termId"), "TERM_ID");
   const weightKg = optionalDecimal(formData.get("weightKg"), "WEIGHT_KG", {
@@ -122,7 +122,7 @@ export async function saveStudentHealthRecord(formData: FormData) {
 }
 
 export async function createHomeVisitRecord(formData: FormData) {
-  const actor = await requireRole(["admin", "teacher"]);
+  const actor = await requireRole(["admin", "teacher", "trainee"]);
   const studentId = requiredPositiveInteger(formData.get("studentId"), "STUDENT_ID");
   const visitDate = normalizeDateInput(String(formData.get("visitDate") ?? ""));
   const livingCondition = optionalText(formData.get("livingCondition"), "LIVING_CONDITION", 120);
@@ -189,7 +189,7 @@ export async function createHomeVisitRecord(formData: FormData) {
 }
 
 export async function createStudentSupportCase(formData: FormData) {
-  const actor = await requireRole(["admin", "teacher"]);
+  const actor = await requireRole(["admin", "teacher", "trainee"]);
   const studentId = requiredPositiveInteger(formData.get("studentId"), "STUDENT_ID");
   const caseType = requiredText(formData.get("caseType"), "CASE_TYPE", 80);
   const priority = requiredText(formData.get("priority"), "PRIORITY", 20);
@@ -235,7 +235,7 @@ export async function createStudentSupportCase(formData: FormData) {
 }
 
 export async function updateStudentSupportCaseStatus(formData: FormData) {
-  const actor = await requireRole(["admin", "teacher"]);
+  const actor = await requireRole(["admin", "teacher", "trainee"]);
   const caseId = requiredPositiveInteger(formData.get("caseId"), "CASE_ID");
   const status = requiredText(formData.get("status"), "STATUS", 20);
   if (!caseStatuses.has(status)) throw new Error("INVALID_SUPPORT_CASE_STATUS");

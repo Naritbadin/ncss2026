@@ -909,7 +909,7 @@ export async function updateStaffProfileDetailsAdmin(formData: FormData) {
       );
     }
 
-    if (employmentStatus !== "ปฏิบัติงาน" || role === "trainee") {
+    if (employmentStatus !== "ปฏิบัติงาน") {
       await connection.execute(
         `DELETE ca FROM classroom_advisors ca
          INNER JOIN classrooms c ON c.id=ca.classroom_id

@@ -187,7 +187,6 @@ export async function prepareNextAcademicYear(formData: FormData) {
            AND target_c.class_level=source_c.class_level
            AND target_c.room=source_c.room
          WHERE source_c.academic_year_id=:sourceYearId
-           AND advisor_user.role<>'trainee'
            AND advisor_teacher.deleted_at IS NULL
            AND COALESCE(advisor_teacher.employment_status,'ปฏิบัติงาน')='ปฏิบัติงาน'`,
         { sourceYearId, targetYearId },

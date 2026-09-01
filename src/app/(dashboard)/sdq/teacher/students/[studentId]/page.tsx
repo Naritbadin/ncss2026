@@ -39,7 +39,7 @@ type AssessmentRow = RowDataPacket & {
 const PAGE_SIZE = 25;
 
 export default async function TeacherSdqStudentReportPage({ params, searchParams }: PageProps) {
-  const user = await requireRole(["admin", "teacher"]);
+  const user = await requireRole(["admin", "teacher", "trainee"]);
   const { studentId: studentIdParam } = await params;
   const query = await searchParams;
   const studentId = Number(studentIdParam);

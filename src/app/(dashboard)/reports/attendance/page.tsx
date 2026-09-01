@@ -27,6 +27,7 @@ import {
 } from "@/lib/monthly-student-attendance";
 import { clampPage, pageOffset } from "@/lib/pagination";
 import { bangkokNow, formatThaiDate, monthRange, normalizeDateInput, normalizeMonthInput } from "@/lib/school-time";
+import { hasTeacherPermissions } from "@/lib/staff-role";
 import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -235,7 +236,7 @@ function AttendancePersonDesktopTable({
 }
 
 export default async function AttendanceReportPage({ searchParams }: Props) {
-  const user = await requireRole(["admin", "teacher", "executive"]);
+  const user = await requireRole(["admin", "teacher", "executive", "trainee"]);
   const params = await searchParams;
   const requestedPage = pageParam(params?.page);
   const today = bangkokNow().date;
@@ -246,18 +247,18 @@ export default async function AttendanceReportPage({ searchParams }: Props) {
   const month = normalizeMonthInput(params?.month) ?? today.slice(0, 7);
   const selectedMonthRange = monthRange(month)!;
   const [classrooms] = await db.execute<ClassroomRow[]>(
-    user.role === "teacher"
+    hasTeacherPermissions(user.role)
       ? `SELECT c.id,c.name FROM classrooms c INNER JOIN classroom_advisors ca ON ca.classroom_id=c.id
          INNER JOIN academic_years ay ON ay.id=c.academic_year_id AND ay.is_active=TRUE
          WHERE ca.teacher_user_id=:userId ORDER BY c.class_level,c.room`
       : `SELECT c.id,c.name FROM classrooms c INNER JOIN academic_years ay ON ay.id=c.academic_year_id AND ay.is_active=TRUE
          ORDER BY c.class_level,c.room`,
-    user.role === "teacher" ? { userId: user.id } : {},
+    hasTeacherPermissions(user.role) ? { userId: user.id } : {},
   );
   const requestedId = Number(params?.classroomId);
   const classroom = classrooms.find((item) => item.id === requestedId) ?? classrooms[0];
   const classroomId = classroom?.id ?? 0;
-  const [overview] = user.role !== "teacher" && view === "daily"
+  const [overview] = !hasTeacherPermissions(user.role) && view === "daily"
     ? await db.execute<OverviewRow[]>(`SELECT c.id,c.name,c.class_level,c.room,COUNT(DISTINCT se.student_id) student_count,sas.id session_id,
        COUNT(DISTINCT CASE WHEN sar.status='มาเรียน' THEN sar.id END) present_count,
        COUNT(DISTINCT CASE WHEN sar.status='ขออนุญาตเข้าสาย' THEN sar.id END) authorized_late_count,
@@ -387,9 +388,9 @@ export default async function AttendanceReportPage({ searchParams }: Props) {
     Math.min(monthlySummary.checkedDays, monthlySummary.expectedDays),
     monthlySummary.expectedDays,
   );
-  const reportTitle = user.role === "teacher" ? "สรุปห้องที่ปรึกษา" : "รายงานการมาเรียน";
+  const reportTitle = hasTeacherPermissions(user.role) ? "สรุปห้องที่ปรึกษา" : "รายงานการมาเรียน";
   const reportDescription = view === "daily"
-    ? user.role === "teacher"
+    ? hasTeacherPermissions(user.role)
       ? `${formatThaiDate(date)} · ห้อง ${classroom?.name ?? "-"}`
       : `${formatThaiDate(date)} · ภาพรวมทุกห้อง`
     : `เดือน ${month} · ห้อง ${classroom?.name ?? "-"}`;
@@ -505,7 +506,7 @@ export default async function AttendanceReportPage({ searchParams }: Props) {
         </Button>
         {view === "daily" ? (
           <>
-            {user.role !== "teacher" ? <PdfExportButton enabled params={{ date }} report="studentDay" /> : null}
+            {!hasTeacherPermissions(user.role) ? <PdfExportButton enabled params={{ date }} report="studentDay" /> : null}
             <PdfExportButton enabled params={{ classroomId, date }} report="studentRoomDay" />
           </>
         ) : (

@@ -50,7 +50,7 @@ function eventId(formData: FormData) {
 }
 
 export async function createCalendarEvent(formData: FormData) {
-  const user = await requireRole(["admin", "teacher", "executive"]);
+  const user = await requireRole(["admin", "teacher", "executive", "trainee"]);
   const data = eventData(formData);
   await withTransaction(async (connection) => {
     const [result] = await connection.execute(
@@ -76,7 +76,7 @@ export async function createCalendarEvent(formData: FormData) {
 }
 
 export async function updateCalendarEvent(formData: FormData) {
-  const user = await requireRole(["admin", "teacher", "executive"]);
+  const user = await requireRole(["admin", "teacher", "executive", "trainee"]);
   const id = eventId(formData);
   const data = eventData(formData);
   await withTransaction(async (connection) => {
@@ -119,7 +119,7 @@ export async function updateCalendarEvent(formData: FormData) {
 }
 
 export async function deleteCalendarEvent(formData: FormData) {
-  const user = await requireRole(["admin", "teacher", "executive"]);
+  const user = await requireRole(["admin", "teacher", "executive", "trainee"]);
   const id = eventId(formData);
   await withTransaction(async (connection) => {
     const [rows] = await connection.execute<RowDataPacket[]>(
