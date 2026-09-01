@@ -32,7 +32,7 @@ const navItems: NavItem[] = [
     href: "/teacher",
     label: "งานวันนี้",
     icon: "layout",
-    roles: ["admin", "teacher"],
+    roles: ["admin", "teacher", "trainee"],
   },
   {
     group: "งานของฉัน",
@@ -96,7 +96,7 @@ const navItems: NavItem[] = [
     label: "ประวัติลงเวลาของฉัน",
     mobileLabel: "ลงเวลา",
     icon: "briefcase",
-    roles: ["teacher"],
+    roles: ["teacher", "trainee"],
   },
   {
     group: "ข้อมูล",
@@ -112,7 +112,7 @@ const navItems: NavItem[] = [
     label: "ค้นหาข้อมูลพื้นฐาน",
     mobileLabel: "ค้นหา",
     icon: "users",
-    roles: ["admin", "executive", "teacher"],
+    roles: ["admin", "executive", "teacher", "trainee"],
   },
   {
     group: "ข้อมูล",
@@ -135,14 +135,14 @@ const navItems: NavItem[] = [
     href: "/calendar",
     label: "ปฏิทินโรงเรียน",
     icon: "calendar",
-    roles: ["admin", "executive", "teacher"],
+    roles: ["admin", "executive", "teacher", "trainee"],
   },
   {
     group: "ช่วยเหลือ",
     href: "/help",
     label: "เริ่มใช้งาน",
     icon: "help",
-    roles: ["admin", "executive", "teacher"],
+    roles: ["admin", "executive", "teacher", "trainee"],
   },
   {
     group: "ระบบ",
@@ -230,7 +230,7 @@ export default async function DashboardLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const user = await requireRole(["admin", "teacher", "executive"]);
+  const user = await requireRole(["admin", "teacher", "executive", "trainee"]);
   const [school, popupAnnouncements, popupCalendarEvents] = await Promise.all([
     getSchoolProfile(),
     getPopupAnnouncements(user),
@@ -242,7 +242,9 @@ export default async function DashboardLayout({
     ? ["/teacher", "/homeroom", "/admin", "/information"]
     : user.role === "teacher"
       ? ["/teacher", "/homeroom", "/information", "/calendar"]
-      : ["/executive", "/information", "/reports/attendance", "/calendar"];
+      : user.role === "trainee"
+        ? ["/teacher", "/reports/staff", "/people", "/calendar"]
+        : ["/executive", "/information", "/reports/attendance", "/calendar"];
   const mobileNavItems = visibleNavItems.filter((item) => mobileHrefs.includes(item.href));
   const navGroups = Array.from(new Set(visibleNavItems.map((item) => item.group))).map((group) => ({
     group,

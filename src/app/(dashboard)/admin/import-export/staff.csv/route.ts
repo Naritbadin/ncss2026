@@ -15,7 +15,10 @@ export async function GET() {
             COALESCE(sp.name_th,t.position_name) position_name,sd.name_th department_name,
             t.employment_type,t.citizen_id,t.nickname,DATE_FORMAT(t.birth_date,'%Y-%m-%d') birth_date,
             t.gender,t.blood_type,t.phone_number,t.email,t.line_id,
-            DATE_FORMAT(t.hire_date,'%Y-%m-%d') hire_date,t.position_number,t.personnel_type,
+            DATE_FORMAT(t.hire_date,'%Y-%m-%d') hire_date,
+            DATE_FORMAT(t.training_starts_on,'%Y-%m-%d') training_starts_on,
+            DATE_FORMAT(t.training_ends_on,'%Y-%m-%d') training_ends_on,
+            t.position_number,t.personnel_type,
             t.academic_standing,DATE_FORMAT(t.appointed_date,'%Y-%m-%d') appointed_date,
             DATE_FORMAT(t.school_start_date,'%Y-%m-%d') school_start_date,
             DATE_FORMAT(t.current_position_appointed_date,'%Y-%m-%d') current_position_appointed_date,
@@ -29,7 +32,7 @@ export async function GET() {
      LEFT JOIN teachers t ON t.user_id=u.id
      LEFT JOIN staff_positions sp ON sp.id=t.position_id
      LEFT JOIN staff_departments sd ON sd.id=t.primary_department_id
-     WHERE u.deleted_at IS NULL AND u.role IN ('admin','teacher','executive')
+     WHERE u.deleted_at IS NULL AND u.role IN ('admin','teacher','executive','trainee')
      ORDER BY FIELD(COALESCE(t.employment_status,'ปฏิบัติงาน'),'ปฏิบัติงาน','ย้ายออก','ลาออก','เกษียณ','สิ้นสุดสัญญา'),
               COALESCE(sp.sort_order,999),COALESCE(sd.sort_order,999),u.firstname,u.lastname`,
   );

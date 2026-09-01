@@ -30,16 +30,16 @@ function validMonth(value?: string) {
 }
 
 export default async function StaffAttendancePrintPage({ searchParams }: Props) {
-  const user = await requireRole(["admin", "teacher", "executive"]);
+  const user = await requireRole(["admin", "teacher", "executive", "trainee"]);
   const school = await getSchoolProfile();
   const params = await searchParams;
   const view = params?.view === "monthly" ? "monthly" : "daily";
   const date = validDate(params?.date);
   const month = validMonth(params?.month);
   const selectedMonthRange = monthRange(month)!;
-  const baseWhere = user.role === "teacher"
+  const baseWhere = user.role === "teacher" || user.role === "trainee"
     ? "u.id=:userId"
-    : "u.role IN ('teacher','admin') AND u.deleted_at IS NULL";
+    : "u.role IN ('teacher','admin','trainee') AND u.deleted_at IS NULL";
   const [rows] = view === "daily"
     ? await db.execute<DailyRow[]>(
         `SELECT CONCAT(u.prefix,u.firstname,' ',u.lastname) fullname,
@@ -48,7 +48,7 @@ export default async function StaffAttendancePrintPage({ searchParams }: Props) 
          LEFT JOIN teacher_attendance ta ON ta.teacher_id=u.id AND ta.attendance_date=:date
          WHERE ${baseWhere}
          ORDER BY ta.time_in IS NULL,ta.time_in,ta.id IS NULL,u.firstname,u.lastname`,
-        user.role === "teacher" ? { date, userId: user.id } : { date },
+        user.role === "teacher" || user.role === "trainee" ? { date, userId: user.id } : { date },
       )
     : await db.execute<MonthlyRow[]>(
         `SELECT CONCAT(u.prefix,u.firstname,' ',u.lastname) fullname,
@@ -63,7 +63,7 @@ export default async function StaffAttendancePrintPage({ searchParams }: Props) 
          WHERE ${baseWhere}
          GROUP BY u.id,u.prefix,u.firstname,u.lastname
          ORDER BY u.firstname,u.lastname`,
-        user.role === "teacher"
+        user.role === "teacher" || user.role === "trainee"
           ? { monthEnd: selectedMonthRange.end, monthStart: selectedMonthRange.start, userId: user.id }
           : { monthEnd: selectedMonthRange.end, monthStart: selectedMonthRange.start },
       );

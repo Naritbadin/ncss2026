@@ -263,14 +263,22 @@ export async function createStaffAction(formData: FormData) {
   const primaryDepartmentId = nullableNumber(formData.get("primaryDepartmentId"), "DEPARTMENT_ID");
   const employmentType = nullableText(formData.get("employmentType"), "EMPLOYMENT_TYPE", 30) ?? "civil_servant";
   const hireDate = nullableDate(formData.get("hireDate"), "STAFF_HIRE_DATE");
+  const trainingStartsOn = nullableDate(formData.get("trainingStartsOn"), "TRAINING_STARTS_ON");
+  const trainingEndsOn = nullableDate(formData.get("trainingEndsOn"), "TRAINING_ENDS_ON");
   const reason = validatedRequiredText(formData.get("reason"), "REASON", 255);
 
   if (!/^[a-z0-9._-]{3,50}$/.test(username) || password.length < 8 || password.length > 128) {
     throw new Error("INVALID_STAFF_CREATE");
   }
-  if (!["admin", "teacher", "executive"].includes(role)) throw new Error("INVALID_STAFF_ROLE");
+  if (!["admin", "teacher", "executive", "trainee"].includes(role)) throw new Error("INVALID_STAFF_ROLE");
   if (!["civil_servant", "government_employee", "permanent_employee", "temporary_employee", "contractor", "other"].includes(employmentType)) {
     throw new Error("INVALID_EMPLOYMENT_TYPE");
+  }
+  if (role === "trainee" && (!trainingStartsOn || !trainingEndsOn || trainingStartsOn > trainingEndsOn)) {
+    throw new Error("INVALID_TRAINING_DATES");
+  }
+  if (role === "trainee" && employmentType !== "temporary_employee") {
+    throw new Error("TRAINEE_EMPLOYMENT_TYPE_REQUIRED");
   }
 
   const connection = await db.getConnection();
@@ -278,6 +286,13 @@ export async function createStaffAction(formData: FormData) {
     await connection.beginTransaction();
     const prefix = await lookupName(connection, "ref_prefixes", prefixId);
     const positionName = await lookupName(connection, "staff_positions", positionId);
+    const [positions] = await connection.execute<RowDataPacket[]>(
+      `SELECT code FROM staff_positions WHERE id=:positionId AND is_active=TRUE LIMIT 1`,
+      { positionId },
+    );
+    if ((role === "trainee") !== (String(positions[0]?.code ?? "") === "trainee")) {
+      throw new Error("TRAINEE_POSITION_REQUIRED");
+    }
     const [result] = await connection.execute<ResultSetHeader>(
       `INSERT INTO users(username,password_hash,prefix,firstname,lastname,role)
        VALUES(:username,:passwordHash,:prefix,:firstname,:lastname,:role)`,
@@ -287,10 +302,10 @@ export async function createStaffAction(formData: FormData) {
     const [teacherResult] = await connection.execute<ResultSetHeader>(
       `INSERT INTO teachers
         (user_id,employee_code,prefix_id,prefix,firstname,lastname,position_id,position_name,
-         primary_department_id,employment_type,employment_status,hire_date)
+         primary_department_id,employment_type,employment_status,hire_date,training_starts_on,training_ends_on)
        VALUES
         (:userId,:employeeCode,:prefixId,:prefix,:firstname,:lastname,:positionId,:positionName,
-         :primaryDepartmentId,:employmentType,'ปฏิบัติงาน',:hireDate)`,
+         :primaryDepartmentId,:employmentType,'ปฏิบัติงาน',:hireDate,:trainingStartsOn,:trainingEndsOn)`,
       {
         employeeCode,
         employmentType,
@@ -302,6 +317,8 @@ export async function createStaffAction(formData: FormData) {
         prefix,
         prefixId,
         primaryDepartmentId,
+        trainingEndsOn: role === "trainee" ? trainingEndsOn : null,
+        trainingStartsOn: role === "trainee" ? trainingStartsOn : null,
         userId,
       },
     );
@@ -326,7 +343,7 @@ export async function createStaffAction(formData: FormData) {
        VALUES(:adminId,'create_staff','users',:userId,:newValues,:reason)`,
       {
         adminId: admin.id,
-        newValues: JSON.stringify({ employeeCode, positionId, primaryDepartmentId, role, username }),
+        newValues: JSON.stringify({ employeeCode, positionId, primaryDepartmentId, role, trainingEndsOn, trainingStartsOn, username }),
         reason,
         userId,
       },

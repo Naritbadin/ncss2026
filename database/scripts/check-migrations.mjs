@@ -50,6 +50,10 @@ const requiredSchemaFragments = [
   "`disadvantage_status` varchar(255)",
   "`relationship_detail` varchar(80)",
   "enum('มาเรียน','ขออนุญาตเข้าสาย','สาย','ลาป่วย','ลากิจ','ขาด')",
+  "enum('admin','teacher','executive','trainee')",
+  "`training_starts_on` date DEFAULT NULL",
+  "`training_ends_on` date DEFAULT NULL",
+  "KEY `idx_teachers_training_dates` (`training_starts_on`,`training_ends_on`)",
 ];
 for (const fragment of requiredSchemaFragments) {
   assert.equal(schema.includes(fragment), true, `schema snapshot missing ${fragment}`);

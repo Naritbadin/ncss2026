@@ -146,7 +146,7 @@ const activeYearIssueSql = `
          'เปิดข้อมูลบุคลากร'
   FROM users u
   LEFT JOIN teachers t ON t.user_id=u.id
-  WHERE u.deleted_at IS NULL AND u.role IN ('teacher','admin','executive') AND t.id IS NULL
+  WHERE u.deleted_at IS NULL AND u.role IN ('teacher','admin','executive','trainee') AND t.id IS NULL
 
   UNION ALL
   SELECT 'staff_without_department','บุคลากร',t.id,
@@ -265,7 +265,7 @@ async function getHealthData(page: number) {
   const [metricsRows] = await db.execute<RowDataPacket[]>(
     `SELECT
        (SELECT COUNT(*) FROM students WHERE deleted_at IS NULL AND (current_status_code='studying' OR (current_status_code IS NULL AND status='กำลังศึกษา'))) active_students,
-       (SELECT COUNT(*) FROM users u LEFT JOIN teachers t ON t.user_id=u.id WHERE u.deleted_at IS NULL AND u.role IN ('admin','teacher','executive') AND COALESCE(t.employment_status,'ปฏิบัติงาน')='ปฏิบัติงาน') active_staff,
+       (SELECT COUNT(*) FROM users u LEFT JOIN teachers t ON t.user_id=u.id WHERE u.deleted_at IS NULL AND u.role IN ('admin','teacher','executive','trainee') AND COALESCE(t.employment_status,'ปฏิบัติงาน')='ปฏิบัติงาน') active_staff,
        (SELECT COUNT(*) FROM classrooms WHERE academic_year_id=:activeYearId) classrooms,
        (SELECT COUNT(*) FROM classroom_advisors ca INNER JOIN classrooms c ON c.id=ca.classroom_id WHERE c.academic_year_id=:activeYearId) advisors`,
     { activeYearId },

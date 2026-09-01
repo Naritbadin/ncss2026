@@ -67,9 +67,8 @@
 
 ## Migration boundaries
 
-- `023`: checkout policy and admin override support
-- `024`: trainee role, position, placement dates, and guards
-- `025`: profile image metadata and persistent storage configuration
-- `026`: work groups, incoming documents, receipt counters, work items, and assignees
-- `027`: incoming-document attachment metadata and storage policy
-
+- Checkout policy and admin override required no schema change.
+- `023`: trainee role, position, placement dates, and guards
+- `024`: profile image metadata and persistent storage configuration
+- `025`: work groups, incoming documents, receipt counters, work items, and assignees
+- `026`: incoming-document attachment metadata and storage policy

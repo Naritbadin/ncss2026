@@ -57,7 +57,7 @@ type Props = { searchParams?: Promise<{ date?: string; filter?: string; mode?: s
 const PAGE_SIZE = 25;
 
 export default async function StaffReport({ searchParams }: Props) {
-  const user = await requireRole(["admin", "teacher", "executive"]);
+  const user = await requireRole(["admin", "teacher", "executive", "trainee"]);
   const params = await searchParams;
   const requestedPage = pageParam(params?.page);
   const now = bangkokNow();
@@ -68,9 +68,9 @@ export default async function StaffReport({ searchParams }: Props) {
   const month = normalizeMonthInput(params?.month) ?? today.slice(0, 7);
   const selectedMonthRange = monthRange(month)!;
   const dailyFilter = normalizeStaffDailyFocus(params?.filter, user.role);
-  const baseWhere = user.role === "teacher"
+  const baseWhere = user.role === "teacher" || user.role === "trainee"
     ? "u.id=:userId"
-    : `u.role IN ('teacher','admin')
+    : `u.role IN ('teacher','admin','trainee')
        AND u.deleted_at IS NULL
        AND COALESCE(t.employment_status,'ปฏิบัติงาน')='ปฏิบัติงาน'`;
 
@@ -82,7 +82,7 @@ export default async function StaffReport({ searchParams }: Props) {
          LEFT JOIN teachers t ON t.user_id=u.id
          LEFT JOIN teacher_attendance ta ON ta.teacher_id=u.id AND ta.attendance_date=:date
          WHERE ${baseWhere} ORDER BY u.firstname`,
-        user.role === "teacher" ? { date, userId: user.id } : { date },
+        user.role === "teacher" || user.role === "trainee" ? { date, userId: user.id } : { date },
       )
     : [[] as DailyRow[], []];
 
@@ -100,7 +100,7 @@ export default async function StaffReport({ searchParams }: Props) {
            AND ta.attendance_date < :monthEnd
          WHERE ${baseWhere}
          GROUP BY u.id,u.prefix,u.firstname,u.lastname ORDER BY u.firstname`,
-        user.role === "teacher"
+        user.role === "teacher" || user.role === "trainee"
           ? { monthEnd: selectedMonthRange.end, monthStart: selectedMonthRange.start, userId: user.id }
           : { monthEnd: selectedMonthRange.end, monthStart: selectedMonthRange.start },
       )
@@ -132,7 +132,7 @@ export default async function StaffReport({ searchParams }: Props) {
             <Button asChild className="w-full sm:w-auto" variant="outline">
               <Link href={`/reports/export/staff-attendance.csv?view=${view}&date=${date}&month=${month}`}>Export Excel</Link>
             </Button>
-            {user.role === "teacher" ? (
+            {user.role === "teacher" || user.role === "trainee" ? (
               view === "monthly" ? <PdfExportButton enabled params={{ month, userId: user.id }} report="staffPersonal" /> : null
             ) : (
               <PdfExportButton

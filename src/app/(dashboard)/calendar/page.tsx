@@ -25,7 +25,7 @@ export const dynamic = "force-dynamic";
 type Props = { searchParams?: Promise<{ month?: string }> };
 
 export default async function CalendarPage({ searchParams }: Props) {
-  const user = await requireRole(["admin", "teacher", "executive"]);
+  const user = await requireRole(["admin", "teacher", "executive", "trainee"]);
   const params = await searchParams;
   const current = bangkokNow().date.slice(0, 7);
   const selectedRange = monthRange(params?.month);
@@ -62,7 +62,7 @@ export default async function CalendarPage({ searchParams }: Props) {
               <Input aria-label="เลือกเดือน" defaultValue={month} name="month" type="month" />
               <SubmitButton pendingText="กำลังเปิด" variant="outline">เปิดเดือน</SubmitButton>
             </form>
-            <CalendarEventDrawer defaultDate={defaultEventDate} />
+            {user.role !== "trainee" ? <CalendarEventDrawer defaultDate={defaultEventDate} /> : null}
           </>
         }
         description={`${monthLabel} · กิจกรรม งาน วันเรียน และวันหยุดของโรงเรียน`}

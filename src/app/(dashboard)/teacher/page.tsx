@@ -31,7 +31,7 @@ type HomeroomTask = RowDataPacket & {
 };
 
 export default async function TeacherPage() {
-  const user = await requireRole(["admin", "teacher"]);
+  const user = await requireRole(["admin", "teacher", "trainee"]);
   const now = bangkokNow();
   const [[history], [calendarDays], [homeroomTasks]] = await Promise.all([
     db.execute<History[]>(
@@ -79,16 +79,22 @@ export default async function TeacherPage() {
   const checkOutAvailableAt = !checkOutDecision.allowed && checkOutDecision.reason === "TOO_EARLY"
     ? staffCheckoutAvailableAt(now.date)
     : undefined;
-  const completedTasks = [checkInDone || Boolean(holiday), !hasHomeroom || homeroomDone || Boolean(holiday), checkOutDone || Boolean(holiday)].filter(Boolean).length;
+  const isTrainee = user.role === "trainee";
+  const totalTasks = isTrainee ? 2 : 3;
+  const completedTasks = [
+    checkInDone || Boolean(holiday),
+    ...(!isTrainee ? [!hasHomeroom || homeroomDone || Boolean(holiday)] : []),
+    checkOutDone || Boolean(holiday),
+  ].filter(Boolean).length;
   const nextAction = holiday
     ? { href: "/calendar", label: "เปิดปฏิทินโรงเรียน" }
     : !checkInDone
       ? null
-      : hasHomeroom && !homeroomDone
+      : !isTrainee && hasHomeroom && !homeroomDone
         ? { href: `/homeroom?classroomId=${homeroomTasks[0]?.classroom_id ?? ""}`, label: "ไปเช็คชื่อนักเรียน" }
         : !checkOutDone
           ? null
-          : { href: "/reports/attendance", label: "ดูสรุปห้องที่ปรึกษา" };
+          : { href: isTrainee ? "/reports/staff" : "/reports/attendance", label: isTrainee ? "ดูประวัติลงเวลาของฉัน" : "ดูสรุปห้องที่ปรึกษา" };
 
   return (
     <div className="space-y-8">
@@ -110,13 +116,13 @@ export default async function TeacherPage() {
           <div>
             <h2 className="font-semibold" id="teacher-next-action-title">เริ่มใช้งานวันนี้</h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              ทำตามลำดับนี้ได้เลย เสร็จแล้ว {completedTasks}/3 รายการ ระบบจะแสดงงานที่ควรทำต่อไว้ด้านบนเสมอ
+              ทำตามลำดับนี้ได้เลย เสร็จแล้ว {completedTasks}/{totalTasks} รายการ ระบบจะแสดงงานที่ควรทำต่อไว้ด้านบนเสมอ
             </p>
-            <div className="mt-4 flex items-center gap-3" aria-label={`ทำเสร็จแล้ว ${completedTasks} จาก 3 รายการ`}>
+            <div className="mt-4 flex items-center gap-3" aria-label={`ทำเสร็จแล้ว ${completedTasks} จาก ${totalTasks} รายการ`}>
               <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-200">
-                <div className="h-full rounded-full bg-emerald-500 transition-[width]" style={{ width: `${(completedTasks / 3) * 100}%` }} />
+                <div className="h-full rounded-full bg-emerald-500 transition-[width]" style={{ width: `${(completedTasks / totalTasks) * 100}%` }} />
               </div>
-              <span className="shrink-0 text-sm font-semibold tabular-nums text-slate-700">{completedTasks}/3</span>
+              <span className="shrink-0 text-sm font-semibold tabular-nums text-slate-700">{completedTasks}/{totalTasks}</span>
             </div>
           </div>
           {nextAction ? (
@@ -126,8 +132,8 @@ export default async function TeacherPage() {
           ) : null}
       </section>
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        <Card className="overflow-hidden">
+      <div className={`grid gap-4 ${isTrainee ? "lg:grid-cols-2" : "lg:grid-cols-3"}`}>
+        {!isTrainee ? <Card className="overflow-hidden">
           <CardHeader className="border-b bg-sky-50">
             <TaskHeading done={checkInDone || Boolean(holiday)} icon={Clock3} title="1. ลงเวลามาทำงาน" />
           </CardHeader>
@@ -136,7 +142,7 @@ export default async function TeacherPage() {
             <p className="mb-4 text-3xl font-semibold tabular-nums">{today?.time_in ?? "--:--"}</p>
             <TeacherCheckInForm disabled={Boolean(today?.time_in) || Boolean(holiday)} />
           </CardContent>
-        </Card>
+        </Card> : null}
         <Card className="overflow-hidden">
           <CardHeader className="border-b bg-amber-50">
             <TaskHeading done={!hasHomeroom || homeroomDone || Boolean(holiday)} icon={ClipboardCheck} title="2. เช็คชื่อนักเรียน" />
@@ -168,7 +174,7 @@ export default async function TeacherPage() {
         </Card>
         <Card className="overflow-hidden">
           <CardHeader className="border-b bg-indigo-50">
-            <TaskHeading done={checkOutDone || Boolean(holiday)} icon={LogOut} title="3. ลงเวลากลับ" />
+            <TaskHeading done={checkOutDone || Boolean(holiday)} icon={LogOut} title={`${isTrainee ? "2" : "3"}. ลงเวลากลับ`} />
           </CardHeader>
           <CardContent className="pt-5 sm:pt-6">
             <p className="mb-2 text-sm text-muted-foreground">เวลาออกวันนี้</p>
@@ -182,9 +188,9 @@ export default async function TeacherPage() {
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <QuickAction href="/reports/attendance" icon={BarChart3} label="สรุปห้องที่ปรึกษา" />
+        {!isTrainee ? <QuickAction href="/reports/attendance" icon={BarChart3} label="สรุปห้องที่ปรึกษา" /> : null}
         <QuickAction href="/people?type=students" icon={UsersRound} label="ค้นหานักเรียน" />
-        <QuickAction href="/people?type=staff" icon={UsersRound} label="ค้นหาบุคลากร" />
+        {!isTrainee ? <QuickAction href="/people?type=staff" icon={UsersRound} label="ค้นหาบุคลากร" /> : <QuickAction href="/calendar" icon={CalendarDays} label="ปฏิทินโรงเรียน" />}
         <QuickAction href="/reports/staff" icon={Clock3} label="ประวัติลงเวลาของฉัน" />
       </div>
 

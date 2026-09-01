@@ -68,7 +68,7 @@ async function getStaffPerson(userId: number) {
      LEFT JOIN teachers t ON t.user_id = u.id AND t.deleted_at IS NULL
      LEFT JOIN staff_positions sp ON sp.id = t.position_id
      WHERE u.id = :userId
-       AND u.role IN ('teacher', 'admin')
+       AND u.role IN ('teacher', 'admin', 'trainee')
        AND u.deleted_at IS NULL
      LIMIT 1`,
     { userId },

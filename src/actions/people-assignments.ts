@@ -8,7 +8,7 @@ import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { requiredText as validatedRequiredText } from "@/lib/form-validation";
 import { BANGKOK_DATE_SQL } from "@/lib/school-time";
-import { isEligibleClassroomAdvisor } from "@/lib/staff-role";
+import { isEligibleClassroomAdvisor, type StaffSystemRole } from "@/lib/staff-role";
 
 export async function updateAdvisorAssignmentAdmin(formData: FormData) {
   const admin = await requireRole(["admin"]);
@@ -26,7 +26,7 @@ export async function updateAdvisorAssignmentAdmin(formData: FormData) {
     if (!activeYearId) throw new Error("ACTIVE_YEAR_REQUIRED");
 
     const [teachers] = await connection.execute<RowDataPacket[]>(
-      `SELECT u.id,u.firstname,u.lastname,t.employment_status,
+      `SELECT u.id,u.firstname,u.lastname,u.role,t.employment_status,
               DATE_FORMAT(t.deleted_at,'%Y-%m-%d %H:%i:%s') teacher_deleted_at
        FROM users u
        LEFT JOIN teachers t ON t.user_id=u.id
@@ -36,6 +36,7 @@ export async function updateAdvisorAssignmentAdmin(formData: FormData) {
     );
     if (!teachers[0]) throw new Error("STAFF_NOT_FOUND");
     if (classroomId && !isEligibleClassroomAdvisor(
+      teachers[0].role as StaffSystemRole,
       teachers[0].employment_status ? String(teachers[0].employment_status) : null,
       Boolean(teachers[0].teacher_deleted_at),
     )) {

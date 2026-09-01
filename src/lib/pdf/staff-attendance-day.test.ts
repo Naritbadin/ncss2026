@@ -34,6 +34,6 @@ test("daily PDF orders recorded check-ins from earliest to latest and missing st
 test("daily PDF roster excludes executives who do not use staff attendance", () => {
   const source = readFileSync("src/lib/pdf/staff-attendance-day.ts", "utf8");
 
-  assert.match(source, /u\.role IN \('teacher','admin'\)/);
+  assert.match(source, /u\.role IN \('teacher','admin','trainee'\)/);
   assert.doesNotMatch(source, /u\.role IN \('teacher','admin','executive'\)/);
 });

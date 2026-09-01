@@ -17,7 +17,7 @@ export function resolveStaffPosition({
   catalogPosition?: string | null;
   legacyPosition?: string | null;
   personnelType?: string | null;
-  role: "admin" | "executive" | "teacher";
+  role: "admin" | "executive" | "teacher" | "trainee";
 }) {
   const catalog = String(catalogPosition ?? "").trim();
   if (catalog) return catalog;
@@ -30,5 +30,6 @@ export function resolveStaffPosition({
   if (personnel) return personnel;
   if (role === "executive") return "ผู้บริหาร";
   if (role === "admin") return "ผู้ดูแลระบบ";
+  if (role === "trainee") return "นักศึกษาฝึกสอน";
   return "ครู/บุคลากร";
 }

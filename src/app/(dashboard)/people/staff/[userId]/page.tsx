@@ -43,7 +43,7 @@ type Props = {
 type Staff = RowDataPacket & {
   id: number;
   username: string;
-  role: "admin" | "teacher" | "executive";
+  role: "admin" | "teacher" | "executive" | "trainee";
   prefix: string | null;
   firstname: string;
   lastname: string;
@@ -73,6 +73,8 @@ type Staff = RowDataPacket & {
   employment_status: string | null;
   hire_date: string | null;
   retire_date: string | null;
+  training_starts_on: string | null;
+  training_ends_on: string | null;
   appointed_date: string | null;
   school_start_date: string | null;
   current_position_appointed_date: string | null;
@@ -148,6 +150,8 @@ export default async function StaffBasicProfilePage({ params, searchParams }: Pr
             t.primary_department_id,sd.name_th department_name,t.employment_type,t.employment_status,
             DATE_FORMAT(t.hire_date,'%Y-%m-%d') hire_date,
             DATE_FORMAT(t.retire_date,'%Y-%m-%d') retire_date,
+            DATE_FORMAT(t.training_starts_on,'%Y-%m-%d') training_starts_on,
+            DATE_FORMAT(t.training_ends_on,'%Y-%m-%d') training_ends_on,
             DATE_FORMAT(t.appointed_date,'%Y-%m-%d') appointed_date,
             DATE_FORMAT(t.school_start_date,'%Y-%m-%d') school_start_date,
             DATE_FORMAT(t.current_position_appointed_date,'%Y-%m-%d') current_position_appointed_date,
@@ -164,7 +168,7 @@ export default async function StaffBasicProfilePage({ params, searchParams }: Pr
      LEFT JOIN ref_nationalities rn ON rn.id=t.nationality_id
      LEFT JOIN ref_ethnicities re ON re.id=t.ethnicity_id
      LEFT JOIN ref_religions rr ON rr.id=t.religion_id
-     WHERE u.id=:id AND u.role IN ('teacher','admin','executive') AND u.deleted_at IS NULL
+     WHERE u.id=:id AND u.role IN ('teacher','admin','executive','trainee') AND u.deleted_at IS NULL
      LIMIT 1`,
     { id },
   );
@@ -344,6 +348,8 @@ export default async function StaffBasicProfilePage({ params, searchParams }: Pr
               ["ระดับวิทยฐานะ", person.academic_standing ?? "-"],
               ["วันบรรจุแต่งตั้ง", person.appointed_date ? formatThaiDate(person.appointed_date) : "-"],
               ["วันเข้าทำงานที่นี่", person.school_start_date ? formatThaiDate(person.school_start_date) : person.hire_date ? formatThaiDate(person.hire_date) : "-"],
+              ["วันเริ่มฝึกสอน", person.training_starts_on ? formatThaiDate(person.training_starts_on) : "-"],
+              ["วันสิ้นสุดฝึกสอน", person.training_ends_on ? formatThaiDate(person.training_ends_on) : "-"],
               ["วันที่ได้รับแต่งตั้งตำแหน่ง/วิทยฐานะปัจจุบัน", person.current_position_appointed_date ? formatThaiDate(person.current_position_appointed_date) : "-"],
               ["กลุ่มสาระ", person.department_name ?? "-"],
               ["เงินเดือน", moneyText(person.salary)],
@@ -460,7 +466,7 @@ export default async function StaffBasicProfilePage({ params, searchParams }: Pr
 
               <FormGroup id="personal" title="ข้อมูลส่วนตัว">
                 <Field label="ชื่อผู้ใช้"><Input defaultValue={person.username} name="username" required /></Field>
-                <Field label="บทบาทในระบบ"><Select defaultValue={person.role} name="role" required><option value="teacher">ครู</option><option value="admin">ผู้ดูแลระบบ</option><option value="executive">ผู้บริหาร</option></Select></Field>
+                <Field label="บทบาทในระบบ"><Select defaultValue={person.role} name="role" required><option value="teacher">ครู</option><option value="admin">ผู้ดูแลระบบ</option><option value="executive">ผู้บริหาร</option><option value="trainee">นักศึกษาฝึกสอน</option></Select></Field>
                 <Field label="รหัสบุคลากร"><Input defaultValue={employeeCode} name="employeeCode" /></Field>
                 <Field label="เลขประจำตัวประชาชน"><Input defaultValue={person.citizen_id ?? ""} maxLength={13} name="citizenId" /></Field>
                 <Field label="คำนำหน้าชื่อ"><Select defaultValue={person.prefix_id ? String(person.prefix_id) : ""} name="prefixId" required><option value="">เลือกจากข้อมูลหลัก</option>{prefixes.map((prefix) => <option key={prefix.id} value={prefix.id}>{prefix.name_th}</option>)}</Select></Field>
@@ -489,6 +495,8 @@ export default async function StaffBasicProfilePage({ params, searchParams }: Pr
                 <Field label="สถานการปฏิบัติงาน"><Select defaultValue={person.employment_status ?? "ปฏิบัติงาน"} name="employmentStatus">{employmentStatuses.map((status) => <option key={status} value={status}>{status}</option>)}</Select></Field>
                 <Field label="เลขที่ใบประกอบวิชาชีพ"><Input defaultValue={person.teacher_license_no ?? ""} name="teacherLicenseNo" /></Field>
                 <Field label="วันหมดอายุใบประกอบวิชาชีพ"><Input defaultValue={dateInputValue(person.teacher_license_expires_on)} name="teacherLicenseExpiresOn" type="date" /></Field>
+                <Field label="วันเริ่มฝึกสอน"><Input defaultValue={dateInputValue(person.training_starts_on)} name="trainingStartsOn" type="date" /></Field>
+                <Field label="วันสิ้นสุดฝึกสอน"><Input defaultValue={dateInputValue(person.training_ends_on)} name="trainingEndsOn" type="date" /></Field>
                 <input name="hireDate" type="hidden" value={dateInputValue(person.hire_date)} />
                 <input name="retireDate" type="hidden" value={dateInputValue(person.retire_date)} />
               </FormGroup>

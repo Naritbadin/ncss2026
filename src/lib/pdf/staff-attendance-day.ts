@@ -64,7 +64,7 @@ export async function createStaffAttendanceDayPdf(date: string, userId?: number)
 async function getStaffAttendanceRows(date: string, userId?: number) {
   const baseWhere = userId
     ? "u.id=:userId"
-    : `u.role IN ('teacher','admin')
+    : `u.role IN ('teacher','admin','trainee')
        AND u.deleted_at IS NULL
        AND (t.employment_status IS NULL OR t.employment_status='ปฏิบัติงาน')`;
   const [rows] = await db.execute<StaffAttendanceDayRow[]>(

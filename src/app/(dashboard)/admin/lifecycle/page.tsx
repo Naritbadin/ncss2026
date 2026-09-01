@@ -112,7 +112,7 @@ async function getData(params: SearchParams) {
     `SELECT COUNT(*) total
      FROM users u
      LEFT JOIN teachers t ON t.user_id=u.id
-     WHERE u.deleted_at IS NULL AND u.role IN ('admin','teacher','executive')
+     WHERE u.deleted_at IS NULL AND u.role IN ('admin','teacher','executive','trainee')
        AND (:staffQ='' OR u.username LIKE :staffSearch OR t.employee_code LIKE :staffSearch
             OR CONCAT(COALESCE(u.prefix,''),u.firstname,' ',u.lastname) LIKE :staffSearch
             OR COALESCE(t.employment_status,'ปฏิบัติงาน') LIKE :staffSearch)`,
@@ -126,7 +126,7 @@ async function getData(params: SearchParams) {
             COALESCE(t.employment_status,'ปฏิบัติงาน') employment_status
      FROM users u
      LEFT JOIN teachers t ON t.user_id=u.id
-     WHERE u.deleted_at IS NULL AND u.role IN ('admin','teacher','executive')
+     WHERE u.deleted_at IS NULL AND u.role IN ('admin','teacher','executive','trainee')
        AND (:staffQ='' OR u.username LIKE :staffSearch OR t.employee_code LIKE :staffSearch
             OR CONCAT(COALESCE(u.prefix,''),u.firstname,' ',u.lastname) LIKE :staffSearch
             OR COALESCE(t.employment_status,'ปฏิบัติงาน') LIKE :staffSearch)
@@ -261,6 +261,7 @@ export default async function LifecyclePage({ searchParams }: Props) {
                   <option value="teacher">ครู</option>
                   <option value="admin">Admin</option>
                   <option value="executive">ผู้บริหาร</option>
+                  <option value="trainee">นักศึกษาฝึกสอน</option>
                 </Select>
               </Field>
               <Field label="คำนำหน้า">
@@ -270,6 +271,11 @@ export default async function LifecyclePage({ searchParams }: Props) {
                 </Select>
               </Field>
               <Field label="วันที่เริ่มงาน"><Input name="hireDate" type="date" /></Field>
+              <Field label="วันเริ่มฝึกสอน"><Input name="trainingStartsOn" type="date" /></Field>
+              <Field label="วันสิ้นสุดฝึกสอน"><Input name="trainingEndsOn" type="date" /></Field>
+              <p className="self-end pb-2 text-xs text-muted-foreground md:col-span-2">
+                หากเลือกบทบาทนักศึกษาฝึกสอน ต้องเลือกตำแหน่งนักศึกษาฝึกสอน ประเภทการจ้าง “ลูกจ้างชั่วคราว” และระบุช่วงฝึกสอนให้ครบ
+              </p>
               <Field label="ชื่อ"><Input name="firstname" required /></Field>
               <Field label="นามสกุล"><Input name="lastname" required /></Field>
               <Field label="ตำแหน่ง">

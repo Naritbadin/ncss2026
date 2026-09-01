@@ -143,7 +143,7 @@ type Parent = RowDataPacket & {
 };
 
 export default async function StudentBasicProfilePage({ params, searchParams }: Props) {
-  const viewer = await requireRole(["admin", "teacher", "executive"]);
+  const viewer = await requireRole(["admin", "teacher", "executive", "trainee"]);
   const { studentId } = await params;
   const query = await searchParams;
   const returnHref = normalizeAdminPeopleReturnTo(query?.returnTo);

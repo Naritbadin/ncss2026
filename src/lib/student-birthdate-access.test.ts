@@ -15,6 +15,8 @@ test("student birth-date management follows staff role scope", () => {
   assert.equal(canManageStudentBirthDate("teacher", false), false);
   assert.equal(studentBirthDateScope("executive"), "none");
   assert.equal(canManageStudentBirthDate("executive", true), false);
+  assert.equal(studentBirthDateScope("trainee"), "none");
+  assert.equal(canManageStudentBirthDate("trainee", true), false);
 });
 
 test("student birth dates cannot be in the future", () => {

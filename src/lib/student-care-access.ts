@@ -1,6 +1,6 @@
 import type { StaffRole } from "@/lib/auth";
 
-export type StudentCareScope = "all" | "advisee";
+export type StudentCareScope = "all" | "advisee" | "none";
 export type StudentCareWriteScope = "all" | "advisee" | "none";
 
 export function studentCareScope(role: StaffRole): StudentCareScope {
@@ -8,6 +8,7 @@ export function studentCareScope(role: StaffRole): StudentCareScope {
     admin: "all",
     executive: "all",
     teacher: "all",
+    trainee: "none",
   } satisfies Record<StaffRole, StudentCareScope>;
   return scopes[role];
 }
@@ -24,5 +25,6 @@ export function canWriteStudentCare(role: StaffRole, isAdvisee = false) {
 }
 
 export function canAccessStudentCareRecord(role: StaffRole, isAdvisee: boolean) {
-  return studentCareScope(role) === "all" || isAdvisee;
+  const scope = studentCareScope(role);
+  return scope === "all" || (scope === "advisee" && isAdvisee);
 }

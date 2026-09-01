@@ -94,7 +94,7 @@ async function getStaffMonthlyAttendanceRows(monthStart: string, monthEnd: strin
        ON ta.teacher_id = u.id
       AND ta.attendance_date >= :monthStart
       AND ta.attendance_date < :monthEnd
-     WHERE u.role IN ('teacher', 'admin')
+     WHERE u.role IN ('teacher', 'admin', 'trainee')
        AND u.deleted_at IS NULL
      GROUP BY u.id, u.prefix, u.firstname, u.lastname
      ORDER BY u.firstname, u.lastname`,

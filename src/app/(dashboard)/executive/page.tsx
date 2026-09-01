@@ -112,7 +112,7 @@ async function getDashboardData() {
      LEFT JOIN teachers t ON t.user_id=u.id
      LEFT JOIN teacher_attendance ta ON ta.teacher_id=u.id AND ta.attendance_date=:today
      WHERE u.deleted_at IS NULL
-       AND u.role IN ('teacher','admin')
+       AND u.role IN ('teacher','admin','trainee')
        AND COALESCE(t.employment_status,'ปฏิบัติงาน')='ปฏิบัติงาน'`,
     { today },
   );
@@ -125,7 +125,7 @@ async function getDashboardData() {
      LEFT JOIN teachers t ON t.user_id=u.id
      LEFT JOIN teacher_attendance ta ON ta.teacher_id=u.id AND ta.attendance_date=:today
      WHERE u.deleted_at IS NULL
-       AND u.role IN ('teacher','admin')
+       AND u.role IN ('teacher','admin','trainee')
        AND COALESCE(t.employment_status,'ปฏิบัติงาน')='ปฏิบัติงาน'
      ORDER BY ta.time_in IS NULL,ta.time_in,ta.id IS NULL,u.firstname,u.lastname`,
     { today },

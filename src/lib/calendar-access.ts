@@ -1,11 +1,11 @@
-export type CalendarStaffRole = "admin" | "executive" | "teacher";
+export type CalendarStaffRole = "admin" | "executive" | "teacher" | "trainee";
 
 export function canManageCalendarEvent(
   role: CalendarStaffRole,
   userId: number,
   createdByUserId: number,
 ) {
-  return role === "admin" || role === "executive" || userId === createdByUserId;
+  return role === "admin" || role === "executive" || (role === "teacher" && userId === createdByUserId);
 }
 
 export function canManageSchoolCalendar(role: CalendarStaffRole) {

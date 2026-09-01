@@ -16,6 +16,11 @@ test("teacher can manage only calendar events they created", () => {
   assert.equal(canManageCalendarEvent("teacher", 3, 4), false);
 });
 
+test("trainee has read-only calendar access", () => {
+  assert.equal(canManageCalendarEvent("trainee", 3, 3), false);
+  assert.equal(canManageSchoolCalendar("trainee"), false);
+});
+
 test("only admin and executive can manage school-day overrides", () => {
   assert.equal(canManageSchoolCalendar("admin"), true);
   assert.equal(canManageSchoolCalendar("executive"), true);

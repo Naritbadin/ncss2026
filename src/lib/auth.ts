@@ -7,6 +7,8 @@ import { db } from "@/lib/db";
 import { staffHomePathForRole, type StaffRole } from "@/lib/staff-home";
 import { studentPortalReadiness } from "@/lib/student-portal-access";
 import { createSessionToken, readSessionToken } from "@/lib/session-token";
+import { bangkokNow } from "@/lib/school-time";
+import { traineePlacementState } from "@/lib/trainee-access";
 
 export type { StaffRole } from "@/lib/staff-home";
 
@@ -20,6 +22,8 @@ export type CurrentUser = {
   firstname: string;
   lastname: string;
   employmentStatus: string | null;
+  trainingStartsOn: string | null;
+  trainingEndsOn: string | null;
   role: StaffRole;
 };
 
@@ -38,6 +42,8 @@ export type CurrentSessionUser = CurrentUser | CurrentStudent;
 
 type UserRow = RowDataPacket & CurrentUser & {
   employment_status: string | null;
+  training_starts_on: string | null;
+  training_ends_on: string | null;
   session_version: number;
 };
 
@@ -68,7 +74,9 @@ function sessionSecret() {
 const getUserById = cache(async (userId: number) => {
   const [rows] = await db.execute<UserRow[]>(
     `SELECT u.id,u.username,u.prefix,u.firstname,u.lastname,u.role,u.session_version,
-            t.employment_status
+            t.employment_status,
+            DATE_FORMAT(t.training_starts_on,'%Y-%m-%d') training_starts_on,
+            DATE_FORMAT(t.training_ends_on,'%Y-%m-%d') training_ends_on
      FROM users u
      LEFT JOIN teachers t ON t.user_id=u.id AND t.deleted_at IS NULL
      WHERE u.id = :userId
@@ -158,6 +166,8 @@ export async function getCurrentUser() {
     firstname: user.firstname,
     lastname: user.lastname,
     employmentStatus: user.employment_status ? String(user.employment_status) : null,
+    trainingStartsOn: user.training_starts_on ? String(user.training_starts_on) : null,
+    trainingEndsOn: user.training_ends_on ? String(user.training_ends_on) : null,
     role: user.role,
   };
 }
@@ -213,6 +223,14 @@ export async function requireRole(roles: StaffRole[]) {
   }
 
   if (user.employmentStatus && user.employmentStatus !== "ปฏิบัติงาน") {
+    redirect("/inactive");
+  }
+
+  if (user.role === "trainee" && traineePlacementState({
+    startsOn: user.trainingStartsOn,
+    endsOn: user.trainingEndsOn,
+    today: bangkokNow().date,
+  }) !== "active") {
     redirect("/inactive");
   }
 

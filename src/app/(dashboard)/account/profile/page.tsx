@@ -31,7 +31,7 @@ import { dateInputValue, formatThaiDate } from "@/lib/school-time";
 type Profile = RowDataPacket & {
   id: number;
   username: string;
-  role: "admin" | "teacher" | "executive";
+  role: "admin" | "teacher" | "executive" | "trainee";
   prefix: string | null;
   firstname: string;
   lastname: string;
@@ -61,6 +61,8 @@ type Profile = RowDataPacket & {
   employment_status: string | null;
   hire_date: string | null;
   retire_date: string | null;
+  training_starts_on: string | null;
+  training_ends_on: string | null;
   appointed_date: string | null;
   school_start_date: string | null;
   current_position_appointed_date: string | null;
@@ -107,7 +109,7 @@ const employmentTypeLabels: Record<string, string> = {
 };
 
 export default async function AccountProfilePage() {
-  const user = await requireRole(["admin", "teacher", "executive"]);
+  const user = await requireRole(["admin", "teacher", "executive", "trainee"]);
   const [rows] = await db.execute<Profile[]>(
     `SELECT u.id,u.username,u.role,u.prefix,u.firstname,u.lastname,
             t.id AS teacher_id,COALESCE(t.employee_code,u.username) employee_code,t.citizen_id,
@@ -119,6 +121,8 @@ export default async function AccountProfilePage() {
             t.primary_department_id,sd.name_th department_name,t.employment_type,t.employment_status,
             DATE_FORMAT(t.hire_date,'%Y-%m-%d') hire_date,
             DATE_FORMAT(t.retire_date,'%Y-%m-%d') retire_date,
+            DATE_FORMAT(t.training_starts_on,'%Y-%m-%d') training_starts_on,
+            DATE_FORMAT(t.training_ends_on,'%Y-%m-%d') training_ends_on,
             DATE_FORMAT(t.appointed_date,'%Y-%m-%d') appointed_date,
             DATE_FORMAT(t.school_start_date,'%Y-%m-%d') school_start_date,
             DATE_FORMAT(t.current_position_appointed_date,'%Y-%m-%d') current_position_appointed_date,
@@ -245,6 +249,8 @@ export default async function AccountProfilePage() {
             ["ระดับวิทยฐานะ", profile.academic_standing ?? "-"],
             ["วันบรรจุแต่งตั้ง", profile.appointed_date ? formatThaiDate(profile.appointed_date) : "-"],
             ["วันเข้าทำงานที่นี่", profile.school_start_date ? formatThaiDate(profile.school_start_date) : profile.hire_date ? formatThaiDate(profile.hire_date) : "-"],
+            ["วันเริ่มฝึกสอน", profile.training_starts_on ? formatThaiDate(profile.training_starts_on) : "-"],
+            ["วันสิ้นสุดฝึกสอน", profile.training_ends_on ? formatThaiDate(profile.training_ends_on) : "-"],
             ["วันที่ได้รับแต่งตั้งตำแหน่ง/วิทยฐานะปัจจุบัน", profile.current_position_appointed_date ? formatThaiDate(profile.current_position_appointed_date) : "-"],
             ["กลุ่มสาระ", profile.department_name ?? "-"],
             ["เงินเดือน", moneyText(profile.salary)],

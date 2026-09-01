@@ -18,7 +18,7 @@ type PasswordPageProps = {
 };
 
 export default async function PasswordPage({ searchParams }: PasswordPageProps) {
-  await requireRole(["admin", "teacher", "executive"]);
+  await requireRole(["admin", "teacher", "executive", "trainee"]);
   const params = await searchParams;
   const errorMessage =
     params?.error === "current"

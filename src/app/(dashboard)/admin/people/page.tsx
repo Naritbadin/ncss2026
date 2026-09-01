@@ -57,7 +57,7 @@ type StaffRow = RowDataPacket & {
   id: number;
   fullname: string;
   username: string;
-  role: "admin" | "teacher" | "executive";
+  role: "admin" | "teacher" | "executive" | "trainee";
   employee_code: string;
   employment_status: string;
   position_name: string;
@@ -71,6 +71,7 @@ const roleLabels: Record<string, string> = {
   admin: "ผู้ดูแลระบบ",
   executive: "ผู้บริหาร",
   teacher: "ครู",
+  trainee: "นักศึกษาฝึกสอน",
 };
 const photoExtensions = ["jpg", "png", "webp"];
 
@@ -240,7 +241,7 @@ async function getStaff(params: Awaited<Props["searchParams"]>, page: number, pa
   const search = `%${q}%`;
   const conditions = [
     "u.deleted_at IS NULL",
-    "u.role IN ('teacher','admin','executive')",
+    "u.role IN ('teacher','admin','executive','trainee')",
     role ? "u.role=:role" : "",
     staffStatus ? "COALESCE(t.employment_status,'ปฏิบัติงาน')=:staffStatus" : "",
     departmentId ? "t.primary_department_id=:departmentId" : "",
@@ -420,6 +421,7 @@ export default async function AdminPeoplePage({ searchParams }: Props) {
                     <option value="teacher">ครู</option>
                     <option value="admin">ผู้ดูแลระบบ</option>
                     <option value="executive">ผู้บริหาร</option>
+                    <option value="trainee">นักศึกษาฝึกสอน</option>
                   </Select>
                 </label>
                 <label className="space-y-1.5 text-sm font-medium">

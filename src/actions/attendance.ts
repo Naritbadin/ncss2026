@@ -170,7 +170,7 @@ async function recordTeacherCheckIn(teacherId: number) {
 }
 
 export async function checkInTeacherFromForm() {
-  const user = await requireRole(["admin", "teacher"]);
+  const user = await requireRole(["admin", "teacher", "trainee"]);
   return recordTeacherCheckIn(user.id);
 }
 
@@ -192,7 +192,7 @@ export async function checkInTeacherAction(
 }
 
 export async function checkOutTeacherFromForm() {
-  const user = await requireRole(["admin", "teacher"]);
+  const user = await requireRole(["admin", "teacher", "trainee"]);
   const now = bangkokNow();
   const holiday = await isHoliday(now.date);
   const connection = await db.getConnection();

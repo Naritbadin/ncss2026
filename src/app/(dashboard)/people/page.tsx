@@ -65,9 +65,9 @@ function roleLabel(value: StaffDirectoryPerson["role"]) {
 }
 
 export default async function PeoplePage({ searchParams }: Props) {
-  const viewer = await requireRole(["admin", "teacher", "executive"]);
+  const viewer = await requireRole(["admin", "teacher", "executive", "trainee"]);
   const params = await searchParams;
-  const type = directoryType(params?.type);
+  const type = viewer.role === "trainee" ? "students" : directoryType(params?.type);
   const query = directoryQuery(params?.q);
   const requestedPage = pageParam(params?.page);
   const context = await getPeopleDirectoryContext();
@@ -92,6 +92,7 @@ export default async function PeoplePage({ searchParams }: Props) {
         page: requestedPage,
         pageSize: PAGE_SIZE,
         query,
+        sensitiveFields: viewer.role !== "trainee",
       })
     : null;
   const staffResult = type === "staff"
@@ -158,7 +159,7 @@ export default async function PeoplePage({ searchParams }: Props) {
       <PageHeader
         actions={(
           <>
-            {type === "students" ? (
+            {type === "students" && viewer.role !== "trainee" ? (
               <Button asChild variant="outline">
                 <Link href="/information">
                   <BarChart3 className="h-4 w-4" />
@@ -187,7 +188,7 @@ export default async function PeoplePage({ searchParams }: Props) {
         aria-label="ประเภทข้อมูลบุคคล"
         className="inline-flex w-full rounded-lg border bg-card p-1 sm:w-auto"
       >
-        <Button
+        {viewer.role !== "trainee" ? <Button
           asChild
           className="flex-1 sm:flex-none"
           size="sm"
@@ -197,7 +198,7 @@ export default async function PeoplePage({ searchParams }: Props) {
             <GraduationCap className="h-4 w-4" />
             นักเรียน
           </Link>
-        </Button>
+        </Button> : null}
         <Button
           asChild
           className="flex-1 sm:flex-none"

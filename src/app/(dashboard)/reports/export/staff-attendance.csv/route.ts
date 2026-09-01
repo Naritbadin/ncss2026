@@ -33,15 +33,15 @@ function validMonth(value: string | null) {
 }
 
 export async function GET(request: Request) {
-  const user = await requireRole(["admin", "teacher", "executive"]);
+  const user = await requireRole(["admin", "teacher", "executive", "trainee"]);
   const url = new URL(request.url);
   const view = url.searchParams.get("view") === "monthly" ? "monthly" : "daily";
   const date = validDate(url.searchParams.get("date"));
   const month = validMonth(url.searchParams.get("month"));
   const selectedMonthRange = monthRange(month)!;
-  const baseWhere = user.role === "teacher"
+  const baseWhere = user.role === "teacher" || user.role === "trainee"
     ? "u.id=:userId"
-    : "u.role IN ('teacher','admin') AND u.deleted_at IS NULL";
+    : "u.role IN ('teacher','admin','trainee') AND u.deleted_at IS NULL";
 
   const [rows] = view === "daily"
     ? await db.execute<DailyRow[]>(
@@ -51,7 +51,7 @@ export async function GET(request: Request) {
          LEFT JOIN teacher_attendance ta ON ta.teacher_id=u.id AND ta.attendance_date=:date
          WHERE ${baseWhere}
          ORDER BY ta.time_in IS NULL,ta.time_in,ta.id IS NULL,u.firstname,u.lastname`,
-        user.role === "teacher" ? { date, userId: user.id } : { date },
+        user.role === "teacher" || user.role === "trainee" ? { date, userId: user.id } : { date },
       )
     : await db.execute<MonthlyRow[]>(
         `SELECT CONCAT(u.prefix,u.firstname,' ',u.lastname) fullname,
@@ -69,7 +69,7 @@ export async function GET(request: Request) {
          WHERE ${baseWhere}
          GROUP BY u.id,u.prefix,u.firstname,u.lastname
          ORDER BY u.firstname,u.lastname`,
-        user.role === "teacher"
+        user.role === "teacher" || user.role === "trainee"
           ? { monthEnd: selectedMonthRange.end, monthStart: selectedMonthRange.start, userId: user.id }
           : { monthEnd: selectedMonthRange.end, monthStart: selectedMonthRange.start },
       );

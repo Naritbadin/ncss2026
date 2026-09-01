@@ -742,6 +742,8 @@ CREATE TABLE IF NOT EXISTS `teachers` (
   `employment_type` enum('civil_servant','government_employee','permanent_employee','temporary_employee','contractor','other') COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `hire_date` date DEFAULT NULL,
   `retire_date` date DEFAULT NULL,
+  `training_starts_on` date DEFAULT NULL,
+  `training_ends_on` date DEFAULT NULL,
   `teacher_license_no` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `email` varchar(120) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `line_id` varchar(80) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
@@ -783,6 +785,8 @@ CREATE TABLE IF NOT EXISTS `teachers` (
   KEY `idx_teachers_position_id` (`position_id`),
   KEY `idx_teachers_primary_department_id` (`primary_department_id`),
   KEY `idx_teachers_status_deleted_position` (`employment_status`,`deleted_at`,`position_id`,`primary_department_id`),
+  KEY `idx_teachers_training_dates` (`training_starts_on`,`training_ends_on`),
+  CONSTRAINT `chk_teachers_training_dates` CHECK (((`training_starts_on` is null) or (`training_ends_on` is null) or (`training_ends_on` >= `training_starts_on`))),
   CONSTRAINT `fk_teachers_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`)
 );
 
@@ -809,7 +813,7 @@ CREATE TABLE IF NOT EXISTS `users` (
   `prefix` varchar(20) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `firstname` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
   `lastname` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `role` enum('admin','teacher','executive') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'teacher',
+  `role` enum('admin','teacher','executive','trainee') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'teacher',
   `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   `deleted_at` timestamp NULL DEFAULT NULL,
