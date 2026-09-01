@@ -1,7 +1,6 @@
 import type { StaffSystemRole } from "./staff-role.ts";
 
 export const PROFILE_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
-export const REMOVED_PROFILE_IMAGE_MARKER = "__removed__";
 export type ProfileImagePersonType = "staff" | "student";
 
 export function detectSupportedImageSignature(bytes: Uint8Array) {

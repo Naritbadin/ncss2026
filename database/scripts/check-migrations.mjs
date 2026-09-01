@@ -57,6 +57,7 @@ const requiredSchemaFragments = [
   "`profile_image_key` varchar(100)",
   "KEY `idx_students_profile_image_uploader` (`profile_image_uploaded_by_user_id`)",
   "KEY `idx_teachers_profile_image_uploader` (`profile_image_uploaded_by_user_id`)",
+  "`profile_image_legacy_hidden` tinyint(1) NOT NULL DEFAULT '0'",
 ];
 for (const fragment of requiredSchemaFragments) {
   assert.equal(schema.includes(fragment), true, `schema snapshot missing ${fragment}`);

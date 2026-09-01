@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 
 import type { RowDataPacket } from "mysql2";
+import type { PoolConnection } from "mysql2/promise";
 import { NextResponse } from "next/server";
 import sharp from "sharp";
 
@@ -10,7 +11,6 @@ import {
   detectSupportedImageSignature,
   PROFILE_IMAGE_MAX_BYTES,
   profileImageUploadAccess,
-  REMOVED_PROFILE_IMAGE_MARKER,
   type ProfileImagePersonType,
 } from "@/lib/profile-image-policy";
 import { deleteProfileImage, writeProfileImage } from "@/lib/profile-image-storage";
@@ -38,6 +38,12 @@ function parseTarget(params: Params) {
     personType: personType as ProfileImagePersonType | null,
     valid: Boolean(personType) && Number.isSafeInteger(personId) && personId > 0,
   };
+}
+
+function targetDescriptor(personType: ProfileImagePersonType) {
+  return personType === "student"
+    ? { entityTable: "students", folder: "students", idColumn: "id", table: "students" }
+    : { entityTable: "teachers", folder: "staff", idColumn: "user_id", table: "teachers" };
 }
 
 async function targetAccess(
@@ -109,6 +115,7 @@ export async function POST(request: Request, { params }: { params: Promise<Param
   const source = Buffer.from(await file.arrayBuffer());
   const detectedMime = detectSupportedImageSignature(source);
   if (!detectedMime) return error("รูปแบบไฟล์ไม่ถูกต้อง กรุณาใช้ JPG, PNG หรือ WebP", 415);
+  if (file.type !== detectedMime) return error("ชนิดไฟล์ไม่ตรงกับข้อมูลรูป กรุณาเลือกรูปใหม่", 415);
 
   let output: Buffer;
   try {
@@ -121,23 +128,22 @@ export async function POST(request: Request, { params }: { params: Promise<Param
     return error("ไม่สามารถอ่านไฟล์รูปนี้ได้ กรุณาเลือกรูปอื่น", 415);
   }
 
-  const folder = target.personType === "student" ? "students" : "staff";
-  const storageKey = `${folder}/${target.personId}-${randomBytes(16).toString("hex")}.webp`;
+  const descriptor = targetDescriptor(target.personType);
+  const storageKey = `${descriptor.folder}/${target.personId}-${randomBytes(16).toString("hex")}.webp`;
   await writeProfileImage(storageKey, output);
 
-  const connection = await db.getConnection();
+  let connection: PoolConnection | null = null;
   let previousKey = access.oldKey;
   try {
+    connection = await db.getConnection();
     await connection.beginTransaction();
-    const table = target.personType === "student" ? "students" : "teachers";
-    const idColumn = target.personType === "student" ? "id" : "user_id";
     const [lockedRows] = await connection.execute<(RowDataPacket & { old_key: string | null })[]>(
-      `SELECT profile_image_key old_key FROM ${table} WHERE ${idColumn}=:personId FOR UPDATE`,
+      `SELECT profile_image_key old_key FROM ${descriptor.table} WHERE ${descriptor.idColumn}=:personId FOR UPDATE`,
       { personId: target.personId },
     );
     previousKey = lockedRows[0]?.old_key ?? null;
     await connection.execute(
-      `UPDATE ${table}
+      `UPDATE ${descriptor.table}
        SET profile_image_key=:storageKey,
            profile_image_original_name=:originalName,
            profile_image_mime_type='image/webp',
@@ -145,8 +151,9 @@ export async function POST(request: Request, { params }: { params: Promise<Param
            profile_image_width=480,
            profile_image_height=480,
            profile_image_uploaded_at=NOW(),
-           profile_image_uploaded_by_user_id=:actorId
-       WHERE ${idColumn}=:personId`,
+           profile_image_uploaded_by_user_id=:actorId,
+           profile_image_legacy_hidden=FALSE
+       WHERE ${descriptor.idColumn}=:personId`,
       {
         actorId: access.actor.id,
         byteSize: output.length,
@@ -163,7 +170,7 @@ export async function POST(request: Request, { params }: { params: Promise<Param
       {
         actorId: access.actor.id,
         byteSize: output.length,
-        entityTable: target.personType === "student" ? "students" : "teachers",
+        entityTable: descriptor.entityTable,
         oldKey: previousKey,
         personId: target.personId,
         storageKey,
@@ -171,12 +178,12 @@ export async function POST(request: Request, { params }: { params: Promise<Param
     );
     await connection.commit();
   } catch (cause) {
-    await connection.rollback();
+    await connection?.rollback();
     await deleteProfileImage(storageKey);
     console.error("Profile image upload failed", cause);
     return error("บันทึกรูปไม่สำเร็จ กรุณาลองใหม่", 500);
   } finally {
-    connection.release();
+    connection?.release();
   }
 
   await deleteProfileImage(previousKey);
@@ -190,31 +197,31 @@ export async function DELETE(_request: Request, { params }: { params: Promise<Pa
   if (!access) return error("ไม่พบข้อมูลที่ต้องการลบรูป", 404);
   if (!access.allowed) return error("คุณไม่มีสิทธิ์ลบรูปนี้", 403);
 
-  const table = target.personType === "student" ? "students" : "teachers";
-  const idColumn = target.personType === "student" ? "id" : "user_id";
+  const descriptor = targetDescriptor(target.personType);
   const connection = await db.getConnection();
   let previousKey = access.oldKey;
   try {
     await connection.beginTransaction();
     const [lockedRows] = await connection.execute<(RowDataPacket & { old_key: string | null })[]>(
-      `SELECT profile_image_key old_key FROM ${table} WHERE ${idColumn}=:personId FOR UPDATE`,
+      `SELECT profile_image_key old_key FROM ${descriptor.table} WHERE ${descriptor.idColumn}=:personId FOR UPDATE`,
       { personId: target.personId },
     );
     previousKey = lockedRows[0]?.old_key ?? null;
     await connection.execute(
-      `UPDATE ${table}
-       SET profile_image_key=NULL,profile_image_original_name=:removedMarker,profile_image_mime_type=NULL,
+      `UPDATE ${descriptor.table}
+       SET profile_image_key=NULL,profile_image_original_name=NULL,profile_image_mime_type=NULL,
            profile_image_bytes=NULL,profile_image_width=NULL,profile_image_height=NULL,
-           profile_image_uploaded_at=NULL,profile_image_uploaded_by_user_id=NULL
-       WHERE ${idColumn}=:personId`,
-      { personId: target.personId, removedMarker: REMOVED_PROFILE_IMAGE_MARKER },
+           profile_image_uploaded_at=NULL,profile_image_uploaded_by_user_id=NULL,
+           profile_image_legacy_hidden=TRUE
+       WHERE ${descriptor.idColumn}=:personId`,
+      { personId: target.personId },
     );
     await connection.execute(
       `INSERT INTO audit_logs(actor_user_id,action,entity_table,entity_id,old_values)
        VALUES(:actorId,'delete_profile_image',:entityTable,:personId,JSON_OBJECT('profile_image_key',:oldKey))`,
       {
         actorId: access.actor.id,
-        entityTable: target.personType === "student" ? "students" : "teachers",
+        entityTable: descriptor.entityTable,
         oldKey: previousKey,
         personId: target.personId,
       },

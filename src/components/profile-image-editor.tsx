@@ -15,6 +15,7 @@ type Props = {
 };
 
 type CropState = { offsetX: number; offsetY: number; rotation: number; zoom: number };
+type EditorAction = "decoding" | "deleting" | "idle" | "saving";
 const initialCrop: CropState = { offsetX: 0, offsetY: 0, rotation: 0, zoom: 1 };
 
 function drawCrop(canvas: HTMLCanvasElement, image: HTMLImageElement, crop: CropState) {
@@ -46,9 +47,11 @@ export function ProfileImageEditor({ code, name, personId, personType }: Props) 
   const [crop, setCrop] = useState(initialCrop);
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState("");
-  const [pending, setPending] = useState(false);
+  const [action, setAction] = useState<EditorAction>("idle");
+  const [imageReady, setImageReady] = useState(false);
   const [revision, setRevision] = useState(0);
   const [selectedName, setSelectedName] = useState("");
+  const busy = action !== "idle";
 
   useEffect(() => {
     if (canvasRef.current && imageRef.current) drawCrop(canvasRef.current, imageRef.current, crop);
@@ -62,6 +65,7 @@ export function ProfileImageEditor({ code, name, personId, personType }: Props) 
     setEditing(false);
     setError("");
     setSelectedName("");
+    setImageReady(false);
     setCrop(initialCrop);
     imageRef.current = null;
     if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current);
@@ -79,23 +83,36 @@ export function ProfileImageEditor({ code, name, personId, personType }: Props) 
       setError("กรุณาเลือกไฟล์ JPG, PNG หรือ WebP");
       return;
     }
+    setAction("decoding");
+    setImageReady(false);
+    setSelectedName("");
+    imageRef.current = null;
+    canvasRef.current?.getContext("2d")?.clearRect(0, 0, 480, 480);
     if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current);
     objectUrlRef.current = URL.createObjectURL(file);
     const image = new Image();
     image.onload = () => {
       imageRef.current = image;
       setCrop(initialCrop);
+      setImageReady(true);
+      setSelectedName(file.name);
+      setAction("idle");
       if (canvasRef.current) drawCrop(canvasRef.current, image, initialCrop);
     };
-    image.onerror = () => setError("ไม่สามารถเปิดดูรูปนี้ได้ กรุณาเลือกรูปอื่น");
+    image.onerror = () => {
+      imageRef.current = null;
+      setAction("idle");
+      setImageReady(false);
+      setSelectedName("");
+      setError("ไม่สามารถเปิดดูรูปนี้ได้ กรุณาเลือกรูปอื่น");
+    };
     image.src = objectUrlRef.current;
-    setSelectedName(file.name);
   }
 
   async function saveImage() {
     const canvas = canvasRef.current;
     if (!canvas || !imageRef.current) return;
-    setPending(true);
+    setAction("saving");
     setError("");
     try {
       const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.92));
@@ -110,13 +127,13 @@ export function ProfileImageEditor({ code, name, personId, personType }: Props) 
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "บันทึกรูปไม่สำเร็จ กรุณาลองใหม่");
     } finally {
-      setPending(false);
+      setAction("idle");
     }
   }
 
   async function removeImage() {
     if (!window.confirm("ลบรูปนี้และกลับไปใช้ภาพเริ่มต้นใช่ไหม?")) return;
-    setPending(true);
+    setAction("deleting");
     setError("");
     try {
       const response = await fetch(`/api/profile-images/${personType}/${personId}`, { method: "DELETE" });
@@ -127,7 +144,7 @@ export function ProfileImageEditor({ code, name, personId, personType }: Props) 
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "ลบรูปไม่สำเร็จ กรุณาลองใหม่");
     } finally {
-      setPending(false);
+      setAction("idle");
     }
   }
 
@@ -149,24 +166,32 @@ export function ProfileImageEditor({ code, name, personId, personType }: Props) 
               <h3 className="font-medium">จัดรูปให้พอดีกรอบ</h3>
               <p className="mt-1 text-xs text-muted-foreground">รองรับ JPG, PNG, WebP ไม่เกิน 5 MB</p>
             </div>
-            <Button aria-label="ปิดการแก้ไขรูป" disabled={pending} onClick={closeEditor} size="icon" type="button" variant="ghost">
+            <Button aria-label="ปิดการแก้ไขรูป" disabled={busy} onClick={closeEditor} size="icon" type="button" variant="ghost">
               <X aria-hidden="true" />
             </Button>
           </div>
 
-          <label className="block cursor-pointer rounded-lg border border-dashed border-input bg-background px-3 py-3 text-center text-sm font-medium hover:bg-accent">
-            <input accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={pending} onChange={(event) => chooseFile(event.target.files?.[0])} type="file" />
-            {selectedName || "เลือกรูปจากเครื่อง"}
+          <label className="block cursor-pointer rounded-lg border border-dashed border-input bg-background px-3 py-3 text-center text-sm font-medium hover:bg-accent focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/30 has-disabled:cursor-not-allowed has-disabled:opacity-60">
+            <input accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={busy} onChange={(event) => { chooseFile(event.target.files?.[0]); event.currentTarget.value = ""; }} type="file" />
+            {action === "decoding" ? "กำลังอ่านรูป…" : selectedName || "เลือกรูปจากเครื่อง"}
           </label>
 
-          <canvas aria-label="ตัวอย่างรูปหลังครอป" className="aspect-square w-full rounded-lg bg-background object-cover" height={480} ref={canvasRef} width={480} />
+          <div className="relative aspect-square w-full overflow-hidden rounded-lg bg-background">
+            <canvas aria-label="ตัวอย่างรูปหลังครอป" className={`h-full w-full object-cover ${imageReady ? "block" : "invisible"}`} height={480} ref={canvasRef} width={480} />
+            {!imageReady ? (
+              <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 px-5 text-center text-sm text-muted-foreground">
+                <ImageUp aria-hidden="true" className="h-8 w-8" />
+                {action === "decoding" ? "กำลังเตรียมตัวอย่างรูป" : "เลือกรูปเพื่อดูตัวอย่างแบบสี่เหลี่ยมจัตุรัส"}
+              </div>
+            ) : null}
+          </div>
 
-          {selectedName ? (
+          {imageReady ? (
             <div className="space-y-3">
-              <RangeControl label="ซูม" max={3} min={1} onChange={(zoom) => setCrop((value) => ({ ...value, zoom }))} step={0.05} value={crop.zoom} />
-              <RangeControl label="เลื่อนซ้าย–ขวา" max={100} min={-100} onChange={(offsetX) => setCrop((value) => ({ ...value, offsetX }))} step={1} value={crop.offsetX} />
-              <RangeControl label="เลื่อนขึ้น–ลง" max={100} min={-100} onChange={(offsetY) => setCrop((value) => ({ ...value, offsetY }))} step={1} value={crop.offsetY} />
-              <Button className="w-full" onClick={() => setCrop((value) => ({ ...value, rotation: (value.rotation + 90) % 360 }))} type="button" variant="outline">
+              <RangeControl disabled={busy} label="ซูม" max={3} min={1} onChange={(zoom) => setCrop((value) => ({ ...value, zoom }))} step={0.05} value={crop.zoom} />
+              <RangeControl disabled={busy} label="เลื่อนซ้าย–ขวา" max={100} min={-100} onChange={(offsetX) => setCrop((value) => ({ ...value, offsetX }))} step={1} value={crop.offsetX} />
+              <RangeControl disabled={busy} label="เลื่อนขึ้น–ลง" max={100} min={-100} onChange={(offsetY) => setCrop((value) => ({ ...value, offsetY }))} step={1} value={crop.offsetY} />
+              <Button className="w-full" disabled={busy} onClick={() => setCrop((value) => ({ ...value, rotation: (value.rotation + 90) % 360 }))} type="button" variant="outline">
                 <RotateCw aria-hidden="true" /> หมุนรูป 90°
               </Button>
             </div>
@@ -174,11 +199,11 @@ export function ProfileImageEditor({ code, name, personId, personType }: Props) 
 
           {error ? <p className="text-sm font-medium text-destructive" role="alert">{error}</p> : null}
           <div className="grid gap-2">
-            <Button disabled={pending || !selectedName} onClick={saveImage} type="button">
-              {pending ? "กำลังบันทึก…" : "บันทึกรูป"}
+            <Button disabled={busy || !imageReady} onClick={saveImage} type="button">
+              {action === "saving" ? "กำลังบันทึกรูป…" : "บันทึกรูป"}
             </Button>
-            <Button className="text-destructive hover:text-destructive" disabled={pending} onClick={removeImage} type="button" variant="ghost">
-              <Trash2 aria-hidden="true" /> ลบรูปปัจจุบัน
+            <Button className="text-destructive hover:text-destructive" disabled={busy} onClick={removeImage} type="button" variant="ghost">
+              <Trash2 aria-hidden="true" /> {action === "deleting" ? "กำลังลบรูป…" : "ลบรูปปัจจุบัน"}
             </Button>
           </div>
         </section>
@@ -187,11 +212,11 @@ export function ProfileImageEditor({ code, name, personId, personType }: Props) 
   );
 }
 
-function RangeControl(props: { label: string; max: number; min: number; onChange: (value: number) => void; step: number; value: number }) {
+function RangeControl(props: { disabled: boolean; label: string; max: number; min: number; onChange: (value: number) => void; step: number; value: number }) {
   return (
     <label className="grid gap-1 text-xs font-medium">
       {props.label}
-      <input className="h-8 w-full accent-primary" max={props.max} min={props.min} onChange={(event) => props.onChange(Number(event.target.value))} step={props.step} type="range" value={props.value} />
+      <input className="h-8 w-full accent-primary disabled:cursor-not-allowed disabled:opacity-60" disabled={props.disabled} max={props.max} min={props.min} onChange={(event) => props.onChange(Number(event.target.value))} step={props.step} type="range" value={props.value} />
     </label>
   );
 }

@@ -6,7 +6,7 @@ import type { RowDataPacket } from "mysql2";
 
 import { getCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { REMOVED_PROFILE_IMAGE_MARKER, safeProfileImageStorageKey } from "@/lib/profile-image-policy";
+import { safeProfileImageStorageKey } from "@/lib/profile-image-policy";
 import { readProfileImage } from "@/lib/profile-image-storage";
 
 const allowedTypes = new Set(["staff", "students"]);
@@ -23,7 +23,7 @@ type Params = {
   personType: string;
 };
 
-type ImageRow = RowDataPacket & { profile_image_key: string | null; profile_image_original_name: string | null };
+type ImageRow = RowDataPacket & { profile_image_key: string | null; profile_image_legacy_hidden: number };
 
 export async function GET(
   _request: Request,
@@ -63,12 +63,12 @@ export async function GET(
 
   const [uploadedRows] = personType === "students"
     ? await db.execute<ImageRow[]>(
-        `SELECT profile_image_key,profile_image_original_name FROM students
+        `SELECT profile_image_key,profile_image_legacy_hidden FROM students
          WHERE LOWER(student_code)=:code AND deleted_at IS NULL LIMIT 1`,
         { code: baseName.toLowerCase() },
       )
     : await db.execute<ImageRow[]>(
-        `SELECT t.profile_image_key,t.profile_image_original_name
+        `SELECT t.profile_image_key,t.profile_image_legacy_hidden
          FROM teachers t
          INNER JOIN users u ON u.id=t.user_id AND u.deleted_at IS NULL
          WHERE LOWER(COALESCE(t.employee_code,u.username))=:code AND t.deleted_at IS NULL LIMIT 1`,
@@ -91,7 +91,7 @@ export async function GET(
     }
   }
 
-  const legacyPhotoRemoved = uploadedRows[0]?.profile_image_original_name === REMOVED_PROFILE_IMAGE_MARKER;
+  const legacyPhotoRemoved = Boolean(uploadedRows[0]?.profile_image_legacy_hidden);
 
   for (const candidate of legacyPhotoRemoved ? [] : baseNameCandidates) {
     for (const extension of allowedExtensions) {

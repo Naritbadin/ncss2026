@@ -22,7 +22,6 @@ import {
 import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { clampPage, pageCount, pageOffset } from "@/lib/pagination";
-import { REMOVED_PROFILE_IMAGE_MARKER } from "@/lib/profile-image-policy";
 
 type Props = {
   searchParams?: Promise<{
@@ -54,7 +53,7 @@ type StudentRow = RowDataPacket & {
   academic_year_name: string | null;
   student_number: number | null;
   profile_image_key: string | null;
-  profile_image_original_name: string | null;
+  profile_image_legacy_hidden: number;
 };
 type StaffRow = RowDataPacket & {
   id: number;
@@ -66,7 +65,7 @@ type StaffRow = RowDataPacket & {
   position_name: string;
   department_name: string | null;
   profile_image_key: string | null;
-  profile_image_original_name: string | null;
+  profile_image_legacy_hidden: number;
 };
 type CountRow = RowDataPacket & { total: number };
 type PagedResult<T> = { page: number; rows: T[]; total: number };
@@ -129,13 +128,13 @@ function textParam(value?: string) {
   return String(value ?? "").trim();
 }
 
-function hasProfilePhoto(personType: "staff" | "students", code: string, uploadedKey: string | null, originalName: string | null) {
-  return originalName !== REMOVED_PROFILE_IMAGE_MARKER && (Boolean(uploadedKey) || photoExtensions.some((extension) => existsSync(join(process.cwd(), "assets", "profile-images", personType, `${code}.${extension}`))));
+function hasProfilePhoto(personType: "staff" | "students", code: string, uploadedKey: string | null, legacyHidden: number) {
+  return !legacyHidden && (Boolean(uploadedKey) || photoExtensions.some((extension) => existsSync(join(process.cwd(), "assets", "profile-images", personType, `${code}.${extension}`))));
 }
 
 function studentDataIssues(student: StudentRow) {
   const issues = [];
-  if (!hasProfilePhoto("students", student.student_code, student.profile_image_key, student.profile_image_original_name)) issues.push("ขาดรูป");
+  if (!hasProfilePhoto("students", student.student_code, student.profile_image_key, student.profile_image_legacy_hidden)) issues.push("ขาดรูป");
   if (!student.classroom_name) issues.push("ขาดห้อง");
   if (!student.student_number) issues.push("ขาดเลขที่");
   return issues;
@@ -143,7 +142,7 @@ function studentDataIssues(student: StudentRow) {
 
 function staffDataIssues(person: StaffRow) {
   const issues = [];
-  if (!hasProfilePhoto("staff", person.employee_code, person.profile_image_key, person.profile_image_original_name)) issues.push("ขาดรูป");
+  if (!hasProfilePhoto("staff", person.employee_code, person.profile_image_key, person.profile_image_legacy_hidden)) issues.push("ขาดรูป");
   if (!person.position_name || person.position_name === "บุคลากร") issues.push("ขาดตำแหน่ง");
   if (!person.department_name) issues.push("ขาดหน่วยงาน");
   return issues;
@@ -220,7 +219,7 @@ async function getStudents(params: Awaited<Props["searchParams"]>, page: number,
   const safePage = clampPage(page, total, pageSize);
   const offset = pageOffset(safePage, pageSize);
   const [students] = await db.execute<StudentRow[]>(
-    `SELECT s.id,CONCAT(s.prefix,s.firstname,' ',s.lastname) fullname,s.student_code,s.citizen_id,s.profile_image_key,s.profile_image_original_name,
+    `SELECT s.id,CONCAT(s.prefix,s.firstname,' ',s.lastname) fullname,s.student_code,s.citizen_id,s.profile_image_key,s.profile_image_legacy_hidden,
             COALESCE(rss.name_th,s.status,'-') status_label,
             c.name classroom_name,ay.name academic_year_name,se.student_number
      FROM students s
@@ -276,7 +275,7 @@ async function getStaff(params: Awaited<Props["searchParams"]>, page: number, pa
             u.username,u.role,COALESCE(t.employee_code,u.username) employee_code,
             COALESCE(t.employment_status,'ปฏิบัติงาน') employment_status,
             COALESCE(sp.name_th,t.position_name,'บุคลากร') position_name,
-            sd.name_th department_name,t.profile_image_key,t.profile_image_original_name
+            sd.name_th department_name,t.profile_image_key,t.profile_image_legacy_hidden
      FROM users u
      LEFT JOIN teachers t ON t.user_id=u.id
      LEFT JOIN staff_positions sp ON sp.id=t.position_id
