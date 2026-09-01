@@ -33,6 +33,7 @@ import {
   roomUnrecordedCount,
 } from "@/lib/attendance-dashboard";
 import { bangkokNow, formatThaiDate, monthRange } from "@/lib/school-time";
+import { activeStaffOnDateSql } from "@/lib/staff-roster";
 
 export const dynamic = "force-dynamic";
 
@@ -113,7 +114,7 @@ async function getDashboardData() {
      LEFT JOIN teacher_attendance ta ON ta.teacher_id=u.id AND ta.attendance_date=:today
      WHERE u.deleted_at IS NULL
        AND u.role IN ('teacher','admin','trainee')
-       AND COALESCE(t.employment_status,'ปฏิบัติงาน')='ปฏิบัติงาน'`,
+       AND ${activeStaffOnDateSql("today")}`,
     { today },
   );
   const [staffPeople] = await db.execute<StaffPerson[]>(
@@ -126,7 +127,7 @@ async function getDashboardData() {
      LEFT JOIN teacher_attendance ta ON ta.teacher_id=u.id AND ta.attendance_date=:today
      WHERE u.deleted_at IS NULL
        AND u.role IN ('teacher','admin','trainee')
-       AND COALESCE(t.employment_status,'ปฏิบัติงาน')='ปฏิบัติงาน'
+       AND ${activeStaffOnDateSql("today")}
      ORDER BY ta.time_in IS NULL,ta.time_in,ta.id IS NULL,u.firstname,u.lastname`,
     { today },
   );

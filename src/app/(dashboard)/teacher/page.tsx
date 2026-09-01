@@ -133,7 +133,7 @@ export default async function TeacherPage() {
       </section>
 
       <div className={`grid gap-4 ${isTrainee ? "lg:grid-cols-2" : "lg:grid-cols-3"}`}>
-        {!isTrainee ? <Card className="overflow-hidden">
+        <Card className="overflow-hidden">
           <CardHeader className="border-b bg-sky-50">
             <TaskHeading done={checkInDone || Boolean(holiday)} icon={Clock3} title="1. ลงเวลามาทำงาน" />
           </CardHeader>
@@ -142,8 +142,8 @@ export default async function TeacherPage() {
             <p className="mb-4 text-3xl font-semibold tabular-nums">{today?.time_in ?? "--:--"}</p>
             <TeacherCheckInForm disabled={Boolean(today?.time_in) || Boolean(holiday)} />
           </CardContent>
-        </Card> : null}
-        <Card className="overflow-hidden">
+        </Card>
+        {!isTrainee ? <Card className="overflow-hidden">
           <CardHeader className="border-b bg-amber-50">
             <TaskHeading done={!hasHomeroom || homeroomDone || Boolean(holiday)} icon={ClipboardCheck} title="2. เช็คชื่อนักเรียน" />
           </CardHeader>
@@ -171,7 +171,7 @@ export default async function TeacherPage() {
               </div>
             )}
           </CardContent>
-        </Card>
+        </Card> : null}
         <Card className="overflow-hidden">
           <CardHeader className="border-b bg-indigo-50">
             <TaskHeading done={checkOutDone || Boolean(holiday)} icon={LogOut} title={`${isTrainee ? "2" : "3"}. ลงเวลากลับ`} />

@@ -7,6 +7,7 @@ import { TEACHER_ATTENDANCE_STATUSES, TEACHER_LEAVE_STATUSES } from "@/lib/atten
 import { db } from "@/lib/db";
 import { embedThaiFonts, loadPdfTemplate } from "@/lib/pdf/assets";
 import { drawTopLeftText, pdfYFromTop } from "@/lib/pdf/coordinates";
+import { activeStaffOnDateSql } from "@/lib/staff-roster";
 import {
   staffAttendancePageSequences,
   sortStaffAttendanceDayRows,
@@ -66,7 +67,7 @@ async function getStaffAttendanceRows(date: string, userId?: number) {
     ? "u.id=:userId"
     : `u.role IN ('teacher','admin','trainee')
        AND u.deleted_at IS NULL
-       AND (t.employment_status IS NULL OR t.employment_status='ปฏิบัติงาน')`;
+       AND ${activeStaffOnDateSql("date")}`;
   const [rows] = await db.execute<StaffAttendanceDayRow[]>(
     `SELECT
         ta.id AS attendance_id,

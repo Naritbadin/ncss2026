@@ -11,6 +11,16 @@ type TraineePlacementInput = {
   today: string;
 };
 
+export function traineePlacementDatesForRole(
+  role: string,
+  startsOn: string | null,
+  endsOn: string | null,
+) {
+  return role === "trainee"
+    ? { endsOn, startsOn }
+    : { endsOn: null, startsOn: null };
+}
+
 export function traineePlacementState({
   startsOn,
   endsOn,

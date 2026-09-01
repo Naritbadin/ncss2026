@@ -4,6 +4,7 @@ import { requireRole } from "@/lib/auth";
 import { csvDownloadResponse, toCsv } from "@/lib/csv";
 import { db } from "@/lib/db";
 import { bangkokNow, monthRange, normalizeDateInput, normalizeMonthInput } from "@/lib/school-time";
+import { activeStaffInRangeSql, activeStaffOnDateSql } from "@/lib/staff-roster";
 
 type DailyRow = RowDataPacket & {
   fullname: string;
@@ -39,15 +40,19 @@ export async function GET(request: Request) {
   const date = validDate(url.searchParams.get("date"));
   const month = validMonth(url.searchParams.get("month"));
   const selectedMonthRange = monthRange(month)!;
+  const activeRosterWhere = view === "daily"
+    ? activeStaffOnDateSql("date")
+    : activeStaffInRangeSql("monthStart", "monthEnd");
   const baseWhere = user.role === "teacher" || user.role === "trainee"
     ? "u.id=:userId"
-    : "u.role IN ('teacher','admin','trainee') AND u.deleted_at IS NULL";
+    : `u.role IN ('teacher','admin','trainee') AND u.deleted_at IS NULL AND ${activeRosterWhere}`;
 
   const [rows] = view === "daily"
     ? await db.execute<DailyRow[]>(
         `SELECT CONCAT(u.prefix,u.firstname,' ',u.lastname) fullname,
                 ta.time_in,ta.time_out,COALESCE(ta.status,'ยังไม่ลงเวลา') status,COALESCE(ta.is_verified,FALSE) is_verified
          FROM users u
+         LEFT JOIN teachers t ON t.user_id=u.id
          LEFT JOIN teacher_attendance ta ON ta.teacher_id=u.id AND ta.attendance_date=:date
          WHERE ${baseWhere}
          ORDER BY ta.time_in IS NULL,ta.time_in,ta.id IS NULL,u.firstname,u.lastname`,
@@ -63,6 +68,7 @@ export async function GET(request: Request) {
                 SUM(ta.status='ไม่ทราบสาเหตุ') unknown_count,
                 COUNT(ta.id) total_count
          FROM users u
+         LEFT JOIN teachers t ON t.user_id=u.id
          LEFT JOIN teacher_attendance ta ON ta.teacher_id=u.id
            AND ta.attendance_date >= :monthStart
            AND ta.attendance_date < :monthEnd

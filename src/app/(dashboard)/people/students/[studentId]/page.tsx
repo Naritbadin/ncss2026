@@ -511,14 +511,6 @@ function BasicStudentProfile({ student }: { student: BasicStudentProfileRow }) {
         ]}
       />
       <PageHeader
-        actions={(
-          <Button asChild variant="outline">
-            <Link href={`/information/students/${student.id}`}>
-              <BarChart3 className="h-4 w-4" />
-              Dashboard นักเรียน
-            </Link>
-          </Button>
-        )}
         description="ข้อมูลพื้นฐานสำหรับบุคลากรในโรงเรียน"
         eyebrow="แฟ้มนักเรียน"
         title="ข้อมูลนักเรียนรายบุคคล"

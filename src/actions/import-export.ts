@@ -13,6 +13,7 @@ import { staffImportColumns, studentImportColumns } from "@/lib/import-columns";
 import { hashPassword } from "@/lib/password";
 import { bangkokNow, normalizeDateInput } from "@/lib/school-time";
 import type { StaffSystemRole } from "@/lib/staff-role";
+import { traineePlacementDatesForRole } from "@/lib/trainee-access";
 
 export type ImportKind = "staff" | "students";
 export type ImportIssue = { message: string; row?: number };
@@ -972,7 +973,6 @@ async function commitStaffImport(
     ["citizen_id", "citizen_id"], ["nickname", "nickname"], ["birth_date", "birth_date"],
     ["gender", "gender"], ["blood_type", "blood_type"], ["phone_number", "phone_number"],
     ["email", "email"], ["line_id", "line_id"], ["hire_date", "hire_date"],
-    ["training_starts_on", "training_starts_on"], ["training_ends_on", "training_ends_on"],
     ["position_number", "position_number"], ["personnel_type", "personnel_type"],
     ["academic_standing", "academic_standing"], ["appointed_date", "appointed_date"],
     ["school_start_date", "school_start_date"],
@@ -1006,9 +1006,16 @@ async function commitStaffImport(
       employee_code=VALUES(employee_code),prefix=VALUES(prefix),firstname=VALUES(firstname),
       lastname=VALUES(lastname),position_id=VALUES(position_id),position_name=VALUES(position_name),
       primary_department_id=VALUES(primary_department_id),employment_type=VALUES(employment_type),
-      employment_status=IF(deleted_at IS NOT NULL,'ปฏิบัติงาน',employment_status)
+      employment_status=IF(deleted_at IS NOT NULL,'ปฏิบัติงาน',employment_status),
+      training_starts_on=VALUES(training_starts_on),training_ends_on=VALUES(training_ends_on)
       ${optionalUpdateSql},deleted_at=NULL`,
-    [plans.map(({ departmentId, position, row }) => [
+    [plans.map(({ departmentId, position, row }) => {
+      const placement = traineePlacementDatesForRole(
+        row.role,
+        row.trainingStartsOn,
+        row.trainingEndsOn,
+      );
+      return [
       userIdByUsername.get(row.username),
       row.employeeCode,
       row.citizenId,
@@ -1027,8 +1034,8 @@ async function commitStaffImport(
       row.birthDate,
       row.gender,
       row.hireDate,
-      row.trainingStartsOn,
-      row.trainingEndsOn,
+      placement.startsOn,
+      placement.endsOn,
       row.positionNumber,
       row.personnelType,
       row.academicStanding,
@@ -1054,7 +1061,8 @@ async function commitStaffImport(
       row.fatherName,
       row.motherName,
       null,
-    ])],
+    ];
+    })],
   );
 
   const userIds = [...userIdByUsername.values()];

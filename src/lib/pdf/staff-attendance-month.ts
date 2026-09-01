@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { embedThaiFonts, loadPdfTemplate } from "@/lib/pdf/assets";
 import { drawTopLeftText } from "@/lib/pdf/coordinates";
 import { monthRange } from "@/lib/school-time";
+import { activeStaffInRangeSql } from "@/lib/staff-roster";
 
 const TEMPLATE_FILE = "staff-attendance-month.pdf";
 const PAGE_ROW_LIMIT = 25;
@@ -90,12 +91,14 @@ async function getStaffMonthlyAttendanceRows(monthStart: string, monthEnd: strin
        SUM(ta.status = 'ไม่ทราบสาเหตุ') AS unknown_count,
        COUNT(ta.id) AS total_count
      FROM users u
+     LEFT JOIN teachers t ON t.user_id=u.id
      LEFT JOIN teacher_attendance ta
        ON ta.teacher_id = u.id
       AND ta.attendance_date >= :monthStart
       AND ta.attendance_date < :monthEnd
      WHERE u.role IN ('teacher', 'admin', 'trainee')
        AND u.deleted_at IS NULL
+       AND ${activeStaffInRangeSql("monthStart", "monthEnd")}
      GROUP BY u.id, u.prefix, u.firstname, u.lastname
      ORDER BY u.firstname, u.lastname`,
     { monthEnd, monthStart },

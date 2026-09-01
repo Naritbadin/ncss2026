@@ -27,6 +27,7 @@ import { db } from "@/lib/db";
 import { clampPage, pageOffset } from "@/lib/pagination";
 import { bangkokNow, formatThaiDate, monthRange, normalizeDateInput, normalizeMonthInput } from "@/lib/school-time";
 import { staffAdminEarlyCheckoutDecision } from "@/lib/staff-checkout-policy";
+import { activeStaffInRangeSql, activeStaffOnDateSql } from "@/lib/staff-roster";
 
 export const dynamic = "force-dynamic";
 
@@ -68,11 +69,14 @@ export default async function StaffReport({ searchParams }: Props) {
   const month = normalizeMonthInput(params?.month) ?? today.slice(0, 7);
   const selectedMonthRange = monthRange(month)!;
   const dailyFilter = normalizeStaffDailyFocus(params?.filter, user.role);
+  const activeRosterWhere = view === "daily"
+    ? activeStaffOnDateSql("date")
+    : activeStaffInRangeSql("monthStart", "monthEnd");
   const baseWhere = user.role === "teacher" || user.role === "trainee"
     ? "u.id=:userId"
     : `u.role IN ('teacher','admin','trainee')
        AND u.deleted_at IS NULL
-       AND COALESCE(t.employment_status,'ปฏิบัติงาน')='ปฏิบัติงาน'`;
+       AND ${activeRosterWhere}`;
 
   const [daily] = view === "daily"
     ? await db.execute<DailyRow[]>(

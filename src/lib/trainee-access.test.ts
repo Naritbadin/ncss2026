@@ -1,7 +1,18 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { traineePlacementState } from "./trainee-access.ts";
+import { traineePlacementDatesForRole, traineePlacementState } from "./trainee-access.ts";
+
+test("placement dates are cleared whenever an imported account is not a trainee", () => {
+  assert.deepEqual(
+    traineePlacementDatesForRole("teacher", "2026-05-01", "2026-09-30"),
+    { endsOn: null, startsOn: null },
+  );
+  assert.deepEqual(
+    traineePlacementDatesForRole("trainee", "2026-05-01", "2026-09-30"),
+    { endsOn: "2026-09-30", startsOn: "2026-05-01" },
+  );
+});
 
 test("trainee placement is active throughout its inclusive date range", () => {
   assert.equal(
