@@ -62,6 +62,15 @@ test("school-wide aggregates and individual sensitive insights remain visible to
   );
 });
 
+test("student-care assignees include every teacher-equivalent role", () => {
+  const source = readFileSync(
+    join(process.cwd(), "src/app/(dashboard)/admin/student-care/[recordType]/[recordId]/page.tsx"),
+    "utf8",
+  );
+
+  assert.match(source, /role IN \('admin','teacher','executive','trainee'\)/);
+});
+
 test("student birth-date management stays within active-year enrollments", () => {
   const pageSource = readFileSync(
     join(process.cwd(), "src/app/(dashboard)/student-access/page.tsx"),

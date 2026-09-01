@@ -119,7 +119,7 @@ export default async function AdminStudentCareRecordPage({ params }: Props) {
   const [users] = route.recordType === "case"
     ? await db.execute<UserRow[]>(
         `SELECT id,prefix,firstname,lastname FROM users
-         WHERE deleted_at IS NULL AND role IN ('admin','teacher','executive')
+         WHERE deleted_at IS NULL AND role IN ('admin','teacher','executive','trainee')
          ORDER BY firstname,lastname`,
       )
     : [[] as UserRow[]];
