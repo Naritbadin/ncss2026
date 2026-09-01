@@ -21,6 +21,7 @@ import { DashboardBreadcrumbs } from "@/components/dashboard-breadcrumbs";
 import { DetailsToggleButton } from "@/components/details-toggle-button";
 import { pageParam, PaginationControls } from "@/components/pagination-controls";
 import { ProfileEditPanel } from "@/components/profile-edit-panel";
+import { ProfileImageEditor } from "@/components/profile-image-editor";
 import { ProfilePhoto } from "@/components/profile-photo";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -215,6 +216,7 @@ export default async function StaffBasicProfilePage({ params, searchParams }: Pr
     role: person.role,
   });
   const isAdmin = viewer.role === "admin";
+  const canEditPhoto = isAdmin || (viewer.id === person.id && (viewer.role === "teacher" || viewer.role === "trainee"));
   const canViewDocuments = isAdmin || viewer.id === person.id;
   let documentPage = 1;
   let documentTotal = 0;
@@ -269,7 +271,11 @@ export default async function StaffBasicProfilePage({ params, searchParams }: Pr
       <Card>
         <CardContent className="p-5 sm:p-6">
           <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
-            <ProfilePhoto code={employeeCode} name={fullname} personType="staff" size="lg" fit="contain" priority />
+            {canEditPhoto ? (
+              <ProfileImageEditor code={employeeCode} name={fullname} personId={person.id} personType="staff" />
+            ) : (
+              <ProfilePhoto code={employeeCode} name={fullname} personType="staff" size="lg" fit="contain" priority />
+            )}
             <div className="min-w-0 flex-1">
               <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                 <div>

@@ -9,6 +9,7 @@ type Props = {
   size?: "sm" | "list" | "lg";
   fit?: "cover" | "contain";
   priority?: boolean;
+  revision?: number;
 };
 
 const frameClasses = {
@@ -27,7 +28,7 @@ const zoomClasses = {
   lg: "",
 };
 
-export function ProfilePhoto({ code, name, personType, size = "sm", fit = "cover", priority = false }: Props) {
+export function ProfilePhoto({ code, name, personType, size = "sm", fit = "cover", priority = false, revision = 0 }: Props) {
   const photoCode = encodeURIComponent(code.trim().toLowerCase());
   const imageClassName = fit === "contain"
     ? "object-contain"
@@ -44,7 +45,7 @@ export function ProfilePhoto({ code, name, personType, size = "sm", fit = "cover
         unoptimized
         priority={priority}
         sizes={imageSizes[size]}
-        src={`/profile-images/${personType}/${photoCode}.jpg`}
+        src={`/profile-images/${personType}/${photoCode}.jpg${revision ? `?v=${revision}` : ""}`}
       />
     </span>
   );

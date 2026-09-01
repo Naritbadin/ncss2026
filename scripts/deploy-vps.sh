@@ -37,6 +37,7 @@ version="$1"
 release_dir="${APP_ROOT}/releases/${version}"
 current_link="${APP_ROOT}/current"
 shared_env="${APP_ROOT}/shared/.env.production"
+upload_root="${APP_ROOT}/shared/uploads"
 next_link="${APP_ROOT}/.current-next"
 
 for command in curl flock git npm systemctl; do
@@ -55,6 +56,8 @@ if [[ -e "${release_dir}" ]]; then
   echo "Release already exists: ${release_dir}" >&2
   exit 1
 fi
+
+install -d -o "${APP_USER}" -g "${APP_GROUP}" -m 0750 "${upload_root}"
 
 exec 9>/run/lock/ncss2026-deploy.lock
 if ! flock -n 9; then

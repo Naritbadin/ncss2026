@@ -17,6 +17,7 @@ import { updateOwnStaffProfileAction } from "@/actions/people-results";
 import { ActionStateForm } from "@/components/action-state-form";
 import { DetailsToggleButton } from "@/components/details-toggle-button";
 import { ProfileEditPanel } from "@/components/profile-edit-panel";
+import { ProfileImageEditor } from "@/components/profile-image-editor";
 import { ProfilePhoto } from "@/components/profile-photo";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -190,7 +191,11 @@ export default async function AccountProfilePage() {
 
       <Card>
         <CardContent className="flex flex-col gap-6 pt-5 sm:flex-row sm:items-start sm:p-6">
-          <ProfilePhoto code={employeeCode} name={fullname} personType="staff" size="lg" fit="contain" priority />
+          {user.role === "executive" ? (
+            <ProfilePhoto code={employeeCode} name={fullname} personType="staff" size="lg" fit="contain" priority />
+          ) : (
+            <ProfileImageEditor code={employeeCode} name={fullname} personId={profile.id} personType="staff" />
+          )}
           <div className="min-w-0 flex-1">
             <div className="flex flex-col gap-2 lg:flex-row lg:items-start lg:justify-between">
               <div>
