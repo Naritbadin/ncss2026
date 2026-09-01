@@ -12,6 +12,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { bangkokNow, formatThaiDate, isWeekend } from "@/lib/school-time";
+import { staffCheckoutAvailableAt, staffSelfCheckoutDecision } from "@/lib/staff-checkout-policy";
 
 export const dynamic = "force-dynamic";
 
@@ -69,6 +70,15 @@ export default async function TeacherPage() {
   const homeroomDone = hasHomeroom && homeroomTasks.every((task) => Boolean(task.submitted_at));
   const checkInDone = Boolean(today?.time_in);
   const checkOutDone = Boolean(today?.time_out);
+  const checkOutDecision = staffSelfCheckoutDecision({
+    isHoliday: Boolean(holiday),
+    minutes: now.minutes,
+    timeIn: today?.time_in ?? null,
+    timeOut: today?.time_out ?? null,
+  });
+  const checkOutAvailableAt = !checkOutDecision.allowed && checkOutDecision.reason === "TOO_EARLY"
+    ? staffCheckoutAvailableAt(now.date)
+    : undefined;
   const completedTasks = [checkInDone || Boolean(holiday), !hasHomeroom || homeroomDone || Boolean(holiday), checkOutDone || Boolean(holiday)].filter(Boolean).length;
   const nextAction = holiday
     ? { href: "/calendar", label: "เปิดปฏิทินโรงเรียน" }
@@ -163,7 +173,10 @@ export default async function TeacherPage() {
           <CardContent className="pt-5 sm:pt-6">
             <p className="mb-2 text-sm text-muted-foreground">เวลาออกวันนี้</p>
             <p className="mb-4 text-3xl font-semibold tabular-nums">{today?.time_out ?? "--:--"}</p>
-            <TeacherCheckOutForm disabled={!today?.time_in || Boolean(today?.time_out)} />
+            <TeacherCheckOutForm
+              availableAt={checkOutAvailableAt}
+              disabled={Boolean(holiday) || !today?.time_in || Boolean(today?.time_out)}
+            />
           </CardContent>
         </Card>
       </div>

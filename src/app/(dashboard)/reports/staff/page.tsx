@@ -3,7 +3,7 @@ import type { RowDataPacket } from "mysql2";
 import { CheckCircle2, Settings2 } from "lucide-react";
 
 import { verifyTeacherAttendanceFromForm } from "@/actions/attendance";
-import { StaffAttendanceEditActionForm, StaffAttendanceResetActionForm } from "@/components/admin-attendance-forms";
+import { StaffAttendanceEditActionForm, StaffAttendanceResetActionForm, StaffEarlyCheckoutActionForm } from "@/components/admin-attendance-forms";
 import { InlineActionForm } from "@/components/inline-action-form";
 import { pageParam, PaginationControls } from "@/components/pagination-controls";
 import { PdfExportButton } from "@/components/pdf-export-button";
@@ -26,6 +26,7 @@ import {
 import { db } from "@/lib/db";
 import { clampPage, pageOffset } from "@/lib/pagination";
 import { bangkokNow, formatThaiDate, monthRange, normalizeDateInput, normalizeMonthInput } from "@/lib/school-time";
+import { staffAdminEarlyCheckoutDecision } from "@/lib/staff-checkout-policy";
 
 export const dynamic = "force-dynamic";
 
@@ -59,7 +60,8 @@ export default async function StaffReport({ searchParams }: Props) {
   const user = await requireRole(["admin", "teacher", "executive"]);
   const params = await searchParams;
   const requestedPage = pageParam(params?.page);
-  const today = bangkokNow().date;
+  const now = bangkokNow();
+  const today = now.date;
   const view = params?.view === "monthly" ? "monthly" : "daily";
   const manageMode = user.role === "admin" && params?.mode === "manage";
   const date = normalizeDateInput(params?.date) ?? today;
@@ -120,6 +122,7 @@ export default async function StaffReport({ searchParams }: Props) {
   const pagedDaily = filteredDaily.slice(offset, offset + PAGE_SIZE);
   const pagedMonthly = prioritizedMonthly.slice(offset, offset + PAGE_SIZE);
   const dailyFilterLabel = staffDailyFocusLabel(dailyFilter);
+  const earlyCheckoutMinutes = user.role === "admin" && date === today ? now.minutes : null;
 
   return (
     <div className="space-y-6">
@@ -217,7 +220,13 @@ export default async function StaffReport({ searchParams }: Props) {
 
         {view === "daily" ? (
           <>
-            <StaffDailyMobileList canManage={manageMode} canVerify={user.role === "admin"} date={date} rows={pagedDaily} />
+            <StaffDailyMobileList
+              canManage={manageMode}
+              canVerify={user.role === "admin"}
+              date={date}
+              earlyCheckoutMinutes={earlyCheckoutMinutes}
+              rows={pagedDaily}
+            />
             <div className="hidden lg:block">
               <Table className="min-w-[960px]" scrollLabel="รายชื่อและเวลาปฏิบัติงานของบุคลากร">
                 <TableHeader>
@@ -237,7 +246,12 @@ export default async function StaffReport({ searchParams }: Props) {
                       <TableCell>{row.time_in ?? "-"}</TableCell>
                       <TableCell>{row.time_out ?? "-"}</TableCell>
                       <TableCell><StatusBadge status={row.status} /></TableCell>
-                      <TableCell><StaffVerificationControl canVerify={user.role === "admin"} row={row} /></TableCell>
+                      <TableCell>
+                        <div className="space-y-2">
+                          <StaffVerificationControl canVerify={user.role === "admin"} row={row} />
+                          <StaffEarlyCheckoutControl minutes={earlyCheckoutMinutes} row={row} />
+                        </div>
+                      </TableCell>
                       {manageMode ? (
                         <TableCell className="space-y-2">
                           <StaffAttendanceEditForm date={date} row={row} />
@@ -286,11 +300,13 @@ function StaffDailyMobileList({
   canManage,
   canVerify,
   date,
+  earlyCheckoutMinutes,
   rows,
 }: {
   canManage: boolean;
   canVerify: boolean;
   date: string;
+  earlyCheckoutMinutes: number | null;
   rows: DailyRow[];
 }) {
   return (
@@ -315,6 +331,7 @@ function StaffDailyMobileList({
                 ดูประวัติ
               </Link>
             </div>
+            <StaffEarlyCheckoutControl minutes={earlyCheckoutMinutes} row={row} />
             {canManage ? (
               <details className="rounded-md border bg-muted/30 p-3">
                 <summary className="cursor-pointer text-sm font-medium text-muted-foreground">แก้ไขเวลาหรือสถานะ</summary>
@@ -354,6 +371,25 @@ function StaffVerificationControl({ canVerify, row }: { canVerify: boolean; row:
         ตรวจสอบแล้ว
       </SubmitButton>
     </InlineActionForm>
+  );
+}
+
+function StaffEarlyCheckoutControl({ minutes, row }: { minutes: number | null; row: DailyRow }) {
+  if (minutes === null) return null;
+  const decision = staffAdminEarlyCheckoutDecision({
+    minutes,
+    timeIn: row.time_in,
+    timeOut: row.time_out,
+  });
+  if (!decision.allowed) return null;
+
+  return (
+    <details className="rounded-md border border-amber-200 bg-amber-50/40 p-2">
+      <summary className="cursor-pointer text-sm font-medium text-amber-900">ลงเวลากลับก่อนเวลา</summary>
+      <div className="mt-2">
+        <StaffEarlyCheckoutActionForm teacherId={row.user_id} />
+      </div>
+    </details>
   );
 }
 

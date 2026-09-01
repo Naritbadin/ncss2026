@@ -1,11 +1,12 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { AlertCircle, CheckCircle2, Clock3, LogOut } from "lucide-react";
 
 import { checkInTeacherAction, checkOutTeacherAction, type ActionResult } from "@/actions/attendance";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { cn } from "@/lib/utils";
+import { STAFF_SELF_CHECKOUT_START_TIME } from "@/lib/staff-checkout-policy";
 
 const initialState: ActionResult = { ok: false, message: "" };
 
@@ -42,15 +43,38 @@ export function TeacherCheckInForm({ disabled }: { disabled: boolean }) {
   );
 }
 
-export function TeacherCheckOutForm({ disabled }: { disabled: boolean }) {
+export function TeacherCheckOutForm({
+  availableAt,
+  disabled,
+}: {
+  availableAt?: string;
+  disabled: boolean;
+}) {
   const [state, action] = useActionState(checkOutTeacherAction, initialState);
+  const [waitingForCheckoutTime, setWaitingForCheckoutTime] = useState(Boolean(availableAt));
+
+  useEffect(() => {
+    if (!availableAt) {
+      setWaitingForCheckoutTime(false);
+      return;
+    }
+    const remaining = new Date(availableAt).getTime() - Date.now();
+    if (remaining <= 0) {
+      setWaitingForCheckoutTime(false);
+      return;
+    }
+    setWaitingForCheckoutTime(true);
+    const timer = window.setTimeout(() => setWaitingForCheckoutTime(false), remaining);
+    return () => window.clearTimeout(timer);
+  }, [availableAt]);
 
   return (
     <form action={action}>
-      <SubmitButton disabled={disabled} pendingText="กำลังบันทึกเวลาออก" variant="outline">
+      <SubmitButton disabled={disabled || waitingForCheckoutTime} pendingText="กำลังบันทึกเวลาออก" variant="outline">
         <LogOut className="h-5 w-5" />
         บันทึกเวลาออกวันนี้
       </SubmitButton>
+      {waitingForCheckoutTime ? <p className="mt-2 text-sm text-amber-700">ลงเวลากลับได้ตั้งแต่ {STAFF_SELF_CHECKOUT_START_TIME} น.</p> : null}
       <InlineFeedback state={state} />
     </form>
   );
