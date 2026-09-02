@@ -2,6 +2,11 @@ import assert from "node:assert/strict";
 import mysql from "mysql2/promise";
 
 import { migrations } from "./migration-manifest.mjs";
+import { reserveIncomingDocumentReceipt } from "../../src/lib/incoming-document-receipts.ts";
+import {
+  persistWorkItemHidden,
+  persistWorkItemStatus,
+} from "../../src/lib/work-item-mutations.ts";
 
 const databaseUrl = process.env.INTEGRATION_DATABASE_URL?.trim();
 
@@ -16,7 +21,10 @@ if (!databaseName.toLowerCase().endsWith("_test")) {
   throw new Error("Integration tests refuse to run unless the database name ends with _test");
 }
 
-const connection = await mysql.createConnection({ uri: url.toString() });
+const connection = await mysql.createConnection({
+  namedPlaceholders: true,
+  uri: url.toString(),
+});
 
 try {
   const [migrationRows] = await connection.query(
@@ -94,6 +102,91 @@ try {
      WHERE spm.parent_id IS NULL`,
   );
   assert.equal(Number(orphanRows[0]?.total), 0, "parent records must not be orphaned");
+
+  await connection.beginTransaction();
+  try {
+    const workMarker = `work-ci-${Date.now()}`;
+    const [userResult] = await connection.query(
+      `INSERT INTO users(username,password_hash,firstname,lastname,role)
+       VALUES(?,?,?,'Integration','admin')`,
+      [workMarker, "integration-only", "Work"],
+    );
+    const actorId = Number(userResult.insertId);
+    const [groupRows] = await connection.query(
+      `SELECT id FROM work_groups WHERE is_active=1 ORDER BY sort_order,id LIMIT 1`,
+    );
+    assert.ok(groupRows[0]?.id, "seeded work group must be available");
+    const [workResult] = await connection.query(
+      `INSERT INTO work_items(work_group_id,title,created_by_user_id,updated_by_user_id)
+       VALUES(?,? ,?,?)`,
+      [groupRows[0].id, workMarker, actorId, actorId],
+    );
+    const workItemId = Number(workResult.insertId);
+
+    await persistWorkItemStatus(connection, workItemId, "completed", actorId);
+    await persistWorkItemHidden(connection, workItemId, true, actorId);
+    const [completedRows] = await connection.query(
+      `SELECT status,is_hidden,completed_at,completed_by_user_id,hidden_at,hidden_by_user_id
+       FROM work_items WHERE id=?`,
+      [workItemId],
+    );
+    assert.equal(completedRows[0]?.status, "completed");
+    assert.equal(Number(completedRows[0]?.is_hidden), 1);
+    assert.ok(completedRows[0]?.completed_at);
+    assert.equal(Number(completedRows[0]?.completed_by_user_id), actorId);
+    assert.ok(completedRows[0]?.hidden_at);
+    assert.equal(Number(completedRows[0]?.hidden_by_user_id), actorId);
+
+    await persistWorkItemStatus(connection, workItemId, "in_progress", actorId);
+    await persistWorkItemHidden(connection, workItemId, false, actorId);
+    const [restoredRows] = await connection.query(
+      `SELECT status,is_hidden,completed_at,completed_by_user_id,hidden_at,hidden_by_user_id
+       FROM work_items WHERE id=?`,
+      [workItemId],
+    );
+    assert.equal(restoredRows[0]?.status, "in_progress");
+    assert.equal(Number(restoredRows[0]?.is_hidden), 0);
+    assert.equal(restoredRows[0]?.completed_at, null);
+    assert.equal(restoredRows[0]?.completed_by_user_id, null);
+    assert.equal(restoredRows[0]?.hidden_at, null);
+    assert.equal(restoredRows[0]?.hidden_by_user_id, null);
+  } finally {
+    await connection.rollback();
+  }
+
+  const receiptTestYear = 2999;
+  const secondConnection = await mysql.createConnection({
+    namedPlaceholders: true,
+    uri: url.toString(),
+  });
+  try {
+    await connection.query(
+      `DELETE FROM incoming_document_receipt_counters WHERE buddhist_year=?`,
+      [receiptTestYear],
+    );
+    await connection.beginTransaction();
+    await secondConnection.beginTransaction();
+    const firstNumber = await reserveIncomingDocumentReceipt(connection, receiptTestYear);
+    const secondReservation = reserveIncomingDocumentReceipt(secondConnection, receiptTestYear);
+    await connection.commit();
+    const secondNumber = await secondReservation;
+    await secondConnection.commit();
+    assert.deepEqual(
+      [firstNumber, secondNumber],
+      [1, 2],
+      "concurrent receipt reservations must remain sequential and unique",
+    );
+  } catch (error) {
+    await connection.rollback();
+    await secondConnection.rollback();
+    throw error;
+  } finally {
+    await secondConnection.end();
+    await connection.query(
+      `DELETE FROM incoming_document_receipt_counters WHERE buddhist_year=?`,
+      [receiptTestYear],
+    );
+  }
 
   console.log(JSON.stringify({ integration: "passed", migration: latestMigration }));
 } finally {

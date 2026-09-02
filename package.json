@@ -37,6 +37,7 @@
     "db:migrate:announcements": "node database/scripts/apply-announcements.mjs",
     "db:migrate:calendar-event-dismissals": "node database/scripts/apply-calendar-event-daily-dismissals.mjs",
     "db:migrate:profile-images": "node database/scripts/apply-profile-images.mjs",
+    "db:migrate:work-management": "node database/scripts/apply-work-management-foundation.mjs",
     "db:prepare:deploy": "npm run db:migrate",
     "db:backfill:student-accounts": "node database/scripts/backfill-student-accounts.mjs",
     "db:reset:students": "node database/scripts/reset-student-data.mjs",

@@ -26,6 +26,11 @@ const requiredTables = [
   "announcements",
   "announcement_daily_dismissals",
   "calendar_event_daily_dismissals",
+  "work_groups",
+  "incoming_document_receipt_counters",
+  "incoming_documents",
+  "work_items",
+  "work_item_assignees",
   "sdq_rounds",
   "sdq_questions",
   "sdq_assessments",
@@ -58,6 +63,10 @@ const requiredSchemaFragments = [
   "KEY `idx_students_profile_image_uploader` (`profile_image_uploaded_by_user_id`)",
   "KEY `idx_teachers_profile_image_uploader` (`profile_image_uploaded_by_user_id`)",
   "`profile_image_legacy_hidden` tinyint(1) NOT NULL DEFAULT '0'",
+  "UNIQUE KEY `uq_incoming_documents_receipt` (`receipt_year_buddhist`,`receipt_number`)",
+  "`status` enum('in_progress','completed')",
+  "CONSTRAINT `chk_work_items_completion`",
+  "CONSTRAINT `chk_work_items_hidden`",
 ];
 for (const fragment of requiredSchemaFragments) {
   assert.equal(schema.includes(fragment), true, `schema snapshot missing ${fragment}`);

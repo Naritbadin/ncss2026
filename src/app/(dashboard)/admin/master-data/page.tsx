@@ -1,6 +1,7 @@
 import Link from "next/link";
 import {
   BookOpen,
+  BriefcaseBusiness,
   Building2,
   CalendarRange,
   GraduationCap,
@@ -17,6 +18,7 @@ import {
   saveStaffDepartment,
   saveStaffPosition,
   saveTerm,
+  saveWorkGroup,
 } from "@/actions/master-data";
 import { InlineActionForm } from "@/components/inline-action-form";
 import { pageParam, PaginationControls } from "@/components/pagination-controls";
@@ -55,6 +57,15 @@ type StaffPosition = RowDataPacket & {
   code: string | null;
   name_th: string;
   position_group: string;
+  sort_order: number;
+  is_active: 0 | 1;
+};
+
+type WorkGroup = RowDataPacket & {
+  id: number;
+  code: string;
+  name_th: string;
+  description: string | null;
   sort_order: number;
   is_active: 0 | 1;
 };
@@ -126,6 +137,11 @@ const masterTabs = [
     key: "positions",
     label: "ตำแหน่ง",
     description: "กำหนดตำแหน่งและประเภทตำแหน่งบุคลากร",
+  },
+  {
+    key: "work-groups",
+    label: "กลุ่มงานหลัก",
+    description: "กำหนดกลุ่มเจ้าภาพสำหรับหนังสือเข้าและงานติดตาม",
   },
 ] as const;
 
@@ -502,6 +518,52 @@ function PositionForm({ value }: { value?: StaffPosition }) {
   );
 }
 
+function WorkGroupForm({ value }: { value?: WorkGroup }) {
+  return (
+    <InlineActionForm action={saveWorkGroup} className="grid gap-4">
+      {value ? <input name="id" type="hidden" value={value.id} /> : null}
+      <FormField label="รหัสกลุ่มงาน" required>
+        <Input
+          defaultValue={value?.code}
+          name="code"
+          placeholder="เช่น ACADEMIC"
+          required
+        />
+      </FormField>
+      <FormField label="ชื่อกลุ่มงาน" required>
+        <Input
+          defaultValue={value?.name_th}
+          name="nameTh"
+          placeholder="เช่น บริหารวิชาการ"
+          required
+        />
+      </FormField>
+      <FormField label="ลำดับการแสดง">
+        <Input
+          defaultValue={value?.sort_order ?? 100}
+          inputMode="numeric"
+          name="sortOrder"
+          type="number"
+        />
+      </FormField>
+      <FormField label="คำอธิบาย">
+        <Input
+          defaultValue={value?.description ?? ""}
+          name="description"
+          placeholder="ขอบเขตงานที่กลุ่มนี้รับผิดชอบ"
+        />
+      </FormField>
+      <ActiveCheckbox
+        defaultChecked={value ? Boolean(value.is_active) : true}
+        id={`work-group-active-${value?.id ?? "new"}`}
+      />
+      <SubmitButton pendingText="กำลังบันทึก">
+        {value ? "บันทึกการแก้ไข" : "เพิ่มกลุ่มงาน"}
+      </SubmitButton>
+    </InlineActionForm>
+  );
+}
+
 async function getMasterData() {
   const [
     [departments],
@@ -509,6 +571,7 @@ async function getMasterData() {
     [academicYears],
     [terms],
     [classrooms],
+    [workGroups],
   ] = await Promise.all([
     db.execute<StaffDepartment[]>(
       `SELECT id,code,name_th,description,sort_order,is_active
@@ -540,9 +603,14 @@ async function getMasterData() {
        INNER JOIN academic_years ay ON ay.id=c.academic_year_id
        ORDER BY ay.buddhist_year DESC,c.class_level,c.room`,
     ),
+    db.execute<WorkGroup[]>(
+      `SELECT id,code,name_th,description,sort_order,is_active
+       FROM work_groups
+       ORDER BY sort_order,name_th`,
+    ),
   ]);
 
-  return { academicYears, classrooms, departments, positions, terms };
+  return { academicYears, classrooms, departments, positions, terms, workGroups };
 }
 
 export default async function MasterDataPage({ searchParams }: Props) {
@@ -552,7 +620,7 @@ export default async function MasterDataPage({ searchParams }: Props) {
   const requestedPage = pageParam(params.page);
   const editId = positiveId(params.edit);
   const isCreating = params.create === "1";
-  const { academicYears, classrooms, departments, positions, terms } =
+  const { academicYears, classrooms, departments, positions, terms, workGroups } =
     await getMasterData();
 
   const totals: Record<MasterTab, number> = {
@@ -561,6 +629,7 @@ export default async function MasterDataPage({ searchParams }: Props) {
     classrooms: classrooms.length,
     departments: departments.length,
     positions: positions.length,
+    "work-groups": workGroups.length,
   };
   const total = totals[activeTab];
   const page = clampPage(requestedPage, total, PAGE_SIZE);
@@ -575,12 +644,14 @@ export default async function MasterDataPage({ searchParams }: Props) {
   const visibleClassrooms = classrooms.slice(offset, offset + PAGE_SIZE);
   const visibleDepartments = departments.slice(offset, offset + PAGE_SIZE);
   const visiblePositions = positions.slice(offset, offset + PAGE_SIZE);
+  const visibleWorkGroups = workGroups.slice(offset, offset + PAGE_SIZE);
 
   const editYear = editId ? academicYears.find((item) => item.id === editId) : undefined;
   const editTerm = editId ? terms.find((item) => item.id === editId) : undefined;
   const editClassroom = editId ? classrooms.find((item) => item.id === editId) : undefined;
   const editDepartment = editId ? departments.find((item) => item.id === editId) : undefined;
   const editPosition = editId ? positions.find((item) => item.id === editId) : undefined;
+  const editWorkGroup = editId ? workGroups.find((item) => item.id === editId) : undefined;
 
   const editorTitle = isCreating
     ? `เพิ่ม${activeTabInfo.label}`
@@ -597,6 +668,7 @@ export default async function MasterDataPage({ searchParams }: Props) {
     }
     if (activeTab === "departments") editorContent = <DepartmentForm />;
     if (activeTab === "positions") editorContent = <PositionForm />;
+    if (activeTab === "work-groups") editorContent = <WorkGroupForm />;
   } else if (editId) {
     if (activeTab === "years" && editYear) {
       editorContent = <AcademicYearForm value={editYear} />;
@@ -614,6 +686,9 @@ export default async function MasterDataPage({ searchParams }: Props) {
     }
     if (activeTab === "positions" && editPosition) {
       editorContent = <PositionForm value={editPosition} />;
+    }
+    if (activeTab === "work-groups" && editWorkGroup) {
+      editorContent = <WorkGroupForm value={editWorkGroup} />;
     }
   }
 
@@ -652,13 +727,14 @@ export default async function MasterDataPage({ searchParams }: Props) {
       />
 
       <MetricStrip
-        className="lg:grid-cols-5"
+        className="md:grid-cols-3 xl:grid-cols-6"
         items={[
           { icon: CalendarRange, label: "ปีการศึกษา", value: totals.years },
           { icon: BookOpen, label: "ภาคเรียน", value: totals.terms },
           { icon: GraduationCap, label: "ห้องเรียน", value: totals.classrooms },
           { icon: Building2, label: "หน่วยงาน", value: totals.departments },
           { icon: UsersRound, label: "ตำแหน่ง", value: totals.positions },
+          { icon: BriefcaseBusiness, label: "กลุ่มงานหลัก", value: totals["work-groups"] },
         ]}
       />
 
@@ -974,6 +1050,64 @@ export default async function MasterDataPage({ searchParams }: Props) {
                             <EditButton
                               href={masterDataHref({ edit: position.id, page, tab: activeTab })}
                               label={`แก้ไขตำแหน่ง ${position.name_th}`}
+                            />
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              </>
+            ) : null}
+
+            {activeTab === "work-groups" && total > 0 ? (
+              <>
+                <div className="divide-y md:hidden">
+                  {visibleWorkGroups.map((workGroup) => (
+                    <MobileDataRow
+                      action={
+                        <EditButton
+                          href={masterDataHref({ edit: workGroup.id, page, tab: activeTab })}
+                          label={`แก้ไขกลุ่มงาน ${workGroup.name_th}`}
+                        />
+                      }
+                      description={workGroup.description ?? "ไม่มีคำอธิบาย"}
+                      key={workGroup.id}
+                      meta={`รหัส ${workGroup.code} · ลำดับ ${workGroup.sort_order}`}
+                      status={<StatusBadge active={Boolean(workGroup.is_active)} />}
+                      title={workGroup.name_th}
+                    />
+                  ))}
+                </div>
+                <div className="hidden md:block">
+                  <Table scrollLabel="รายการกลุ่มงานหลัก">
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>กลุ่มงาน</TableHead>
+                        <TableHead>ขอบเขตงาน</TableHead>
+                        <TableHead>ลำดับ</TableHead>
+                        <TableHead>สถานะ</TableHead>
+                        <TableHead className="w-20 text-right">จัดการ</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {visibleWorkGroups.map((workGroup) => (
+                        <TableRow key={workGroup.id}>
+                          <TableCell>
+                            <p className="font-medium">{workGroup.name_th}</p>
+                            <p className="text-xs text-muted-foreground">{workGroup.code}</p>
+                          </TableCell>
+                          <TableCell className="max-w-sm text-muted-foreground">
+                            {workGroup.description ?? "-"}
+                          </TableCell>
+                          <TableCell>{workGroup.sort_order}</TableCell>
+                          <TableCell>
+                            <StatusBadge active={Boolean(workGroup.is_active)} />
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <EditButton
+                              href={masterDataHref({ edit: workGroup.id, page, tab: activeTab })}
+                              label={`แก้ไขกลุ่มงาน ${workGroup.name_th}`}
                             />
                           </TableCell>
                         </TableRow>

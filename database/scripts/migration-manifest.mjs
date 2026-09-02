@@ -37,4 +37,5 @@ export const migrations = [
   migration("022", "calendar_event_daily_dismissals", "apply-calendar-event-daily-dismissals.mjs"),
   migration("023", "trainee_staff", "apply-trainee-staff.mjs"),
   migration("024", "profile_images", "apply-profile-images.mjs"),
+  migration("025", "work_management_foundation", "apply-work-management-foundation.mjs"),
 ];

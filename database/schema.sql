@@ -1035,4 +1035,117 @@ CREATE TABLE IF NOT EXISTS `sdq_answers` (
   CONSTRAINT `chk_sdq_answers_value` CHECK ((`answer_value` between 0 and 3))
 );
 
+DROP TABLE IF EXISTS `work_groups`;
+CREATE TABLE IF NOT EXISTS `work_groups` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `code` varchar(30) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `name_th` varchar(150) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `description` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `sort_order` smallint unsigned NOT NULL DEFAULT '100',
+  `is_active` tinyint(1) NOT NULL DEFAULT '1',
+  `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_work_groups_code` (`code`),
+  UNIQUE KEY `uq_work_groups_name` (`name_th`),
+  KEY `idx_work_groups_active_order` (`is_active`,`sort_order`,`name_th`)
+);
+
+DROP TABLE IF EXISTS `incoming_document_receipt_counters`;
+CREATE TABLE IF NOT EXISTS `incoming_document_receipt_counters` (
+  `buddhist_year` smallint unsigned NOT NULL,
+  `last_number` int unsigned NOT NULL DEFAULT '0',
+  `updated_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`buddhist_year`),
+  CONSTRAINT `chk_receipt_counter_year` CHECK ((`buddhist_year` between 2400 and 3000))
+);
+
+DROP TABLE IF EXISTS `incoming_documents`;
+CREATE TABLE IF NOT EXISTS `incoming_documents` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `receipt_year_buddhist` smallint unsigned NOT NULL,
+  `receipt_number` int unsigned NOT NULL,
+  `received_on` date NOT NULL,
+  `document_number` varchar(120) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `document_date` date DEFAULT NULL,
+  `subject` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `sender` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `work_group_id` bigint NOT NULL,
+  `note` text COLLATE utf8mb4_unicode_ci,
+  `created_by_user_id` bigint NOT NULL,
+  `updated_by_user_id` bigint NOT NULL,
+  `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_incoming_documents_receipt` (`receipt_year_buddhist`,`receipt_number`),
+  KEY `idx_incoming_documents_received` (`received_on`,`receipt_number`),
+  KEY `idx_incoming_documents_group_received` (`work_group_id`,`received_on`),
+  KEY `idx_incoming_documents_document_number` (`document_number`),
+  KEY `fk_incoming_documents_created_by` (`created_by_user_id`),
+  KEY `fk_incoming_documents_updated_by` (`updated_by_user_id`),
+  CONSTRAINT `fk_incoming_documents_created_by` FOREIGN KEY (`created_by_user_id`) REFERENCES `users` (`id`),
+  CONSTRAINT `fk_incoming_documents_updated_by` FOREIGN KEY (`updated_by_user_id`) REFERENCES `users` (`id`),
+  CONSTRAINT `fk_incoming_documents_work_group` FOREIGN KEY (`work_group_id`) REFERENCES `work_groups` (`id`),
+  CONSTRAINT `chk_incoming_documents_receipt_number` CHECK ((`receipt_number` > 0)),
+  CONSTRAINT `chk_incoming_documents_receipt_year` CHECK ((`receipt_year_buddhist` between 2400 and 3000))
+);
+
+DROP TABLE IF EXISTS `work_items`;
+CREATE TABLE IF NOT EXISTS `work_items` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `incoming_document_id` bigint DEFAULT NULL,
+  `work_group_id` bigint NOT NULL,
+  `title` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `details` text COLLATE utf8mb4_unicode_ci,
+  `starts_on` date DEFAULT NULL,
+  `ends_on` date DEFAULT NULL,
+  `start_time` time DEFAULT NULL,
+  `end_time` time DEFAULT NULL,
+  `status` enum('in_progress','completed') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'in_progress',
+  `show_on_calendar` tinyint(1) NOT NULL DEFAULT '0',
+  `is_hidden` tinyint(1) NOT NULL DEFAULT '0',
+  `completed_at` datetime DEFAULT NULL,
+  `completed_by_user_id` bigint DEFAULT NULL,
+  `hidden_at` datetime DEFAULT NULL,
+  `hidden_by_user_id` bigint DEFAULT NULL,
+  `created_by_user_id` bigint NOT NULL,
+  `updated_by_user_id` bigint NOT NULL,
+  `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_work_items_status_dates` (`status`,`starts_on`,`ends_on`),
+  KEY `idx_work_items_group_status` (`work_group_id`,`status`),
+  KEY `idx_work_items_calendar` (`show_on_calendar`,`is_hidden`,`starts_on`,`ends_on`),
+  KEY `idx_work_items_source_document` (`incoming_document_id`),
+  KEY `fk_work_items_completed_by` (`completed_by_user_id`),
+  KEY `fk_work_items_hidden_by` (`hidden_by_user_id`),
+  KEY `fk_work_items_created_by` (`created_by_user_id`),
+  KEY `fk_work_items_updated_by` (`updated_by_user_id`),
+  CONSTRAINT `fk_work_items_completed_by` FOREIGN KEY (`completed_by_user_id`) REFERENCES `users` (`id`),
+  CONSTRAINT `fk_work_items_created_by` FOREIGN KEY (`created_by_user_id`) REFERENCES `users` (`id`),
+  CONSTRAINT `fk_work_items_hidden_by` FOREIGN KEY (`hidden_by_user_id`) REFERENCES `users` (`id`),
+  CONSTRAINT `fk_work_items_source_document` FOREIGN KEY (`incoming_document_id`) REFERENCES `incoming_documents` (`id`),
+  CONSTRAINT `fk_work_items_updated_by` FOREIGN KEY (`updated_by_user_id`) REFERENCES `users` (`id`),
+  CONSTRAINT `fk_work_items_work_group` FOREIGN KEY (`work_group_id`) REFERENCES `work_groups` (`id`),
+  CONSTRAINT `chk_work_items_calendar_date` CHECK (((`show_on_calendar` = 0) or (`starts_on` is not null))),
+  CONSTRAINT `chk_work_items_completion` CHECK ((((`status` = _utf8mb4'in_progress') and (`completed_at` is null) and (`completed_by_user_id` is null)) or ((`status` = _utf8mb4'completed') and (`completed_at` is not null) and (`completed_by_user_id` is not null)))),
+  CONSTRAINT `chk_work_items_dates` CHECK ((((`starts_on` is null) and (`ends_on` is null) and (`start_time` is null) and (`end_time` is null)) or ((`starts_on` is not null) and (`ends_on` is not null) and (`ends_on` >= `starts_on`)))),
+  CONSTRAINT `chk_work_items_hidden` CHECK ((((`is_hidden` = 0) and (`hidden_at` is null) and (`hidden_by_user_id` is null)) or ((`is_hidden` = 1) and (`hidden_at` is not null) and (`hidden_by_user_id` is not null)))),
+  CONSTRAINT `chk_work_items_same_day_times` CHECK (((`starts_on` is null) or (`ends_on` is null) or (`starts_on` <> `ends_on`) or (`start_time` is null) or (`end_time` is null) or (`end_time` >= `start_time`)))
+);
+
+DROP TABLE IF EXISTS `work_item_assignees`;
+CREATE TABLE IF NOT EXISTS `work_item_assignees` (
+  `work_item_id` bigint NOT NULL,
+  `user_id` bigint NOT NULL,
+  `assigned_by_user_id` bigint NOT NULL,
+  `assigned_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`work_item_id`,`user_id`),
+  KEY `idx_work_item_assignees_user` (`user_id`,`work_item_id`),
+  KEY `fk_work_item_assignees_assigned_by` (`assigned_by_user_id`),
+  CONSTRAINT `fk_work_item_assignees_assigned_by` FOREIGN KEY (`assigned_by_user_id`) REFERENCES `users` (`id`),
+  CONSTRAINT `fk_work_item_assignees_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`),
+  CONSTRAINT `fk_work_item_assignees_work_item` FOREIGN KEY (`work_item_id`) REFERENCES `work_items` (`id`) ON DELETE CASCADE
+);
+
 SET FOREIGN_KEY_CHECKS = 1;
