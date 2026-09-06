@@ -16,6 +16,7 @@ import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { getSchoolProfile } from "@/lib/school-profile";
 import { bangkokNow, formatThaiDate, monthRange, normalizeDateInput, normalizeMonthInput } from "@/lib/school-time";
+import { activeStaffInRangeSql, activeStaffOnDateSql } from "@/lib/staff-roster";
 
 type Props = { searchParams?: Promise<{ date?: string; month?: string; view?: string }> };
 type DailyRow = RowDataPacket & { fullname: string; time_in: string | null; time_out: string | null; status: string; is_verified: number };
@@ -30,25 +31,29 @@ function validMonth(value?: string) {
 }
 
 export default async function StaffAttendancePrintPage({ searchParams }: Props) {
-  const user = await requireRole(["admin", "teacher", "executive"]);
+  const user = await requireRole(["admin", "teacher", "executive", "trainee"]);
   const school = await getSchoolProfile();
   const params = await searchParams;
   const view = params?.view === "monthly" ? "monthly" : "daily";
   const date = validDate(params?.date);
   const month = validMonth(params?.month);
   const selectedMonthRange = monthRange(month)!;
-  const baseWhere = user.role === "teacher"
+  const activeRosterWhere = view === "daily"
+    ? activeStaffOnDateSql("date")
+    : activeStaffInRangeSql("monthStart", "monthEnd");
+  const baseWhere = user.role === "teacher" || user.role === "trainee"
     ? "u.id=:userId"
-    : "u.role IN ('teacher','admin') AND u.deleted_at IS NULL";
+    : `u.role IN ('teacher','admin','trainee') AND u.deleted_at IS NULL AND ${activeRosterWhere}`;
   const [rows] = view === "daily"
     ? await db.execute<DailyRow[]>(
         `SELECT CONCAT(u.prefix,u.firstname,' ',u.lastname) fullname,
                 ta.time_in,ta.time_out,COALESCE(ta.status,'ยังไม่ลงเวลา') status,COALESCE(ta.is_verified,FALSE) is_verified
          FROM users u
+         LEFT JOIN teachers t ON t.user_id=u.id
          LEFT JOIN teacher_attendance ta ON ta.teacher_id=u.id AND ta.attendance_date=:date
          WHERE ${baseWhere}
          ORDER BY ta.time_in IS NULL,ta.time_in,ta.id IS NULL,u.firstname,u.lastname`,
-        user.role === "teacher" ? { date, userId: user.id } : { date },
+        user.role === "teacher" || user.role === "trainee" ? { date, userId: user.id } : { date },
       )
     : await db.execute<MonthlyRow[]>(
         `SELECT CONCAT(u.prefix,u.firstname,' ',u.lastname) fullname,
@@ -57,13 +62,14 @@ export default async function StaffAttendancePrintPage({ searchParams }: Props) 
                 SUM(ta.status='ไปราชการ') official_count,SUM(ta.status='ขาด') absent_count,
                 SUM(ta.status='ไม่ทราบสาเหตุ') unknown_count,COUNT(ta.id) total_count
          FROM users u
+         LEFT JOIN teachers t ON t.user_id=u.id
          LEFT JOIN teacher_attendance ta ON ta.teacher_id=u.id
            AND ta.attendance_date >= :monthStart
            AND ta.attendance_date < :monthEnd
          WHERE ${baseWhere}
          GROUP BY u.id,u.prefix,u.firstname,u.lastname
          ORDER BY u.firstname,u.lastname`,
-        user.role === "teacher"
+        user.role === "teacher" || user.role === "trainee"
           ? { monthEnd: selectedMonthRange.end, monthStart: selectedMonthRange.start, userId: user.id }
           : { monthEnd: selectedMonthRange.end, monthStart: selectedMonthRange.start },
       );

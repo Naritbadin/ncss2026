@@ -65,7 +65,7 @@ function roleLabel(value: StaffDirectoryPerson["role"]) {
 }
 
 export default async function PeoplePage({ searchParams }: Props) {
-  const viewer = await requireRole(["admin", "teacher", "executive"]);
+  const viewer = await requireRole(["admin", "teacher", "executive", "trainee"]);
   const params = await searchParams;
   const type = directoryType(params?.type);
   const query = directoryQuery(params?.q);
@@ -92,6 +92,7 @@ export default async function PeoplePage({ searchParams }: Props) {
         page: requestedPage,
         pageSize: PAGE_SIZE,
         query,
+        sensitiveFields: true,
       })
     : null;
   const staffResult = type === "staff"

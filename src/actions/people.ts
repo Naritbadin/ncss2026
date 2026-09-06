@@ -322,7 +322,7 @@ export async function updateTeacherProfileAdmin(formData: FormData) {
 }
 
 export async function updateOwnStaffProfile(formData: FormData) {
-  const user = await requireRole(["admin", "teacher", "executive"]);
+  const user = await requireRole(["admin", "teacher", "executive", "trainee"]);
   const employeeCode = nullableText(formData.get("employeeCode"), "EMPLOYEE_CODE", 30);
   const citizenId = optionalCitizenId(formData.get("citizenId"), "STAFF_CITIZEN_ID");
   const prefixId = requiredNumber(formData.get("prefixId"), "PREFIX_ID");
@@ -381,6 +381,16 @@ export async function updateOwnStaffProfile(formData: FormData) {
     await connection.beginTransaction();
     const prefix = await lookupName(connection, "ref_prefixes", prefixId);
     const positionName = positionId ? await lookupName(connection, "staff_positions", positionId) : null;
+    if (user.role === "trainee") {
+      if (!positionId) throw new Error("TRAINEE_PROFILE_POLICY");
+      const [positions] = await connection.execute<RowDataPacket[]>(
+        `SELECT code FROM staff_positions WHERE id=:positionId AND is_active=TRUE LIMIT 1`,
+        { positionId },
+      );
+      if (String(positions[0]?.code ?? "") !== "trainee" || employmentType !== "temporary_employee") {
+        throw new Error("TRAINEE_PROFILE_POLICY");
+      }
+    }
     const newValues = {
       academicStanding,
       appointedDate,
@@ -566,6 +576,8 @@ export async function updateStaffProfileDetailsAdmin(formData: FormData) {
   const employmentStatus = validatedRequiredText(formData.get("employmentStatus"), "EMPLOYMENT_STATUS", 40);
   const hireDate = nullableDate(formData.get("hireDate"), "STAFF_HIRE_DATE");
   const retireDate = nullableDate(formData.get("retireDate"), "STAFF_RETIRE_DATE");
+  const trainingStartsOn = nullableDate(formData.get("trainingStartsOn"), "TRAINING_STARTS_ON");
+  const trainingEndsOn = nullableDate(formData.get("trainingEndsOn"), "TRAINING_ENDS_ON");
   const positionNumber = nullableText(formData.get("positionNumber"), "POSITION_NUMBER", 50);
   const personnelType = nullableText(formData.get("personnelType"), "PERSONNEL_TYPE", 80);
   const academicStanding = nullableText(formData.get("academicStanding"), "ACADEMIC_STANDING", 120);
@@ -598,7 +610,7 @@ export async function updateStaffProfileDetailsAdmin(formData: FormData) {
   const motherName = nullableText(formData.get("motherName"), "MOTHER_NAME", 150);
   const reason = validatedRequiredText(formData.get("reason"), "REASON", 255);
 
-  const roles = ["admin", "teacher", "executive"];
+  const roles = ["admin", "teacher", "executive", "trainee"];
   const statuses = ["ปฏิบัติงาน", "ย้ายออก", "ลาออก", "เกษียณ", "สิ้นสุดสัญญา"];
   const employmentTypes = ["civil_servant", "government_employee", "permanent_employee", "temporary_employee", "contractor", "other"];
 
@@ -607,12 +619,25 @@ export async function updateStaffProfileDetailsAdmin(formData: FormData) {
   if (!statuses.includes(employmentStatus)) throw new Error("INVALID_STAFF_STATUS");
   if (employmentType && !employmentTypes.includes(employmentType)) throw new Error("INVALID_EMPLOYMENT_TYPE");
   if (gender && !["M", "F", "X"].includes(gender)) throw new Error("INVALID_STAFF_GENDER");
+  if (role === "trainee" && (!trainingStartsOn || !trainingEndsOn || trainingStartsOn > trainingEndsOn)) {
+    throw new Error("INVALID_TRAINING_DATES");
+  }
+  if (role === "trainee" && employmentType !== "temporary_employee") {
+    throw new Error("TRAINEE_EMPLOYMENT_TYPE_REQUIRED");
+  }
 
   const connection = await db.getConnection();
   try {
     await connection.beginTransaction();
     const prefix = await lookupName(connection, "ref_prefixes", prefixId);
     const positionName = await lookupName(connection, "staff_positions", positionId);
+    const [positions] = await connection.execute<RowDataPacket[]>(
+      `SELECT code FROM staff_positions WHERE id=:positionId AND is_active=TRUE LIMIT 1`,
+      { positionId },
+    );
+    if ((role === "trainee") !== (String(positions[0]?.code ?? "") === "trainee")) {
+      throw new Error("TRAINEE_POSITION_REQUIRED");
+    }
     const newValues = {
       citizenId,
       academicStanding,
@@ -661,6 +686,8 @@ export async function updateStaffProfileDetailsAdmin(formData: FormData) {
       spouseOccupation,
       teacherLicenseExpiresOn,
       teacherLicenseNo,
+      trainingEndsOn: role === "trainee" ? trainingEndsOn : null,
+      trainingStartsOn: role === "trainee" ? trainingStartsOn : null,
       username,
       personnelType,
     };
@@ -670,6 +697,8 @@ export async function updateStaffProfileDetailsAdmin(formData: FormData) {
               t.position_name,t.primary_department_id,t.employment_type,t.employment_status,
               DATE_FORMAT(t.hire_date,'%Y-%m-%d') hire_date,
               DATE_FORMAT(t.retire_date,'%Y-%m-%d') retire_date,
+              DATE_FORMAT(t.training_starts_on,'%Y-%m-%d') training_starts_on,
+              DATE_FORMAT(t.training_ends_on,'%Y-%m-%d') training_ends_on,
               t.nickname,DATE_FORMAT(t.birth_date,'%Y-%m-%d') birth_date,t.gender,
               t.nationality_id,t.ethnicity_id,t.religion_id,t.blood_type,
               t.position_number,t.personnel_type,t.academic_standing,
@@ -690,7 +719,12 @@ export async function updateStaffProfileDetailsAdmin(formData: FormData) {
     );
     if (!rows[0]) throw new Error("STAFF_NOT_FOUND");
     const previousEmploymentStatus = String(rows[0].employment_status ?? "ปฏิบัติงาน");
-    const sessionIncrement = String(rows[0].role) !== role || previousEmploymentStatus !== employmentStatus ? 1 : 0;
+    const sessionIncrement = String(rows[0].role) !== role
+      || previousEmploymentStatus !== employmentStatus
+      || String(rows[0].training_starts_on ?? "") !== String(newValues.trainingStartsOn ?? "")
+      || String(rows[0].training_ends_on ?? "") !== String(newValues.trainingEndsOn ?? "")
+      ? 1
+      : 0;
     let resolvedTeacherId = Number(rows[0].teacher_id ?? teacherId ?? 0);
 
     await assertStaffAccessChangeKeepsAdmin(
@@ -716,6 +750,7 @@ export async function updateStaffProfileDetailsAdmin(formData: FormData) {
              firstname=:firstname,lastname=:lastname,position_id=:positionId,position_name=:positionName,
              primary_department_id=:primaryDepartmentId,employment_type=:employmentType,
              employment_status=:employmentStatus,hire_date=:hireDate,retire_date=:retireDate,
+             training_starts_on=:trainingStartsOn,training_ends_on=:trainingEndsOn,
              nickname=:nickname,birth_date=:birthDate,gender=:gender,nationality_id=:nationalityId,
              ethnicity_id=:ethnicityId,religion_id=:religionId,blood_type=:bloodType,
              position_number=:positionNumber,personnel_type=:personnelType,academic_standing=:academicStanding,
@@ -776,6 +811,8 @@ export async function updateStaffProfileDetailsAdmin(formData: FormData) {
           spouseOccupation,
           teacherLicenseExpiresOn,
           teacherLicenseNo,
+          trainingEndsOn: newValues.trainingEndsOn,
+          trainingStartsOn: newValues.trainingStartsOn,
           userId,
           personnelType,
         },
@@ -784,7 +821,7 @@ export async function updateStaffProfileDetailsAdmin(formData: FormData) {
       const [teacherResult] = await connection.execute<ResultSetHeader>(
         `INSERT INTO teachers
           (user_id,employee_code,citizen_id,prefix_id,prefix,firstname,lastname,position_id,position_name,
-           primary_department_id,employment_type,employment_status,hire_date,retire_date,teacher_license_no,
+           primary_department_id,employment_type,employment_status,hire_date,retire_date,training_starts_on,training_ends_on,teacher_license_no,
            phone_number,email,line_id,nickname,birth_date,gender,nationality_id,ethnicity_id,religion_id,blood_type,
            position_number,personnel_type,academic_standing,appointed_date,school_start_date,
            current_position_appointed_date,salary,teacher_license_expires_on,education_level,highest_qualification,
@@ -792,7 +829,7 @@ export async function updateStaffProfileDetailsAdmin(formData: FormData) {
            marital_status,spouse_name,spouse_occupation,child_count,father_name,mother_name)
          VALUES
           (:userId,:employeeCode,:citizenId,:prefixId,:prefix,:firstname,:lastname,:positionId,:positionName,
-           :primaryDepartmentId,:employmentType,:employmentStatus,:hireDate,:retireDate,:teacherLicenseNo,
+           :primaryDepartmentId,:employmentType,:employmentStatus,:hireDate,:retireDate,:trainingStartsOn,:trainingEndsOn,:teacherLicenseNo,
            :phoneNumber,:email,:lineId,:nickname,:birthDate,:gender,:nationalityId,:ethnicityId,:religionId,:bloodType,
            :positionNumber,:personnelType,:academicStanding,:appointedDate,:schoolStartDate,
            :currentPositionAppointedDate,:salary,:teacherLicenseExpiresOn,:educationLevel,:highestQualification,
@@ -845,6 +882,8 @@ export async function updateStaffProfileDetailsAdmin(formData: FormData) {
           spouseOccupation,
           teacherLicenseExpiresOn,
           teacherLicenseNo,
+          trainingEndsOn: newValues.trainingEndsOn,
+          trainingStartsOn: newValues.trainingStartsOn,
           userId,
           personnelType,
         },

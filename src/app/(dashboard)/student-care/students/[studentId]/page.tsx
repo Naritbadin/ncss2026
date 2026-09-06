@@ -27,6 +27,7 @@ import { db } from "@/lib/db";
 import { clampPage, pageOffset } from "@/lib/pagination";
 import { bangkokNow, formatThaiDate } from "@/lib/school-time";
 import { canAccessStudentCareRecord, canWriteStudentCare } from "@/lib/student-care-access";
+import { hasTeacherPermissions } from "@/lib/staff-role";
 
 export const dynamic = "force-dynamic";
 
@@ -107,7 +108,7 @@ function EventIcon({ type }: { type: CareEventRow["event_type"] }) {
 }
 
 export default async function StudentCareDetailPage({ params, searchParams }: Props) {
-  const viewer = await requireRole(["admin", "teacher", "executive"]);
+  const viewer = await requireRole(["admin", "teacher", "executive", "trainee"]);
   const { studentId: rawStudentId } = await params;
   const query = await searchParams;
   const studentId = Number(rawStudentId);
@@ -279,7 +280,7 @@ export default async function StudentCareDetailPage({ params, searchParams }: Pr
         },
       ]} />
 
-      {viewer.role === "teacher" && !student.is_advisee ? (
+      {hasTeacherPermissions(viewer.role) && !student.is_advisee ? (
         <div className="flex items-start gap-3 rounded-md border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-950">
           <ShieldCheck aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-sky-700" />
           <p>คุณสามารถดูประวัติการดูแลของนักเรียนคนนี้ได้ การเพิ่มหรือแก้ไขบันทึกสงวนไว้สำหรับครูที่ปรึกษาและ Admin</p>

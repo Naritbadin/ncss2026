@@ -1,4 +1,4 @@
-export type StaffRole = "admin" | "teacher" | "executive";
+export type StaffRole = "admin" | "teacher" | "executive" | "trainee";
 
 export type StaffHomePath = "/executive" | "/teacher";
 

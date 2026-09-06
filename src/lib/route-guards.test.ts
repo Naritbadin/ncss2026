@@ -13,17 +13,17 @@ const guardedRoutes = [
   ["src/app/(dashboard)/reports/pdf/student-attendance-day/route.ts", 'requireRole(["admin", "executive"])'],
   ["src/app/(dashboard)/reports/export/sdq.csv/route.ts", 'requireRole(["admin", "executive"])'],
   ["src/app/(dashboard)/reports/sdq/page.tsx", 'requireRole(["admin", "executive"])'],
-  ["src/app/(dashboard)/student-care/page.tsx", 'requireRole(["admin", "teacher", "executive"])'],
-  ["src/app/(dashboard)/student-access/page.tsx", 'requireRole(["admin", "teacher"])'],
-  ["src/app/(dashboard)/information/page.tsx", 'requireRole(["admin", "teacher", "executive"])'],
-  ["src/app/(dashboard)/information/levels/[level]/page.tsx", 'requireRole(["admin", "teacher", "executive"])'],
-  ["src/app/(dashboard)/information/classrooms/[classroomId]/page.tsx", 'requireRole(["admin", "teacher", "executive"])'],
-  ["src/app/(dashboard)/information/students/[studentId]/page.tsx", 'requireRole(["admin", "teacher", "executive"])'],
-  ["src/app/(dashboard)/people/page.tsx", 'requireRole(["admin", "teacher", "executive"])'],
-  ["src/app/(dashboard)/people/students/[studentId]/page.tsx", 'requireRole(["admin", "teacher", "executive"])'],
-  ["src/app/(dashboard)/people/staff/[userId]/page.tsx", 'requireRole(["admin", "teacher", "executive"])'],
-  ["src/actions/student-care.ts", 'requireRole(["admin", "teacher"])'],
-  ["src/actions/student-birthdates.ts", 'requireRole(["admin", "teacher"])'],
+  ["src/app/(dashboard)/student-care/page.tsx", 'requireRole(["admin", "teacher", "executive", "trainee"])'],
+  ["src/app/(dashboard)/student-access/page.tsx", 'requireRole(["admin", "teacher", "trainee"])'],
+  ["src/app/(dashboard)/information/page.tsx", 'requireRole(["admin", "teacher", "executive", "trainee"])'],
+  ["src/app/(dashboard)/information/levels/[level]/page.tsx", 'requireRole(["admin", "teacher", "executive", "trainee"])'],
+  ["src/app/(dashboard)/information/classrooms/[classroomId]/page.tsx", 'requireRole(["admin", "teacher", "executive", "trainee"])'],
+  ["src/app/(dashboard)/information/students/[studentId]/page.tsx", 'requireRole(["admin", "teacher", "executive", "trainee"])'],
+  ["src/app/(dashboard)/people/page.tsx", 'requireRole(["admin", "teacher", "executive", "trainee"])'],
+  ["src/app/(dashboard)/people/students/[studentId]/page.tsx", 'requireRole(["admin", "teacher", "executive", "trainee"])'],
+  ["src/app/(dashboard)/people/staff/[userId]/page.tsx", 'requireRole(["admin", "teacher", "executive", "trainee"])'],
+  ["src/actions/student-care.ts", 'requireRole(["admin", "teacher", "trainee"])'],
+  ["src/actions/student-birthdates.ts", 'requireRole(["admin", "teacher", "trainee"])'],
   ["src/app/student/profile/page.tsx", "requireStudentReady()"],
 ] as const;
 
@@ -60,6 +60,15 @@ test("school-wide aggregates and individual sensitive insights remain visible to
       < studentSource.indexOf("const insights = await getStudentInsights"),
     "staff read access must be checked before individual insights are queried",
   );
+});
+
+test("student-care assignees include every teacher-equivalent role", () => {
+  const source = readFileSync(
+    join(process.cwd(), "src/app/(dashboard)/admin/student-care/[recordType]/[recordId]/page.tsx"),
+    "utf8",
+  );
+
+  assert.match(source, /role IN \('admin','teacher','executive','trainee'\)/);
 });
 
 test("student birth-date management stays within active-year enrollments", () => {

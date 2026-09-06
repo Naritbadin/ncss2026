@@ -85,12 +85,12 @@ function StaffHistoryMobileList({
 }
 
 export default async function StaffPersonPage({ params, searchParams }: Props) {
-  const viewer = await requireRole(["admin", "teacher", "executive"]);
+  const viewer = await requireRole(["admin", "teacher", "executive", "trainee"]);
   const { userId } = await params;
   const query = await searchParams;
   const id = Number(userId);
 
-  if (viewer.role === "teacher" && viewer.id !== id) notFound();
+  if ((viewer.role === "teacher" || viewer.role === "trainee") && viewer.id !== id) notFound();
 
   const month = normalizeMonthInput(query?.month) ?? bangkokNow().date.slice(0, 7);
   const selectedMonthRange = monthRange(month)!;
@@ -101,7 +101,7 @@ export default async function StaffPersonPage({ params, searchParams }: Props) {
             t.phone_number
      FROM users u
      LEFT JOIN teachers t ON t.user_id=u.id
-     WHERE u.id=:id AND u.role IN ('teacher','admin') AND u.deleted_at IS NULL
+     WHERE u.id=:id AND u.role IN ('teacher','admin','trainee') AND u.deleted_at IS NULL
      LIMIT 1`,
     { id },
   );

@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect } from "react";
 import { AlertCircle, CheckCircle2 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 type InlineActionState = {
   ok: boolean;
   message: string;
+  redirectTo?: string;
 };
 
 const initialState: InlineActionState = { ok: false, message: "" };
@@ -17,6 +18,7 @@ type InlineActionFormProps = Omit<React.ComponentProps<"form">, "action"> & {
   errorMessage?: string;
   feedbackClassName?: string;
   successMessage?: string;
+  refreshOnSuccess?: boolean;
 };
 
 function isRedirectError(error: unknown) {
@@ -35,12 +37,17 @@ export function InlineActionForm({
   errorMessage = "ไม่สามารถบันทึกข้อมูลได้ กรุณาตรวจสอบข้อมูลแล้วลองอีกครั้ง",
   feedbackClassName,
   successMessage = "บันทึกข้อมูลเรียบร้อย",
+  refreshOnSuccess = false,
   ...props
 }: InlineActionFormProps) {
   const [state, formAction] = useActionState(
     async (_previousState: InlineActionState, formData: FormData) => {
       try {
-        await action(formData);
+        const result = await action(formData);
+        if (result && typeof result === "object" && "ok" in result && typeof result.ok === "boolean" && "message" in result && typeof result.message === "string") {
+          const redirectTo = "redirectTo" in result && typeof result.redirectTo === "string" && result.redirectTo.startsWith("/") && !result.redirectTo.startsWith("//") ? result.redirectTo : undefined;
+          return { ok: result.ok, message: result.message, redirectTo };
+        }
         return { ok: true, message: successMessage };
       } catch (error) {
         if (isRedirectError(error)) throw error;
@@ -50,10 +57,22 @@ export function InlineActionForm({
     initialState,
   );
 
+  // These data-entry workflows require fresh server data after confirmation.
+  // Persist only the generic confirmation, never form values or private data.
+  useEffect(() => {
+    if (!state.ok) return;
+    if (!state.redirectTo && !refreshOnSuccess) return;
+    try {
+      sessionStorage.setItem("ncss-action-feedback", JSON.stringify({ message: state.message, at: Date.now() }));
+    } catch { /* Navigation still succeeds if browser storage is unavailable. */ }
+    if (state.redirectTo) window.location.assign(state.redirectTo);
+    else window.location.reload();
+  }, [refreshOnSuccess, state]);
+
   return (
     <form action={formAction} className={className} {...props}>
       {children}
-      {state.message ? (
+      {state.message && (!state.ok || (!refreshOnSuccess && !state.redirectTo)) ? (
         <div
           aria-live="polite"
           className={cn(

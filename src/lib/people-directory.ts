@@ -41,13 +41,14 @@ export type StaffDirectoryPerson = {
   id: number;
   phoneNumber: string | null;
   positionName: string;
-  role: "admin" | "executive" | "teacher";
+  role: "admin" | "executive" | "teacher" | "trainee";
 };
 
 export type StaffDirectorySummary = {
   adminCount: number;
   executiveCount: number;
   teacherCount: number;
+  traineeCount: number;
   total: number;
 };
 
@@ -94,6 +95,7 @@ type StaffSummaryRow = RowDataPacket & {
   admin_count: number;
   executive_count: number;
   teacher_count: number;
+  trainee_count: number;
   total: number;
 };
 
@@ -152,6 +154,7 @@ export async function getStudentDirectory({
   page,
   pageSize,
   query,
+  sensitiveFields = true,
 }: {
   academicYearId: number;
   classLevel: string;
@@ -159,7 +162,11 @@ export async function getStudentDirectory({
   page: number;
   pageSize: number;
   query: string;
+  sensitiveFields?: boolean;
 }) {
+  const sensitiveSearch = sensitiveFields
+    ? "OR COALESCE(s.citizen_id,'') LIKE :search OR COALESCE(s.primary_phone_number,'') LIKE :search"
+    : "";
   const search = `%${query}%`;
   const bindings = {
     academicYearId,
@@ -196,8 +203,7 @@ export async function getStudentDirectory({
            OR CONCAT(s.prefix,s.firstname,' ',s.lastname) LIKE :search
            OR COALESCE(s.nickname,'') LIKE :search
            OR s.student_code LIKE :search
-           OR COALESCE(s.citizen_id,'') LIKE :search
-           OR COALESCE(s.primary_phone_number,'') LIKE :search
+           ${sensitiveSearch}
          )`,
       bindings,
     ),
@@ -208,7 +214,7 @@ export async function getStudentDirectory({
   const [rows] = await db.execute<StudentRow[]>(
     `SELECT s.id,s.student_code code,s.firstname,s.lastname,
             CONCAT(s.prefix,s.firstname,' ',s.lastname) fullname,
-            s.gender,s.primary_phone_number phone_number,
+            s.gender,${sensitiveFields ? "s.primary_phone_number" : "NULL"} phone_number,
             se.student_number,c.id classroom_id,c.name classroom_name,c.class_level
      FROM student_enrollments se
      INNER JOIN students s ON s.id=se.student_id AND s.deleted_at IS NULL
@@ -225,8 +231,7 @@ export async function getStudentDirectory({
          OR CONCAT(s.prefix,s.firstname,' ',s.lastname) LIKE :search
          OR COALESCE(s.nickname,'') LIKE :search
          OR s.student_code LIKE :search
-         OR COALESCE(s.citizen_id,'') LIKE :search
-         OR COALESCE(s.primary_phone_number,'') LIKE :search
+         ${sensitiveSearch}
        )
      ORDER BY
        FIELD(c.class_level,'อ.1','อ.2','อ.3','ป.1','ป.2','ป.3','ป.4','ป.5','ป.6',
@@ -272,10 +277,11 @@ export async function getStaffDirectory({
       `SELECT COUNT(*) total,
               SUM(u.role='teacher') teacher_count,
               SUM(u.role='executive') executive_count,
-              SUM(u.role='admin') admin_count
+              SUM(u.role='admin') admin_count,
+              SUM(u.role='trainee') trainee_count
        FROM users u
        LEFT JOIN teachers t ON t.user_id=u.id
-       WHERE u.role IN ('teacher','admin','executive')
+       WHERE u.role IN ('teacher','admin','executive','trainee')
          AND u.deleted_at IS NULL
          AND COALESCE(t.employment_status,'ปฏิบัติงาน')='ปฏิบัติงาน'`,
     ),
@@ -285,7 +291,7 @@ export async function getStaffDirectory({
        LEFT JOIN teachers t ON t.user_id=u.id
        LEFT JOIN staff_positions sp ON sp.id=t.position_id
        LEFT JOIN staff_departments sd ON sd.id=t.primary_department_id
-       WHERE u.role IN ('teacher','admin','executive')
+       WHERE u.role IN ('teacher','admin','executive','trainee')
          AND u.deleted_at IS NULL
          AND COALESCE(t.employment_status,'ปฏิบัติงาน')='ปฏิบัติงาน'
          AND (
@@ -313,7 +319,7 @@ export async function getStaffDirectory({
      LEFT JOIN teachers t ON t.user_id=u.id
      LEFT JOIN staff_positions sp ON sp.id=t.position_id
      LEFT JOIN staff_departments sd ON sd.id=t.primary_department_id
-     WHERE u.role IN ('teacher','admin','executive')
+     WHERE u.role IN ('teacher','admin','executive','trainee')
        AND u.deleted_at IS NULL
        AND COALESCE(t.employment_status,'ปฏิบัติงาน')='ปฏิบัติงาน'
        AND (
@@ -354,6 +360,7 @@ export async function getStaffDirectory({
       adminCount: numberValue(summaryRow?.admin_count),
       executiveCount: numberValue(summaryRow?.executive_count),
       teacherCount: numberValue(summaryRow?.teacher_count),
+      traineeCount: numberValue(summaryRow?.trainee_count),
       total: numberValue(summaryRow?.total),
     } satisfies StaffDirectorySummary,
     total,

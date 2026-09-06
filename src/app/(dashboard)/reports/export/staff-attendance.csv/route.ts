@@ -4,6 +4,7 @@ import { requireRole } from "@/lib/auth";
 import { csvDownloadResponse, toCsv } from "@/lib/csv";
 import { db } from "@/lib/db";
 import { bangkokNow, monthRange, normalizeDateInput, normalizeMonthInput } from "@/lib/school-time";
+import { activeStaffInRangeSql, activeStaffOnDateSql } from "@/lib/staff-roster";
 
 type DailyRow = RowDataPacket & {
   fullname: string;
@@ -33,25 +34,29 @@ function validMonth(value: string | null) {
 }
 
 export async function GET(request: Request) {
-  const user = await requireRole(["admin", "teacher", "executive"]);
+  const user = await requireRole(["admin", "teacher", "executive", "trainee"]);
   const url = new URL(request.url);
   const view = url.searchParams.get("view") === "monthly" ? "monthly" : "daily";
   const date = validDate(url.searchParams.get("date"));
   const month = validMonth(url.searchParams.get("month"));
   const selectedMonthRange = monthRange(month)!;
-  const baseWhere = user.role === "teacher"
+  const activeRosterWhere = view === "daily"
+    ? activeStaffOnDateSql("date")
+    : activeStaffInRangeSql("monthStart", "monthEnd");
+  const baseWhere = user.role === "teacher" || user.role === "trainee"
     ? "u.id=:userId"
-    : "u.role IN ('teacher','admin') AND u.deleted_at IS NULL";
+    : `u.role IN ('teacher','admin','trainee') AND u.deleted_at IS NULL AND ${activeRosterWhere}`;
 
   const [rows] = view === "daily"
     ? await db.execute<DailyRow[]>(
         `SELECT CONCAT(u.prefix,u.firstname,' ',u.lastname) fullname,
                 ta.time_in,ta.time_out,COALESCE(ta.status,'ยังไม่ลงเวลา') status,COALESCE(ta.is_verified,FALSE) is_verified
          FROM users u
+         LEFT JOIN teachers t ON t.user_id=u.id
          LEFT JOIN teacher_attendance ta ON ta.teacher_id=u.id AND ta.attendance_date=:date
          WHERE ${baseWhere}
          ORDER BY ta.time_in IS NULL,ta.time_in,ta.id IS NULL,u.firstname,u.lastname`,
-        user.role === "teacher" ? { date, userId: user.id } : { date },
+        user.role === "teacher" || user.role === "trainee" ? { date, userId: user.id } : { date },
       )
     : await db.execute<MonthlyRow[]>(
         `SELECT CONCAT(u.prefix,u.firstname,' ',u.lastname) fullname,
@@ -63,13 +68,14 @@ export async function GET(request: Request) {
                 SUM(ta.status='ไม่ทราบสาเหตุ') unknown_count,
                 COUNT(ta.id) total_count
          FROM users u
+         LEFT JOIN teachers t ON t.user_id=u.id
          LEFT JOIN teacher_attendance ta ON ta.teacher_id=u.id
            AND ta.attendance_date >= :monthStart
            AND ta.attendance_date < :monthEnd
          WHERE ${baseWhere}
          GROUP BY u.id,u.prefix,u.firstname,u.lastname
          ORDER BY u.firstname,u.lastname`,
-        user.role === "teacher"
+        user.role === "teacher" || user.role === "trainee"
           ? { monthEnd: selectedMonthRange.end, monthStart: selectedMonthRange.start, userId: user.id }
           : { monthEnd: selectedMonthRange.end, monthStart: selectedMonthRange.start },
       );

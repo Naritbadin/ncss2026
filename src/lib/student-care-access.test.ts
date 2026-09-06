@@ -30,3 +30,12 @@ test("executive can read school-wide records but cannot mutate them", () => {
   assert.equal(canAccessStudentCareRecord("executive", false), true);
   assert.equal(canWriteStudentCare("executive", false), false);
 });
+
+test("trainee has the same student-care scope as a teacher", () => {
+  assert.equal(studentCareScope("trainee"), "all");
+  assert.equal(studentCareWriteScope("trainee"), "advisee");
+  assert.equal(canAccessStudentCareRecord("trainee", true), true);
+  assert.equal(canAccessStudentCareRecord("trainee", false), true);
+  assert.equal(canWriteStudentCare("trainee", true), true);
+  assert.equal(canWriteStudentCare("trainee", false), false);
+});

@@ -28,7 +28,7 @@ type QuestionRow = RowDataPacket & {
 };
 
 export default async function TeacherSdqAssessPage({ params, searchParams }: AssessPageProps) {
-  const user = await requireRole(["admin", "teacher"]);
+  const user = await requireRole(["admin", "teacher", "trainee"]);
   const { studentId: studentIdParam } = await params;
   const search = await searchParams;
   const studentId = Number(studentIdParam);

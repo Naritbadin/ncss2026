@@ -607,16 +607,28 @@ CREATE TABLE IF NOT EXISTS `students` (
   `family_monthly_income` decimal(10,2) DEFAULT NULL,
   `parents_marital_status` varchar(80) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `disadvantage_status` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `profile_image_key` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `profile_image_original_name` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `profile_image_mime_type` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `profile_image_bytes` int unsigned DEFAULT NULL,
+  `profile_image_width` smallint unsigned DEFAULT NULL,
+  `profile_image_height` smallint unsigned DEFAULT NULL,
+  `profile_image_uploaded_at` datetime DEFAULT NULL,
+  `profile_image_uploaded_by_user_id` bigint DEFAULT NULL,
+  `profile_image_legacy_hidden` tinyint(1) NOT NULL DEFAULT '0',
   PRIMARY KEY (`id`),
   UNIQUE KEY `student_code` (`student_code`),
   UNIQUE KEY `citizen_id` (`citizen_id`),
+  UNIQUE KEY `uq_students_profile_image_key` (`profile_image_key`),
   KEY `fk_students_advisor` (`advisor_id`),
   KEY `idx_students_prefix_id` (`prefix_id`),
   KEY `idx_students_current_status_code` (`current_status_code`),
   KEY `idx_students_admission_year` (`admission_academic_year_id`),
   KEY `idx_students_status_deleted_name` (`current_status_code`,`deleted_at`,`firstname`,`lastname`),
   KEY `idx_students_classroom_legacy` (`class_level`,`room`,`firstname`,`lastname`),
-  CONSTRAINT `fk_students_advisor` FOREIGN KEY (`advisor_id`) REFERENCES `users` (`id`)
+  KEY `idx_students_profile_image_uploader` (`profile_image_uploaded_by_user_id`),
+  CONSTRAINT `fk_students_advisor` FOREIGN KEY (`advisor_id`) REFERENCES `users` (`id`),
+  CONSTRAINT `fk_students_profile_image_uploader` FOREIGN KEY (`profile_image_uploaded_by_user_id`) REFERENCES `users` (`id`)
 );
 
 DROP TABLE IF EXISTS `student_status_history`;
@@ -742,6 +754,17 @@ CREATE TABLE IF NOT EXISTS `teachers` (
   `employment_type` enum('civil_servant','government_employee','permanent_employee','temporary_employee','contractor','other') COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `hire_date` date DEFAULT NULL,
   `retire_date` date DEFAULT NULL,
+  `training_starts_on` date DEFAULT NULL,
+  `training_ends_on` date DEFAULT NULL,
+  `profile_image_key` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `profile_image_original_name` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `profile_image_mime_type` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `profile_image_bytes` int unsigned DEFAULT NULL,
+  `profile_image_width` smallint unsigned DEFAULT NULL,
+  `profile_image_height` smallint unsigned DEFAULT NULL,
+  `profile_image_uploaded_at` datetime DEFAULT NULL,
+  `profile_image_uploaded_by_user_id` bigint DEFAULT NULL,
+  `profile_image_legacy_hidden` tinyint(1) NOT NULL DEFAULT '0',
   `teacher_license_no` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `email` varchar(120) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `line_id` varchar(80) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
@@ -779,10 +802,15 @@ CREATE TABLE IF NOT EXISTS `teachers` (
   UNIQUE KEY `user_id` (`user_id`),
   UNIQUE KEY `employee_code` (`employee_code`),
   UNIQUE KEY `citizen_id` (`citizen_id`),
+  UNIQUE KEY `uq_teachers_profile_image_key` (`profile_image_key`),
   KEY `idx_teachers_prefix_id` (`prefix_id`),
   KEY `idx_teachers_position_id` (`position_id`),
   KEY `idx_teachers_primary_department_id` (`primary_department_id`),
   KEY `idx_teachers_status_deleted_position` (`employment_status`,`deleted_at`,`position_id`,`primary_department_id`),
+  KEY `idx_teachers_training_dates` (`training_starts_on`,`training_ends_on`),
+  KEY `idx_teachers_profile_image_uploader` (`profile_image_uploaded_by_user_id`),
+  CONSTRAINT `chk_teachers_training_dates` CHECK (((`training_starts_on` is null) or (`training_ends_on` is null) or (`training_ends_on` >= `training_starts_on`))),
+  CONSTRAINT `fk_teachers_profile_image_uploader` FOREIGN KEY (`profile_image_uploaded_by_user_id`) REFERENCES `users` (`id`),
   CONSTRAINT `fk_teachers_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`)
 );
 
@@ -809,7 +837,7 @@ CREATE TABLE IF NOT EXISTS `users` (
   `prefix` varchar(20) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `firstname` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
   `lastname` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `role` enum('admin','teacher','executive') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'teacher',
+  `role` enum('admin','teacher','executive','trainee') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'teacher',
   `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   `deleted_at` timestamp NULL DEFAULT NULL,
@@ -848,6 +876,7 @@ CREATE TABLE IF NOT EXISTS `student_accounts` (
   CONSTRAINT `fk_student_accounts_student` FOREIGN KEY (`student_id`) REFERENCES `students` (`id`)
 );
 
+DROP TABLE IF EXISTS `calendar_event_daily_dismissals`;
 DROP TABLE IF EXISTS `announcement_daily_dismissals`;
 DROP TABLE IF EXISTS `announcements`;
 CREATE TABLE IF NOT EXISTS `announcements` (
@@ -890,6 +919,25 @@ CREATE TABLE IF NOT EXISTS `announcement_daily_dismissals` (
   CONSTRAINT `fk_announcement_dismissals_staff` FOREIGN KEY (`staff_user_id`) REFERENCES `users` (`id`),
   CONSTRAINT `fk_announcement_dismissals_student` FOREIGN KEY (`student_account_id`) REFERENCES `student_accounts` (`id`),
   CONSTRAINT `chk_announcement_dismissal_account` CHECK (((`staff_user_id` is not null) and (`student_account_id` is null)) or ((`staff_user_id` is null) and (`student_account_id` is not null)))
+);
+
+CREATE TABLE IF NOT EXISTS `calendar_event_daily_dismissals` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `calendar_event_id` bigint NOT NULL,
+  `staff_user_id` bigint DEFAULT NULL,
+  `student_account_id` bigint DEFAULT NULL,
+  `dismissed_on` date NOT NULL,
+  `dismissed_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_calendar_event_staff_day` (`calendar_event_id`,`staff_user_id`,`dismissed_on`),
+  UNIQUE KEY `uq_calendar_event_student_day` (`calendar_event_id`,`student_account_id`,`dismissed_on`),
+  KEY `idx_calendar_event_dismissals_day` (`dismissed_on`),
+  KEY `fk_calendar_event_dismissals_staff` (`staff_user_id`),
+  KEY `fk_calendar_event_dismissals_student` (`student_account_id`),
+  CONSTRAINT `fk_calendar_event_dismissals_event` FOREIGN KEY (`calendar_event_id`) REFERENCES `school_calendar_events` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_calendar_event_dismissals_staff` FOREIGN KEY (`staff_user_id`) REFERENCES `users` (`id`),
+  CONSTRAINT `fk_calendar_event_dismissals_student` FOREIGN KEY (`student_account_id`) REFERENCES `student_accounts` (`id`),
+  CONSTRAINT `chk_calendar_event_dismissal_account` CHECK (((`staff_user_id` is not null) and (`student_account_id` is null)) or ((`staff_user_id` is null) and (`student_account_id` is not null)))
 );
 
 DROP TABLE IF EXISTS `sdq_rounds`;
@@ -986,5 +1034,186 @@ CREATE TABLE IF NOT EXISTS `sdq_answers` (
   CONSTRAINT `fk_sdq_answers_assessment` FOREIGN KEY (`assessment_id`) REFERENCES `sdq_assessments` (`id`) ON DELETE CASCADE,
   CONSTRAINT `chk_sdq_answers_value` CHECK ((`answer_value` between 0 and 3))
 );
+
+DROP TABLE IF EXISTS `work_groups`;
+CREATE TABLE IF NOT EXISTS `work_groups` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `code` varchar(30) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `name_th` varchar(150) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `description` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `sort_order` smallint unsigned NOT NULL DEFAULT '100',
+  `is_active` tinyint(1) NOT NULL DEFAULT '1',
+  `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_work_groups_code` (`code`),
+  UNIQUE KEY `uq_work_groups_name` (`name_th`),
+  KEY `idx_work_groups_active_order` (`is_active`,`sort_order`,`name_th`)
+);
+
+DROP TABLE IF EXISTS `incoming_document_receipt_counters`;
+CREATE TABLE IF NOT EXISTS `incoming_document_receipt_counters` (
+  `buddhist_year` smallint unsigned NOT NULL,
+  `last_number` int unsigned NOT NULL DEFAULT '0',
+  `updated_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`buddhist_year`),
+  CONSTRAINT `chk_receipt_counter_year` CHECK ((`buddhist_year` between 2400 and 3000))
+);
+
+DROP TABLE IF EXISTS `incoming_documents`;
+CREATE TABLE IF NOT EXISTS `incoming_documents` (
+  `urgency` enum('normal','urgent','very_urgent','most_urgent') NOT NULL DEFAULT 'normal',
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `receipt_year_buddhist` smallint unsigned NOT NULL,
+  `receipt_number` int unsigned NOT NULL,
+  `received_on` date NOT NULL,
+  `document_number` varchar(120) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `document_date` date DEFAULT NULL,
+  `subject` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `sender` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `work_group_id` bigint NOT NULL,
+  `note` text COLLATE utf8mb4_unicode_ci,
+  `created_by_user_id` bigint NOT NULL,
+  `updated_by_user_id` bigint NOT NULL,
+  `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_incoming_documents_receipt` (`receipt_year_buddhist`,`receipt_number`),
+  KEY `idx_incoming_documents_received` (`received_on`,`receipt_number`),
+  KEY `idx_incoming_documents_group_received` (`work_group_id`,`received_on`),
+  KEY `idx_incoming_documents_document_number` (`document_number`),
+  KEY `fk_incoming_documents_created_by` (`created_by_user_id`),
+  KEY `fk_incoming_documents_updated_by` (`updated_by_user_id`),
+  CONSTRAINT `fk_incoming_documents_created_by` FOREIGN KEY (`created_by_user_id`) REFERENCES `users` (`id`),
+  CONSTRAINT `fk_incoming_documents_updated_by` FOREIGN KEY (`updated_by_user_id`) REFERENCES `users` (`id`),
+  CONSTRAINT `fk_incoming_documents_work_group` FOREIGN KEY (`work_group_id`) REFERENCES `work_groups` (`id`),
+  CONSTRAINT `chk_incoming_documents_receipt_number` CHECK ((`receipt_number` > 0)),
+  CONSTRAINT `chk_incoming_documents_receipt_year` CHECK ((`receipt_year_buddhist` between 2400 and 3000))
+);
+
+DROP TABLE IF EXISTS `incoming_document_assignees`;
+CREATE TABLE IF NOT EXISTS `incoming_document_assignees` (
+  `incoming_document_id` bigint NOT NULL,
+  `user_id` bigint NOT NULL,
+  `assigned_by_user_id` bigint NOT NULL,
+  `assigned_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`incoming_document_id`,`user_id`),
+  KEY `idx_incoming_document_assignees_user` (`user_id`,`incoming_document_id`),
+  KEY `fk_incoming_document_assignees_assigned_by` (`assigned_by_user_id`),
+  CONSTRAINT `fk_incoming_document_assignees_assigned_by` FOREIGN KEY (`assigned_by_user_id`) REFERENCES `users` (`id`),
+  CONSTRAINT `fk_incoming_document_assignees_document` FOREIGN KEY (`incoming_document_id`) REFERENCES `incoming_documents` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_incoming_document_assignees_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`)
+);
+
+DROP TABLE IF EXISTS `incoming_document_attachments`;
+CREATE TABLE IF NOT EXISTS `incoming_document_attachments` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `incoming_document_id` bigint NOT NULL,
+  `storage_key` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `original_filename` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `mime_type` varchar(120) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `size_bytes` int unsigned NOT NULL,
+  `sha256` char(64) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `uploaded_by_user_id` bigint NOT NULL,
+  `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_incoming_document_attachments_storage_key` (`storage_key`),
+  KEY `idx_incoming_document_attachments_document` (`incoming_document_id`,`created_at`),
+  KEY `fk_incoming_document_attachments_uploader` (`uploaded_by_user_id`),
+  CONSTRAINT `fk_incoming_document_attachments_document` FOREIGN KEY (`incoming_document_id`) REFERENCES `incoming_documents` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_incoming_document_attachments_uploader` FOREIGN KEY (`uploaded_by_user_id`) REFERENCES `users` (`id`),
+  CONSTRAINT `chk_incoming_document_attachments_size` CHECK ((`size_bytes` > 0))
+);
+
+DROP TABLE IF EXISTS `work_items`;
+CREATE TABLE IF NOT EXISTS `work_items` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `incoming_document_id` bigint DEFAULT NULL,
+  `work_group_id` bigint NOT NULL,
+  `title` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `details` text COLLATE utf8mb4_unicode_ci,
+  `starts_on` date DEFAULT NULL,
+  `ends_on` date DEFAULT NULL,
+  `start_time` time DEFAULT NULL,
+  `end_time` time DEFAULT NULL,
+  `status` enum('in_progress','completed') COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'in_progress',
+  `show_on_calendar` tinyint(1) NOT NULL DEFAULT '0',
+  `is_hidden` tinyint(1) NOT NULL DEFAULT '0',
+  `completed_at` datetime DEFAULT NULL,
+  `completed_by_user_id` bigint DEFAULT NULL,
+  `hidden_at` datetime DEFAULT NULL,
+  `hidden_by_user_id` bigint DEFAULT NULL,
+  `created_by_user_id` bigint NOT NULL,
+  `updated_by_user_id` bigint NOT NULL,
+  `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_work_items_status_dates` (`status`,`starts_on`,`ends_on`),
+  KEY `idx_work_items_group_status` (`work_group_id`,`status`),
+  KEY `idx_work_items_calendar` (`show_on_calendar`,`is_hidden`,`starts_on`,`ends_on`),
+  KEY `idx_work_items_source_document` (`incoming_document_id`),
+  KEY `fk_work_items_completed_by` (`completed_by_user_id`),
+  KEY `fk_work_items_hidden_by` (`hidden_by_user_id`),
+  KEY `fk_work_items_created_by` (`created_by_user_id`),
+  KEY `fk_work_items_updated_by` (`updated_by_user_id`),
+  CONSTRAINT `fk_work_items_completed_by` FOREIGN KEY (`completed_by_user_id`) REFERENCES `users` (`id`),
+  CONSTRAINT `fk_work_items_created_by` FOREIGN KEY (`created_by_user_id`) REFERENCES `users` (`id`),
+  CONSTRAINT `fk_work_items_hidden_by` FOREIGN KEY (`hidden_by_user_id`) REFERENCES `users` (`id`),
+  CONSTRAINT `fk_work_items_source_document` FOREIGN KEY (`incoming_document_id`) REFERENCES `incoming_documents` (`id`),
+  CONSTRAINT `fk_work_items_updated_by` FOREIGN KEY (`updated_by_user_id`) REFERENCES `users` (`id`),
+  CONSTRAINT `fk_work_items_work_group` FOREIGN KEY (`work_group_id`) REFERENCES `work_groups` (`id`),
+  CONSTRAINT `chk_work_items_calendar_date` CHECK (((`show_on_calendar` = 0) or (`starts_on` is not null))),
+  CONSTRAINT `chk_work_items_completion` CHECK ((((`status` = _utf8mb4'in_progress') and (`completed_at` is null) and (`completed_by_user_id` is null)) or ((`status` = _utf8mb4'completed') and (`completed_at` is not null) and (`completed_by_user_id` is not null)))),
+  CONSTRAINT `chk_work_items_dates` CHECK ((((`starts_on` is null) and (`ends_on` is null) and (`start_time` is null) and (`end_time` is null)) or ((`starts_on` is not null) and (`ends_on` is not null) and (`ends_on` >= `starts_on`)))),
+  CONSTRAINT `chk_work_items_hidden` CHECK ((((`is_hidden` = 0) and (`hidden_at` is null) and (`hidden_by_user_id` is null)) or ((`is_hidden` = 1) and (`hidden_at` is not null) and (`hidden_by_user_id` is not null)))),
+  CONSTRAINT `chk_work_items_same_day_times` CHECK (((`starts_on` is null) or (`ends_on` is null) or (`starts_on` <> `ends_on`) or (`start_time` is null) or (`end_time` is null) or (`end_time` >= `start_time`)))
+);
+
+DROP TABLE IF EXISTS `work_item_assignees`;
+CREATE TABLE IF NOT EXISTS `work_item_assignees` (
+  `work_item_id` bigint NOT NULL,
+  `user_id` bigint NOT NULL,
+  `assigned_by_user_id` bigint NOT NULL,
+  `assigned_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`work_item_id`,`user_id`),
+  KEY `idx_work_item_assignees_user` (`user_id`,`work_item_id`),
+  KEY `fk_work_item_assignees_assigned_by` (`assigned_by_user_id`),
+  CONSTRAINT `fk_work_item_assignees_assigned_by` FOREIGN KEY (`assigned_by_user_id`) REFERENCES `users` (`id`),
+  CONSTRAINT `fk_work_item_assignees_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`),
+  CONSTRAINT `fk_work_item_assignees_work_item` FOREIGN KEY (`work_item_id`) REFERENCES `work_items` (`id`) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS `work_group_members` (
+  work_group_id BIGINT NOT NULL,
+  user_id BIGINT NOT NULL,
+  assigned_by_user_id BIGINT NOT NULL,
+  assigned_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (work_group_id,user_id),
+  KEY idx_work_group_members_user (user_id,work_group_id),
+  CONSTRAINT fk_work_group_members_group FOREIGN KEY (work_group_id) REFERENCES work_groups(id) ON DELETE CASCADE,
+  CONSTRAINT fk_work_group_members_user FOREIGN KEY (user_id) REFERENCES users(id),
+  CONSTRAINT fk_work_group_members_actor FOREIGN KEY (assigned_by_user_id) REFERENCES users(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `upload_cleanup_jobs` (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  storage_key VARCHAR(255) NOT NULL,
+  requested_by_user_id BIGINT NULL,
+  attempts INT UNSIGNED NOT NULL DEFAULT 0,
+  last_error_code VARCHAR(80) NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_upload_cleanup_key (storage_key),
+  CONSTRAINT fk_upload_cleanup_actor FOREIGN KEY (requested_by_user_id) REFERENCES users(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `work_item_daily_dismissals` (
+  work_item_id BIGINT NOT NULL,
+  staff_user_id BIGINT NOT NULL,
+  dismissed_on DATE NOT NULL,
+  PRIMARY KEY (work_item_id,staff_user_id,dismissed_on),
+  KEY idx_work_daily_dismissal_date (dismissed_on),
+  CONSTRAINT fk_work_daily_dismissal_item FOREIGN KEY (work_item_id) REFERENCES work_items(id) ON DELETE CASCADE,
+  CONSTRAINT fk_work_daily_dismissal_staff FOREIGN KEY (staff_user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 SET FOREIGN_KEY_CHECKS = 1;

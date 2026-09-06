@@ -3,7 +3,12 @@
 import { useActionState, useState } from "react";
 import { AlertCircle, CheckCircle2 } from "lucide-react";
 
-import { updateStudentAttendanceRecordAdminAction, updateTeacherAttendanceAdminAction, type ActionResult } from "@/actions/attendance";
+import {
+  recordTeacherEarlyCheckoutAdminAction,
+  updateStudentAttendanceRecordAdminAction,
+  updateTeacherAttendanceAdminAction,
+  type ActionResult,
+} from "@/actions/attendance";
 import { resetClassAttendanceAction, resetTeacherAttendanceAction } from "@/actions/attendance-reset";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -95,6 +100,35 @@ export function StaffAttendanceEditActionForm({
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-end">
           <SubmitButton pendingText="กำลังบันทึกเวลา" size="sm">บันทึกการแก้ไข</SubmitButton>
         </div>
+      </div>
+      <InlineFeedback state={state} />
+    </form>
+  );
+}
+
+export function StaffEarlyCheckoutActionForm({ teacherId }: { teacherId: number }) {
+  const [state, action] = useActionState(recordTeacherEarlyCheckoutAdminAction, initialState);
+
+  return (
+    <form action={action} className="space-y-3 rounded-md border border-amber-200 bg-amber-50/50 p-3">
+      <input name="teacherId" type="hidden" value={teacherId} />
+      <div>
+        <p className="text-sm font-medium text-amber-950">ลงเวลากลับก่อนเวลาแทนบุคลากร</p>
+        <p className="text-xs text-amber-800">ระบบจะใช้เวลาปัจจุบันและเก็บเหตุผลไว้ใน Audit Log โดยยังตรวจสอบรายการแยกได้ตามปกติ</p>
+      </div>
+      <label className="block space-y-1.5 text-sm font-medium text-amber-950">
+        <span>เหตุผลที่กลับก่อนเวลา</span>
+        <textarea
+          aria-label="เหตุผลที่ลงเวลากลับก่อนเวลา"
+          className="min-h-20 w-full rounded-md border border-amber-200 bg-white px-3 py-2 text-base text-card-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-amber-400 focus-visible:ring-2 focus-visible:ring-amber-200 md:text-sm"
+          maxLength={255}
+          name="reason"
+          placeholder="เช่น ขออนุญาตกลับไปพบแพทย์"
+          required
+        />
+      </label>
+      <div className="flex justify-end">
+        <SubmitButton pendingText="กำลังลงเวลากลับ" size="sm" variant="outline">บันทึกกลับก่อนเวลา</SubmitButton>
       </div>
       <InlineFeedback state={state} />
     </form>

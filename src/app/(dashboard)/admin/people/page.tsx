@@ -52,16 +52,20 @@ type StudentRow = RowDataPacket & {
   classroom_name: string | null;
   academic_year_name: string | null;
   student_number: number | null;
+  profile_image_key: string | null;
+  profile_image_legacy_hidden: number;
 };
 type StaffRow = RowDataPacket & {
   id: number;
   fullname: string;
   username: string;
-  role: "admin" | "teacher" | "executive";
+  role: "admin" | "teacher" | "executive" | "trainee";
   employee_code: string;
   employment_status: string;
   position_name: string;
   department_name: string | null;
+  profile_image_key: string | null;
+  profile_image_legacy_hidden: number;
 };
 type CountRow = RowDataPacket & { total: number };
 type PagedResult<T> = { page: number; rows: T[]; total: number };
@@ -71,6 +75,7 @@ const roleLabels: Record<string, string> = {
   admin: "ผู้ดูแลระบบ",
   executive: "ผู้บริหาร",
   teacher: "ครู",
+  trainee: "นักศึกษาฝึกสอน",
 };
 const photoExtensions = ["jpg", "png", "webp"];
 
@@ -123,13 +128,13 @@ function textParam(value?: string) {
   return String(value ?? "").trim();
 }
 
-function hasProfilePhoto(personType: "staff" | "students", code: string) {
-  return photoExtensions.some((extension) => existsSync(join(process.cwd(), "assets", "profile-images", personType, `${code}.${extension}`)));
+function hasProfilePhoto(personType: "staff" | "students", code: string, uploadedKey: string | null, legacyHidden: number) {
+  return !legacyHidden && (Boolean(uploadedKey) || photoExtensions.some((extension) => existsSync(join(process.cwd(), "assets", "profile-images", personType, `${code}.${extension}`))));
 }
 
 function studentDataIssues(student: StudentRow) {
   const issues = [];
-  if (!hasProfilePhoto("students", student.student_code)) issues.push("ขาดรูป");
+  if (!hasProfilePhoto("students", student.student_code, student.profile_image_key, student.profile_image_legacy_hidden)) issues.push("ขาดรูป");
   if (!student.classroom_name) issues.push("ขาดห้อง");
   if (!student.student_number) issues.push("ขาดเลขที่");
   return issues;
@@ -137,7 +142,7 @@ function studentDataIssues(student: StudentRow) {
 
 function staffDataIssues(person: StaffRow) {
   const issues = [];
-  if (!hasProfilePhoto("staff", person.employee_code)) issues.push("ขาดรูป");
+  if (!hasProfilePhoto("staff", person.employee_code, person.profile_image_key, person.profile_image_legacy_hidden)) issues.push("ขาดรูป");
   if (!person.position_name || person.position_name === "บุคลากร") issues.push("ขาดตำแหน่ง");
   if (!person.department_name) issues.push("ขาดหน่วยงาน");
   return issues;
@@ -214,7 +219,7 @@ async function getStudents(params: Awaited<Props["searchParams"]>, page: number,
   const safePage = clampPage(page, total, pageSize);
   const offset = pageOffset(safePage, pageSize);
   const [students] = await db.execute<StudentRow[]>(
-    `SELECT s.id,CONCAT(s.prefix,s.firstname,' ',s.lastname) fullname,s.student_code,s.citizen_id,
+    `SELECT s.id,CONCAT(s.prefix,s.firstname,' ',s.lastname) fullname,s.student_code,s.citizen_id,s.profile_image_key,s.profile_image_legacy_hidden,
             COALESCE(rss.name_th,s.status,'-') status_label,
             c.name classroom_name,ay.name academic_year_name,se.student_number
      FROM students s
@@ -240,7 +245,7 @@ async function getStaff(params: Awaited<Props["searchParams"]>, page: number, pa
   const search = `%${q}%`;
   const conditions = [
     "u.deleted_at IS NULL",
-    "u.role IN ('teacher','admin','executive')",
+    "u.role IN ('teacher','admin','executive','trainee')",
     role ? "u.role=:role" : "",
     staffStatus ? "COALESCE(t.employment_status,'ปฏิบัติงาน')=:staffStatus" : "",
     departmentId ? "t.primary_department_id=:departmentId" : "",
@@ -270,7 +275,7 @@ async function getStaff(params: Awaited<Props["searchParams"]>, page: number, pa
             u.username,u.role,COALESCE(t.employee_code,u.username) employee_code,
             COALESCE(t.employment_status,'ปฏิบัติงาน') employment_status,
             COALESCE(sp.name_th,t.position_name,'บุคลากร') position_name,
-            sd.name_th department_name
+            sd.name_th department_name,t.profile_image_key,t.profile_image_legacy_hidden
      FROM users u
      LEFT JOIN teachers t ON t.user_id=u.id
      LEFT JOIN staff_positions sp ON sp.id=t.position_id
@@ -420,6 +425,7 @@ export default async function AdminPeoplePage({ searchParams }: Props) {
                     <option value="teacher">ครู</option>
                     <option value="admin">ผู้ดูแลระบบ</option>
                     <option value="executive">ผู้บริหาร</option>
+                    <option value="trainee">นักศึกษาฝึกสอน</option>
                   </Select>
                 </label>
                 <label className="space-y-1.5 text-sm font-medium">

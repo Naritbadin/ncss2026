@@ -15,6 +15,12 @@ import {
 } from "@/lib/form-validation";
 import { bangkokNow, isWeekend, timeToMinutes } from "@/lib/school-time";
 import {
+  STAFF_SELF_CHECKOUT_START_TIME,
+  staffAdminEarlyCheckoutDecision,
+  staffSelfCheckoutDecision,
+} from "@/lib/staff-checkout-policy";
+import { hasTeacherPermissions } from "@/lib/staff-role";
+import {
   hasValidStudentAttendanceNotes,
   isCompleteStudentAttendanceSubmission,
   STUDENT_ATTENDANCE_STATUSES,
@@ -42,6 +48,7 @@ function actionErrorMessage(error: unknown) {
     ACTIVE_TERM_REQUIRED: "ยังไม่ได้กำหนดภาคเรียนที่ใช้งานอยู่ กรุณาตรวจสอบปีการศึกษาและภาคเรียน",
     AUTHORIZED_LATE_NOTE_REQUIRED: "กรุณาระบุเหตุผลสั้น ๆ สำหรับนักเรียนที่ขออนุญาตเข้าสาย",
     CHECK_IN_REQUIRED: "ยังไม่พบเวลาเข้าทำงานของวันนี้ กรุณาบันทึกเวลาเข้าก่อนบันทึกเวลากลับ",
+    CHECK_OUT_TOO_EARLY: `ลงเวลากลับได้ตั้งแต่ ${STAFF_SELF_CHECKOUT_START_TIME} น.`,
     INVALID_ATTENDANCE_PAYLOAD: "ข้อมูลการเช็กชื่อไม่ถูกต้อง กรุณาเปิดหน้ารายชื่อใหม่แล้วลองอีกครั้ง",
     ATTENDANCE_LOCKED: "เลยเวลาที่ครูสามารถแก้ไขการเช็คชื่อได้แล้ว กรุณาแจ้งผู้ดูแลระบบ",
     CLASSROOM_DENIED: "คุณไม่มีสิทธิ์เช็คชื่อห้องนี้ กรุณาตรวจสอบห้องที่ปรึกษา",
@@ -61,6 +68,8 @@ function adminAttendanceErrorMessage(error: unknown) {
     INVALID_ADMIN_EDIT: "ข้อมูลเวลา/สถานะไม่ถูกต้อง หรือยังไม่ได้กรอกเหตุผล",
     INVALID_STUDENT_ATTENDANCE_EDIT: "ข้อมูลการมาเรียนไม่ถูกต้อง หรือยังไม่ได้กรอกเหตุผล",
     AUTHORIZED_LATE_NOTE_REQUIRED: "สถานะขออนุญาตเข้าสายต้องมีหมายเหตุสั้น ๆ",
+    EARLY_CHECKOUT_NOT_ELIGIBLE: "ลงเวลากลับก่อนเวลาได้เฉพาะรายการของวันนี้ที่มีเวลาเข้าและยังไม่มีเวลาออก",
+    EARLY_CHECKOUT_REASON_REQUIRED: "กรุณาระบุเหตุผลการลงเวลากลับก่อนเวลา",
   };
 
   return messages[message] ?? "บันทึกไม่สำเร็จ กรุณาตรวจสอบข้อมูลแล้วลองอีกครั้ง";
@@ -162,7 +171,7 @@ async function recordTeacherCheckIn(teacherId: number) {
 }
 
 export async function checkInTeacherFromForm() {
-  const user = await requireRole(["admin", "teacher"]);
+  const user = await requireRole(["admin", "teacher", "trainee"]);
   return recordTeacherCheckIn(user.id);
 }
 
@@ -184,8 +193,9 @@ export async function checkInTeacherAction(
 }
 
 export async function checkOutTeacherFromForm() {
-  const user = await requireRole(["admin", "teacher"]);
+  const user = await requireRole(["admin", "teacher", "trainee"]);
   const now = bangkokNow();
+  const holiday = await isHoliday(now.date);
   const connection = await db.getConnection();
   let recorded = false;
   try {
@@ -199,8 +209,16 @@ export async function checkOutTeacherFromForm() {
       { date: now.date, teacherId: user.id },
     );
     const existing = rows[0];
-    if (!existing?.time_in) throw new Error("CHECK_IN_REQUIRED");
-    if (!existing.time_out) {
+    const decision = staffSelfCheckoutDecision({
+      isHoliday: holiday,
+      minutes: now.minutes,
+      timeIn: existing?.time_in ? String(existing.time_in) : null,
+      timeOut: existing?.time_out ? String(existing.time_out) : null,
+    });
+    if (!decision.allowed && decision.reason !== "ALREADY_CHECKED_OUT") {
+      throw new Error(decision.reason === "TOO_EARLY" ? "CHECK_OUT_TOO_EARLY" : decision.reason);
+    }
+    if (decision.allowed) {
       const [result] = await connection.execute<ResultSetHeader>(
         `UPDATE teacher_attendance SET time_out=:time WHERE id=:attendanceId`,
         { attendanceId: existing.id, time: now.time },
@@ -244,7 +262,7 @@ export async function checkOutTeacherAction(
 }
 
 export async function saveHomeroomAttendance(input: StudentAttendanceInput[] | FormData) {
-  const user = await requireRole(["admin", "teacher"]);
+  const user = await requireRole(["admin", "teacher", "trainee"]);
   const now = bangkokNow();
   const classroomId = input instanceof FormData
     ? Number(input.get("classroomId"))
@@ -293,7 +311,7 @@ export async function saveHomeroomAttendance(input: StudentAttendanceInput[] | F
       { classroomId, attendanceDate },
     );
 
-    if (user.role === "teacher") {
+    if (hasTeacherPermissions(user.role)) {
       if (attendanceDate !== now.date) throw new Error("TODAY_ONLY");
       if (await isHoliday(attendanceDate)) throw new Error("SCHOOL_HOLIDAY");
       const [access] = await connection.execute<RowDataPacket[]>(
@@ -436,6 +454,79 @@ export async function verifyTeacherAttendanceFromForm(formData: FormData) {
   }
   revalidatePath("/admin");
   revalidatePath("/reports/staff");
+}
+
+export async function recordTeacherEarlyCheckoutAdmin(formData: FormData) {
+  const admin = await requireRole(["admin"]);
+  const teacherId = requiredPositiveInteger(formData.get("teacherId"), "TEACHER_ID");
+  const reason = optionalText(formData.get("reason"), "REASON", 255);
+  if (!reason) throw new Error("EARLY_CHECKOUT_REASON_REQUIRED");
+
+  const now = bangkokNow();
+  const connection = await db.getConnection();
+  let attendanceId = 0;
+  try {
+    await connection.beginTransaction();
+    const [rows] = await connection.execute<RowDataPacket[]>(
+      `SELECT ta.id,ta.time_in,ta.time_out
+       FROM teacher_attendance ta
+       INNER JOIN users u ON u.id=ta.teacher_id AND u.deleted_at IS NULL
+       WHERE ta.teacher_id=:teacherId AND ta.attendance_date=:date
+       LIMIT 1 FOR UPDATE`,
+      { date: now.date, teacherId },
+    );
+    const existing = rows[0];
+    const decision = staffAdminEarlyCheckoutDecision({
+      minutes: now.minutes,
+      timeIn: existing?.time_in ? String(existing.time_in) : null,
+      timeOut: existing?.time_out ? String(existing.time_out) : null,
+    });
+    if (!existing || !decision.allowed) throw new Error("EARLY_CHECKOUT_NOT_ELIGIBLE");
+
+    attendanceId = Number(existing.id);
+    const [result] = await connection.execute<ResultSetHeader>(
+      `UPDATE teacher_attendance SET time_out=:time WHERE id=:attendanceId`,
+      { attendanceId, time: now.time },
+    );
+    if (result.affectedRows !== 1) throw new Error("ATTENDANCE_RECORD_NOT_FOUND");
+    await connection.execute(
+      `INSERT INTO audit_logs(actor_user_id,action,entity_table,entity_id,old_values,new_values,reason)
+       VALUES(:adminId,'admin_early_teacher_check_out','teacher_attendance',:attendanceId,
+        JSON_OBJECT('time_out',NULL),
+        JSON_OBJECT('date',:date,'teacher_id',:teacherId,'time_out',:time),:reason)`,
+      {
+        adminId: admin.id,
+        attendanceId,
+        date: now.date,
+        reason,
+        teacherId,
+        time: now.time,
+      },
+    );
+    await connection.commit();
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
+  revalidatePath("/admin");
+  revalidatePath("/reports/staff");
+  revalidatePath(`/reports/staff/people/${teacherId}`);
+  return attendanceId;
+}
+
+export async function recordTeacherEarlyCheckoutAdminAction(
+  previousState: ActionResult,
+  formData: FormData,
+): Promise<ActionResult> {
+  void previousState;
+  try {
+    await recordTeacherEarlyCheckoutAdmin(formData);
+    return { ok: true, message: "บันทึกลงเวลากลับก่อนเวลาและเหตุผลเรียบร้อยแล้ว" };
+  } catch (error) {
+    return { ok: false, message: adminAttendanceErrorMessage(error) };
+  }
 }
 
 export async function updateTeacherAttendanceAdmin(formData: FormData) {

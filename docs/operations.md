@@ -47,6 +47,8 @@ Deployment script ไม่รัน database migration และ rollback ไ�
 
 ## 4. Backup อัตโนมัติ
 
+ตั้งแต่รุ่นที่มีรูปและไฟล์แนบ: backup MySQL ด้านล่าง **ไม่รวมไฟล์ uploads** ต้องสำรองฐานข้อมูลและ `/opt/ncss2026/shared/uploads` ให้เป็นคู่กันก่อน release ตาม [Operations feedback release runbook](./operations-feedback-release-runbook.md) โดยยังไม่ส่ง Google Drive อัตโนมัติ
+
 systemd timer `ncss-mysql-backup.timer` สำรองฐาน `ncss2026_dev`, `ncss2026_test` และ `ncss2026_prod` เป็นไฟล์บีบอัดพร้อม SHA-256 ใต้:
 
 ```text

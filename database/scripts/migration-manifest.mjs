@@ -34,4 +34,10 @@ export const migrations = [
   migration("019", "dmc_student_enrichment", "apply-dmc-student-enrichment.mjs"),
   migration("020", "authorized_late_status", "apply-authorized-late-status.mjs"),
   migration("021", "announcements", "apply-announcements.mjs"),
+  migration("022", "calendar_event_daily_dismissals", "apply-calendar-event-daily-dismissals.mjs"),
+  migration("023", "trainee_staff", "apply-trainee-staff.mjs"),
+  migration("024", "profile_images", "apply-profile-images.mjs"),
+  migration("025", "work_management_foundation", "apply-work-management-foundation.mjs"),
+  migration("026", "incoming_document_assignees_attachments", "apply-incoming-document-assignees-attachments.mjs"),
+  migration("027", "operations_release_hardening", "apply-operations-release-hardening.mjs"),
 ];

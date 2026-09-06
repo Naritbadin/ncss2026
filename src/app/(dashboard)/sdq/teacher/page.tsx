@@ -82,7 +82,7 @@ function statusHaving(status: string) {
 }
 
 export default async function TeacherSdqPage({ searchParams }: TeacherSdqPageProps) {
-  const user = await requireRole(["admin", "teacher"]);
+  const user = await requireRole(["admin", "teacher", "trainee"]);
   const params = await searchParams;
   const requestedPage = pageParam(params?.page);
   const requestedClassroomId = numberParam(params?.classroomId);

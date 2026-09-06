@@ -1,0 +1,3 @@
+# Include inside the existing server block for 2026.ncss.ac.th.
+# Inspect location overrides; test with nginx -t before reloading.
+client_max_body_size 60m;

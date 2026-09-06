@@ -7,14 +7,12 @@ import type { RowDataPacket } from "mysql2";
 import {
   ANNOUNCEMENT_AUDIENCES,
   ANNOUNCEMENT_KINDS,
-  announcementTargetAudienceFor,
   normalizeAnnouncementDateTime,
   type AnnouncementAudience,
   type AnnouncementKind,
 } from "@/lib/announcements";
-import { requireRole, requireUser } from "@/lib/auth";
+import { requireRole } from "@/lib/auth";
 import { withTransaction } from "@/lib/db-transaction";
-import { bangkokNow } from "@/lib/school-time";
 
 const announcementStatuses = ["draft", "published"] as const;
 
@@ -143,33 +141,55 @@ export async function archiveAnnouncement(formData: FormData) {
   revalidateAnnouncementPages();
 }
 
-export async function dismissAnnouncementsForToday(ids: number[]) {
-  const user = await requireUser();
-  const announcementIds = [...new Set(ids)].filter((id) => Number.isSafeInteger(id) && id > 0);
-  if (!announcementIds.length || announcementIds.length > 20) return;
+export async function deleteAnnouncement(formData: FormData) {
+  const actor = await requireRole(["admin", "executive"]);
+  const id = announcementId(formData);
 
-  const placeholders = announcementIds.map(() => "?").join(",");
-  const targetAudience = announcementTargetAudienceFor(user.accountType);
   await withTransaction(async (connection) => {
-    const [rows] = await connection.query<RowDataPacket[]>(
-      `SELECT id FROM announcements
-       WHERE id IN (${placeholders})
-         AND status='published'
-         AND starts_at<=NOW()
-         AND (ends_at IS NULL OR ends_at>=NOW())
-         AND audience IN ('all',?)`,
-      [...announcementIds, targetAudience],
+    const [rows] = await connection.execute<RowDataPacket[]>(
+      `SELECT id,title,audience,status,starts_at,ends_at,created_by_user_id,updated_by_user_id,
+              created_at,updated_at
+       FROM announcements
+       WHERE id=:id
+       LIMIT 1
+       FOR UPDATE`,
+      { id },
     );
-    const visibleIds = rows.map((row) => Number(row.id));
-    if (!visibleIds.length) return;
-    const today = bangkokNow().date;
-    const values = visibleIds.map((id) => user.accountType === "student"
-      ? [id, null, user.id, today]
-      : [id, user.id, null, today]);
-    await connection.query(
-      `INSERT IGNORE INTO announcement_daily_dismissals
-        (announcement_id,staff_user_id,student_account_id,dismissed_on) VALUES ?`,
-      [values],
+    const announcement = rows[0];
+    if (!announcement) throw new Error("ANNOUNCEMENT_NOT_FOUND");
+
+    const [dismissalRows] = await connection.execute<RowDataPacket[]>(
+      `SELECT COUNT(*) dismissal_count
+       FROM announcement_daily_dismissals
+       WHERE announcement_id=:id`,
+      { id },
     );
+    const dismissalCount = Number(dismissalRows[0]?.dismissal_count ?? 0);
+
+    await connection.execute(
+      `DELETE FROM announcement_daily_dismissals WHERE announcement_id=:id`,
+      { id },
+    );
+    await connection.execute(
+      `INSERT INTO audit_logs(actor_user_id,action,entity_table,entity_id,old_values)
+       VALUES(:actorId,'delete_announcement','announcements',:id,
+              JSON_OBJECT('title',:title,'audience',:audience,'status',:status,
+                          'starts_at',:startsAt,'ends_at',:endsAt,
+                          'dismissal_count',:dismissalCount))`,
+      {
+        actorId: actor.id,
+        audience: announcement.audience,
+        dismissalCount,
+        endsAt: announcement.ends_at,
+        id,
+        startsAt: announcement.starts_at,
+        status: announcement.status,
+        title: announcement.title,
+      },
+    );
+    await connection.execute(`DELETE FROM announcements WHERE id=:id`, { id });
   });
+
+  revalidateAnnouncementPages();
+  redirect("/calendar#announcements");
 }

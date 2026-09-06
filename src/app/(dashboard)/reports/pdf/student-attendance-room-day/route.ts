@@ -3,12 +3,13 @@ import { NextRequest } from "next/server";
 import { requireRole } from "@/lib/auth";
 import { createStudentAttendanceRoomDayPdf } from "@/lib/pdf/student-attendance-room-day";
 import { bangkokNow, normalizeDateInput } from "@/lib/school-time";
+import { hasTeacherPermissions } from "@/lib/staff-role";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 export async function GET(request: NextRequest) {
-  const user = await requireRole(["admin", "teacher", "executive"]);
+  const user = await requireRole(["admin", "teacher", "executive", "trainee"]);
   const classroomId = Number(request.nextUrl.searchParams.get("classroomId"));
   const date = normalizeDateInput(request.nextUrl.searchParams.get("date")) ?? bangkokNow().date;
 
@@ -19,7 +20,7 @@ export async function GET(request: NextRequest) {
   const pdfBytes = await createStudentAttendanceRoomDayPdf(
     classroomId,
     date,
-    user.role === "teacher" ? user.id : undefined,
+    hasTeacherPermissions(user.role) ? user.id : undefined,
   );
 
   if (!pdfBytes) {

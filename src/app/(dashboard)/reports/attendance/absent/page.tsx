@@ -17,6 +17,7 @@ import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { clampPage, pageOffset } from "@/lib/pagination";
 import { bangkokNow, formatThaiDate, normalizeDateInput } from "@/lib/school-time";
+import { hasTeacherPermissions } from "@/lib/staff-role";
 
 export const dynamic = "force-dynamic";
 
@@ -38,14 +39,14 @@ type AttendanceException = RowDataPacket & {
 };
 
 export default async function StudentAttendanceAbsentPage({ searchParams }: Props) {
-  const user = await requireRole(["admin", "teacher", "executive"]);
+  const user = await requireRole(["admin", "teacher", "executive", "trainee"]);
   const params = await searchParams;
   const requestedPage = pageParam(params?.page);
   const date = normalizeDateInput(params?.date) ?? bangkokNow().date;
   const statusFilter = FILTERS.includes(params?.status as (typeof FILTERS)[number])
     ? String(params?.status)
     : "all";
-  const teacherJoin = user.role === "teacher"
+  const teacherJoin = hasTeacherPermissions(user.role)
     ? "INNER JOIN classroom_advisors ca ON ca.classroom_id=sas.classroom_id AND ca.teacher_user_id=:userId"
     : "";
   const statusWhere = statusFilter === "late"

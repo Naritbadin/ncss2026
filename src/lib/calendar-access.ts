@@ -1,11 +1,13 @@
-export type CalendarStaffRole = "admin" | "executive" | "teacher";
+import { hasTeacherPermissions, type StaffSystemRole } from "./staff-role.ts";
+
+export type CalendarStaffRole = StaffSystemRole;
 
 export function canManageCalendarEvent(
   role: CalendarStaffRole,
   userId: number,
   createdByUserId: number,
 ) {
-  return role === "admin" || role === "executive" || userId === createdByUserId;
+  return role === "admin" || role === "executive" || (hasTeacherPermissions(role) && userId === createdByUserId);
 }
 
 export function canManageSchoolCalendar(role: CalendarStaffRole) {

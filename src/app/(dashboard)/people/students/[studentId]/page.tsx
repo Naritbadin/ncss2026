@@ -20,6 +20,7 @@ import { ActionStateForm } from "@/components/action-state-form";
 import { DashboardBreadcrumbs } from "@/components/dashboard-breadcrumbs";
 import { DetailsToggleButton } from "@/components/details-toggle-button";
 import { ProfileEditPanel } from "@/components/profile-edit-panel";
+import { ProfileImageEditor } from "@/components/profile-image-editor";
 import { ProfilePhoto } from "@/components/profile-photo";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -33,6 +34,7 @@ import { db } from "@/lib/db";
 import { formatParentFullname } from "@/lib/parent-name";
 import { normalizeAdminPeopleReturnTo } from "@/lib/people-return-navigation";
 import { dateInputValue, formatThaiDate } from "@/lib/school-time";
+import { hasTeacherPermissions } from "@/lib/staff-role";
 import { canAccessSensitiveStudentProfile } from "@/lib/student-profile-access";
 
 type Props = {
@@ -143,7 +145,7 @@ type Parent = RowDataPacket & {
 };
 
 export default async function StudentBasicProfilePage({ params, searchParams }: Props) {
-  const viewer = await requireRole(["admin", "teacher", "executive"]);
+  const viewer = await requireRole(["admin", "teacher", "executive", "trainee"]);
   const { studentId } = await params;
   const query = await searchParams;
   const returnHref = normalizeAdminPeopleReturnTo(query?.returnTo);
@@ -195,6 +197,20 @@ export default async function StudentBasicProfilePage({ params, searchParams }: 
   );
   const student = rows[0];
   if (!student) notFound();
+
+  const [photoAccessRows] = hasTeacherPermissions(viewer.role)
+    ? await db.execute<(RowDataPacket & { allowed: number })[]>(
+        `SELECT EXISTS(
+           SELECT 1
+           FROM student_enrollments se
+           INNER JOIN academic_years ay ON ay.id=se.academic_year_id AND ay.is_active=TRUE
+           INNER JOIN classroom_advisors ca ON ca.classroom_id=se.classroom_id
+           WHERE se.student_id=:id AND se.status='กำลังศึกษา' AND ca.teacher_user_id=:viewerId
+         ) allowed`,
+        { id, viewerId: viewer.id },
+      )
+    : [[]];
+  const canEditPhoto = viewer.role === "admin" || Boolean(photoAccessRows[0]?.allowed);
 
   const [
     [prefixes],
@@ -294,7 +310,11 @@ export default async function StudentBasicProfilePage({ params, searchParams }: 
       <Card>
         <CardContent className="p-5 sm:p-6">
           <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
-            <ProfilePhoto code={student.student_code} name={fullname} personType="students" size="lg" fit="contain" priority />
+            {canEditPhoto ? (
+              <ProfileImageEditor code={student.student_code} name={fullname} personId={student.id} personType="students" />
+            ) : (
+              <ProfilePhoto code={student.student_code} name={fullname} personType="students" size="lg" fit="contain" priority />
+            )}
             <div className="min-w-0 flex-1">
               <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                 <div>
@@ -511,14 +531,6 @@ function BasicStudentProfile({ student }: { student: BasicStudentProfileRow }) {
         ]}
       />
       <PageHeader
-        actions={(
-          <Button asChild variant="outline">
-            <Link href={`/information/students/${student.id}`}>
-              <BarChart3 className="h-4 w-4" />
-              Dashboard นักเรียน
-            </Link>
-          </Button>
-        )}
         description="ข้อมูลพื้นฐานสำหรับบุคลากรในโรงเรียน"
         eyebrow="แฟ้มนักเรียน"
         title="ข้อมูลนักเรียนรายบุคคล"

@@ -20,6 +20,7 @@ import {
   type ExecutiveTrendChartItem,
 } from "@/components/executive-dashboard-charts";
 import { DailyOperationsOverview, type DashboardStaffSignal } from "@/components/daily-operations-overview";
+import { WorkHomePanel } from "@/components/work-home-panel";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
@@ -33,6 +34,8 @@ import {
   roomUnrecordedCount,
 } from "@/lib/attendance-dashboard";
 import { bangkokNow, formatThaiDate, monthRange } from "@/lib/school-time";
+import { activeStaffOnDateSql } from "@/lib/staff-roster";
+import { getWorkItems } from "@/lib/work-management-data";
 
 export const dynamic = "force-dynamic";
 
@@ -112,8 +115,8 @@ async function getDashboardData() {
      LEFT JOIN teachers t ON t.user_id=u.id
      LEFT JOIN teacher_attendance ta ON ta.teacher_id=u.id AND ta.attendance_date=:today
      WHERE u.deleted_at IS NULL
-       AND u.role IN ('teacher','admin')
-       AND COALESCE(t.employment_status,'ปฏิบัติงาน')='ปฏิบัติงาน'`,
+       AND u.role IN ('teacher','admin','trainee')
+       AND ${activeStaffOnDateSql("today")}`,
     { today },
   );
   const [staffPeople] = await db.execute<StaffPerson[]>(
@@ -125,8 +128,8 @@ async function getDashboardData() {
      LEFT JOIN teachers t ON t.user_id=u.id
      LEFT JOIN teacher_attendance ta ON ta.teacher_id=u.id AND ta.attendance_date=:today
      WHERE u.deleted_at IS NULL
-       AND u.role IN ('teacher','admin')
-       AND COALESCE(t.employment_status,'ปฏิบัติงาน')='ปฏิบัติงาน'
+       AND u.role IN ('teacher','admin','trainee')
+       AND ${activeStaffOnDateSql("today")}
      ORDER BY ta.time_in IS NULL,ta.time_in,ta.id IS NULL,u.firstname,u.lastname`,
     { today },
   );
@@ -197,8 +200,11 @@ async function getDashboardData() {
 }
 
 export default async function ExecutiveDashboardPage() {
-  await requireRole(["admin", "executive"]);
-  const { classrooms, events, month, roomChart, staff, staffPeople, stats, today, trendChart } = await getDashboardData();
+  const user = await requireRole(["admin", "executive"]);
+  const [{ classrooms, events, month, roomChart, staff, staffPeople, stats, today, trendChart }, schoolWork] = await Promise.all([
+    getDashboardData(),
+    getWorkItems({ actorId: user.id, filters: { assigneeId: null, endDate: null, groupId: null, q: "", startDate: null, status: "all", year: null }, role: user.role }),
+  ]);
   const uncheckedRooms = Math.max(stats.totalRooms - stats.checkedRooms, 0);
   const allRoomsNeedAction = sortAttendanceRooms(
     classrooms.filter((room) => !room.session_id || Number(room.absent_count) > 0 || Number(room.late_count) > 0 || roomUnrecordedCount(room) > 0),
@@ -239,6 +245,8 @@ export default async function ExecutiveDashboardPage() {
         }
         title="สถานการณ์โรงเรียนวันนี้"
       />
+
+      <WorkHomePanel items={schoolWork} />
 
       <section className="panel-surface overflow-hidden rounded-xl text-card-foreground" aria-labelledby="executive-alert-title">
         <div className="grid lg:grid-cols-[minmax(18rem,0.78fr)_minmax(0,1.22fr)]">

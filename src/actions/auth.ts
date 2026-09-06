@@ -297,7 +297,7 @@ export async function resetStaffPasswordAction(formData: FormData) {
        SET password_hash = :passwordHash,
            session_version = session_version + 1
        WHERE id = :staffId
-         AND role IN ('admin','teacher','executive')
+         AND role IN ('admin','teacher','executive','trainee')
          AND deleted_at IS NULL`,
       { passwordHash: hashPassword(newPassword), staffId },
     );

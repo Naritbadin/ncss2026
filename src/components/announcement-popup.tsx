@@ -2,18 +2,53 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { BellRing, CalendarDays, X } from "lucide-react";
+import { BellRing, CalendarDays, Clock3, MapPin, X } from "lucide-react";
 
-import { dismissAnnouncementsForToday } from "@/actions/announcements";
+import { dismissDailyPopupForToday } from "@/actions/daily-popup";
 import { announcementKindLabel, announcementKindStyles } from "@/components/announcement-presentation";
 import { Button } from "@/components/ui/button";
 import type { AnnouncementItem } from "@/lib/announcement-data";
+import type { PopupCalendarEvent } from "@/lib/daily-popup-data";
 import { cn } from "@/lib/utils";
 
-export function AnnouncementPopup({ announcements, calendarHref }: { announcements: AnnouncementItem[]; calendarHref: string }) {
+const calendarEventTypeLabels: Record<PopupCalendarEvent["eventType"], string> = {
+  activity: "กิจกรรม",
+  meeting: "ประชุม",
+  other: "อื่น ๆ",
+  work: "งาน",
+};
+
+function calendarEventTime(event: PopupCalendarEvent) {
+  if (event.totalDays > 1) {
+    if (event.dayNumber === 1 && event.startTime) return `เริ่ม ${event.startTime} น.`;
+    if (event.dayNumber === event.totalDays && event.endTime) return `สิ้นสุด ${event.endTime} น.`;
+    return null;
+  }
+  if (event.startTime && event.endTime) return `${event.startTime}–${event.endTime} น.`;
+  if (event.startTime) return `เริ่ม ${event.startTime} น.`;
+  if (event.endTime) return `สิ้นสุด ${event.endTime} น.`;
+  return null;
+}
+
+function calendarEventProgress(event: PopupCalendarEvent) {
+  if (event.totalDays <= 1) return null;
+  if (event.dayNumber === 1) return `วันแรก · 1/${event.totalDays}`;
+  if (event.dayNumber === event.totalDays) return `วันสุดท้าย · ${event.totalDays}/${event.totalDays}`;
+  return `กิจกรรมต่อเนื่อง · วันที่ ${event.dayNumber}/${event.totalDays}`;
+}
+
+export function AnnouncementPopup({
+  announcements,
+  calendarEvents,
+  calendarHref,
+}: {
+  announcements: AnnouncementItem[];
+  calendarEvents: PopupCalendarEvent[];
+  calendarHref: string;
+}) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const router = useRouter();
-  const [open, setOpen] = useState(announcements.length > 0);
+  const [open, setOpen] = useState(announcements.length > 0 || calendarEvents.length > 0);
   const [error, setError] = useState("");
   const [pending, startTransition] = useTransition();
 
@@ -26,7 +61,10 @@ export function AnnouncementPopup({ announcements, calendarHref }: { announcemen
     setError("");
     startTransition(async () => {
       try {
-        await dismissAnnouncementsForToday(announcements.map((announcement) => announcement.id));
+        await dismissDailyPopupForToday(
+          announcements.map((announcement) => announcement.id),
+          calendarEvents.map((event) => event.id),
+        );
         dialogRef.current?.close();
         setOpen(false);
         if (destination) router.push(destination);
@@ -36,7 +74,7 @@ export function AnnouncementPopup({ announcements, calendarHref }: { announcemen
     });
   }
 
-  if (!announcements.length) return null;
+  if (!announcements.length && !calendarEvents.length) return null;
 
   return (
     <dialog
@@ -58,7 +96,11 @@ export function AnnouncementPopup({ announcements, calendarHref }: { announcemen
               </span>
               <div>
                 <h2 className="text-lg font-semibold" id="daily-announcements-title">ข่าวสารและประกาศ</h2>
-                <p className="mt-0.5 text-sm text-muted-foreground">ประกาศที่ควรทราบวันนี้ {announcements.length} รายการ</p>
+                <p className="mt-0.5 text-sm text-muted-foreground">
+                  {announcements.length ? `ประกาศ ${announcements.length} รายการ` : ""}
+                  {announcements.length && calendarEvents.length ? " · " : ""}
+                  {calendarEvents.length ? `กิจกรรมวันนี้ ${calendarEvents.length} รายการ` : ""}
+                </p>
               </div>
             </div>
             <Button aria-label="ปิดประกาศวันนี้" disabled={pending} onClick={() => dismiss()} size="icon" type="button" variant="outline">
@@ -67,25 +109,52 @@ export function AnnouncementPopup({ announcements, calendarHref }: { announcemen
           </header>
 
           <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-5 py-5 sm:px-6">
-            {announcements.map((announcement) => (
-              <article className="rounded-lg border bg-card p-4" key={announcement.id}>
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className={cn("rounded-full px-2.5 py-1 text-xs font-medium ring-1 ring-inset", announcementKindStyles[announcement.kind])}>
-                    {announcementKindLabel[announcement.kind]}
-                  </span>
-                  <p className="text-xs text-muted-foreground">โดย {announcement.creatorName}</p>
-                </div>
-                <h3 className="mt-3 font-semibold">{announcement.title}</h3>
-                <p className="mt-2 whitespace-pre-line text-sm leading-6 text-muted-foreground">{announcement.body}</p>
-              </article>
-            ))}
+            {calendarEvents.length ? (
+              <section aria-labelledby="today-calendar-events-title" className="space-y-2">
+                <h3 className="flex items-center gap-2 text-sm font-semibold" id="today-calendar-events-title">
+                  <CalendarDays className="h-4 w-4 text-sky-700" aria-hidden="true" />
+                  กิจกรรมวันนี้
+                </h3>
+                {calendarEvents.map((event) => (
+                  <article className="min-w-0 rounded-lg border border-sky-200 bg-sky-50/70 p-4" key={event.id}>
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-sky-900">
+                      <span className="font-medium">{calendarEventTypeLabels[event.eventType]}</span>
+                      {calendarEventProgress(event) ? <span className="rounded-full bg-sky-100 px-2 py-0.5 font-medium">{calendarEventProgress(event)}</span> : null}
+                      {calendarEventTime(event) ? <span className="inline-flex items-center gap-1"><Clock3 className="h-3.5 w-3.5" aria-hidden="true" />{calendarEventTime(event)}</span> : null}
+                      {event.location ? <span className="inline-flex min-w-0 items-center gap-1"><MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /><span className="break-words">{event.location}</span></span> : null}
+                    </div>
+                    <h4 className="mt-2 break-words font-semibold">{event.title}</h4>
+                    {event.description ? <p className="mt-1 whitespace-pre-line break-words text-sm leading-6 text-muted-foreground">{event.description}</p> : null}
+                  </article>
+                ))}
+              </section>
+            ) : null}
+            {announcements.length ? (
+              <section aria-labelledby="popup-announcements-title" className="space-y-2">
+                {calendarEvents.length
+                  ? <h3 className="flex items-center gap-2 text-sm font-semibold" id="popup-announcements-title"><BellRing className="h-4 w-4 text-brand" aria-hidden="true" />ประกาศ</h3>
+                  : <h3 className="sr-only" id="popup-announcements-title">ประกาศ</h3>}
+                {announcements.map((announcement) => (
+                  <article className="rounded-lg border bg-card p-4" key={announcement.id}>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className={cn("rounded-full px-2.5 py-1 text-xs font-medium ring-1 ring-inset", announcementKindStyles[announcement.kind])}>
+                        {announcementKindLabel[announcement.kind]}
+                      </span>
+                      <p className="text-xs text-muted-foreground">โดย {announcement.creatorName}</p>
+                    </div>
+                    <h4 className="mt-3 break-words font-semibold">{announcement.title}</h4>
+                    <p className="mt-2 whitespace-pre-line break-words text-sm leading-6 text-muted-foreground">{announcement.body}</p>
+                  </article>
+                ))}
+              </section>
+            ) : null}
             {error ? <p className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">{error}</p> : null}
           </div>
 
           <footer className="flex flex-col-reverse gap-2 border-t bg-surface px-5 py-4 sm:flex-row sm:justify-end sm:px-6">
             <Button disabled={pending} onClick={() => dismiss(calendarHref)} type="button" variant="outline">
               <CalendarDays className="h-4 w-4" aria-hidden="true" />
-              อ่านในหน้าปฏิทิน
+              เปิดหน้าปฏิทิน
             </Button>
             <Button disabled={pending} onClick={() => dismiss()} type="button">
               {pending ? "กำลังปิด" : "ปิดประกาศวันนี้"}

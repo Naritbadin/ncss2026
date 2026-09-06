@@ -9,7 +9,8 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { getCalendarAnnouncements } from "@/lib/announcement-data";
 import { requireStudent } from "@/lib/auth";
 import { getCalendarMonthData } from "@/lib/calendar-data";
-import { bangkokNow, formatThaiDate, monthRange } from "@/lib/school-time";
+import { formatCalendarEventDateRange } from "@/lib/calendar-event";
+import { bangkokNow, monthRange } from "@/lib/school-time";
 
 export const dynamic = "force-dynamic";
 
@@ -28,7 +29,7 @@ export default async function StudentCalendarPage({ searchParams }: Props) {
     getCalendarMonthData({ month, range }),
     getCalendarAnnouncements(student),
   ]);
-  const { calendarDays, calendarEvents, cells, events } = calendar;
+  const { calendarDays, calendarEvents, calendarWorkItems, cells, events } = calendar;
   const monthLabel = new Intl.DateTimeFormat("th-TH", { month: "long", year: "numeric", timeZone: "Asia/Bangkok" }).format(new Date(`${month}-01T00:00:00+07:00`));
   const now = bangkokNow();
 
@@ -52,13 +53,20 @@ export default async function StudentCalendarPage({ searchParams }: Props) {
           {events.length ? events.map((event) => (
             <article className="py-4" key={event.id}>
               <h3 className="font-medium">{event.title}</h3>
-              <p className="mt-1 text-sm text-muted-foreground">{formatThaiDate(event.event_date)} {event.start_time?.slice(0, 5) ?? "ทั้งวัน"} · โดย {event.creator_name}</p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {formatCalendarEventDateRange(event.event_date, event.end_date)}
+                {event.start_time ? ` · เริ่ม ${event.start_time.slice(0, 5)} น.` : ""}
+                {event.end_time ? ` · สิ้นสุด ${event.end_time.slice(0, 5)} น.` : ""}
+                {` · โดย ${event.creator_name}`}
+              </p>
               {event.location ? <p className="mt-1 flex items-center gap-1 text-sm text-muted-foreground"><MapPin className="h-4 w-4" aria-hidden="true" />{event.location}</p> : null}
               {event.description ? <p className="mt-2 whitespace-pre-line text-sm leading-6">{event.description}</p> : null}
             </article>
           )) : <p className="py-8 text-center text-sm text-muted-foreground">ยังไม่มีกิจกรรมในเดือนนี้</p>}
         </div>
       </section>
+
+      {calendarWorkItems.length ? <section className="space-y-4" aria-labelledby="student-calendar-work-title"><header><h2 className="flex items-center gap-2 font-semibold" id="student-calendar-work-title"><CalendarDays className="h-5 w-5" />งานของโรงเรียนเดือนนี้</h2><p className="mt-1 text-sm text-muted-foreground">รวม {calendarWorkItems.length} งาน</p></header><div className="divide-y rounded-md border bg-card px-4">{calendarWorkItems.map((item) => <article className="py-4" key={item.id}><h3 className="font-medium">{item.title}</h3><p className="mt-1 text-sm text-muted-foreground">{formatCalendarEventDateRange(item.eventDate,item.endDate)} · {item.creatorName}</p>{item.description ? <p className="mt-2 whitespace-pre-line text-sm leading-6">{item.description}</p> : null}</article>)}</div></section> : null}
     </div>
   );
 }

@@ -16,6 +16,7 @@ import {
   requiredPositiveInteger,
   requiredText as validatedRequiredText,
 } from "@/lib/form-validation";
+import { canManageWorkGroups } from "@/lib/work-management";
 
 const masterDataPath = "/admin/master-data";
 
@@ -96,6 +97,51 @@ export async function saveStaffDepartment(formData: FormData) {
         { code, nameTh, description, order, isActive },
       );
       await audit(connection, admin.id, "create_staff_department", "staff_departments", result.insertId, { code, nameTh, isActive });
+    }
+  });
+
+  revalidatePath(masterDataPath);
+}
+
+export async function saveWorkGroup(formData: FormData) {
+  const admin = await requireRole(["admin", "teacher", "executive", "trainee"]);
+  if (!canManageWorkGroups(admin.role)) throw new Error("WORK_GROUP_ACCESS_DENIED");
+  const id = optionalId(formData.get("id"), "WORK_GROUP_ID");
+  const code = requiredText(formData.get("code"), "WORK_GROUP_CODE", 30).toUpperCase();
+  const nameTh = requiredText(formData.get("nameTh"), "WORK_GROUP_NAME", 150);
+  const description = nullableText(formData.get("description"), "WORK_GROUP_DESCRIPTION", 255);
+  const order = sortOrder(formData.get("sortOrder"));
+  const isActive = checked(formData, "isActive");
+
+  await withTransaction(async (connection) => {
+    if (id) {
+      const [result] = await connection.execute<ResultSetHeader>(
+        `UPDATE work_groups
+         SET code=:code,name_th=:nameTh,description=:description,sort_order=:order,is_active=:isActive
+         WHERE id=:id`,
+        { id, code, nameTh, description, order, isActive },
+      );
+      if (result.affectedRows !== 1) throw new Error("WORK_GROUP_NOT_FOUND");
+      await audit(connection, admin.id, "update_work_group", "work_groups", id, {
+        code,
+        description,
+        isActive,
+        nameTh,
+        sortOrder: order,
+      });
+    } else {
+      const [result] = await connection.execute<ResultSetHeader>(
+        `INSERT INTO work_groups(code,name_th,description,sort_order,is_active)
+         VALUES(:code,:nameTh,:description,:order,:isActive)`,
+        { code, nameTh, description, order, isActive },
+      );
+      await audit(connection, admin.id, "create_work_group", "work_groups", result.insertId, {
+        code,
+        description,
+        isActive,
+        nameTh,
+        sortOrder: order,
+      });
     }
   });
 

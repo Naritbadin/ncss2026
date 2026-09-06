@@ -46,7 +46,7 @@ function rateLabel(value: number | null) {
 }
 
 export default async function InformationDashboardPage({ searchParams }: Props) {
-  const viewer = await requireRole(["admin", "teacher", "executive"]);
+  const viewer = await requireRole(["admin", "teacher", "executive", "trainee"]);
   const query = await searchParams;
   const roomFocus = normalizeInformationRoomFocus(query?.roomFocus);
   const { selected, years } = await getAcademicYearSelection(query?.academicYearId);

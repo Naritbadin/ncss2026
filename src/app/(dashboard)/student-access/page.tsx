@@ -96,7 +96,7 @@ function ReadinessBadge({ student }: { student: StudentRow }) {
 }
 
 export default async function StudentAccessPage({ searchParams }: Props) {
-  const user = await requireRole(["admin", "teacher"]);
+  const user = await requireRole(["admin", "teacher", "trainee"]);
   const params = await searchParams;
   const scope = studentBirthDateScope(user.role);
   const q = String(params?.q ?? "").trim().slice(0, 100);

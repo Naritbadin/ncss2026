@@ -22,7 +22,7 @@ type StaffRow = RowDataPacket & {
   prefix: string | null;
   firstname: string;
   lastname: string;
-  role: "admin" | "executive" | "teacher";
+  role: "admin" | "executive" | "teacher" | "trainee";
 };
 
 type AdminPasswordsPageProps = {
@@ -37,8 +37,8 @@ export default async function AdminPasswordsPage({
   const [staff] = await db.execute<StaffRow[]>(
     `SELECT id,username,prefix,firstname,lastname,role
      FROM users
-     WHERE role IN ('admin','teacher','executive') AND deleted_at IS NULL
-     ORDER BY FIELD(role,'admin','executive','teacher'),firstname,lastname`,
+     WHERE role IN ('admin','teacher','executive','trainee') AND deleted_at IS NULL
+     ORDER BY FIELD(role,'admin','executive','teacher','trainee'),firstname,lastname`,
   );
   const errorMessage =
     params?.error === "staff"

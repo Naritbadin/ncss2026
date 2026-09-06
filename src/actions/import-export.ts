@@ -13,6 +13,7 @@ import { staffImportColumns, studentImportColumns } from "@/lib/import-columns";
 import { hashPassword } from "@/lib/password";
 import { bangkokNow, normalizeDateInput } from "@/lib/school-time";
 import type { StaffSystemRole } from "@/lib/staff-role";
+import { traineePlacementDatesForRole } from "@/lib/trainee-access";
 
 export type ImportKind = "staff" | "students";
 export type ImportIssue = { message: string; row?: number };
@@ -107,7 +108,7 @@ type StaffImportRow = {
   positionNumber: string | null;
   prefix: string;
   providedColumns: ReadonlySet<string>;
-  role: "admin" | "teacher" | "executive";
+  role: "admin" | "teacher" | "executive" | "trainee";
   row: number;
   salary: number | null;
   schoolStartDate: string | null;
@@ -115,6 +116,8 @@ type StaffImportRow = {
   spouseOccupation: string | null;
   teacherLicenseExpiresOn: string | null;
   teacherLicenseNo: string | null;
+  trainingEndsOn: string | null;
+  trainingStartsOn: string | null;
   username: string;
 };
 
@@ -459,9 +462,12 @@ function normalizeStaffRows(csv: string) {
     const lastname = required(item.lastname, row, "นามสกุล", errors);
     const employmentType = (item.employment_type ?? "civil_servant").trim() || "civil_servant";
     const genderText = String(item.gender ?? "").trim().toUpperCase();
+    const positionName = optionalText(item, "position_name", row, "ตำแหน่ง", 100, errors) ?? "ครู";
+    const trainingStartsOn = optionalDate(item, "training_starts_on", row, "วันเริ่มฝึกสอน", errors);
+    const trainingEndsOn = optionalDate(item, "training_ends_on", row, "วันสิ้นสุดฝึกสอน", errors);
 
-    if (!["admin", "teacher", "executive"].includes(role)) {
-      errors.push({ row, message: `แถวที่ ${row}: role ต้องเป็น admin, teacher หรือ executive เท่านั้น` });
+    if (!["admin", "teacher", "executive", "trainee"].includes(role)) {
+      errors.push({ row, message: `แถวที่ ${row}: role ต้องเป็น admin, teacher, executive หรือ trainee เท่านั้น` });
     }
     if (!employmentTypes.has(employmentType)) {
       errors.push({ row, message: `แถวที่ ${row}: employment_type ไม่อยู่ในรายการที่รองรับ` });
@@ -474,6 +480,15 @@ function normalizeStaffRows(csv: string) {
     }
     if (prefix.length > 20 || firstname.length > 100 || lastname.length > 100) {
       errors.push({ row, message: `แถวที่ ${row}: คำนำหน้า ชื่อ หรือนามสกุลยาวเกินกำหนด` });
+    }
+    if (role === "trainee" && (!trainingStartsOn || !trainingEndsOn || trainingStartsOn > trainingEndsOn)) {
+      errors.push({ row, message: `แถวที่ ${row}: นักศึกษาฝึกสอนต้องมีวันเริ่มและวันสิ้นสุดฝึกสอนที่ถูกต้อง` });
+    }
+    if (role === "trainee" && employmentType !== "temporary_employee") {
+      errors.push({ row, message: `แถวที่ ${row}: นักศึกษาฝึกสอนต้องใช้ employment_type เป็น temporary_employee` });
+    }
+    if ((role === "trainee") !== (positionName === "นักศึกษาฝึกสอน")) {
+      errors.push({ row, message: `แถวที่ ${row}: role trainee ต้องใช้ตำแหน่ง นักศึกษาฝึกสอน และตำแหน่งนี้ใช้กับ role อื่นไม่ได้` });
     }
 
     return {
@@ -508,7 +523,7 @@ function normalizeStaffRows(csv: string) {
       nickname: optionalText(item, "nickname", row, "ชื่อเล่น", 80, errors),
       personnelType: optionalText(item, "personnel_type", row, "ประเภทบุคลากร", 80, errors),
       phoneNumber: optionalPhone(item, "phone_number", row, "เบอร์มือถือ", errors),
-      positionName: optionalText(item, "position_name", row, "ตำแหน่ง", 100, errors) ?? "ครู",
+      positionName,
       positionNumber: optionalText(item, "position_number", row, "เลขประจำตำแหน่ง", 50, errors),
       prefix,
       providedColumns: columns,
@@ -520,6 +535,8 @@ function normalizeStaffRows(csv: string) {
       spouseOccupation: optionalText(item, "spouse_occupation", row, "อาชีพคู่สมรส", 150, errors),
       teacherLicenseExpiresOn: optionalDate(item, "teacher_license_expires_on", row, "วันหมดอายุใบประกอบวิชาชีพ", errors),
       teacherLicenseNo: optionalText(item, "teacher_license_no", row, "เลขที่ใบประกอบวิชาชีพ", 50, errors),
+      trainingEndsOn,
+      trainingStartsOn,
       username,
     };
   });
@@ -547,7 +564,7 @@ async function prepareStaffCatalogs(
 ) {
   const positionGroups = new Map<string, string>();
   for (const row of rows) {
-    const group = row.role === "executive" ? "executive" : "teacher";
+    const group = row.role === "executive" ? "executive" : row.role === "trainee" ? "temporary" : "teacher";
     if (!positionGroups.has(row.positionName) || group === "executive") {
       positionGroups.set(row.positionName, group);
     }
@@ -979,7 +996,7 @@ async function commitStaffImport(
     `INSERT INTO teachers
       (user_id,employee_code,citizen_id,prefix,firstname,lastname,position_id,position_name,
        primary_department_id,employment_type,employment_status,phone_number,email,line_id,nickname,
-       birth_date,gender,hire_date,position_number,personnel_type,academic_standing,appointed_date,
+       birth_date,gender,hire_date,training_starts_on,training_ends_on,position_number,personnel_type,academic_standing,appointed_date,
        school_start_date,current_position_appointed_date,salary,teacher_license_no,
        teacher_license_expires_on,education_level,highest_qualification,major,minor,institution_name,
        education_graduation_date,current_address,house_no,facebook_account,marital_status,spouse_name,
@@ -989,9 +1006,16 @@ async function commitStaffImport(
       employee_code=VALUES(employee_code),prefix=VALUES(prefix),firstname=VALUES(firstname),
       lastname=VALUES(lastname),position_id=VALUES(position_id),position_name=VALUES(position_name),
       primary_department_id=VALUES(primary_department_id),employment_type=VALUES(employment_type),
-      employment_status=IF(deleted_at IS NOT NULL,'ปฏิบัติงาน',employment_status)
+      employment_status=IF(deleted_at IS NOT NULL,'ปฏิบัติงาน',employment_status),
+      training_starts_on=VALUES(training_starts_on),training_ends_on=VALUES(training_ends_on)
       ${optionalUpdateSql},deleted_at=NULL`,
-    [plans.map(({ departmentId, position, row }) => [
+    [plans.map(({ departmentId, position, row }) => {
+      const placement = traineePlacementDatesForRole(
+        row.role,
+        row.trainingStartsOn,
+        row.trainingEndsOn,
+      );
+      return [
       userIdByUsername.get(row.username),
       row.employeeCode,
       row.citizenId,
@@ -1010,6 +1034,8 @@ async function commitStaffImport(
       row.birthDate,
       row.gender,
       row.hireDate,
+      placement.startsOn,
+      placement.endsOn,
       row.positionNumber,
       row.personnelType,
       row.academicStanding,
@@ -1035,7 +1061,8 @@ async function commitStaffImport(
       row.fatherName,
       row.motherName,
       null,
-    ])],
+    ];
+    })],
   );
 
   const userIds = [...userIdByUsername.values()];

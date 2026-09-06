@@ -1,9 +1,14 @@
 import type { RowDataPacket } from "mysql2";
 import type { PoolConnection } from "mysql2/promise";
 
-export type StaffSystemRole = "admin" | "teacher" | "executive";
+export type StaffSystemRole = "admin" | "teacher" | "executive" | "trainee";
+
+export function hasTeacherPermissions(role: StaffSystemRole) {
+  return role === "teacher" || role === "trainee";
+}
 
 export function isEligibleClassroomAdvisor(
+  role: StaffSystemRole,
   employmentStatus: string | null,
   isTeacherDeleted: boolean,
 ) {

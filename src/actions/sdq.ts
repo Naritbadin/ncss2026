@@ -250,7 +250,7 @@ export async function submitStudentSdqAction(formData: FormData) {
 }
 
 export async function submitTeacherSdqAction(formData: FormData) {
-  const user = await requireRole(["admin", "teacher"]);
+  const user = await requireRole(["admin", "teacher", "trainee"]);
   const studentId = validatedOrRedirect(
     () => requiredPositiveInteger(formData.get("studentId"), "STUDENT_ID"),
     "/sdq/teacher?error=student",

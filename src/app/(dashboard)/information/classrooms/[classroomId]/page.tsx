@@ -32,6 +32,7 @@ import {
   normalizeInformationStudentFocus,
 } from "@/lib/information-dashboard";
 import { canManageStudentBirthDate } from "@/lib/student-birthdate-access";
+import { hasTeacherPermissions } from "@/lib/staff-role";
 
 export const dynamic = "force-dynamic";
 
@@ -57,7 +58,7 @@ function genderLabel(gender: "M" | "F" | null) {
 }
 
 export default async function ClassroomInformationPage({ params, searchParams }: Props) {
-  const viewer = await requireRole(["admin", "teacher", "executive"]);
+  const viewer = await requireRole(["admin", "teacher", "executive", "trainee"]);
   const route = await params;
   const query = await searchParams;
   const studentFocus = normalizeInformationStudentFocus(query?.studentFocus);
@@ -70,7 +71,7 @@ export default async function ClassroomInformationPage({ params, searchParams }:
   const room = rooms.find((item) => item.id === classroomId);
   if (!room) notFound();
 
-  const [advisorRows] = viewer.role === "teacher" && selected.isActive
+  const [advisorRows] = hasTeacherPermissions(viewer.role) && selected.isActive
     ? await db.execute<RowDataPacket[]>(
         `SELECT 1
          FROM classroom_advisors

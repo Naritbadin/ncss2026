@@ -6,6 +6,7 @@ import {
   type StudentAbsentStatusFilter,
 } from "@/lib/pdf/student-attendance-absent";
 import { bangkokNow, normalizeDateInput } from "@/lib/school-time";
+import { hasTeacherPermissions } from "@/lib/staff-role";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -19,13 +20,13 @@ const VALID_STATUS_FILTERS = new Set<StudentAbsentStatusFilter>([
 ]);
 
 export async function GET(request: NextRequest) {
-  const user = await requireRole(["admin", "teacher", "executive"]);
+  const user = await requireRole(["admin", "teacher", "executive", "trainee"]);
   const date = normalizeDate(request.nextUrl.searchParams.get("date"));
   const status = normalizeStatus(request.nextUrl.searchParams.get("status"));
   const pdf = await createStudentAttendanceAbsentPdf(
     date,
     status,
-    user.role === "teacher" ? user.id : undefined,
+    hasTeacherPermissions(user.role) ? user.id : undefined,
   );
 
   return new Response(Buffer.from(pdf), {

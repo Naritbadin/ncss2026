@@ -49,6 +49,8 @@ export const staffImportColumns = [
   "email",
   "line_id",
   "hire_date",
+  "training_starts_on",
+  "training_ends_on",
   "position_number",
   "personnel_type",
   "academic_standing",

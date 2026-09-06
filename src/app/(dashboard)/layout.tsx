@@ -13,6 +13,7 @@ import { SchoolHomeLink } from "@/components/school-home-link";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { requireRole, type StaffRole } from "@/lib/auth";
 import { getPopupAnnouncements } from "@/lib/announcement-data";
+import { getPopupCalendarEvents } from "@/lib/daily-popup-data";
 import { getSchoolProfile, schoolShortName } from "@/lib/school-profile";
 import { staffHomePathForRole } from "@/lib/staff-home";
 
@@ -31,7 +32,7 @@ const navItems: NavItem[] = [
     href: "/teacher",
     label: "งานวันนี้",
     icon: "layout",
-    roles: ["admin", "teacher"],
+    roles: ["admin", "teacher", "trainee"],
   },
   {
     group: "งานของฉัน",
@@ -39,7 +40,7 @@ const navItems: NavItem[] = [
     label: "เช็คชื่อนักเรียน",
     mobileLabel: "เช็คชื่อ",
     icon: "clipboard-check",
-    roles: ["admin", "teacher"],
+    roles: ["admin", "teacher", "trainee"],
   },
   {
     group: "งานธุรการวันนี้",
@@ -87,7 +88,7 @@ const navItems: NavItem[] = [
     label: "สรุปห้องที่ปรึกษา",
     mobileLabel: "สรุปห้อง",
     icon: "bar-chart",
-    roles: ["teacher"],
+    roles: ["teacher", "trainee"],
   },
   {
     group: "งานของฉัน",
@@ -95,7 +96,7 @@ const navItems: NavItem[] = [
     label: "ประวัติลงเวลาของฉัน",
     mobileLabel: "ลงเวลา",
     icon: "briefcase",
-    roles: ["teacher"],
+    roles: ["teacher", "trainee"],
   },
   {
     group: "ข้อมูล",
@@ -103,7 +104,7 @@ const navItems: NavItem[] = [
     label: "แบบประเมิน SDQ",
     mobileLabel: "SDQ",
     icon: "clipboard-list",
-    roles: ["admin", "teacher"],
+    roles: ["admin", "teacher", "trainee"],
   },
   {
     group: "ข้อมูล",
@@ -111,7 +112,7 @@ const navItems: NavItem[] = [
     label: "ค้นหาข้อมูลพื้นฐาน",
     mobileLabel: "ค้นหา",
     icon: "users",
-    roles: ["admin", "executive", "teacher"],
+    roles: ["admin", "executive", "teacher", "trainee"],
   },
   {
     group: "ข้อมูล",
@@ -119,7 +120,7 @@ const navItems: NavItem[] = [
     label: "สารสนเทศ",
     mobileLabel: "สารสนเทศ",
     icon: "bar-chart",
-    roles: ["admin", "executive", "teacher"],
+    roles: ["admin", "executive", "teacher", "trainee"],
   },
   {
     group: "ข้อมูล",
@@ -127,21 +128,42 @@ const navItems: NavItem[] = [
     label: "ดูแลช่วยเหลือนักเรียน",
     mobileLabel: "ดูแลนักเรียน",
     icon: "heart-handshake",
-    roles: ["admin", "executive", "teacher"],
+    roles: ["admin", "executive", "teacher", "trainee"],
   },
   {
-    group: "ข้อมูล",
+    group: "งานและเอกสาร",
     href: "/calendar",
     label: "ปฏิทินโรงเรียน",
     icon: "calendar",
-    roles: ["admin", "executive", "teacher"],
+    roles: ["admin", "executive", "teacher", "trainee"],
+  },
+  {
+    group: "งานและเอกสาร",
+    href: "/work",
+    label: "งาน",
+    icon: "briefcase",
+    roles: ["admin", "executive", "teacher", "trainee"],
+  },
+  {
+    group: "งานและเอกสาร",
+    href: "/incoming-documents",
+    label: "หนังสือเข้า",
+    icon: "clipboard-list",
+    roles: ["admin", "executive"],
+  },
+  {
+    group: "งานและเอกสาร",
+    href: "/work/archive",
+    label: "คลังงาน",
+    icon: "database",
+    roles: ["admin", "executive", "teacher", "trainee"],
   },
   {
     group: "ช่วยเหลือ",
     href: "/help",
     label: "เริ่มใช้งาน",
     icon: "help",
-    roles: ["admin", "executive", "teacher"],
+    roles: ["admin", "executive", "teacher", "trainee"],
   },
   {
     group: "ระบบ",
@@ -229,16 +251,17 @@ export default async function DashboardLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const user = await requireRole(["admin", "teacher", "executive"]);
-  const [school, popupAnnouncements] = await Promise.all([
+  const user = await requireRole(["admin", "teacher", "executive", "trainee"]);
+  const [school, popupAnnouncements, popupCalendarEvents] = await Promise.all([
     getSchoolProfile(),
     getPopupAnnouncements(user),
+    getPopupCalendarEvents(user),
   ]);
   const homeHref = staffHomePathForRole(user.role);
   const visibleNavItems = navItems.filter((item) => item.roles.includes(user.role));
   const mobileHrefs = user.role === "admin"
     ? ["/teacher", "/homeroom", "/admin", "/information"]
-    : user.role === "teacher"
+    : user.role === "teacher" || user.role === "trainee"
       ? ["/teacher", "/homeroom", "/information", "/calendar"]
       : ["/executive", "/information", "/reports/attendance", "/calendar"];
   const mobileNavItems = visibleNavItems.filter((item) => mobileHrefs.includes(item.href));
@@ -308,7 +331,7 @@ export default async function DashboardLayout({
         </header>
         <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-7xl px-4 py-6 text-card-foreground outline-none sm:px-6 sm:py-8 lg:px-8">{children}</main>
       </div>
-      <AnnouncementPopup announcements={popupAnnouncements} calendarHref="/calendar#announcements" />
+      <AnnouncementPopup announcements={popupAnnouncements} calendarEvents={popupCalendarEvents} calendarHref="/calendar#announcements" />
     </div>
   );
 }

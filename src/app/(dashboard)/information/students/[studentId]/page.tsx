@@ -66,7 +66,7 @@ function ageLabel(birthDate: string | null) {
 }
 
 export default async function StudentInformationPage({ params, searchParams }: Props) {
-  const viewer = await requireRole(["admin", "teacher", "executive"]);
+  const viewer = await requireRole(["admin", "teacher", "executive", "trainee"]);
   const route = await params;
   const query = await searchParams;
   const studentId = Number(route.studentId);

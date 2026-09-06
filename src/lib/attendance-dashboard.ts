@@ -115,11 +115,11 @@ export function attendanceOverviewTotals(rooms: readonly AttendanceRoomSignal[])
 
 export function normalizeStaffDailyFocus(
   value: string | undefined,
-  role: "admin" | "executive" | "teacher",
+  role: "admin" | "executive" | "teacher" | "trainee",
 ): StaffDailyFocus {
   const known: StaffDailyFocus[] = ["attention", "all", "recorded", "missing", "late", "leave", "absent", "unverified"];
   if (known.includes(value as StaffDailyFocus)) return value as StaffDailyFocus;
-  return role === "teacher" ? "all" : "attention";
+  return role === "teacher" || role === "trainee" ? "all" : "attention";
 }
 
 export function prioritizeStaffDailyRows<T extends StaffDailySignal>(rows: readonly T[]) {

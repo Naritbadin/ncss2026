@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 export async function GET(request: NextRequest) {
-  const viewer = await requireRole(["admin", "teacher", "executive"]);
+  const viewer = await requireRole(["admin", "teacher", "executive", "trainee"]);
   const userId = Number(request.nextUrl.searchParams.get("userId"));
   const month = normalizeMonthInput(request.nextUrl.searchParams.get("month"))
     ?? bangkokNow().date.slice(0, 7);
@@ -16,7 +16,7 @@ export async function GET(request: NextRequest) {
   if (!Number.isInteger(userId) || userId <= 0) {
     return new Response("Invalid user", { status: 400 });
   }
-  if (viewer.role === "teacher" && viewer.id !== userId) {
+  if ((viewer.role === "teacher" || viewer.role === "trainee") && viewer.id !== userId) {
     return new Response("Staff member not found", { status: 404 });
   }
 

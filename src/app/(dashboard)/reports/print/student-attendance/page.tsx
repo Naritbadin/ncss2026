@@ -16,6 +16,7 @@ import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { getSchoolProfile } from "@/lib/school-profile";
 import { bangkokNow, formatThaiDate, monthRange, normalizeDateInput, normalizeMonthInput } from "@/lib/school-time";
+import { hasTeacherPermissions } from "@/lib/staff-role";
 
 type Props = { searchParams?: Promise<{ classroomId?: string; date?: string; month?: string; view?: string }> };
 type Row = RowDataPacket & {
@@ -42,7 +43,7 @@ function validMonth(value?: string) {
 }
 
 export default async function StudentAttendancePrintPage({ searchParams }: Props) {
-  const user = await requireRole(["admin", "teacher", "executive"]);
+  const user = await requireRole(["admin", "teacher", "executive", "trainee"]);
   const school = await getSchoolProfile();
   const params = await searchParams;
   const view = params?.view === "monthly" ? "monthly" : "daily";
@@ -51,7 +52,7 @@ export default async function StudentAttendancePrintPage({ searchParams }: Props
   const selectedMonthRange = monthRange(month)!;
   const classroomId = Number(params?.classroomId);
   const classroomFilter = Number.isInteger(classroomId) && classroomId > 0 ? "AND se.classroom_id=:classroomId" : "";
-  const teacherFilter = user.role === "teacher"
+  const teacherFilter = hasTeacherPermissions(user.role)
     ? `INNER JOIN classroom_advisors ca ON ca.classroom_id=se.classroom_id AND ca.teacher_user_id=:userId`
     : "";
   const [rows] = await db.execute<Row[]>(

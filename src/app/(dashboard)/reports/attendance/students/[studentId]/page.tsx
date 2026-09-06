@@ -16,6 +16,7 @@ import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { bangkokNow, formatThaiDate, monthRange, normalizeMonthInput } from "@/lib/school-time";
 import { countsAsAttended } from "@/lib/student-attendance";
+import { hasTeacherPermissions } from "@/lib/staff-role";
 
 type Props = {
   params: Promise<{ studentId: string }>;
@@ -69,7 +70,7 @@ function HistoryMobileList({ history, isAdmin }: { history: History[]; isAdmin: 
 }
 
 export default async function StudentAttendancePage({ params, searchParams }: Props) {
-  const user = await requireRole(["admin", "teacher", "executive"]);
+  const user = await requireRole(["admin", "teacher", "executive", "trainee"]);
   const { studentId } = await params;
   const query = await searchParams;
   const id = Number(studentId);
@@ -90,7 +91,7 @@ export default async function StudentAttendancePage({ params, searchParams }: Pr
   const month = normalizeMonthInput(query?.month) ?? bangkokNow().date.slice(0, 7);
   const selectedMonthRange = monthRange(month)!;
 
-  if (user.role === "teacher") {
+  if (hasTeacherPermissions(user.role)) {
     const [access] = await db.execute<RowDataPacket[]>(
       `SELECT 1
        FROM classroom_advisors

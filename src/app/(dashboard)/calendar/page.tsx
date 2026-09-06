@@ -1,4 +1,5 @@
 import { CalendarDays, MapPin, Trash2 } from "lucide-react";
+import Link from "next/link";
 
 import { deleteCalendarEvent, deleteSchoolCalendarDay } from "@/actions/calendar";
 import { saveSchoolCalendarDay } from "@/actions/settings";
@@ -12,11 +13,13 @@ import { PageHeader } from "@/components/ui/page-header";
 import { SchoolCalendarGrid } from "@/components/school-calendar-grid";
 import { Select } from "@/components/ui/select";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { WorkSectionNav } from "@/components/work-section-nav";
 import { requireRole } from "@/lib/auth";
 import { getCalendarAnnouncements } from "@/lib/announcement-data";
 import { canManageAnnouncements } from "@/lib/announcements";
 import { canManageCalendarEvent, canManageSchoolCalendar } from "@/lib/calendar-access";
 import { getCalendarMonthData } from "@/lib/calendar-data";
+import { formatCalendarEventDateRange } from "@/lib/calendar-event";
 import { bangkokNow, monthRange } from "@/lib/school-time";
 
 export const dynamic = "force-dynamic";
@@ -24,7 +27,7 @@ export const dynamic = "force-dynamic";
 type Props = { searchParams?: Promise<{ month?: string }> };
 
 export default async function CalendarPage({ searchParams }: Props) {
-  const user = await requireRole(["admin", "teacher", "executive"]);
+  const user = await requireRole(["admin", "teacher", "executive", "trainee"]);
   const params = await searchParams;
   const current = bangkokNow().date.slice(0, 7);
   const selectedRange = monthRange(params?.month);
@@ -42,7 +45,7 @@ export default async function CalendarPage({ searchParams }: Props) {
     }),
     getCalendarAnnouncements(user),
   ]);
-  const { calendarDays, calendarEvents, cells, days, events } = calendar;
+  const { calendarDays, calendarEvents, calendarWorkItems, cells, days, events } = calendar;
   const monthLabel = new Intl.DateTimeFormat("th-TH", {
     month: "long",
     year: "numeric",
@@ -54,6 +57,7 @@ export default async function CalendarPage({ searchParams }: Props) {
 
   return (
     <div className="space-y-6">
+      <WorkSectionNav activeHref="/calendar" role={user.role} />
       <PageHeader
         actions={
           <>
@@ -91,7 +95,12 @@ export default async function CalendarPage({ searchParams }: Props) {
               <div className="flex flex-col gap-3 py-4 sm:flex-row sm:items-start sm:justify-between" key={event.id}>
                 <div className="min-w-0">
                   <p className="font-medium">{event.title}</p>
-                  <p className="text-sm text-muted-foreground">{event.event_date} {event.start_time?.slice(0, 5) ?? ""} · โดย {event.creator_name}</p>
+                  <p className="text-sm text-muted-foreground">
+                    {formatCalendarEventDateRange(event.event_date, event.end_date)}
+                    {event.start_time ? ` · เริ่ม ${event.start_time.slice(0, 5)} น.` : ""}
+                    {event.end_time ? ` · สิ้นสุด ${event.end_time.slice(0, 5)} น.` : ""}
+                    {` · โดย ${event.creator_name}`}
+                  </p>
                   {event.location ? <p className="mt-1 flex items-center gap-1 text-sm text-muted-foreground"><MapPin className="h-4 w-4" />{event.location}</p> : null}
                   {event.description ? <p className="mt-2 text-sm">{event.description}</p> : null}
                 </div>
@@ -101,6 +110,7 @@ export default async function CalendarPage({ searchParams }: Props) {
                       defaultDate={event.event_date}
                       event={{
                         description: event.description,
+                        endDate: event.end_date,
                         endTime: event.end_time,
                         eventDate: event.event_date,
                         eventType: event.event_type,
@@ -118,6 +128,15 @@ export default async function CalendarPage({ searchParams }: Props) {
             )) : <p className="py-8 text-center text-sm text-muted-foreground">ยังไม่มีกิจกรรมในเดือนนี้</p>}
           </div>
       </section>
+
+      {calendarWorkItems.length ? (
+        <section className="space-y-4" aria-labelledby="calendar-work-title">
+          <header><h2 className="flex items-center gap-2 font-semibold" id="calendar-work-title"><CalendarDays className="h-5 w-5" />งานที่แสดงในปฏิทิน</h2><p className="mt-1 text-sm text-muted-foreground">รวม {calendarWorkItems.length} งานในเดือนนี้</p></header>
+          <div className="divide-y rounded-md border bg-card px-4">
+            {calendarWorkItems.map((item) => <Link className="block py-4 hover:text-brand-foreground" href={`/work/${-item.id}`} key={item.id}><p className="font-medium">{item.title}</p><p className="mt-1 text-sm text-muted-foreground">{formatCalendarEventDateRange(item.eventDate,item.endDate)} · {item.creatorName}</p></Link>)}
+          </div>
+        </section>
+      ) : null}
 
       {canManageDays ? (
         <section className="space-y-4" aria-labelledby="calendar-days-title">

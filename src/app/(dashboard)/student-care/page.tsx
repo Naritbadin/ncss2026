@@ -100,7 +100,7 @@ function StudentCareMobileList({ rows }: { rows: StudentCareRow[] }) {
 }
 
 export default async function StudentCarePage({ searchParams }: Props) {
-  const viewer = await requireRole(["admin", "teacher", "executive"]);
+  const viewer = await requireRole(["admin", "teacher", "executive", "trainee"]);
   const scope = studentCareScope(viewer.role);
   const params = await searchParams;
   const q = String(params?.q ?? "").trim().slice(0, 100);

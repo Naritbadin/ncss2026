@@ -11,6 +11,7 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { bangkokNow, formatThaiDate, isWeekend, normalizeDateInput, timeToMinutes } from "@/lib/school-time";
+import { hasTeacherPermissions } from "@/lib/staff-role";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +20,7 @@ type ClassroomRow = RowDataPacket & { id: number; name: string };
 type Props = { searchParams?: Promise<{ classroomId?: string; date?: string }> };
 
 export default async function HomeroomPage({ searchParams }: Props) {
-  const user = await requireRole(["admin", "teacher"]);
+  const user = await requireRole(["admin", "teacher", "trainee"]);
   const params = await searchParams;
   const now = bangkokNow();
   const attendanceDate = user.role === "admin" ? normalizeDateInput(params?.date) ?? now.date : now.date;
@@ -87,7 +88,7 @@ export default async function HomeroomPage({ searchParams }: Props) {
       ? { title: "วันหยุดสุดสัปดาห์" }
       : null;
   const submitted = sessions.length > 0;
-  const locked = user.role === "teacher" && submitted && now.minutes >= timeToMinutes(cutoff);
+  const locked = hasTeacherPermissions(user.role) && submitted && now.minutes >= timeToMinutes(cutoff);
 
   if (!classroomId) {
     return (
@@ -99,12 +100,12 @@ export default async function HomeroomPage({ searchParams }: Props) {
         />
         <EmptyState
           description={
-            user.role === "teacher"
+            hasTeacherPermissions(user.role)
               ? "หากต้องการเช็คชื่อ กรุณาให้ผู้ดูแลระบบกำหนดห้องที่ปรึกษาให้ก่อน"
               : "กรุณาสร้างห้องเรียนในเมนูข้อมูลหลักหรือปีการศึกษา"
           }
           icon={UsersRound}
-          title={user.role === "teacher" ? "ยังไม่มีห้องที่ปรึกษา" : "ยังไม่มีห้องเรียนในปีปัจจุบัน"}
+          title={hasTeacherPermissions(user.role) ? "ยังไม่มีห้องที่ปรึกษา" : "ยังไม่มีห้องเรียนในปีปัจจุบัน"}
         />
       </div>
     );

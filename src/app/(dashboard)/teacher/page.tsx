@@ -3,6 +3,7 @@ import type { RowDataPacket } from "mysql2";
 import { AlertCircle, BarChart3, CalendarDays, CheckCircle2, ClipboardCheck, Clock3, LogOut, UsersRound } from "lucide-react";
 
 import { TeacherCheckInForm, TeacherCheckOutForm } from "@/components/teacher-time-form";
+import { WorkHomePanel } from "@/components/work-home-panel";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -12,6 +13,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { bangkokNow, formatThaiDate, isWeekend } from "@/lib/school-time";
+import { staffCheckoutAvailableAt, staffSelfCheckoutDecision } from "@/lib/staff-checkout-policy";
+import { hasTeacherPermissions } from "@/lib/staff-role";
+import { getWorkItems } from "@/lib/work-management-data";
 
 export const dynamic = "force-dynamic";
 
@@ -30,9 +34,9 @@ type HomeroomTask = RowDataPacket & {
 };
 
 export default async function TeacherPage() {
-  const user = await requireRole(["admin", "teacher"]);
+  const user = await requireRole(["admin", "teacher", "trainee"]);
   const now = bangkokNow();
-  const [[history], [calendarDays], [homeroomTasks]] = await Promise.all([
+  const [[history], [calendarDays], [homeroomTasks], assignedWork] = await Promise.all([
     db.execute<History[]>(
       `SELECT DATE_FORMAT(attendance_date,'%Y-%m-%d') attendance_date,time_in,time_out,status,is_verified
        FROM teacher_attendance
@@ -45,7 +49,7 @@ export default async function TeacherPage() {
       `SELECT day_type,title FROM school_calendar WHERE calendar_date=:date LIMIT 1`,
       { date: now.date },
     ),
-    user.role === "teacher"
+    hasTeacherPermissions(user.role)
       ? db.execute<HomeroomTask[]>(
           `SELECT c.id classroom_id,c.name classroom_name,sas.submitted_at
            FROM classrooms c
@@ -57,6 +61,7 @@ export default async function TeacherPage() {
           { date: now.date, userId: user.id },
         )
       : Promise.resolve([[] as HomeroomTask[], []]),
+    getWorkItems({ actorId: user.id, filters: { assigneeId: null, endDate: null, groupId: null, q: "", startDate: null, status: "all", year: null }, role: user.role }),
   ]);
   const today = history.find((item) => item.attendance_date === now.date);
   const calendarDay = calendarDays[0];
@@ -69,7 +74,21 @@ export default async function TeacherPage() {
   const homeroomDone = hasHomeroom && homeroomTasks.every((task) => Boolean(task.submitted_at));
   const checkInDone = Boolean(today?.time_in);
   const checkOutDone = Boolean(today?.time_out);
-  const completedTasks = [checkInDone || Boolean(holiday), !hasHomeroom || homeroomDone || Boolean(holiday), checkOutDone || Boolean(holiday)].filter(Boolean).length;
+  const checkOutDecision = staffSelfCheckoutDecision({
+    isHoliday: Boolean(holiday),
+    minutes: now.minutes,
+    timeIn: today?.time_in ?? null,
+    timeOut: today?.time_out ?? null,
+  });
+  const checkOutAvailableAt = !checkOutDecision.allowed && checkOutDecision.reason === "TOO_EARLY"
+    ? staffCheckoutAvailableAt(now.date)
+    : undefined;
+  const totalTasks = 3;
+  const completedTasks = [
+    checkInDone || Boolean(holiday),
+    !hasHomeroom || homeroomDone || Boolean(holiday),
+    checkOutDone || Boolean(holiday),
+  ].filter(Boolean).length;
   const nextAction = holiday
     ? { href: "/calendar", label: "เปิดปฏิทินโรงเรียน" }
     : !checkInDone
@@ -88,6 +107,8 @@ export default async function TeacherPage() {
         title="งานวันนี้"
       />
 
+      <WorkHomePanel items={assignedWork} />
+
       {holiday ? (
         <div className="panel-surface rounded-lg bg-surface p-4 text-sm">
           <p className="font-medium">วันนี้เป็นวันหยุด</p>
@@ -100,13 +121,13 @@ export default async function TeacherPage() {
           <div>
             <h2 className="font-semibold" id="teacher-next-action-title">เริ่มใช้งานวันนี้</h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              ทำตามลำดับนี้ได้เลย เสร็จแล้ว {completedTasks}/3 รายการ ระบบจะแสดงงานที่ควรทำต่อไว้ด้านบนเสมอ
+              ทำตามลำดับนี้ได้เลย เสร็จแล้ว {completedTasks}/{totalTasks} รายการ ระบบจะแสดงงานที่ควรทำต่อไว้ด้านบนเสมอ
             </p>
-            <div className="mt-4 flex items-center gap-3" aria-label={`ทำเสร็จแล้ว ${completedTasks} จาก 3 รายการ`}>
+            <div className="mt-4 flex items-center gap-3" aria-label={`ทำเสร็จแล้ว ${completedTasks} จาก ${totalTasks} รายการ`}>
               <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-200">
-                <div className="h-full rounded-full bg-emerald-500 transition-[width]" style={{ width: `${(completedTasks / 3) * 100}%` }} />
+                <div className="h-full rounded-full bg-emerald-500 transition-[width]" style={{ width: `${(completedTasks / totalTasks) * 100}%` }} />
               </div>
-              <span className="shrink-0 text-sm font-semibold tabular-nums text-slate-700">{completedTasks}/3</span>
+              <span className="shrink-0 text-sm font-semibold tabular-nums text-slate-700">{completedTasks}/{totalTasks}</span>
             </div>
           </div>
           {nextAction ? (
@@ -163,7 +184,10 @@ export default async function TeacherPage() {
           <CardContent className="pt-5 sm:pt-6">
             <p className="mb-2 text-sm text-muted-foreground">เวลาออกวันนี้</p>
             <p className="mb-4 text-3xl font-semibold tabular-nums">{today?.time_out ?? "--:--"}</p>
-            <TeacherCheckOutForm disabled={!today?.time_in || Boolean(today?.time_out)} />
+            <TeacherCheckOutForm
+              availableAt={checkOutAvailableAt}
+              disabled={Boolean(holiday) || !today?.time_in || Boolean(today?.time_out)}
+            />
           </CardContent>
         </Card>
       </div>
