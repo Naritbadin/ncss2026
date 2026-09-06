@@ -1,5 +1,5 @@
 [Unit]
-Description=Check NCSS 2026 backup health and disk usage hourly
+Description=Check NCSS 2026 backup health and upload storage hourly
 
 [Timer]
 OnBootSec=10min

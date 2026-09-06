@@ -1062,6 +1062,7 @@ CREATE TABLE IF NOT EXISTS `incoming_document_receipt_counters` (
 
 DROP TABLE IF EXISTS `incoming_documents`;
 CREATE TABLE IF NOT EXISTS `incoming_documents` (
+  `urgency` enum('normal','urgent','very_urgent','most_urgent') NOT NULL DEFAULT 'normal',
   `id` bigint NOT NULL AUTO_INCREMENT,
   `receipt_year_buddhist` smallint unsigned NOT NULL,
   `receipt_number` int unsigned NOT NULL,
@@ -1088,6 +1089,40 @@ CREATE TABLE IF NOT EXISTS `incoming_documents` (
   CONSTRAINT `fk_incoming_documents_work_group` FOREIGN KEY (`work_group_id`) REFERENCES `work_groups` (`id`),
   CONSTRAINT `chk_incoming_documents_receipt_number` CHECK ((`receipt_number` > 0)),
   CONSTRAINT `chk_incoming_documents_receipt_year` CHECK ((`receipt_year_buddhist` between 2400 and 3000))
+);
+
+DROP TABLE IF EXISTS `incoming_document_assignees`;
+CREATE TABLE IF NOT EXISTS `incoming_document_assignees` (
+  `incoming_document_id` bigint NOT NULL,
+  `user_id` bigint NOT NULL,
+  `assigned_by_user_id` bigint NOT NULL,
+  `assigned_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`incoming_document_id`,`user_id`),
+  KEY `idx_incoming_document_assignees_user` (`user_id`,`incoming_document_id`),
+  KEY `fk_incoming_document_assignees_assigned_by` (`assigned_by_user_id`),
+  CONSTRAINT `fk_incoming_document_assignees_assigned_by` FOREIGN KEY (`assigned_by_user_id`) REFERENCES `users` (`id`),
+  CONSTRAINT `fk_incoming_document_assignees_document` FOREIGN KEY (`incoming_document_id`) REFERENCES `incoming_documents` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_incoming_document_assignees_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`)
+);
+
+DROP TABLE IF EXISTS `incoming_document_attachments`;
+CREATE TABLE IF NOT EXISTS `incoming_document_attachments` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `incoming_document_id` bigint NOT NULL,
+  `storage_key` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `original_filename` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `mime_type` varchar(120) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `size_bytes` int unsigned NOT NULL,
+  `sha256` char(64) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `uploaded_by_user_id` bigint NOT NULL,
+  `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_incoming_document_attachments_storage_key` (`storage_key`),
+  KEY `idx_incoming_document_attachments_document` (`incoming_document_id`,`created_at`),
+  KEY `fk_incoming_document_attachments_uploader` (`uploaded_by_user_id`),
+  CONSTRAINT `fk_incoming_document_attachments_document` FOREIGN KEY (`incoming_document_id`) REFERENCES `incoming_documents` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_incoming_document_attachments_uploader` FOREIGN KEY (`uploaded_by_user_id`) REFERENCES `users` (`id`),
+  CONSTRAINT `chk_incoming_document_attachments_size` CHECK ((`size_bytes` > 0))
 );
 
 DROP TABLE IF EXISTS `work_items`;
@@ -1147,5 +1182,38 @@ CREATE TABLE IF NOT EXISTS `work_item_assignees` (
   CONSTRAINT `fk_work_item_assignees_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`),
   CONSTRAINT `fk_work_item_assignees_work_item` FOREIGN KEY (`work_item_id`) REFERENCES `work_items` (`id`) ON DELETE CASCADE
 );
+
+CREATE TABLE IF NOT EXISTS `work_group_members` (
+  work_group_id BIGINT NOT NULL,
+  user_id BIGINT NOT NULL,
+  assigned_by_user_id BIGINT NOT NULL,
+  assigned_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (work_group_id,user_id),
+  KEY idx_work_group_members_user (user_id,work_group_id),
+  CONSTRAINT fk_work_group_members_group FOREIGN KEY (work_group_id) REFERENCES work_groups(id) ON DELETE CASCADE,
+  CONSTRAINT fk_work_group_members_user FOREIGN KEY (user_id) REFERENCES users(id),
+  CONSTRAINT fk_work_group_members_actor FOREIGN KEY (assigned_by_user_id) REFERENCES users(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `upload_cleanup_jobs` (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  storage_key VARCHAR(255) NOT NULL,
+  requested_by_user_id BIGINT NULL,
+  attempts INT UNSIGNED NOT NULL DEFAULT 0,
+  last_error_code VARCHAR(80) NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_upload_cleanup_key (storage_key),
+  CONSTRAINT fk_upload_cleanup_actor FOREIGN KEY (requested_by_user_id) REFERENCES users(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `work_item_daily_dismissals` (
+  work_item_id BIGINT NOT NULL,
+  staff_user_id BIGINT NOT NULL,
+  dismissed_on DATE NOT NULL,
+  PRIMARY KEY (work_item_id,staff_user_id,dismissed_on),
+  KEY idx_work_daily_dismissal_date (dismissed_on),
+  CONSTRAINT fk_work_daily_dismissal_item FOREIGN KEY (work_item_id) REFERENCES work_items(id) ON DELETE CASCADE,
+  CONSTRAINT fk_work_daily_dismissal_staff FOREIGN KEY (staff_user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 SET FOREIGN_KEY_CHECKS = 1;

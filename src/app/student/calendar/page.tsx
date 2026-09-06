@@ -29,7 +29,7 @@ export default async function StudentCalendarPage({ searchParams }: Props) {
     getCalendarMonthData({ month, range }),
     getCalendarAnnouncements(student),
   ]);
-  const { calendarDays, calendarEvents, cells, events } = calendar;
+  const { calendarDays, calendarEvents, calendarWorkItems, cells, events } = calendar;
   const monthLabel = new Intl.DateTimeFormat("th-TH", { month: "long", year: "numeric", timeZone: "Asia/Bangkok" }).format(new Date(`${month}-01T00:00:00+07:00`));
   const now = bangkokNow();
 
@@ -65,6 +65,8 @@ export default async function StudentCalendarPage({ searchParams }: Props) {
           )) : <p className="py-8 text-center text-sm text-muted-foreground">ยังไม่มีกิจกรรมในเดือนนี้</p>}
         </div>
       </section>
+
+      {calendarWorkItems.length ? <section className="space-y-4" aria-labelledby="student-calendar-work-title"><header><h2 className="flex items-center gap-2 font-semibold" id="student-calendar-work-title"><CalendarDays className="h-5 w-5" />งานของโรงเรียนเดือนนี้</h2><p className="mt-1 text-sm text-muted-foreground">รวม {calendarWorkItems.length} งาน</p></header><div className="divide-y rounded-md border bg-card px-4">{calendarWorkItems.map((item) => <article className="py-4" key={item.id}><h3 className="font-medium">{item.title}</h3><p className="mt-1 text-sm text-muted-foreground">{formatCalendarEventDateRange(item.eventDate,item.endDate)} · {item.creatorName}</p>{item.description ? <p className="mt-2 whitespace-pre-line text-sm leading-6">{item.description}</p> : null}</article>)}</div></section> : null}
     </div>
   );
 }

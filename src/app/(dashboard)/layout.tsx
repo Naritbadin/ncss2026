@@ -131,10 +131,31 @@ const navItems: NavItem[] = [
     roles: ["admin", "executive", "teacher", "trainee"],
   },
   {
-    group: "ข้อมูล",
+    group: "งานและเอกสาร",
     href: "/calendar",
     label: "ปฏิทินโรงเรียน",
     icon: "calendar",
+    roles: ["admin", "executive", "teacher", "trainee"],
+  },
+  {
+    group: "งานและเอกสาร",
+    href: "/work",
+    label: "งาน",
+    icon: "briefcase",
+    roles: ["admin", "executive", "teacher", "trainee"],
+  },
+  {
+    group: "งานและเอกสาร",
+    href: "/incoming-documents",
+    label: "หนังสือเข้า",
+    icon: "clipboard-list",
+    roles: ["admin", "executive"],
+  },
+  {
+    group: "งานและเอกสาร",
+    href: "/work/archive",
+    label: "คลังงาน",
+    icon: "database",
     roles: ["admin", "executive", "teacher", "trainee"],
   },
   {

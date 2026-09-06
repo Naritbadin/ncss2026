@@ -4,6 +4,7 @@ import Link from "next/link";
 
 import { verifyTeacherAttendanceFromForm } from "@/actions/attendance";
 import { DailyOperationsOverview, type DashboardStaffSignal } from "@/components/daily-operations-overview";
+import { WorkHomePanel } from "@/components/work-home-panel";
 import { InlineActionForm } from "@/components/inline-action-form";
 import { Button } from "@/components/ui/button";
 import {
@@ -33,6 +34,7 @@ import type { AttendanceRoomSignal } from "@/lib/attendance-dashboard";
 import { db } from "@/lib/db";
 import { bangkokNow, formatThaiDate } from "@/lib/school-time";
 import { activeStaffOnDateSql } from "@/lib/staff-roster";
+import { getWorkItems } from "@/lib/work-management-data";
 
 export const dynamic = "force-dynamic";
 
@@ -252,8 +254,11 @@ function StaffVerificationMobileList({ teachers }: { teachers: TeacherAttendance
 }
 
 export default async function AdminPage() {
-  await requireRole(["admin"]);
-  const { dataHealth, events, roomStats, rooms, staffStats, teachers, today } = await getAdminDashboard();
+  const user = await requireRole(["admin"]);
+  const [{ dataHealth, events, roomStats, rooms, staffStats, teachers, today }, schoolWork] = await Promise.all([
+    getAdminDashboard(),
+    getWorkItems({ actorId: user.id, filters: { assigneeId: null, endDate: null, groupId: null, q: "", startDate: null, status: "all", year: null }, role: user.role }),
+  ]);
   const missingRooms = Number(roomStats.missing_rooms ?? 0);
   const missingCheckin = Number(staffStats.missing_checkin ?? 0);
   const unverified = Number(staffStats.unverified ?? 0);
@@ -293,6 +298,8 @@ export default async function AdminPage() {
         description={<span className="inline-flex items-center gap-2"><CalendarDays className="h-4 w-4" aria-hidden="true" />{formatThaiDate(today)} · งานต่อไปที่ควรทำ: {priorityAction}</span>}
         title="ตรวจงานวันนี้"
       />
+
+      <WorkHomePanel items={schoolWork} />
 
       <section aria-labelledby="admin-inbox-title" className="space-y-3">
         <div>

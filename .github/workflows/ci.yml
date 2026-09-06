@@ -36,6 +36,7 @@ jobs:
       INTEGRATION_DATABASE_URL: mysql://root:test-root-password@127.0.0.1:3306/ncss2026_test
       NEXT_PUBLIC_ENABLE_WEB_VITALS: "0"
       PLAYWRIGHT_EXPECT_HEALTHY_DB: "1"
+      UPLOAD_ROOT: ${{ github.workspace }}/.local/uploads
 
     steps:
       - uses: actions/checkout@v4
@@ -50,6 +51,7 @@ jobs:
       - run: npm run test:unit
       - run: npm run test:migrations
       - run: npm run test:integration
+      - run: npm run test:release-config
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e

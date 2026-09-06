@@ -49,7 +49,7 @@
 ## Milestone 6 — ไฟล์แนบหนังสือเข้า
 
 - เพิ่ม metadata ไฟล์แนบและ private download route
-- รองรับ PDF/JPG/PNG สูงสุด 10 ไฟล์ ไฟล์ละ 10 MB รวม 50 MB
+- รองรับ PDF/DOC/DOCX/JPG/PNG/WebP สูงสุด 10 ไฟล์ ไฟล์ละ 10 MiB รวมไฟล์เดิมและไฟล์ใหม่ไม่เกิน 50 MiB ต่อหนังสือ ตรวจโครงสร้าง Word และไม่รับไฟล์ Word เข้ารหัส
 - ตรวจ content signature, ป้องกันชื่อไฟล์/path traversal และเก็บชื่อเดิมเพื่อแสดงผล
 - จำกัดการดูไฟล์ไว้ที่ admin, ผู้บริหาร, กลุ่มงานหลัก และผู้รับผิดชอบร่วม
 - ตรวจพื้นที่ก่อนเขียนและหยุด upload เมื่อพื้นที่ว่างต่ำกว่า 30 GB
@@ -72,3 +72,14 @@
 - `024`: profile image metadata and persistent storage configuration
 - `025`: work groups, incoming documents, receipt counters, work items, and assignees
 - `026`: incoming-document attachment metadata and storage policy
+- `027`: document urgency, explicit work-group membership, durable file-cleanup jobs, and work-item daily popup dismissal
+
+## สถานะตรวจรอบก่อน release — 3 กันยายน 2569
+
+ขอบเขตข้างต้นเป็นแผน ไม่ใช่หลักฐานว่าผ่าน production แล้ว ผลทดสอบและข้อจำกัดล่าสุดดู [release checklist](./operations-feedback-release-checklist.md) และ [predeploy review](./operations-feedback-predeploy-review-2026-09-03.md)
+
+- สมาชิกกลุ่มงานกำหนดโดย admin ที่ `/work/groups`; ไม่เดาสิทธิ์จากชื่อฝ่ายหรือตำแหน่ง
+- งานที่มีวันที่และเลือกแสดงปฏิทินขึ้น popup รายวันเฉพาะบุคลากรที่อ่านงานนั้นได้ งานที่ซ่อนจะไม่ขึ้น
+- คลังงานค้นได้ทุกสถานะ; ทะเบียนหนังสือและรายการงานแบ่งหน้า 25 รายการ
+- หากลบไฟล์จริงไม่สำเร็จ เก็บงานรอลบและให้ admin ตรวจ/ลองใหม่ได้ ไม่รายงานว่าไฟล์หายแล้ว
+- Manual backup ต้องเก็บฐานข้อมูลและ uploads คู่กัน ดู [release runbook](./operations-feedback-release-runbook.md); ยังไม่ส่ง Google Drive อัตโนมัติ

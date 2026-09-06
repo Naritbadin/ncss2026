@@ -3,7 +3,8 @@
 import type { RowDataPacket } from "mysql2";
 
 import { announcementTargetAudienceFor } from "@/lib/announcements";
-import { requireUser, type CurrentSessionUser } from "@/lib/auth";
+import { requireRole, requireUser, type CurrentSessionUser } from "@/lib/auth";
+import { workReadScope } from "@/lib/work-access-sql";
 import { withTransaction } from "@/lib/db-transaction";
 import { bangkokNow } from "@/lib/school-time";
 
@@ -22,10 +23,16 @@ export async function dismissDailyPopupForToday(announcementIdsInput: number[], 
   const user = await requireUser();
   const announcementIds = validIds(announcementIdsInput, 20);
   const calendarEventIds = validIds(calendarEventIdsInput);
-  if (!announcementIds.length && !calendarEventIds.length) return;
+  const workIds = validIds(calendarEventIdsInput.filter((id) => id < 0).map((id) => -id), 500);
+  if (workIds.length && user.accountType === "staff") await requireRole(["admin", "executive", "teacher", "trainee"]);
+  if (!announcementIds.length && !calendarEventIds.length && !workIds.length) return;
 
   const today = bangkokNow().date;
   await withTransaction(async (connection) => {
+    if (workIds.length && user.accountType === "staff") {
+      const [work] = await connection.execute<RowDataPacket[]>(`SELECT w.id FROM work_items w WHERE w.id IN (${workIds.join(",")}) AND w.is_hidden=0 AND w.show_on_calendar=1 AND w.starts_on<=:today AND COALESCE(w.ends_on,w.starts_on)>=:today AND ${workReadScope(user.role)}`, { today, actorId: user.id });
+      for (const item of work) await connection.execute(`INSERT IGNORE INTO work_item_daily_dismissals(work_item_id,staff_user_id,dismissed_on) VALUES(:id,:actorId,:today)`, { id: item.id, actorId: user.id, today });
+    }
     if (announcementIds.length) {
       const placeholders = announcementIds.map(() => "?").join(",");
       const [rows] = await connection.query<RowDataPacket[]>(

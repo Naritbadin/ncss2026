@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { RowDataPacket } from "mysql2";
-import { AlertTriangle, CheckCircle2, DatabaseZap, ExternalLink, ShieldAlert } from "lucide-react";
+import { AlertTriangle, CheckCircle2, DatabaseZap, ExternalLink, HardDrive, ShieldAlert } from "lucide-react";
 
 import { pageParam, PaginationControls } from "@/components/pagination-controls";
 import { Button } from "@/components/ui/button";
@@ -19,6 +19,11 @@ import {
 import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { clampPage, pageOffset } from "@/lib/pagination";
+import { getUploadStorageHealth, type UploadStorageHealth } from "@/lib/storage-health";
+import { pendingUploadCleanupCount } from "@/lib/upload-cleanup";
+import { retryUploadCleanup } from "@/actions/work-management";
+import { InlineActionForm } from "@/components/inline-action-form";
+import { SubmitButton } from "@/components/ui/submit-button";
 import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -256,7 +261,63 @@ function IssueMobileList({ issues }: { issues: Issue[] }) {
   );
 }
 
+function formatStorageBytes(bytes: number | null) {
+  if (bytes === null || !Number.isFinite(bytes)) return "ตรวจไม่ได้";
+  if (bytes < 1024 ** 3) return `${(bytes / 1024 ** 2).toFixed(0)} MB`;
+  return `${(bytes / 1024 ** 3).toFixed(1)} GB`;
+}
+
+function StorageHealthCard({ health }: { health: UploadStorageHealth }) {
+  const statusLabel = health.status === "ready"
+    ? "พร้อมรับไฟล์"
+    : health.status === "low_space"
+      ? "พื้นที่เหลือน้อย — หยุดรับไฟล์ใหม่"
+      : "ตรวจพื้นที่ไม่ได้ — หยุดรับไฟล์ใหม่";
+  const statusClass = health.status === "ready"
+    ? "bg-emerald-50 text-emerald-700 ring-emerald-100"
+    : health.status === "low_space"
+      ? "bg-amber-50 text-amber-700 ring-amber-100"
+      : "bg-red-50 text-red-700 ring-red-100";
+
+  return (
+    <Card>
+      <CardHeader className="border-b">
+        <CardTitle className="flex items-center gap-2">
+          <HardDrive className="h-5 w-5" />
+          พื้นที่จัดเก็บไฟล์
+        </CardTitle>
+        <CardDescription>
+          ใช้สำหรับรูปประจำตัวและไฟล์แนบหนังสือเข้า ระบบจะหยุดรับไฟล์ใหม่เมื่อพื้นที่ว่างต่ำกว่า 30 GB
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="grid gap-4 pt-5 sm:grid-cols-3 sm:items-center">
+        <div>
+          <p className="text-xs text-muted-foreground">สถานะ</p>
+          <span className={cn("mt-2 inline-flex rounded-full px-2.5 py-1 text-xs font-medium ring-1 ring-inset", statusClass)}>
+            {health.status === "ready" ? <CheckCircle2 className="mr-1 h-3.5 w-3.5" /> : <AlertTriangle className="mr-1 h-3.5 w-3.5" />}
+            {statusLabel}
+          </span>
+        </div>
+        <div>
+          <p className="text-xs text-muted-foreground">พื้นที่ว่าง</p>
+          <p className="mt-1 text-lg font-semibold">{formatStorageBytes(health.freeBytes)}</p>
+        </div>
+        <div>
+          <p className="text-xs text-muted-foreground">พื้นที่ทั้งหมด</p>
+          <p className="mt-1 text-lg font-semibold">{formatStorageBytes(health.totalBytes)}</p>
+        </div>
+        {health.status !== "ready" ? (
+          <p className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 sm:col-span-3">
+            ตรวจสอบพื้นที่จัดเก็บบนเครื่อง VPS และสำรองไฟล์ก่อนลบข้อมูล หากสถานะนี้คงอยู่ การอัปโหลดไฟล์ใหม่จะถูกปฏิเสธเพื่อป้องกันระบบเต็ม
+          </p>
+        ) : null}
+      </CardContent>
+    </Card>
+  );
+}
+
 async function getHealthData(page: number) {
+  const storageHealth = await getUploadStorageHealth();
   const [[activeYearRow]] = await db.execute<RowDataPacket[]>(
     `SELECT id,name FROM academic_years WHERE is_active=TRUE LIMIT 1`,
   );
@@ -322,6 +383,7 @@ async function getHealthData(page: number) {
     issues,
     metrics,
     page: safePage,
+    storageHealth,
     totalIssues,
   };
 }
@@ -330,7 +392,8 @@ export default async function DataHealthPage({ searchParams }: DataHealthPagePro
   await requireRole(["admin"]);
   const params = await searchParams;
   const requestedPage = pageParam(params?.page);
-  const { activeYearName, issues, metrics, page, totalIssues } = await getHealthData(requestedPage);
+  const { activeYearName, issues, metrics, page, storageHealth, totalIssues } = await getHealthData(requestedPage);
+  const pendingCleanup = await pendingUploadCleanupCount();
 
   return (
     <div className="space-y-6">
@@ -353,6 +416,9 @@ export default async function DataHealthPage({ searchParams }: DataHealthPagePro
           value: metric.count,
         }))}
       />
+
+      <StorageHealthCard health={storageHealth} />
+{pendingCleanup > 0 ? <section className="rounded-xl border border-amber-200 bg-amber-50 p-5 text-amber-950"><h2 className="font-semibold">ไฟล์รอลบถาวร {pendingCleanup} รายการ</h2><p className="my-3 text-sm">รายการหนังสือถูกลบแล้ว แต่ไฟล์บางส่วนยังค้าง ระบบจะลองลบอีกครั้งในการตรวจสุขภาพประจำวัน หรือกดตรวจตอนนี้ได้</p><InlineActionForm refreshOnSuccess action={retryUploadCleanup}><SubmitButton pendingText="กำลังตรวจไฟล์..." variant="outline">ลองลบไฟล์ที่ค้างอีกครั้ง</SubmitButton></InlineActionForm></section> : null}
 
       <Card>
         <CardHeader className="border-b">

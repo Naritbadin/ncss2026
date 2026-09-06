@@ -4,6 +4,7 @@ import type { CurrentSessionUser } from "@/lib/auth";
 import { calendarEventDayNumber, calendarEventTotalDays } from "@/lib/calendar-event";
 import { db } from "@/lib/db";
 import { bangkokNow } from "@/lib/school-time";
+import { workReadScope } from "@/lib/work-access-sql";
 
 export type PopupCalendarEvent = {
   id: number;
@@ -49,6 +50,20 @@ export async function getPopupCalendarEvents(user: CurrentSessionUser) {
      ORDER BY e.start_time IS NOT NULL,e.start_time,e.id`,
     { accountId: user.id, today },
   );
+  if (user.accountType === "staff") {
+    const [work] = await db.execute<PopupCalendarEventRow[]>(
+      `SELECT -w.id id,w.title,w.details description,NULL location,'work' event_type,
+        DATE_FORMAT(w.starts_on,'%Y-%m-%d') event_date,DATE_FORMAT(w.ends_on,'%Y-%m-%d') end_date,
+        TIME_FORMAT(w.start_time,'%H:%i') start_time,TIME_FORMAT(w.end_time,'%H:%i') end_time
+       FROM work_items w WHERE w.show_on_calendar=1 AND w.is_hidden=0
+         AND w.starts_on<=:today AND COALESCE(w.ends_on,w.starts_on)>=:today
+         AND ${workReadScope(user.role)}
+         AND NOT EXISTS (SELECT 1 FROM work_item_daily_dismissals d WHERE d.work_item_id=w.id AND d.staff_user_id=:actorId AND d.dismissed_on=:today)
+       ORDER BY w.start_time IS NOT NULL,w.start_time,w.id`,
+      { today, actorId: user.id },
+    );
+    rows.push(...work);
+  }
   return rows.map((row): PopupCalendarEvent => {
     const totalDays = calendarEventTotalDays(row.event_date, row.end_date);
     return {

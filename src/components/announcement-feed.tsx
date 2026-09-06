@@ -1,6 +1,6 @@
-import { Archive, BellRing, CalendarClock } from "lucide-react";
+import { Archive, BellRing, CalendarClock, Trash2 } from "lucide-react";
 
-import { archiveAnnouncement } from "@/actions/announcements";
+import { archiveAnnouncement, deleteAnnouncement } from "@/actions/announcements";
 import { AnnouncementDrawer } from "@/components/announcement-drawer";
 import { announcementAudienceLabel, announcementKindLabel, announcementKindStyles, announcementStatusLabel } from "@/components/announcement-presentation";
 import { InlineActionForm } from "@/components/inline-action-form";
@@ -52,6 +52,10 @@ export function AnnouncementFeed({ announcements, canManage, defaultStartsAt }: 
                         <ConfirmSubmitButton aria-label={`เก็บประกาศ ${announcement.title}`} confirmMessage="เก็บประกาศนี้และหยุดแสดงต่อผู้ใช้หรือไม่" pendingText="..." size="icon" variant="outline"><Archive className="h-4 w-4" aria-hidden="true" /></ConfirmSubmitButton>
                       </InlineActionForm>
                     ) : null}
+                    <InlineActionForm action={deleteAnnouncement} errorMessage="ไม่สามารถลบประกาศได้ อาจถูกลบไปแล้ว" successMessage="ลบประกาศแล้ว">
+                      <input name="announcementId" type="hidden" value={announcement.id} />
+                      <ConfirmSubmitButton aria-label={`ลบประกาศ ${announcement.title}`} confirmMessage="ยืนยันลบประกาศถาวรใช่ไหม? การดำเนินการนี้กู้คืนไม่ได้" pendingText="..." size="icon" variant="destructive"><Trash2 className="h-4 w-4" aria-hidden="true" /></ConfirmSubmitButton>
+                    </InlineActionForm>
                   </div>
                 ) : null}
               </div>

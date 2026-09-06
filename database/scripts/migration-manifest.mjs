@@ -38,4 +38,6 @@ export const migrations = [
   migration("023", "trainee_staff", "apply-trainee-staff.mjs"),
   migration("024", "profile_images", "apply-profile-images.mjs"),
   migration("025", "work_management_foundation", "apply-work-management-foundation.mjs"),
+  migration("026", "incoming_document_assignees_attachments", "apply-incoming-document-assignees-attachments.mjs"),
+  migration("027", "operations_release_hardening", "apply-operations-release-hardening.mjs"),
 ];

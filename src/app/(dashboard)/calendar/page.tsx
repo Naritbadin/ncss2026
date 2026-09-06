@@ -1,4 +1,5 @@
 import { CalendarDays, MapPin, Trash2 } from "lucide-react";
+import Link from "next/link";
 
 import { deleteCalendarEvent, deleteSchoolCalendarDay } from "@/actions/calendar";
 import { saveSchoolCalendarDay } from "@/actions/settings";
@@ -12,6 +13,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { SchoolCalendarGrid } from "@/components/school-calendar-grid";
 import { Select } from "@/components/ui/select";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { WorkSectionNav } from "@/components/work-section-nav";
 import { requireRole } from "@/lib/auth";
 import { getCalendarAnnouncements } from "@/lib/announcement-data";
 import { canManageAnnouncements } from "@/lib/announcements";
@@ -43,7 +45,7 @@ export default async function CalendarPage({ searchParams }: Props) {
     }),
     getCalendarAnnouncements(user),
   ]);
-  const { calendarDays, calendarEvents, cells, days, events } = calendar;
+  const { calendarDays, calendarEvents, calendarWorkItems, cells, days, events } = calendar;
   const monthLabel = new Intl.DateTimeFormat("th-TH", {
     month: "long",
     year: "numeric",
@@ -55,6 +57,7 @@ export default async function CalendarPage({ searchParams }: Props) {
 
   return (
     <div className="space-y-6">
+      <WorkSectionNav activeHref="/calendar" role={user.role} />
       <PageHeader
         actions={
           <>
@@ -125,6 +128,15 @@ export default async function CalendarPage({ searchParams }: Props) {
             )) : <p className="py-8 text-center text-sm text-muted-foreground">ยังไม่มีกิจกรรมในเดือนนี้</p>}
           </div>
       </section>
+
+      {calendarWorkItems.length ? (
+        <section className="space-y-4" aria-labelledby="calendar-work-title">
+          <header><h2 className="flex items-center gap-2 font-semibold" id="calendar-work-title"><CalendarDays className="h-5 w-5" />งานที่แสดงในปฏิทิน</h2><p className="mt-1 text-sm text-muted-foreground">รวม {calendarWorkItems.length} งานในเดือนนี้</p></header>
+          <div className="divide-y rounded-md border bg-card px-4">
+            {calendarWorkItems.map((item) => <Link className="block py-4 hover:text-brand-foreground" href={`/work/${-item.id}`} key={item.id}><p className="font-medium">{item.title}</p><p className="mt-1 text-sm text-muted-foreground">{formatCalendarEventDateRange(item.eventDate,item.endDate)} · {item.creatorName}</p></Link>)}
+          </div>
+        </section>
+      ) : null}
 
       {canManageDays ? (
         <section className="space-y-4" aria-labelledby="calendar-days-title">

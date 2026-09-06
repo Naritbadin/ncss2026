@@ -78,6 +78,20 @@ const fallbackTeacher = teacher ?? await first(
    FROM users u LEFT JOIN teachers t ON t.user_id=u.id AND t.deleted_at IS NULL
    WHERE u.role='teacher' AND ${activeStaffWhere} ORDER BY u.id LIMIT 1`,
 );
+const trainee = await first(
+  `SELECT u.id,u.session_version,'staff' accountType,ca.classroom_id
+   FROM users u
+   INNER JOIN teachers t ON t.user_id=u.id AND t.deleted_at IS NULL
+   LEFT JOIN classroom_advisors ca ON ca.teacher_user_id=u.id
+   WHERE u.role='trainee' AND ${activeStaffWhere}
+     AND (:qaTraineeId IS NULL OR u.id=:qaTraineeId)
+     AND t.training_starts_on IS NOT NULL
+     AND t.training_ends_on IS NOT NULL
+     AND t.training_starts_on<=CURRENT_DATE()
+     AND t.training_ends_on>=CURRENT_DATE()
+   ORDER BY u.id LIMIT 1`,
+  { qaTraineeId: Number(process.env.QA_TRAINEE_ID) || null },
+);
 const student = await first(
   `SELECT sa.id,sa.session_version,'student' accountType,sa.student_id,se.classroom_id,s.class_level
    FROM student_accounts sa
@@ -103,7 +117,18 @@ const teacherStudent = fallbackTeacher?.classroom_id
       { classroomId: fallbackTeacher.classroom_id },
     )
   : null;
+const traineeStudent = trainee?.classroom_id
+  ? await first(
+      `SELECT s.id,se.classroom_id,s.class_level
+       FROM student_enrollments se INNER JOIN students s ON s.id=se.student_id AND s.deleted_at IS NULL
+       WHERE se.classroom_id=:classroomId AND se.status='กำลังศึกษา'
+       ORDER BY se.student_number,s.id LIMIT 1`,
+      { classroomId: trainee.classroom_id },
+    )
+  : null;
 const event = await first("SELECT id FROM school_calendar_events ORDER BY event_date DESC,id DESC LIMIT 1");
+const workItem = await first("SELECT id FROM work_items ORDER BY id DESC LIMIT 1");
+const incomingDocument = await first("SELECT id FROM incoming_documents ORDER BY id DESC LIMIT 1");
 const careRecord = await first(
   `SELECT record_type,id FROM (
      SELECT 'health' record_type,id FROM student_health_records
@@ -120,6 +145,8 @@ const classroomId = Number(sampleStudent.classroom_id);
 const studentId = Number(sampleStudent.id);
 const teacherStudentId = Number(teacherStudent?.id ?? sampleStudent.id);
 const teacherClassroomId = Number(teacherStudent?.classroom_id ?? sampleStudent.classroom_id);
+const traineeStudentId = Number(traineeStudent?.id ?? sampleStudent.id);
+const traineeClassroomId = Number(traineeStudent?.classroom_id ?? sampleStudent.classroom_id);
 const level = encodeURIComponent(String(sampleStudent.class_level));
 
 const sharedStaffRoutes = [
@@ -132,6 +159,8 @@ const sharedStaffRoutes = [
   `/information/levels/${level}`,
   `/information/students/${studentId}`,
   "/people",
+  "/work",
+  "/work/archive",
   `/people/staff/${fallbackTeacher.id}`,
   `/people/students/${studentId}`,
   "/reports/attendance",
@@ -140,13 +169,38 @@ const sharedStaffRoutes = [
   `/reports/staff/people/${fallbackTeacher.id}`,
 ];
 
+function teacherLikeRole(account, name, assignedStudentId, assignedClassroomId) {
+  return {
+    account,
+    deniedRoutes: ["/admin/import-export", "/executive", "/student", "/work/new"],
+    home: "/teacher",
+    name,
+    releaseRoutes: ["/teacher", "/homeroom", "/student-care", "/work", "/work/archive", "/incoming-documents"],
+    routes: [
+      ...sharedStaffRoutes.filter((route) => !route.startsWith("/reports/staff/people/")),
+      `/reports/staff/people/${account.id}`,
+      "/homeroom",
+      "/incoming-documents",
+      `/reports/attendance/students/${assignedStudentId}?classroomId=${assignedClassroomId}`,
+      "/sdq/teacher",
+      `/sdq/teacher/assess/${assignedStudentId}`,
+      "/sdq/teacher/status",
+      `/sdq/teacher/students/${assignedStudentId}`,
+      "/student-care",
+      `/student-care/students/${assignedStudentId}`,
+      "/student-access",
+      "/teacher",
+    ],
+  };
+}
+
 const roleRoutes = [
   {
     account: admin,
     deniedRoutes: ["/student"],
     home: "/teacher",
     name: "admin",
-    releaseRoutes: ["/admin", "/admin/import-export", "/admin/people", "/calendar"],
+    releaseRoutes: ["/admin", "/admin/import-export", "/admin/people", "/calendar", "/incoming-documents", "/incoming-documents/new", "/work", "/work/archive", "/work/new"],
     routes: [
       ...sharedStaffRoutes,
       "/admin",
@@ -167,6 +221,9 @@ const roleRoutes = [
       ...(event ? [`/calendar/events/${event.id}/edit`] : []),
       "/executive",
       "/homeroom",
+      "/incoming-documents",
+      "/incoming-documents/new",
+      ...(incomingDocument ? [`/incoming-documents/${incomingDocument.id}`] : []),
       `/reports/attendance/students/${studentId}?classroomId=${classroomId}`,
       "/reports/sdq",
       `/reports/sdq/classrooms/${classroomId}`,
@@ -179,6 +236,8 @@ const roleRoutes = [
       `/student-care/students/${studentId}`,
       "/student-access",
       "/teacher",
+      "/work/new",
+      ...(workItem ? [`/work/${workItem.id}`] : []),
     ],
   },
   {
@@ -186,7 +245,7 @@ const roleRoutes = [
     deniedRoutes: ["/admin/import-export", "/homeroom", "/student"],
     home: "/executive",
     name: "executive",
-    releaseRoutes: ["/calendar", "/executive", "/reports/attendance", "/reports/sdq"],
+    releaseRoutes: ["/calendar", "/executive", "/incoming-documents", "/reports/attendance", "/reports/sdq", "/work", "/work/archive", "/work/new"],
     routes: [
       "/account/password",
       "/account/profile",
@@ -195,6 +254,9 @@ const roleRoutes = [
       "/executive",
       "/help",
       "/information",
+      "/incoming-documents",
+      "/incoming-documents/new",
+      ...(incomingDocument ? [`/incoming-documents/${incomingDocument.id}`] : []),
       `/information/classrooms/${classroomId}`,
       `/information/levels/${level}`,
       `/information/students/${studentId}`,
@@ -209,29 +271,14 @@ const roleRoutes = [
       `/reports/sdq/students/${studentId}`,
       "/reports/staff",
       `/reports/staff/people/${fallbackTeacher.id}`,
+      "/work",
+      "/work/archive",
+      "/work/new",
+      ...(workItem ? [`/work/${workItem.id}`] : []),
     ],
   },
-  {
-    account: fallbackTeacher,
-    deniedRoutes: ["/admin/import-export", "/executive", "/student"],
-    home: "/teacher",
-    name: "teacher",
-    releaseRoutes: ["/teacher", "/homeroom", "/student-care"],
-    routes: [
-      ...sharedStaffRoutes.filter((route) => !route.startsWith("/reports/staff/people/")),
-      `/reports/staff/people/${fallbackTeacher.id}`,
-      "/homeroom",
-      `/reports/attendance/students/${teacherStudentId}?classroomId=${teacherClassroomId}`,
-      "/sdq/teacher",
-      `/sdq/teacher/assess/${teacherStudentId}`,
-      "/sdq/teacher/status",
-      `/sdq/teacher/students/${teacherStudentId}`,
-      "/student-care",
-      `/student-care/students/${teacherStudentId}`,
-      "/student-access",
-      "/teacher",
-    ],
-  },
+  teacherLikeRole(fallbackTeacher, "teacher", teacherStudentId, teacherClassroomId),
+  ...(trainee ? [teacherLikeRole(trainee, "trainee", traineeStudentId, traineeClassroomId)] : []),
   {
     account: student,
     deniedRoutes: ["/admin/import-export", "/people", "/reports/attendance"],
@@ -259,6 +306,10 @@ const viewports = [
   { height: 1000, name: "desktop", width: 1440 },
 ];
 const onlyRole = process.env.QA_ROLE?.trim();
+if (onlyRole && !roleRoutes.some((item) => item.name === onlyRole)) {
+  await pool.end();
+  throw new Error(`No eligible QA account for role: ${onlyRole}. No role checks were run.`);
+}
 const onlyRoute = process.env.QA_ROUTE?.trim();
 const onlyViewport = process.env.QA_VIEWPORT?.trim();
 const authorizationOnly = process.env.QA_AUTHORIZATION_ONLY === "1";
@@ -409,7 +460,16 @@ for (const role of roleRoutes.filter((item) => !onlyRole || item.name === onlyRo
 
           page.once("dialog", (dialog) => dialog.accept());
           await page.getByRole("button", { name: `เก็บประกาศ ${qaManagedAnnouncementTitle} แก้ไขแล้ว` }).click();
-          await page.getByText("เก็บถาวร", { exact: true }).waitFor();
+          const managedAnnouncement = page.getByRole("article").filter({ hasText: `${qaManagedAnnouncementTitle} แก้ไขแล้ว` });
+          await managedAnnouncement.getByText("เก็บถาวร", { exact: true }).waitFor();
+
+          page.once("dialog", (dialog) => dialog.accept());
+          await managedAnnouncement.getByRole("button", { name: `ลบประกาศ ${qaManagedAnnouncementTitle} แก้ไขแล้ว` }).click();
+          await page.waitForURL(/\/calendar(?:#announcements)?$/);
+          await page.waitForLoadState("networkidle");
+          if (await page.getByRole("heading", { name: `${qaManagedAnnouncementTitle} แก้ไขแล้ว` }).count()) {
+            throw new Error("managed announcement was not deleted");
+          }
         }
 
         if (exerciseHomeroomDraft && finalPath === "/homeroom") {

@@ -45,6 +45,32 @@ try {
   );
   assert.equal(dmcEnrichmentColumns.length, 2, "DMC enrichment columns must be available");
 
+  const [incomingDocumentTables] = await connection.query(
+    `SELECT table_name
+     FROM information_schema.tables
+     WHERE table_schema=DATABASE()
+       AND table_name IN ('incoming_document_assignees','incoming_document_attachments','work_group_members','upload_cleanup_jobs','work_item_daily_dismissals')
+       AND table_type='BASE TABLE'`,
+  );
+  assert.deepEqual(
+    new Set(incomingDocumentTables.map((row) => String(row.TABLE_NAME || row.table_name))),
+    new Set(["incoming_document_assignees", "incoming_document_attachments", "work_group_members", "upload_cleanup_jobs", "work_item_daily_dismissals"]),
+    "incoming-document assignment and attachment tables must be available",
+  );
+
+  const [attachmentConstraints] = await connection.query(
+    `SELECT constraint_name
+     FROM information_schema.table_constraints
+     WHERE constraint_schema=DATABASE()
+       AND table_name='incoming_document_attachments'
+       AND constraint_name IN ('fk_incoming_document_attachments_document','fk_incoming_document_attachments_uploader')`,
+  );
+  assert.deepEqual(
+    new Set(attachmentConstraints.map((row) => String(row.CONSTRAINT_NAME || row.constraint_name))),
+    new Set(["fk_incoming_document_attachments_document", "fk_incoming_document_attachments_uploader"]),
+    "incoming-document attachments must remain private and linked to their owner records",
+  );
+
   const [careDeleteColumns] = await connection.query(
     `SELECT table_name,column_name
      FROM information_schema.columns

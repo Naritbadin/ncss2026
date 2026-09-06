@@ -65,7 +65,7 @@ src/app/                  routes, layouts, API และ route handlers
 src/actions/              server actions และ mutation
 src/components/           shared UI และฟอร์ม
 src/lib/                  authentication, domain rules, queries และ PDF
-database/migrations/      migration ตามลำดับ 001-020
+database/migrations/      migration ตามลำดับ 001-026
 database/scripts/         migration runners, imports และ integration checks
 assets/pdf/               แม่แบบ PDF และฟอนต์ฝั่งเซิร์ฟเวอร์
 scripts/                  QA, performance และ asset checks

@@ -3,6 +3,7 @@ import type { RowDataPacket } from "mysql2";
 import { AlertCircle, BarChart3, CalendarDays, CheckCircle2, ClipboardCheck, Clock3, LogOut, UsersRound } from "lucide-react";
 
 import { TeacherCheckInForm, TeacherCheckOutForm } from "@/components/teacher-time-form";
+import { WorkHomePanel } from "@/components/work-home-panel";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -14,6 +15,7 @@ import { db } from "@/lib/db";
 import { bangkokNow, formatThaiDate, isWeekend } from "@/lib/school-time";
 import { staffCheckoutAvailableAt, staffSelfCheckoutDecision } from "@/lib/staff-checkout-policy";
 import { hasTeacherPermissions } from "@/lib/staff-role";
+import { getWorkItems } from "@/lib/work-management-data";
 
 export const dynamic = "force-dynamic";
 
@@ -34,7 +36,7 @@ type HomeroomTask = RowDataPacket & {
 export default async function TeacherPage() {
   const user = await requireRole(["admin", "teacher", "trainee"]);
   const now = bangkokNow();
-  const [[history], [calendarDays], [homeroomTasks]] = await Promise.all([
+  const [[history], [calendarDays], [homeroomTasks], assignedWork] = await Promise.all([
     db.execute<History[]>(
       `SELECT DATE_FORMAT(attendance_date,'%Y-%m-%d') attendance_date,time_in,time_out,status,is_verified
        FROM teacher_attendance
@@ -59,6 +61,7 @@ export default async function TeacherPage() {
           { date: now.date, userId: user.id },
         )
       : Promise.resolve([[] as HomeroomTask[], []]),
+    getWorkItems({ actorId: user.id, filters: { assigneeId: null, endDate: null, groupId: null, q: "", startDate: null, status: "all", year: null }, role: user.role }),
   ]);
   const today = history.find((item) => item.attendance_date === now.date);
   const calendarDay = calendarDays[0];
@@ -103,6 +106,8 @@ export default async function TeacherPage() {
         description={<span className="inline-flex items-center gap-2"><CalendarDays className="h-4 w-4" aria-hidden="true" />{formatThaiDate(now.date)}</span>}
         title="งานวันนี้"
       />
+
+      <WorkHomePanel items={assignedWork} />
 
       {holiday ? (
         <div className="panel-surface rounded-lg bg-surface p-4 text-sm">
