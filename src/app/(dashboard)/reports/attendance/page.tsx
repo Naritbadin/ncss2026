@@ -40,7 +40,7 @@ type TermRangeRow = RowDataPacket & { ends_on: string; starts_on: string };
 type CalendarDayRow = RowDataPacket & { calendar_date: string; day_type: "holiday" | "school_day" };
 type PersonRow = RowDataPacket & {
   id: number; student_number: number | null; student_code: string; fullname: string;
-  status: string | null; note: string | null; present_count: number; authorized_late_count: number; late_count: number; leave_count: number; absent_count: number; total_count: number;
+  status: string | null; note: string | null; present_count: number; activity_count: number; authorized_late_count: number; late_count: number; leave_count: number; absent_count: number; total_count: number;
 };
 type Props = { searchParams?: Promise<{ classroomId?: string; date?: string; focus?: string; mode?: string; month?: string; page?: string; view?: string }> };
 
@@ -68,7 +68,7 @@ function AttendancePersonMobileList({
   return (
     <div className="divide-y overflow-hidden rounded-md border bg-card md:hidden">
       {people.map((person) => {
-        const attended = Number(person.present_count) + Number(person.authorized_late_count) + Number(person.late_count);
+        const attended = Number(person.present_count) + Number(person.activity_count) + Number(person.authorized_late_count) + Number(person.late_count);
         const total = Number(person.total_count);
         const attendanceRate = total ? `${Math.round((attended / total) * 100)}%` : "-";
 
@@ -94,7 +94,8 @@ function AttendancePersonMobileList({
 
             {view === "monthly" ? (
               <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 rounded-lg bg-muted/55 p-3 text-sm sm:grid-cols-3">
-                <MobileAttendanceMetric label="มาปกติ" tone="success" value={person.present_count} />
+                <MobileAttendanceMetric label="มาเรียน" tone="success" value={person.present_count} />
+                <MobileAttendanceMetric label="กิจกรรม" tone="info" value={person.activity_count} />
                 <MobileAttendanceMetric label="ขอเข้าสาย" tone="info" value={person.authorized_late_count} />
                 <MobileAttendanceMetric label="สาย" tone="warning" value={person.late_count} />
                 <MobileAttendanceMetric label="ลา" tone="info" value={person.leave_count} />
@@ -152,12 +153,12 @@ function AttendancePersonDesktopTable({
   people: PersonRow[];
   view: "daily" | "monthly";
 }) {
-  const columnCount = view === "daily" ? 3 : 7;
+  const columnCount = view === "daily" ? 3 : 8;
 
   return (
     <div className="hidden md:block">
       <Table
-        className={view === "monthly" ? "min-w-[920px]" : "min-w-[720px]"}
+        className={view === "monthly" ? "min-w-[1020px]" : "min-w-[720px]"}
         containerClassName="max-h-[70vh] border"
         scrollLabel="ตารางประวัติการมาเรียนรายบุคคล"
       >
@@ -175,11 +176,12 @@ function AttendancePersonDesktopTable({
             <>
               <TableRow>
                 <TableHead className="sticky left-0 z-20 min-w-60 bg-table-header" rowSpan={2}>นักเรียน</TableHead>
-                <TableHead className="border-l text-center text-foreground" colSpan={5} scope="colgroup">ผลรายเดือน (วัน)</TableHead>
+                <TableHead className="border-l text-center text-foreground" colSpan={6} scope="colgroup">ผลรายเดือน (วัน)</TableHead>
                 <TableHead className="w-32 text-right" rowSpan={2}>อัตรามาเรียน</TableHead>
               </TableRow>
               <TableRow>
-                <TableHead className="w-28 text-right text-emerald-800">มาปกติ</TableHead>
+                <TableHead className="w-28 text-right text-emerald-800">มาเรียน</TableHead>
+                <TableHead className="w-24 text-right text-cyan-900">กิจกรรม</TableHead>
                 <TableHead className="w-28 text-right text-sky-900">ขอเข้าสาย</TableHead>
                 <TableHead className="w-24 text-right text-amber-900">สาย</TableHead>
                 <TableHead className="w-24 text-right text-sky-900">ลา</TableHead>
@@ -190,7 +192,7 @@ function AttendancePersonDesktopTable({
         </TableHeader>
         <TableBody>
           {people.length ? people.map((person) => {
-            const attended = Number(person.present_count) + Number(person.authorized_late_count) + Number(person.late_count);
+            const attended = Number(person.present_count) + Number(person.activity_count) + Number(person.authorized_late_count) + Number(person.late_count);
             const attendanceRate = formatAttendancePercentage(attendancePercentage(attended, Number(person.total_count)));
             return (
               <TableRow className="group" key={person.id}>
@@ -215,6 +217,7 @@ function AttendancePersonDesktopTable({
                 ) : (
                   <>
                     <AttendanceNumberCell tone="success" value={person.present_count} />
+                    <AttendanceNumberCell tone="info" value={person.activity_count} />
                     <AttendanceNumberCell tone="info" value={person.authorized_late_count} />
                     <AttendanceNumberCell tone="warning" value={person.late_count} />
                     <AttendanceNumberCell tone="info" value={person.leave_count} />
@@ -260,7 +263,7 @@ export default async function AttendanceReportPage({ searchParams }: Props) {
   const classroomId = classroom?.id ?? 0;
   const [overview] = !hasTeacherPermissions(user.role) && view === "daily"
     ? await db.execute<OverviewRow[]>(`SELECT c.id,c.name,c.class_level,c.room,COUNT(DISTINCT se.student_id) student_count,sas.id session_id,
-       COUNT(DISTINCT CASE WHEN sar.status='มาเรียน' THEN sar.id END) present_count,
+       COUNT(DISTINCT CASE WHEN sar.status IN ('มาเรียน','กิจกรรม') THEN sar.id END) present_count,
        COUNT(DISTINCT CASE WHEN sar.status='ขออนุญาตเข้าสาย' THEN sar.id END) authorized_late_count,
        COUNT(DISTINCT CASE WHEN sar.status='สาย' THEN sar.id END) late_count,
        COUNT(DISTINCT CASE WHEN sar.status IN ('ลาป่วย','ลากิจ') THEN sar.id END) leave_count,
@@ -295,14 +298,14 @@ export default async function AttendanceReportPage({ searchParams }: Props) {
     ? await db.execute<PersonRow[]>(
         view === "daily"
           ? `SELECT s.id,se.student_number,s.student_code,CONCAT(s.prefix,s.firstname,' ',s.lastname) fullname,sar.status,sar.note,
-             0 present_count,0 authorized_late_count,0 late_count,0 leave_count,0 absent_count,0 total_count
+             0 present_count,0 activity_count,0 authorized_late_count,0 late_count,0 leave_count,0 absent_count,0 total_count
              FROM student_enrollments se INNER JOIN students s ON s.id=se.student_id
              INNER JOIN academic_years ay ON ay.id=se.academic_year_id AND ay.is_active=TRUE
              LEFT JOIN student_attendance_sessions sas ON sas.classroom_id=se.classroom_id AND sas.attendance_date=:date
              LEFT JOIN student_attendance_records sar ON sar.session_id=sas.id AND sar.student_id=s.id
              WHERE se.classroom_id=:classroomId AND se.status='กำลังศึกษา' ORDER BY se.student_number`
           : `SELECT s.id,se.student_number,s.student_code,CONCAT(s.prefix,s.firstname,' ',s.lastname) fullname,NULL status,NULL note,
-             SUM(sar.status='มาเรียน') present_count,
+             SUM(sar.status='มาเรียน') present_count,SUM(sar.status='กิจกรรม') activity_count,
              SUM(sar.status='ขออนุญาตเข้าสาย') authorized_late_count,SUM(sar.status='สาย') late_count,
              SUM(sar.status IN ('ลาป่วย','ลากิจ')) leave_count,SUM(sar.status='ขาด') absent_count,
              COUNT(sar.id) total_count
@@ -367,7 +370,8 @@ export default async function AttendanceReportPage({ searchParams }: Props) {
   const total = Object.values(counts).reduce((sum, value) => sum + Number(value), 0);
   const authorizedLateCount = Number(counts["ขออนุญาตเข้าสาย"] ?? 0);
   const ordinaryPresentCount = Number(counts["มาเรียน"] ?? 0);
-  const presentCount = ordinaryPresentCount + authorizedLateCount;
+  const activityCount = Number(counts["กิจกรรม"] ?? 0);
+  const presentCount = ordinaryPresentCount + activityCount + authorizedLateCount;
   const lateCount = Number(counts["สาย"] ?? 0);
   const leaveCount = Number(counts["ลาป่วย"] ?? 0) + Number(counts["ลากิจ"] ?? 0);
   const absentCount = Number(counts["ขาด"] ?? 0);
@@ -380,7 +384,7 @@ export default async function AttendanceReportPage({ searchParams }: Props) {
     expectedDays,
     late: lateCount,
     leave: leaveCount,
-    present: ordinaryPresentCount,
+    present: ordinaryPresentCount + activityCount,
     studentCount: peopleTotal,
     total,
   });
@@ -443,8 +447,9 @@ export default async function AttendanceReportPage({ searchParams }: Props) {
               value={monthlySummary.recordedStudentDays}
             />
           </section>
-          <MetricStrip className="lg:grid-cols-5" items={[
+          <MetricStrip className="lg:grid-cols-6" items={[
             { detail: total ? `มาเรียน ${attendedCount.toLocaleString("th-TH")} จาก ${total.toLocaleString("th-TH")} ผลที่บันทึก` : "ยังไม่มีผลเช็กชื่อ", label: "อัตรามาเรียน", tone: "success", value: formatAttendancePercentage(monthlySummary.attendanceRate) },
+            { detail: `${activityCount.toLocaleString("th-TH")} รายการ`, label: "กิจกรรม", tone: "info", value: formatAttendancePercentage(attendancePercentage(activityCount, total)) },
             { detail: `${authorizedLateCount.toLocaleString("th-TH")} รายการ`, label: "ขออนุญาตเข้าสาย", tone: "info", value: formatAttendancePercentage(monthlySummary.authorizedLateRate) },
             { detail: `${lateCount.toLocaleString("th-TH")} รายการ`, label: "สาย", tone: "warning", value: formatAttendancePercentage(monthlySummary.lateRate) },
             { detail: `${leaveCount.toLocaleString("th-TH")} รายการ`, label: "ลา", tone: "info", value: formatAttendancePercentage(monthlySummary.leaveRate) },
@@ -452,9 +457,10 @@ export default async function AttendanceReportPage({ searchParams }: Props) {
           ]} />
         </div>
       ) : (
-        <MetricStrip className="lg:grid-cols-6" items={[
+        <MetricStrip className="lg:grid-cols-7" items={[
           { detail: total ? `อัตรามาเรียน ${attendanceRate}%` : "ยังไม่มีข้อมูล", label: "ผลที่บันทึก", tone: "info", value: total.toLocaleString("th-TH") },
-          { detail: "รวมผู้ขออนุญาตเข้าสาย", label: "มาเรียนรวม", tone: "success", value: presentCount.toLocaleString("th-TH") },
+          { detail: `กิจกรรม ${activityCount.toLocaleString("th-TH")} · ขอเข้าสาย ${authorizedLateCount.toLocaleString("th-TH")}`, label: "มาเรียนรวม", tone: "success", value: presentCount.toLocaleString("th-TH") },
+          { label: "กิจกรรม", tone: "info", value: activityCount.toLocaleString("th-TH") },
           { label: "ขออนุญาตเข้าสาย", tone: "info", value: authorizedLateCount.toLocaleString("th-TH") },
           { label: "สาย", tone: "warning", value: lateCount.toLocaleString("th-TH") },
           { label: "ลา", tone: "info", value: leaveCount.toLocaleString("th-TH") },

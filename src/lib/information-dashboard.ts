@@ -210,7 +210,7 @@ export async function getInformationRooms(academicYearId: number) {
      LEFT JOIN (
        SELECT sas.classroom_id,
               COUNT(sar.id) recorded_count,
-              SUM(CASE WHEN sar.status='มาเรียน' THEN 1 ELSE 0 END) present_count,
+              SUM(CASE WHEN sar.status IN ('มาเรียน','กิจกรรม') THEN 1 ELSE 0 END) present_count,
               SUM(CASE WHEN sar.status='ขออนุญาตเข้าสาย' THEN 1 ELSE 0 END) authorized_late_count,
               SUM(CASE WHEN sar.status='สาย' THEN 1 ELSE 0 END) late_count,
               SUM(CASE WHEN sar.status IN ('ลาป่วย','ลากิจ') THEN 1 ELSE 0 END) leave_count,
@@ -273,7 +273,7 @@ export async function getClassroomStudents({
   const attendanceJoin = `LEFT JOIN (
          SELECT sar.student_id,
                 COUNT(sar.id) recorded_count,
-                SUM(CASE WHEN sar.status='มาเรียน' THEN 1 ELSE 0 END) present_count,
+                SUM(CASE WHEN sar.status IN ('มาเรียน','กิจกรรม') THEN 1 ELSE 0 END) present_count,
                 SUM(CASE WHEN sar.status='ขออนุญาตเข้าสาย' THEN 1 ELSE 0 END) authorized_late_count,
                 SUM(CASE WHEN sar.status='สาย' THEN 1 ELSE 0 END) late_count,
                 SUM(CASE WHEN sar.status IN ('ลาป่วย','ลากิจ') THEN 1 ELSE 0 END) leave_count,
@@ -344,7 +344,7 @@ export async function getClassroomTrend(academicYearId: number, classroomId: num
   const [rows] = await db.execute<TrendRow[]>(
     `SELECT DATE_FORMAT(sas.attendance_date,'%Y-%m-%d') attendance_date,
             COUNT(sar.id) recorded_count,
-            SUM(CASE WHEN sar.status='มาเรียน' THEN 1 ELSE 0 END) present_count,
+            SUM(CASE WHEN sar.status IN ('มาเรียน','กิจกรรม') THEN 1 ELSE 0 END) present_count,
             SUM(CASE WHEN sar.status='ขออนุญาตเข้าสาย' THEN 1 ELSE 0 END) authorized_late_count,
             SUM(CASE WHEN sar.status='สาย' THEN 1 ELSE 0 END) late_count,
             SUM(CASE WHEN sar.status IN ('ลาป่วย','ลากิจ') THEN 1 ELSE 0 END) leave_count,
@@ -406,7 +406,7 @@ export async function getStudentInsights(academicYearId: number, studentId: numb
       recorded_count: number;
     })[]>(
       `SELECT COUNT(sar.id) recorded_count,
-              SUM(CASE WHEN sar.status='มาเรียน' THEN 1 ELSE 0 END) present_count,
+              SUM(CASE WHEN sar.status IN ('มาเรียน','กิจกรรม') THEN 1 ELSE 0 END) present_count,
               SUM(CASE WHEN sar.status='ขออนุญาตเข้าสาย' THEN 1 ELSE 0 END) authorized_late_count,
               SUM(CASE WHEN sar.status='สาย' THEN 1 ELSE 0 END) late_count,
               SUM(CASE WHEN sar.status IN ('ลาป่วย','ลากิจ') THEN 1 ELSE 0 END) leave_count,

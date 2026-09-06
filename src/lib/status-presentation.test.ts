@@ -13,6 +13,7 @@ test("staff attendance statuses use distinct semantic presentations", () => {
 });
 
 test("student and workflow statuses retain text-independent semantic meaning", () => {
+  assert.deepEqual(statusPresentation("กิจกรรม"), { icon: "briefcase", tone: "official" });
   assert.deepEqual(statusPresentation("ขออนุญาตเข้าสาย"), { icon: "clock", tone: "info" });
   assert.deepEqual(statusPresentation("รอตรวจสอบ"), { icon: "pending", tone: "review" });
   assert.deepEqual(statusPresentation("ตรวจสอบแล้ว"), { icon: "success", tone: "success" });

@@ -53,7 +53,7 @@ function ChartTooltip({ active, payload }: { active?: boolean; payload?: Array<{
       </div>
       <p className="mt-1 text-muted-foreground">นักเรียนทั้งหมด {room.studentCount} คน</p>
       <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 tabular-nums">
-        <span>มาเรียน {room.present}</span><span>ขอเข้าสาย {room.authorizedLate}</span>
+        <span>มาเรียน/กิจกรรม {room.present}</span><span>ขอเข้าสาย {room.authorizedLate}</span>
         <span>สาย {room.late}</span>
         <span>ลา {room.leave}</span><span>ขาด {room.absent}</span>
         <span className="col-span-2">ยังไม่บันทึก {room.unrecorded}</span>

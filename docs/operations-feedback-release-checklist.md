@@ -17,9 +17,13 @@ Updated: 2026-09-07 (Asia/Bangkok). App verification is local; isolated database
 
 Migration **027** adds urgency, group membership, cleanup queue and work popup dismissals. Applied to dev, dedicated clean test and isolated populated restore databases. Production remains at 021 according to operator evidence.
 
+Migration **028** adds the student attendance status “กิจกรรม”. It counts as attendance while remaining visible as its own status in selection, summaries, exports and reports. Dependency security updates are constrained to compatible releases: Next.js 15.5.25, mysql2 3.24.3, eslint-config-next 15.5.25 and patched PostCSS transitive dependencies. Production remains at 021 pending deployment of v2.6.1.
+
 ## Test evidence
 
 - **2026-09-07 final `npm run verify:release` passed (exit 0):** lint, typecheck, 210 unit tests, 27-migration manifest, dedicated test integration at 027, release configuration, production build, performance budget for 69 routes, image assets and PDF assets. This supersedes the earlier note that the full command had not been rerun.
+- **2026-09-07 v2.6.1 final `npm run verify:release` passed (exit 0):** lint, typecheck, 211 unit tests, 28-migration manifest, dedicated test integration at 028, release configuration, Next.js 15.5.25 production build, performance budget for 69 routes, image assets and PDF assets. `npm audit` reports zero known vulnerabilities across production and development dependencies.
+- **2026-09-07 migration 028 populated rehearsal passed:** upgraded isolated `ncss2026_restore_20260906_test` from 027 to 028, then integration smoke passed at 028. Student and user counts remain 362 and 28; production was not modified.
 
 - Full unit suite: **210/210 passed**, zero skipped. Safe feedback tests rerun after the final feedback change: 3/3 passed.
 - Lint, TypeScript, production build and migration manifest passed: **27 migrations**, 20 required schema tables. Static checks are not clean-database integration.
@@ -49,11 +53,11 @@ Operator evidence 2026-09-06: backup `/opt/ncss2026/mysql/backups/automatic/2026
 
 VPS evidence supplied by the operator on 2026-09-06: current release v2.5.0; service active and local health healthy; latest production migration 021; 53 InnoDB tables totaling approximately 4.28 MiB; 167 GiB free; persistent uploads directory absent. Service reports User=ncss, ProtectSystem=full, ReadWritePaths=current/.next/cache. Nginx syntax passes and three timers are scheduled. This confirms migration 022–027 are pending, but does not establish effective upload limits or filesystem write access. Operator authorized continuing with website available: do not use the maintenance/stopped-app snapshot script unchanged. First verify an online InnoDB backup and restore separately; inventory any existing file sources before claiming a paired file backup.
 
-1. **Database gates resolved:** clean integration and populated 021–027 upgrade rehearsal passed. Keep dedicated test credentials separate from app credentials.
+1. **Database gates resolved:** clean integration and populated 021–028 upgrade rehearsal passed. Keep dedicated test credentials separate from app credentials.
 2. **Release authorized:** operator authorized release preparation on 2026-09-07. Remote CI and the final release verification result must be recorded separately from prior tests.
 3. **VPS preflight mostly resolved:** 167 GiB free, persistent directory ncss:ncss 0750 and writable, Nginx 60m validated/reloaded. Actual authenticated upload under the application service remains a post-deploy gate.
 4. **Backup:** SQL backup integrity and isolated restore passed. No pre-existing persistent uploads were available to restore; do not claim attachment restore was tested. Refresh backup immediately before deployment. Future backups must include uploads as a coordinated pair with the database.
-5. **Deployment pending:** operator will deploy through PuTTY. Run all pending migrations 022–027, verify repeat has no pending migrations, and check public health plus authenticated workflows. The existing deploy script does not migrate. See [release runbook](./operations-feedback-release-runbook.md).
+5. **Deployment pending:** operator will deploy v2.6.1 through PuTTY. Run all pending migrations 022–028, verify repeat has no pending migrations, and check public health plus authenticated workflows. The existing deploy script does not migrate. See [release runbook](./operations-feedback-release-runbook.md).
 
 ## Operational notes
 

@@ -121,7 +121,7 @@ async function getAttendanceRows(
     : "";
 
   const statusWhere = {
-    all: "sar.status <> 'มาเรียน'",
+    all: "sar.status NOT IN ('มาเรียน', 'กิจกรรม')",
     "authorized-late": "sar.status = 'ขออนุญาตเข้าสาย'",
     late: "sar.status = 'สาย'",
     leave: "sar.status IN ('ลาป่วย', 'ลากิจ')",

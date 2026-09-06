@@ -34,6 +34,20 @@ try {
   assert.ok(latestMigration, "migration manifest must not be empty");
   assert.equal(String(migrationRows[0]?.version), latestMigration, "all migrations must be applied");
 
+  const [attendanceStatusColumns] = await connection.query(
+    `SELECT table_name,column_type
+     FROM information_schema.columns
+     WHERE table_schema=DATABASE()
+       AND table_name IN ('student_attendance','student_attendance_records')
+       AND column_name='status'`,
+  );
+  assert.equal(attendanceStatusColumns.length, 2, "student attendance status columns must exist");
+  for (const column of attendanceStatusColumns) {
+    const tableName = String(column.TABLE_NAME || column.table_name);
+    const columnType = String(column.COLUMN_TYPE || column.column_type);
+    assert.match(columnType, /กิจกรรม/, `${tableName} must support activity status`);
+  }
+
   const [dmcEnrichmentColumns] = await connection.query(
     `SELECT table_name,column_name
      FROM information_schema.columns

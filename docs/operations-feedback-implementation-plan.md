@@ -73,6 +73,7 @@
 - `025`: work groups, incoming documents, receipt counters, work items, and assignees
 - `026`: incoming-document attachment metadata and storage policy
 - `027`: document urgency, explicit work-group membership, durable file-cleanup jobs, and work-item daily popup dismissal
+- `028`: student attendance activity status; counted as attended and shown as its own status
 
 ## สถานะตรวจรอบก่อน release — 3 กันยายน 2569
 
