@@ -25,6 +25,18 @@ test("accepts authorized late as a valid attendance status", () => {
   ], roster), true);
 });
 
+test("accepts activity and counts it as attended without requiring a note", () => {
+  assert.equal(isCompleteStudentAttendanceSubmission([
+    { status: "กิจกรรม", studentId: 101 },
+    { status: "มาเรียน", studentId: 102 },
+    { status: "ขาด", studentId: 103 },
+  ], roster), true);
+  assert.equal(hasValidStudentAttendanceNotes([
+    { status: "กิจกรรม", studentId: 101 },
+  ]), true);
+  assert.equal(countsAsAttended("กิจกรรม"), true);
+});
+
 test("authorized late requires a short note while other statuses do not", () => {
   assert.equal(hasValidStudentAttendanceNotes([
     { note: "ผู้ปกครองแจ้งว่าจะเข้าเรียนคาบ 2", status: "ขออนุญาตเข้าสาย", studentId: 101 },

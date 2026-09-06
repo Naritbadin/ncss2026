@@ -19,6 +19,7 @@ type AcademicContextRow = RowDataPacket & {
 
 type StudentAttendanceRoomRow = RowDataPacket & {
   absent_count: number;
+  activity_count: number;
   authorized_late_count: number;
   classroom_name: string;
   late_count: number;
@@ -85,7 +86,8 @@ async function getStudentAttendanceRoomRows(date: string, academicYearId: number
         MAX(sas.id) AS session_id,
         MAX(sas.status) AS session_status,
         COUNT(DISTINCT sar.id) AS recorded_count,
-        COUNT(DISTINCT CASE WHEN sar.status IN ('มาเรียน', 'ขออนุญาตเข้าสาย') THEN sar.id END) AS present_count,
+        COUNT(DISTINCT CASE WHEN sar.status IN ('มาเรียน', 'กิจกรรม', 'ขออนุญาตเข้าสาย') THEN sar.id END) AS present_count,
+        COUNT(DISTINCT CASE WHEN sar.status = 'กิจกรรม' THEN sar.id END) AS activity_count,
         COUNT(DISTINCT CASE WHEN sar.status = 'ขออนุญาตเข้าสาย' THEN sar.id END) AS authorized_late_count,
         COUNT(DISTINCT CASE WHEN sar.status = 'สาย' THEN sar.id END) AS late_count,
         COUNT(DISTINCT CASE WHEN sar.status IN ('ลาป่วย', 'ลากิจ') THEN sar.id END) AS leave_count,
@@ -188,8 +190,10 @@ function attendanceNote(row: StudentAttendanceRoomRow) {
   if (row.session_status === "draft") return "ฉบับร่าง";
 
   const missingCount = Math.max(Number(row.student_count) - Number(row.recorded_count), 0);
+  const activityCount = Number(row.activity_count ?? 0);
   const authorizedLateCount = Number(row.authorized_late_count ?? 0);
   const details = [];
+  if (activityCount) details.push(`กิจกรรม ${activityCount}`);
   if (authorizedLateCount) details.push(`ขอสาย ${authorizedLateCount}`);
   if (missingCount) details.push(`ข้อมูลไม่ครบ ${missingCount} คน`);
   return details.join(" · ");

@@ -1,5 +1,6 @@
 export const STUDENT_ATTENDANCE_STATUSES = [
   "มาเรียน",
+  "กิจกรรม",
   "ขออนุญาตเข้าสาย",
   "สาย",
   "ลาป่วย",
@@ -18,7 +19,7 @@ type AttendanceRow = {
 };
 
 export function countsAsAttended(status: unknown) {
-  return status === "มาเรียน" || status === "สาย" || status === AUTHORIZED_LATE_STATUS;
+  return status === "มาเรียน" || status === "กิจกรรม" || status === "สาย" || status === AUTHORIZED_LATE_STATUS;
 }
 
 export function requiresStudentAttendanceNote(status: unknown) {

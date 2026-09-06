@@ -8,6 +8,7 @@ type StatusPresentation = {
 
 const presentations: Record<string, StatusPresentation> = {
   "ขาด": { icon: "alert", tone: "danger" },
+  "กิจกรรม": { icon: "briefcase", tone: "official" },
   "ขออนุญาตเข้าสาย": { icon: "clock", tone: "info" },
   "จบการศึกษา": { icon: "success", tone: "info" },
   "จุดแข็ง": { icon: "success", tone: "success" },

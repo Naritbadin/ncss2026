@@ -59,7 +59,7 @@ const requiredSchemaFragments = [
   "KEY `idx_student_support_deleted_year` (`deleted_at`,`academic_year_id`)",
   "`disadvantage_status` varchar(255)",
   "`relationship_detail` varchar(80)",
-  "enum('มาเรียน','ขออนุญาตเข้าสาย','สาย','ลาป่วย','ลากิจ','ขาด')",
+  "enum('มาเรียน','กิจกรรม','ขออนุญาตเข้าสาย','สาย','ลาป่วย','ลากิจ','ขาด')",
   "enum('admin','teacher','executive','trainee')",
   "`training_starts_on` date DEFAULT NULL",
   "`training_ends_on` date DEFAULT NULL",

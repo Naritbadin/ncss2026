@@ -92,7 +92,7 @@ async function getDashboardData() {
   const selectedMonthRange = monthRange(month)!;
   const [classrooms] = await db.execute<ClassroomOverview[]>(
     `SELECT c.id,c.name,c.class_level,c.room,COUNT(DISTINCT se.student_id) student_count,sas.id session_id,
-            COUNT(DISTINCT CASE WHEN sar.status='มาเรียน' THEN sar.id END) present_count,
+            COUNT(DISTINCT CASE WHEN sar.status IN ('มาเรียน','กิจกรรม') THEN sar.id END) present_count,
             COUNT(DISTINCT CASE WHEN sar.status='ขออนุญาตเข้าสาย' THEN sar.id END) authorized_late_count,
             COUNT(DISTINCT CASE WHEN sar.status='สาย' THEN sar.id END) late_count,
             COUNT(DISTINCT CASE WHEN sar.status IN ('ลาป่วย','ลากิจ') THEN sar.id END) leave_count,
@@ -135,7 +135,7 @@ async function getDashboardData() {
   );
   const [monthTrendRows] = await db.execute<MonthTrend[]>(
     `SELECT DATE_FORMAT(sas.attendance_date,'%Y-%m-%d') attendance_date,
-            COUNT(CASE WHEN sar.status='มาเรียน' THEN 1 END) present_count,
+            COUNT(CASE WHEN sar.status IN ('มาเรียน','กิจกรรม') THEN 1 END) present_count,
             COUNT(CASE WHEN sar.status='ขออนุญาตเข้าสาย' THEN 1 END) authorized_late_count,
             COUNT(CASE WHEN sar.status='สาย' THEN 1 END) late_count,
             COUNT(CASE WHEN sar.status IN ('ลาป่วย','ลากิจ') THEN 1 END) leave_count,

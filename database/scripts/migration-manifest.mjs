@@ -40,4 +40,5 @@ export const migrations = [
   migration("025", "work_management_foundation", "apply-work-management-foundation.mjs"),
   migration("026", "incoming_document_assignees_attachments", "apply-incoming-document-assignees-attachments.mjs"),
   migration("027", "operations_release_hardening", "apply-operations-release-hardening.mjs"),
+  migration("028", "student_attendance_activity_status", "apply-student-attendance-activity-status.mjs"),
 ];

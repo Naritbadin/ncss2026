@@ -21,6 +21,7 @@ type AttendanceRow = RowDataPacket & {
 
 type SummaryRow = RowDataPacket & {
   absent_count: number;
+  activity_count: number;
   authorized_late_count: number;
   late_count: number;
   leave_count: number;
@@ -40,7 +41,8 @@ export default async function StudentAttendancePage({ searchParams }: StudentAtt
   const requestedPage = pageParam(params?.page);
   const [countRows] = await db.execute<SummaryRow[]>(
     `SELECT COUNT(*) total,
-            SUM(status IN ('มาเรียน','ขออนุญาตเข้าสาย')) present_count,
+            SUM(status IN ('มาเรียน','กิจกรรม','ขออนุญาตเข้าสาย')) present_count,
+            SUM(status = 'กิจกรรม') activity_count,
             SUM(status = 'ขออนุญาตเข้าสาย') authorized_late_count,
             SUM(status = 'สาย') late_count,
             SUM(status IN ('ลาป่วย','ลากิจ')) leave_count,
@@ -76,10 +78,11 @@ export default async function StudentAttendancePage({ searchParams }: StudentAtt
       />
 
       <MetricStrip
-        className="sm:grid-cols-3 xl:grid-cols-6"
+        className="sm:grid-cols-4 xl:grid-cols-7"
         items={[
           { label: "บันทึกทั้งหมด", value: total },
-          { detail: "รวมขออนุญาตเข้าสาย", label: "มาเรียนรวม", value: Number(summary?.present_count ?? 0) },
+          { detail: "รวมกิจกรรมและขออนุญาตเข้าสาย", label: "มาเรียนรวม", value: Number(summary?.present_count ?? 0) },
+          { label: "กิจกรรม", value: Number(summary?.activity_count ?? 0) },
           { label: "ขออนุญาตเข้าสาย", value: Number(summary?.authorized_late_count ?? 0) },
           { label: "สาย", value: Number(summary?.late_count ?? 0) },
           { label: "ลา", value: Number(summary?.leave_count ?? 0) },
@@ -92,8 +95,9 @@ export default async function StudentAttendancePage({ searchParams }: StudentAtt
           <Info className="mt-0.5 h-5 w-5 shrink-0 text-brand" aria-hidden="true" />
           <div>
             <h2 className="font-semibold text-brand-foreground" id="attendance-meaning-title">ความหมายของสถานะ</h2>
-            <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-2 xl:grid-cols-4">
+            <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-2 xl:grid-cols-5">
               <div><dt className="font-medium">มาเรียน</dt><dd className="mt-1 text-muted-foreground">เข้าเรียนตามปกติ</dd></div>
+              <div><dt className="font-medium">กิจกรรม</dt><dd className="mt-1 text-muted-foreground">เข้าร่วมกิจกรรมของโรงเรียน และนับเป็นมาเรียน</dd></div>
               <div><dt className="font-medium">สาย</dt><dd className="mt-1 text-muted-foreground">มาโรงเรียนหลังเวลาที่กำหนด</dd></div>
               <div><dt className="font-medium">ลา</dt><dd className="mt-1 text-muted-foreground">ครูบันทึกเป็นลาป่วยหรือลากิจ</dd></div>
               <div><dt className="font-medium">ขาด</dt><dd className="mt-1 text-muted-foreground">ไม่มีการมาเรียนหรือลาที่บันทึกไว้</dd></div>

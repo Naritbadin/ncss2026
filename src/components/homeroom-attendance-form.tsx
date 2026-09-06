@@ -24,6 +24,7 @@ import { cn } from "@/lib/utils";
 const statuses = STUDENT_ATTENDANCE_STATUSES;
 const mobileStatusLabels: Record<AttendanceStatus, string> = {
   "มาเรียน": "มา",
+  "กิจกรรม": "กิจกรรม",
   "ขออนุญาตเข้าสาย": "ขอเข้าสาย",
   "สาย": "สาย",
   "ลาป่วย": "ป่วย",
@@ -231,7 +232,7 @@ export function HomeroomAttendanceForm({
             <div>
               <CardTitle>รายชื่อนักเรียน {students.length} คน</CardTitle>
               <CardDescription>
-                ระบบตั้งค่าเริ่มต้นเป็นมาเรียนทั้งห้อง ครูแก้เฉพาะนักเรียนที่ขออนุญาตเข้าสาย สาย ลา หรือขาด แล้วกดยืนยันครั้งเดียว
+                ระบบตั้งค่าเริ่มต้นเป็นมาเรียนทั้งห้อง ครูแก้เฉพาะนักเรียนที่ร่วมกิจกรรม ขออนุญาตเข้าสาย สาย ลา หรือขาด แล้วกดยืนยันครั้งเดียว
               </CardDescription>
             </div>
             <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
@@ -446,11 +447,11 @@ export function HomeroomAttendanceForm({
                     : missingRequiredNoteCount > 0
                       ? `ยังส่งไม่ได้: กรุณาระบุเหตุผลขออนุญาตเข้าสายอีก ${missingRequiredNoteCount} คน`
                     : allPresent
-                      ? "พร้อมยืนยัน: ทุกคนถูกตั้งเป็นมาเรียน"
+                      ? "พร้อมยืนยัน: ทุกคนมาเรียนหรือร่วมกิจกรรม"
                       : "ตรวจทานก่อนยืนยัน: มีนักเรียนที่ไม่ใช่สถานะมาเรียน"}
                 </p>
                 <p className={cn("mt-1 text-sm", incompleteCount > 0 || missingRequiredNoteCount > 0 ? "text-red-800" : allPresent ? "text-emerald-800" : "text-amber-800")}>
-                  รวม {students.length} คน · มาเรียน {counts["มาเรียน"]} · ขอเข้าสาย {counts["ขออนุญาตเข้าสาย"]} · สาย {counts["สาย"]} · ลาป่วย {counts["ลาป่วย"]} · ลากิจ {counts["ลากิจ"]} · ขาด {counts["ขาด"]}
+                  รวม {students.length} คน · มาเรียน {counts["มาเรียน"]} · กิจกรรม {counts["กิจกรรม"]} · ขอเข้าสาย {counts["ขออนุญาตเข้าสาย"]} · สาย {counts["สาย"]} · ลาป่วย {counts["ลาป่วย"]} · ลากิจ {counts["ลากิจ"]} · ขาด {counts["ขาด"]}
                 </p>
                 {changedCount > 0 ? (
                   <p className={cn("mt-1 text-sm font-medium", incompleteCount > 0 || missingRequiredNoteCount > 0 ? "text-red-800" : allPresent ? "text-emerald-800" : "text-amber-800")}>
@@ -465,13 +466,13 @@ export function HomeroomAttendanceForm({
             <div className="mb-3 flex items-start justify-between gap-3 text-sm md:hidden">
               <ClipboardCheck className="mt-0.5 h-4 w-4 shrink-0" />
               <span className="min-w-0 flex-1 text-muted-foreground">
-                ครบ {students.length - incompleteCount}/{students.length} · มา {counts["มาเรียน"]} · ขอสาย {counts["ขออนุญาตเข้าสาย"]} · สาย {counts["สาย"]} · ลา {counts["ลาป่วย"] + counts["ลากิจ"]} · ขาด {counts["ขาด"]}
+                ครบ {students.length - incompleteCount}/{students.length} · มา {counts["มาเรียน"]} · กิจกรรม {counts["กิจกรรม"]} · ขอสาย {counts["ขออนุญาตเข้าสาย"]} · สาย {counts["สาย"]} · ลา {counts["ลาป่วย"] + counts["ลากิจ"]} · ขาด {counts["ขาด"]}
               </span>
               {changedCount > 0 ? <span className="shrink-0 font-medium text-foreground">แก้ {changedCount}</span> : null}
             </div>
             <ConfirmSubmitButton
               className="w-full md:w-auto"
-              confirmMessage={`ยืนยันบันทึกรอบเช็คชื่อหรือไม่? นักเรียน ${students.length} คน: มาเรียน ${counts["มาเรียน"]}, ขออนุญาตเข้าสาย ${counts["ขออนุญาตเข้าสาย"]}, สาย ${counts["สาย"]}, ลาป่วย ${counts["ลาป่วย"]}, ลากิจ ${counts["ลากิจ"]}, ขาด ${counts["ขาด"]}`}
+              confirmMessage={`ยืนยันบันทึกรอบเช็คชื่อหรือไม่? นักเรียน ${students.length} คน: มาเรียน ${counts["มาเรียน"]}, กิจกรรม ${counts["กิจกรรม"]}, ขออนุญาตเข้าสาย ${counts["ขออนุญาตเข้าสาย"]}, สาย ${counts["สาย"]}, ลาป่วย ${counts["ลาป่วย"]}, ลากิจ ${counts["ลากิจ"]}, ขาด ${counts["ขาด"]}`}
               disabled={disabled || !draft.canSubmit}
               pendingText="กำลังบันทึก"
               size="lg"

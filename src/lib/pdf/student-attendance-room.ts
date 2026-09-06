@@ -20,6 +20,7 @@ type ClassroomContextRow = RowDataPacket & {
 
 type StudentMonthlyAttendanceRow = RowDataPacket & {
   absent_count: number;
+  activity_count: number;
   authorized_late_count: number;
   expected_count: number;
   fullname: string;
@@ -111,7 +112,8 @@ async function getStudentMonthlyAttendanceRows(
        CONCAT(COALESCE(s.prefix, ''), s.firstname, ' ', s.lastname) AS fullname,
        COUNT(DISTINCT sas.id) AS expected_count,
        COUNT(sar.id) AS total_count,
-       SUM(sar.status IN ('มาเรียน', 'ขออนุญาตเข้าสาย')) AS present_count,
+       SUM(sar.status IN ('มาเรียน', 'กิจกรรม', 'ขออนุญาตเข้าสาย')) AS present_count,
+       SUM(sar.status = 'กิจกรรม') AS activity_count,
        SUM(sar.status = 'ขออนุญาตเข้าสาย') AS authorized_late_count,
        SUM(sar.status = 'สาย') AS late_count,
        SUM(sar.status IN ('ลาป่วย', 'ลากิจ')) AS leave_count,
@@ -199,8 +201,10 @@ function attendanceNote(row: StudentMonthlyAttendanceRow) {
   if (!expected || !total) return "ไม่มีข้อมูล";
 
   const missing = Math.max(expected - total, 0);
+  const activity = Number(row.activity_count ?? 0);
   const authorizedLate = Number(row.authorized_late_count ?? 0);
   const details = [];
+  if (activity) details.push(`กิจกรรม ${activity}`);
   if (authorizedLate) details.push(`ขอสาย ${authorizedLate}`);
   if (missing) details.push(`ข้อมูลไม่ครบ ${missing} วัน`);
   return details.join(" · ");

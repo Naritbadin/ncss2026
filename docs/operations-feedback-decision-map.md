@@ -140,6 +140,8 @@ Type: Task
 
 แบ่งเป็น 7 Milestone ได้แก่ ล็อกลงเวลากลับ, นักศึกษาฝึกสอน, รูปทะเบียน, ฐานข้อมูลปฏิทินและงาน, UI ปฏิทินและงาน, ไฟล์แนบ และ Integration QA/Release โดยใช้ migration 023–027 ทดสอบ Local แยกทุก Milestone และ deploy รวมครั้งเดียว รายละเอียดอยู่ที่ [implementation plan](./operations-feedback-implementation-plan.md)
 
+ก่อนออก release เพิ่ม migration 028 สำหรับสถานะเช็กชื่อ “กิจกรรม” ซึ่งนับเป็นมาเรียน แต่แสดงแยกในหน้าตรวจสอบและรายงาน พร้อมอัปเดตแพ็กเกจแก้ช่องโหว่โดยไม่เปลี่ยน major version
+
 ## Notes
 
 - `resolved` หมายถึงตกลงข้อกำหนดแล้ว ไม่ได้หมายความว่า implemented/verified ทุกข้อ ดูผลจริงใน [release checklist](./operations-feedback-release-checklist.md)

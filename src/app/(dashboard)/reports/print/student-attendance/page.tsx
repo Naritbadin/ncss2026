@@ -26,6 +26,7 @@ type Row = RowDataPacket & {
   fullname: string;
   note: string | null;
   status: string | null;
+  activity_count: number;
   authorized_late_count: number;
   present_count: number;
   late_count: number;
@@ -58,7 +59,7 @@ export default async function StudentAttendancePrintPage({ searchParams }: Props
   const [rows] = await db.execute<Row[]>(
     view === "daily"
       ? `SELECT c.name classroom_name,se.student_number,s.student_code,CONCAT(s.prefix,s.firstname,' ',s.lastname) fullname,
-                sar.status,sar.note,0 present_count,0 authorized_late_count,0 late_count,0 leave_count,0 absent_count,0 total_count
+                sar.status,sar.note,0 present_count,0 activity_count,0 authorized_late_count,0 late_count,0 leave_count,0 absent_count,0 total_count
          FROM student_enrollments se
          ${teacherFilter}
          INNER JOIN students s ON s.id=se.student_id
@@ -69,7 +70,7 @@ export default async function StudentAttendancePrintPage({ searchParams }: Props
          WHERE se.status='กำลังศึกษา' ${classroomFilter}
          ORDER BY c.class_level,c.room,se.student_number`
       : `SELECT c.name classroom_name,se.student_number,s.student_code,CONCAT(s.prefix,s.firstname,' ',s.lastname) fullname,
-                NULL status,NULL note,SUM(sar.status IN ('มาเรียน','ขออนุญาตเข้าสาย')) present_count,
+                NULL status,NULL note,SUM(sar.status='มาเรียน') present_count,SUM(sar.status='กิจกรรม') activity_count,
                 SUM(sar.status='ขออนุญาตเข้าสาย') authorized_late_count,SUM(sar.status='สาย') late_count,
                 SUM(sar.status IN ('ลาป่วย','ลากิจ')) leave_count,SUM(sar.status='ขาด') absent_count,COUNT(sar.id) total_count
          FROM student_enrollments se
@@ -112,7 +113,7 @@ export default async function StudentAttendancePrintPage({ searchParams }: Props
                 <TableHead>เลขที่</TableHead>
                 <TableHead>รหัส</TableHead>
                 <TableHead>ชื่อ-สกุล</TableHead>
-                {view === "daily" ? <><TableHead>สถานะ</TableHead><TableHead>หมายเหตุ</TableHead></> : <><TableHead>มาเรียนรวม</TableHead><TableHead>ขอเข้าสาย</TableHead><TableHead>สาย</TableHead><TableHead>ลา</TableHead><TableHead>ขาด</TableHead><TableHead>รวม</TableHead></>}
+                {view === "daily" ? <><TableHead>สถานะ</TableHead><TableHead>หมายเหตุ</TableHead></> : <><TableHead>มาเรียน</TableHead><TableHead>กิจกรรม</TableHead><TableHead>ขอเข้าสาย</TableHead><TableHead>สาย</TableHead><TableHead>ลา</TableHead><TableHead>ขาด</TableHead><TableHead>รวม</TableHead></>}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -122,7 +123,7 @@ export default async function StudentAttendancePrintPage({ searchParams }: Props
                   <TableCell>{row.student_number ?? "-"}</TableCell>
                   <TableCell>{row.student_code}</TableCell>
                   <TableCell>{row.fullname}</TableCell>
-                  {view === "daily" ? <><TableCell>{row.status ?? "ยังไม่ยืนยัน"}</TableCell><TableCell>{row.note ?? "-"}</TableCell></> : <><TableCell>{row.present_count}</TableCell><TableCell>{row.authorized_late_count}</TableCell><TableCell>{row.late_count}</TableCell><TableCell>{row.leave_count}</TableCell><TableCell>{row.absent_count}</TableCell><TableCell>{row.total_count}</TableCell></>}
+                  {view === "daily" ? <><TableCell>{row.status ?? "ยังไม่ยืนยัน"}</TableCell><TableCell>{row.note ?? "-"}</TableCell></> : <><TableCell>{row.present_count}</TableCell><TableCell>{row.activity_count}</TableCell><TableCell>{row.authorized_late_count}</TableCell><TableCell>{row.late_count}</TableCell><TableCell>{row.leave_count}</TableCell><TableCell>{row.absent_count}</TableCell><TableCell>{row.total_count}</TableCell></>}
                 </TableRow>
               ))}
             </TableBody>

@@ -15,6 +15,7 @@ test("attendance draft reports totals, changes, attention, and roster completene
 
   assert.deepEqual(summary.counts, {
     "มาเรียน": 1,
+    "กิจกรรม": 0,
     "ขออนุญาตเข้าสาย": 0,
     "สาย": 1,
     "ลาป่วย": 0,

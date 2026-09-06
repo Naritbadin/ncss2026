@@ -94,7 +94,7 @@ async function getAdminDashboard() {
     db.execute<RoomTask[]>(
       `SELECT c.id,c.id classroom_id,c.name,c.class_level,c.room,COUNT(DISTINCT se.student_id) student_count,
               sas.id session_id,
-              COUNT(DISTINCT CASE WHEN sar.status='มาเรียน' THEN sar.id END) present_count,
+              COUNT(DISTINCT CASE WHEN sar.status IN ('มาเรียน','กิจกรรม') THEN sar.id END) present_count,
               COUNT(DISTINCT CASE WHEN sar.status='ขออนุญาตเข้าสาย' THEN sar.id END) authorized_late_count,
               COUNT(DISTINCT CASE WHEN sar.status='สาย' THEN sar.id END) late_count,
               COUNT(DISTINCT CASE WHEN sar.status IN ('ลาป่วย','ลากิจ') THEN sar.id END) leave_count,
