@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import mysql from "mysql2/promise";
+import { checkAttendanceRegressions } from "./attendance-regression-checks.mjs";
 
 import { migrations } from "./migration-manifest.mjs";
 import { reserveIncomingDocumentReceipt } from "../../src/lib/incoming-document-receipts.ts";
@@ -228,6 +229,7 @@ try {
     );
   }
 
+  await checkAttendanceRegressions(connection);
   console.log(JSON.stringify({ integration: "passed", migration: latestMigration }));
 } finally {
   await connection.end();

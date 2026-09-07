@@ -3,7 +3,9 @@ import type { RowDataPacket } from "mysql2";
 import type { CalendarGridDay, CalendarGridEvent } from "@/components/school-calendar-grid";
 import { calendarMonthCells } from "@/lib/calendar-month";
 import { toCalendarWorkItemEvent } from "@/lib/calendar-work-items";
+import type { CurrentSessionUser } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { workReadScope } from "@/lib/work-access-sql";
 import { isWeekend } from "@/lib/school-time";
 
 export type CalendarEventRecord = RowDataPacket & {
@@ -42,11 +44,13 @@ type CalendarWorkItemRecord = RowDataPacket & {
 type CalendarMonthOptions = {
   month: string;
   range: { start: string; end: string };
+  viewer: CurrentSessionUser;
   canEditEvent?: (creatorId: number) => boolean;
 };
 
-export async function getCalendarMonthData({ month, range, canEditEvent }: CalendarMonthOptions) {
-  const [[events], [days], [workItems]] = await Promise.all([
+export async function getCalendarMonthData({ month, range, viewer, canEditEvent }: CalendarMonthOptions) {
+  const workScope = viewer.accountType === "staff" ? workReadScope(viewer.role) : "FALSE";
+  const [eventsResult, daysResult, workItemsResult] = await Promise.all([
     db.execute<CalendarEventRecord[]>(
       `SELECT e.id,DATE_FORMAT(e.event_date,'%Y-%m-%d') event_date,
               DATE_FORMAT(e.end_date,'%Y-%m-%d') end_date,e.start_time,e.end_time,
@@ -72,10 +76,14 @@ export async function getCalendarMonthData({ month, range, canEditEvent }: Calen
        INNER JOIN work_groups g ON g.id=w.work_group_id
        WHERE w.show_on_calendar=1 AND w.is_hidden=0
          AND w.starts_on<:end AND COALESCE(w.ends_on,w.starts_on)>=:start
+         AND ${workScope}
        ORDER BY w.starts_on,w.start_time IS NOT NULL,w.start_time,w.id`,
-      range,
+      { ...range, actorId: viewer.accountType === "staff" ? viewer.id : 0 },
     ),
   ]);
+  const [events] = eventsResult;
+  const [days] = daysResult;
+  const [workItems] = workItemsResult;
 
   const cells = calendarMonthCells(month);
   const dayMap = new Map(days.map((day) => [day.calendar_date, day]));

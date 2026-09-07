@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CalendarDays, Clock3, MapPin, X } from "lucide-react";
 
 import { CalendarEventDrawer } from "@/components/calendar-event-drawer";
@@ -58,6 +58,9 @@ function eventTime(event: CalendarGridEvent) {
 export function SchoolCalendarGrid({ cells, days, events }: Props) {
   const [selected, setSelected] = useState<CalendarGridEvent | null>(null);
   const [overflowDay, setOverflowDay] = useState<{ date: string; events: CalendarGridEvent[] } | null>(null);
+  const selectedDialogRef = useRef<HTMLDialogElement>(null);
+  const overflowDialogRef = useRef<HTMLDialogElement>(null);
+  const returnFocusRef = useRef<HTMLButtonElement>(null);
   const dayMap = new Map(days.map((day) => [day.date, day]));
   const eventMap = new Map<string, CalendarGridEvent[]>();
   for (const event of events) {
@@ -66,6 +69,13 @@ export function SchoolCalendarGrid({ cells, days, events }: Props) {
       eventMap.set(date, [...(eventMap.get(date) ?? []), event]);
     }
   }
+
+  useEffect(() => {
+    if (!selected && !overflowDay) {
+      returnFocusRef.current?.focus();
+      returnFocusRef.current = null;
+    }
+  }, [overflowDay, selected]);
 
   useEffect(() => {
     if (!selected && !overflowDay) return;
@@ -77,6 +87,18 @@ export function SchoolCalendarGrid({ cells, days, events }: Props) {
     window.addEventListener("keydown", close);
     return () => window.removeEventListener("keydown", close);
   }, [overflowDay, selected]);
+
+  useEffect(() => {
+    const dialog = overflowDialogRef.current;
+    if (overflowDay && dialog && !dialog.open) dialog.showModal();
+    if (!overflowDay && dialog?.open) dialog.close();
+  }, [overflowDay]);
+
+  useEffect(() => {
+    const dialog = selectedDialogRef.current;
+    if (selected && dialog && !dialog.open) dialog.showModal();
+    if (!selected && dialog?.open) dialog.close();
+  }, [selected]);
 
   return (
     <>
@@ -101,7 +123,7 @@ export function SchoolCalendarGrid({ cells, days, events }: Props) {
                   <div className="group/event relative" key={event.id}>
                     <button
                       className="min-h-10 w-full cursor-pointer rounded bg-brand-soft px-0.5 py-0.5 text-left text-brand-foreground outline-none transition-colors hover:bg-brand-soft-hover focus-visible:ring-2 focus-visible:ring-ring sm:min-h-8 sm:px-1.5"
-                      onClick={() => setSelected(event)}
+                      onClick={(clickEvent) => { returnFocusRef.current = clickEvent.currentTarget; setSelected(event); }}
                       type="button"
                     >
                       <span className="line-clamp-3 text-[9px] leading-3 sm:line-clamp-2 sm:text-[11px] sm:leading-4">{event.title}</span>
@@ -114,7 +136,7 @@ export function SchoolCalendarGrid({ cells, days, events }: Props) {
                     </div>
                   </div>
                 ))}
-                {dayEvents.length > 3 ? <button className="min-h-11 text-xs text-muted-foreground underline" onClick={() => setOverflowDay({ date, events: dayEvents })} type="button">ดูอีก {dayEvents.length - 3} รายการ</button> : null}
+                {dayEvents.length > 3 ? <button className="min-h-11 text-xs text-muted-foreground underline" onClick={(clickEvent) => { returnFocusRef.current = clickEvent.currentTarget; setOverflowDay({ date, events: dayEvents }); }} type="button">ดูอีก {dayEvents.length - 3} รายการ</button> : null}
               </div>
             </div>
           );
@@ -123,13 +145,17 @@ export function SchoolCalendarGrid({ cells, days, events }: Props) {
       </div>
 
       {overflowDay ? (
-        <div aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4 backdrop-blur-sm" role="dialog">
-          <button aria-label="ปิดรายการกิจกรรม" className="absolute inset-0 cursor-default" onClick={() => setOverflowDay(null)} type="button" />
-          <div className="relative z-10 flex max-h-[min(38rem,calc(100dvh-2rem))] w-full max-w-md flex-col overflow-hidden rounded-lg border bg-white shadow-xl">
+        <dialog
+          aria-labelledby="calendar-overflow-title"
+          className="fixed inset-0 z-50 m-auto flex max-h-[min(38rem,calc(100dvh-2rem))] w-[min(32rem,calc(100vw-2rem))] max-w-none flex-col overflow-hidden rounded-lg border bg-white p-0 shadow-xl backdrop:bg-black/30"
+          onCancel={(event) => { event.preventDefault(); setOverflowDay(null); }}
+          onClose={() => setOverflowDay(null)}
+          ref={overflowDialogRef}
+        >
             <div className="flex items-start justify-between gap-4 border-b px-5 py-4">
               <div>
                 <p className="text-xs font-medium text-brand">กิจกรรมทั้งหมดในวันนี้</p>
-                <h3 className="mt-1 font-semibold">{formatCalendarEventDateRange(overflowDay.date, null)} · {overflowDay.events.length} รายการ</h3>
+                <h3 className="mt-1 font-semibold" id="calendar-overflow-title">{formatCalendarEventDateRange(overflowDay.date, null)} · {overflowDay.events.length} รายการ</h3>
               </div>
               <Button aria-label="ปิดรายการกิจกรรม" onClick={() => setOverflowDay(null)} size="icon" type="button" variant="ghost"><X className="h-5 w-5" /></Button>
             </div>
@@ -149,18 +175,22 @@ export function SchoolCalendarGrid({ cells, days, events }: Props) {
                 </button>
               ))}
             </div>
-          </div>
-        </div>
+        </dialog>
       ) : null}
 
       {selected ? (
-        <div aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4 backdrop-blur-sm" role="dialog">
-          <button aria-label="ปิดรายละเอียดกิจกรรม" className="absolute inset-0 cursor-default" onClick={() => setSelected(null)} type="button" />
-          <div className="relative z-10 w-full max-w-md rounded-lg border bg-white p-5 shadow-xl">
+        <dialog
+          aria-labelledby="calendar-selected-title"
+          className="fixed inset-0 z-50 m-auto max-h-[min(38rem,calc(100dvh-2rem))] w-[min(32rem,calc(100vw-2rem))] max-w-none overflow-hidden rounded-lg border bg-white p-0 shadow-xl backdrop:bg-black/30"
+          onCancel={(event) => { event.preventDefault(); setSelected(null); }}
+          onClose={() => setSelected(null)}
+          ref={selectedDialogRef}
+        >
+          <div className="max-h-[min(38rem,calc(100dvh-2rem))] overflow-y-auto p-5">
             <div className="flex items-start justify-between gap-4">
               <div>
                 <p className="text-xs font-medium text-brand">รายละเอียดกิจกรรม</p>
-                <h3 className="mt-1 text-lg font-semibold">{selected.title}</h3>
+                <h3 className="mt-1 text-lg font-semibold" id="calendar-selected-title">{selected.title}</h3>
               </div>
               <Button aria-label="ปิด" onClick={() => setSelected(null)} size="icon" type="button" variant="ghost"><X className="h-5 w-5" /></Button>
             </div>
@@ -190,7 +220,7 @@ export function SchoolCalendarGrid({ cells, days, events }: Props) {
               </div>
             ) : null}
           </div>
-        </div>
+        </dialog>
       ) : null}
     </>
   );

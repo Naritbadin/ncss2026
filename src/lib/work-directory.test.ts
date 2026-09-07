@@ -59,6 +59,14 @@ test("archive filters normalize Buddhist year and searchable document text", () 
   );
 });
 
+test("work date filters accept Thai dates and reject impossible or reversed ranges", () => {
+  const filters = parseWorkDirectoryFilters({ startDate: "01/09/2569", endDate: "๐๗/๐๙/๒๕๖๙" });
+  assert.equal(filters.startDate, "2026-09-01");
+  assert.equal(filters.endDate, "2026-09-07");
+  assert.equal(parseWorkDirectoryFilters({ startDate: "31/02/2569" }).startDate, null);
+  assert.throws(() => parseWorkDirectoryFilters({ startDate: "08/09/2569", endDate: "07/09/2569" }), /INVALID_WORK_FILTER_DATE_RANGE/);
+});
+
 test("work statuses use concise Thai labels", () => {
   assert.equal(workStatusLabel("in_progress"), "กำลังดำเนินการ");
   assert.equal(workStatusLabel("completed"), "สำเร็จแล้ว");

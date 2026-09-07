@@ -1,5 +1,7 @@
 "use server";
 
+import { homeroomClassroomQuery, homeroomRosterQuery } from "@/lib/homeroom-roster-query";
+
 import { revalidatePath } from "next/cache";
 import type { ResultSetHeader, RowDataPacket } from "mysql2";
 
@@ -51,6 +53,9 @@ function actionErrorMessage(error: unknown) {
     CHECK_OUT_TOO_EARLY: `ลงเวลากลับได้ตั้งแต่ ${STAFF_SELF_CHECKOUT_START_TIME} น.`,
     INVALID_ATTENDANCE_PAYLOAD: "ข้อมูลการเช็กชื่อไม่ถูกต้อง กรุณาเปิดหน้ารายชื่อใหม่แล้วลองอีกครั้ง",
     ATTENDANCE_LOCKED: "เลยเวลาที่ครูสามารถแก้ไขการเช็คชื่อได้แล้ว กรุณาแจ้งผู้ดูแลระบบ",
+    ATTENDANCE_FUTURE_DATE: "ไม่สามารถบันทึกการเช็คชื่อในวันที่ล่วงหน้าได้",
+    ATTENDANCE_OUTSIDE_ACADEMIC_YEAR: "วันที่เลือกไม่อยู่ในช่วงปีการศึกษาของห้องนี้",
+    ATTENDANCE_TERM_NOT_FOUND: "ไม่พบภาคเรียนที่ตรงกับวันที่เลือก กรุณาตรวจสอบปฏิทินการศึกษา",
     CLASSROOM_DENIED: "คุณไม่มีสิทธิ์เช็คชื่อห้องนี้ กรุณาตรวจสอบห้องที่ปรึกษา",
     EDIT_REASON_REQUIRED: "การแก้ไขข้อมูลที่บันทึกแล้วต้องระบุเหตุผลสำหรับ Audit Log",
     SCHOOL_HOLIDAY: "วันที่เลือกเป็นวันหยุดของโรงเรียน จึงไม่สามารถบันทึกข้อมูลได้",
@@ -289,20 +294,21 @@ export async function saveHomeroomAttendance(input: StudentAttendanceInput[] | F
   if (!Number.isInteger(classroomId) || classroomId <= 0 || !attendanceDate || rows.length === 0) {
     throw new Error("INVALID_ATTENDANCE_PAYLOAD");
   }
+  if (attendanceDate > now.date) throw new Error("ATTENDANCE_FUTURE_DATE");
   if (!hasValidStudentAttendanceNotes(rows)) throw new Error("AUTHORIZED_LATE_NOTE_REQUIRED");
   const connection = await db.getConnection();
 
   try {
     await connection.beginTransaction();
     const [classroomRows] = await connection.execute<RowDataPacket[]>(
-      `SELECT c.id
-       FROM classrooms c
-       INNER JOIN academic_years ay ON ay.id = c.academic_year_id AND ay.is_active = TRUE
-       WHERE c.id = :classroomId
-       FOR UPDATE`,
+      homeroomClassroomQuery(),
       { classroomId },
     );
     if (!classroomRows[0]) throw new Error("CLASSROOM_DENIED");
+    const academicYearId = Number(classroomRows[0].academic_year_id);
+    if (attendanceDate < String(classroomRows[0].starts_on) || attendanceDate > String(classroomRows[0].ends_on)) {
+      throw new Error("ATTENDANCE_OUTSIDE_ACADEMIC_YEAR");
+    }
 
     const [existing] = await connection.execute<RowDataPacket[]>(
       `SELECT id FROM student_attendance_sessions
@@ -331,12 +337,8 @@ export async function saveHomeroomAttendance(input: StudentAttendanceInput[] | F
     }
 
     const [members] = await connection.query<RowDataPacket[]>(
-      `SELECT se.student_id FROM student_enrollments se
-       INNER JOIN students s ON s.id = se.student_id AND s.deleted_at IS NULL
-       INNER JOIN academic_years ay ON ay.id = se.academic_year_id AND ay.is_active = TRUE
-       WHERE se.classroom_id = ? AND se.status = 'กำลังศึกษา'
-       FOR UPDATE`,
-      [classroomId],
+      homeroomRosterQuery() + " FOR UPDATE",
+      { classroomId, attendanceDate, today: now.date },
     );
     if (!isCompleteStudentAttendanceSubmission(
       rows,
@@ -348,10 +350,12 @@ export async function saveHomeroomAttendance(input: StudentAttendanceInput[] | F
     const [terms] = await connection.query<ActiveTermRow[]>(
       `SELECT ay.id academic_year_id, t.id term_id FROM academic_years ay
        INNER JOIN terms t ON t.academic_year_id = ay.id
-       WHERE ay.is_active = TRUE AND t.is_active = TRUE
+       WHERE ay.id = ? AND ? BETWEEN t.starts_on AND t.ends_on
+       ORDER BY t.starts_on,t.term_no
        LIMIT 1 FOR UPDATE`,
+      [academicYearId, attendanceDate],
     );
-    if (!terms[0]) throw new Error("ACTIVE_TERM_REQUIRED");
+    if (!terms[0]) throw new Error("ATTENDANCE_TERM_NOT_FOUND");
 
     await connection.execute(
       `INSERT INTO student_attendance_sessions

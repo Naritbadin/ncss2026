@@ -11,6 +11,7 @@ import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
 import { SchoolCalendarGrid } from "@/components/school-calendar-grid";
+import { ThaiDateInput } from "@/components/thai-date-input";
 import { Select } from "@/components/ui/select";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { WorkSectionNav } from "@/components/work-section-nav";
@@ -24,7 +25,7 @@ import { bangkokNow, monthRange } from "@/lib/school-time";
 
 export const dynamic = "force-dynamic";
 
-type Props = { searchParams?: Promise<{ month?: string }> };
+type Props = { searchParams?: Promise<{ announcementPage?: string; announcementQ?: string; month?: string }> };
 
 export default async function CalendarPage({ searchParams }: Props) {
   const user = await requireRole(["admin", "teacher", "executive", "trainee"]);
@@ -35,6 +36,8 @@ export default async function CalendarPage({ searchParams }: Props) {
   const range = selectedRange ?? monthRange(current);
   if (!range) throw new Error("INVALID_CURRENT_MONTH");
   const month = selectedMonth;
+  const announcementPage = Math.max(1, Math.min(1000, Math.trunc(Number(params?.announcementPage ?? 1)) || 1));
+  const announcementQuery = String(params?.announcementQ ?? "").trim().slice(0, 100);
   const canManageDays = canManageSchoolCalendar(user.role);
 
   const [calendar, announcements] = await Promise.all([
@@ -42,8 +45,9 @@ export default async function CalendarPage({ searchParams }: Props) {
       canEditEvent: (creatorId) => canManageCalendarEvent(user.role, user.id, creatorId),
       month,
       range,
+      viewer: user,
     }),
-    getCalendarAnnouncements(user),
+    getCalendarAnnouncements(user, { page: announcementPage, query: announcementQuery }),
   ]);
   const { calendarDays, calendarEvents, calendarWorkItems, cells, days, events } = calendar;
   const monthLabel = new Intl.DateTimeFormat("th-TH", {
@@ -74,9 +78,13 @@ export default async function CalendarPage({ searchParams }: Props) {
       />
 
       <AnnouncementFeed
-        announcements={announcements}
+        announcements={announcements.items}
         canManage={canManageAnnouncements(user.role)}
         defaultStartsAt={defaultAnnouncementStartsAt}
+        hasMore={announcements.hasMore}
+        month={month}
+        page={announcements.page}
+        query={announcements.query}
       />
 
       <Card>
@@ -153,7 +161,7 @@ export default async function CalendarPage({ searchParams }: Props) {
                 successMessage="บันทึกวันในปฏิทินเรียบร้อย"
               >
                 <FormField label="วันที่" required>
-                  <Input name="date" required type="date" />
+                  <ThaiDateInput name="date" required />
                 </FormField>
                 <FormField label="ประเภทวัน" required>
                   <Select name="dayType">

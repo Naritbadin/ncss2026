@@ -1,9 +1,10 @@
+import { homeroomRosterQuery } from "@/lib/homeroom-roster-query";
 import type { RowDataPacket } from "mysql2";
 import { CalendarDays, LockKeyhole, UsersRound } from "lucide-react";
 
 import { HomeroomAttendanceForm, type HomeroomStudent } from "@/components/homeroom-attendance-form";
+import { ThaiDateInput } from "@/components/thai-date-input";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
 import { Select } from "@/components/ui/select";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -30,7 +31,7 @@ export default async function HomeroomPage({ searchParams }: Props) {
       ? `SELECT c.id,c.name
          FROM classrooms c
          INNER JOIN academic_years ay ON ay.id=c.academic_year_id
-         WHERE ay.is_active=TRUE
+         WHERE :attendanceDate BETWEEN ay.starts_on AND ay.ends_on
          ORDER BY c.class_level,c.room`
       : `SELECT c.id,c.name
          FROM classrooms c
@@ -38,25 +39,17 @@ export default async function HomeroomPage({ searchParams }: Props) {
          INNER JOIN academic_years ay ON ay.id=c.academic_year_id
          WHERE ay.is_active=TRUE AND ca.teacher_user_id=:userId
          ORDER BY c.class_level,c.room`,
-    user.role === "admin" ? {} : { userId: user.id },
+    user.role === "admin" ? { attendanceDate } : { userId: user.id },
   );
 
   const requestedId = Number(params?.classroomId);
-  const classroom = classrooms.find((item) => item.id === requestedId) ?? classrooms[0];
+  const classroom = requestedId ? classrooms.find((item) => item.id === requestedId) : classrooms[0];
   const classroomId = classroom?.id ?? 0;
 
   const [students] = classroomId
     ? await db.execute<StudentRow[]>(
-        `SELECT s.id,s.student_code,s.prefix,s.firstname,s.lastname,se.student_number,
-                COALESCE(sar.status,'มาเรียน') attendance_status,sar.note attendance_note
-         FROM student_enrollments se
-         INNER JOIN students s ON s.id=se.student_id
-         INNER JOIN academic_years ay ON ay.id=se.academic_year_id AND ay.is_active=TRUE
-         LEFT JOIN student_attendance_sessions sas ON sas.classroom_id=se.classroom_id AND sas.attendance_date=:date
-         LEFT JOIN student_attendance_records sar ON sar.session_id=sas.id AND sar.student_id=s.id
-         WHERE se.classroom_id=:classroomId AND se.status='กำลังศึกษา' AND s.deleted_at IS NULL
-         ORDER BY se.student_number,s.student_code`,
-        { classroomId, date: attendanceDate },
+        homeroomRosterQuery(),
+        { classroomId, attendanceDate, today: now.date },
       )
     : [[] as StudentRow[], []];
 
@@ -129,15 +122,15 @@ export default async function HomeroomPage({ searchParams }: Props) {
         title="เช็คชื่อนักเรียนประจำวัน"
       />
 
-      {user.role === "admin" ? (
+      {user.role === "admin" || classrooms.length > 1 ? (
         <form className="grid gap-3 rounded-lg border bg-white p-4 sm:grid-cols-[1fr_180px_auto]">
           <Select aria-label="ห้องเรียน" name="classroomId" defaultValue={String(classroomId)}>
             {classrooms.map((item) => (
               <option key={item.id} value={item.id}>{item.name}</option>
             ))}
           </Select>
-          <Input aria-label="วันที่เช็คชื่อ" name="date" type="date" defaultValue={attendanceDate} />
-          <SubmitButton pendingText="กำลังเปิดข้อมูล" variant="outline">เปิดข้อมูล</SubmitButton>
+          {user.role === "admin" ? <ThaiDateInput aria-label="วันที่เช็คชื่อ" name="date" defaultValue={attendanceDate} /> : null}
+          <SubmitButton className={user.role === "admin" ? "" : "sm:col-span-2 sm:w-fit"} pendingText="กำลังเปิดข้อมูล" variant="outline">เปิดข้อมูล</SubmitButton>
         </form>
       ) : null}
 

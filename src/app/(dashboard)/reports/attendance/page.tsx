@@ -17,6 +17,8 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { nextCalendarDate } from "@/lib/calendar-event";
+import { studentAttendanceReportQuery } from "@/lib/student-attendance-report-query";
 import { normalizeAttendanceRoomFocus } from "@/lib/attendance-dashboard";
 import {
   attendancePercentage,
@@ -32,14 +34,13 @@ import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
-type ClassroomRow = RowDataPacket & { id: number; name: string };
+type ClassroomRow = RowDataPacket & { academic_year_id: number; id: number; name: string };
 type OverviewRow = RowDataPacket & { id:number;name:string;class_level:string;room:number;student_count:number;session_id:number|null;present_count:number;authorized_late_count:number;late_count:number;leave_count:number;absent_count:number };
-type SummaryRow = RowDataPacket & { status: string; count: number };
 type CheckedDaysRow = RowDataPacket & { checked_days: number };
 type TermRangeRow = RowDataPacket & { ends_on: string; starts_on: string };
 type CalendarDayRow = RowDataPacket & { calendar_date: string; day_type: "holiday" | "school_day" };
 type PersonRow = RowDataPacket & {
-  id: number; student_number: number | null; student_code: string; fullname: string;
+  id: number; classroom_id: number; student_number: number | null; student_code: string; fullname: string;
   status: string | null; note: string | null; present_count: number; activity_count: number; authorized_late_count: number; late_count: number; leave_count: number; absent_count: number; total_count: number;
 };
 type Props = { searchParams?: Promise<{ classroomId?: string; date?: string; focus?: string; mode?: string; month?: string; page?: string; view?: string }> };
@@ -249,80 +250,64 @@ export default async function AttendanceReportPage({ searchParams }: Props) {
   const date = normalizeDateInput(params?.date) ?? today;
   const month = normalizeMonthInput(params?.month) ?? today.slice(0, 7);
   const selectedMonthRange = monthRange(month)!;
+  const reportRange = view === "daily" ? { start: date, end: nextCalendarDate(date) } : selectedMonthRange;
   const [classrooms] = await db.execute<ClassroomRow[]>(
     hasTeacherPermissions(user.role)
-      ? `SELECT c.id,c.name FROM classrooms c INNER JOIN classroom_advisors ca ON ca.classroom_id=c.id
-         INNER JOIN academic_years ay ON ay.id=c.academic_year_id AND ay.is_active=TRUE
-         WHERE ca.teacher_user_id=:userId ORDER BY c.class_level,c.room`
-      : `SELECT c.id,c.name FROM classrooms c INNER JOIN academic_years ay ON ay.id=c.academic_year_id AND ay.is_active=TRUE
+      ? `SELECT c.id,c.name,c.academic_year_id FROM classrooms c INNER JOIN classroom_advisors ca ON ca.classroom_id=c.id
+         INNER JOIN academic_years ay ON ay.id=c.academic_year_id
+         WHERE ca.teacher_user_id=:userId AND ay.starts_on<:monthEnd AND ay.ends_on>=:monthStart
+         ORDER BY c.class_level,c.room`
+      : `SELECT c.id,c.name,c.academic_year_id FROM classrooms c INNER JOIN academic_years ay ON ay.id=c.academic_year_id
+         WHERE ay.starts_on<:monthEnd AND ay.ends_on>=:monthStart
          ORDER BY c.class_level,c.room`,
-    hasTeacherPermissions(user.role) ? { userId: user.id } : {},
+    hasTeacherPermissions(user.role)
+      ? { monthEnd: reportRange.end, monthStart: reportRange.start, userId: user.id }
+      : { monthEnd: reportRange.end, monthStart: reportRange.start },
   );
   const requestedId = Number(params?.classroomId);
   const classroom = classrooms.find((item) => item.id === requestedId) ?? classrooms[0];
   const classroomId = classroom?.id ?? 0;
-  const [overview] = !hasTeacherPermissions(user.role) && view === "daily"
-    ? await db.execute<OverviewRow[]>(`SELECT c.id,c.name,c.class_level,c.room,COUNT(DISTINCT se.student_id) student_count,sas.id session_id,
-       COUNT(DISTINCT CASE WHEN sar.status IN ('มาเรียน','กิจกรรม') THEN sar.id END) present_count,
-       COUNT(DISTINCT CASE WHEN sar.status='ขออนุญาตเข้าสาย' THEN sar.id END) authorized_late_count,
-       COUNT(DISTINCT CASE WHEN sar.status='สาย' THEN sar.id END) late_count,
-       COUNT(DISTINCT CASE WHEN sar.status IN ('ลาป่วย','ลากิจ') THEN sar.id END) leave_count,
-       COUNT(DISTINCT CASE WHEN sar.status='ขาด' THEN sar.id END) absent_count
-       FROM classrooms c INNER JOIN academic_years ay ON ay.id=c.academic_year_id AND ay.is_active=TRUE
-       LEFT JOIN student_enrollments se ON se.classroom_id=c.id AND se.status='กำลังศึกษา'
-       LEFT JOIN student_attendance_sessions sas ON sas.classroom_id=c.id AND sas.attendance_date=:date
-       LEFT JOIN student_attendance_records sar ON sar.session_id=sas.id
-       GROUP BY c.id,c.name,sas.id ORDER BY c.class_level,c.room`,{date})
-    : [[] as OverviewRow[],[]];
-
-  const [summary] = classroomId
-    ? await db.execute<SummaryRow[]>(
-        view === "daily"
-          ? `SELECT sar.status,COUNT(*) count FROM student_attendance_sessions sas
-             INNER JOIN student_attendance_records sar ON sar.session_id=sas.id
-             WHERE sas.classroom_id=:classroomId AND sas.attendance_date=:date GROUP BY sar.status`
-          : `SELECT sar.status,COUNT(*) count FROM student_attendance_sessions sas
-             INNER JOIN student_attendance_records sar ON sar.session_id=sas.id
-             WHERE sas.classroom_id=:classroomId
-               AND sas.attendance_date >= :monthStart
-               AND sas.attendance_date < :monthEnd
-               AND sas.status IN ('submitted','locked')
-             GROUP BY sar.status`,
-        view === "daily"
-          ? { classroomId, date }
-          : { classroomId, monthEnd: selectedMonthRange.end, monthStart: selectedMonthRange.start },
-      )
-    : [[] as SummaryRow[], []];
-  const counts = Object.fromEntries(summary.map((item) => [item.status, Number(item.count)]));
-  const [people] = classroomId
-    ? await db.execute<PersonRow[]>(
-        view === "daily"
-          ? `SELECT s.id,se.student_number,s.student_code,CONCAT(s.prefix,s.firstname,' ',s.lastname) fullname,sar.status,sar.note,
-             0 present_count,0 activity_count,0 authorized_late_count,0 late_count,0 leave_count,0 absent_count,0 total_count
-             FROM student_enrollments se INNER JOIN students s ON s.id=se.student_id
-             INNER JOIN academic_years ay ON ay.id=se.academic_year_id AND ay.is_active=TRUE
-             LEFT JOIN student_attendance_sessions sas ON sas.classroom_id=se.classroom_id AND sas.attendance_date=:date
-             LEFT JOIN student_attendance_records sar ON sar.session_id=sas.id AND sar.student_id=s.id
-             WHERE se.classroom_id=:classroomId AND se.status='กำลังศึกษา' ORDER BY se.student_number`
-          : `SELECT s.id,se.student_number,s.student_code,CONCAT(s.prefix,s.firstname,' ',s.lastname) fullname,NULL status,NULL note,
-             SUM(sar.status='มาเรียน') present_count,SUM(sar.status='กิจกรรม') activity_count,
-             SUM(sar.status='ขออนุญาตเข้าสาย') authorized_late_count,SUM(sar.status='สาย') late_count,
-             SUM(sar.status IN ('ลาป่วย','ลากิจ')) leave_count,SUM(sar.status='ขาด') absent_count,
-             COUNT(sar.id) total_count
-             FROM student_enrollments se INNER JOIN students s ON s.id=se.student_id
-             INNER JOIN academic_years ay ON ay.id=se.academic_year_id AND ay.is_active=TRUE
-             LEFT JOIN student_attendance_sessions sas ON sas.classroom_id=se.classroom_id
-               AND sas.attendance_date >= :monthStart
-               AND sas.attendance_date < :monthEnd
-               AND sas.status IN ('submitted','locked')
-             LEFT JOIN student_attendance_records sar ON sar.session_id=sas.id AND sar.student_id=s.id
-             WHERE se.classroom_id=:classroomId AND se.status='กำลังศึกษา'
-             GROUP BY s.id,se.student_number,s.student_code,s.prefix,s.firstname,s.lastname ORDER BY se.student_number`,
-        view === "daily"
-          ? { classroomId, date }
-          : { classroomId, monthEnd: selectedMonthRange.end, monthStart: selectedMonthRange.start },
-      )
+  const academicYearId = Number(classroom?.academic_year_id ?? 0);
+  const schoolDailyView = !hasTeacherPermissions(user.role) && view === "daily";
+  const [reportPeople] = classroomId || schoolDailyView
+    ? await db.execute<PersonRow[]>(studentAttendanceReportQuery(view, hasTeacherPermissions(user.role)), {
+        classroomId: schoolDailyView ? null : classroomId,
+        teacherUserId: user.id, rangeStart: reportRange.start, rangeEnd: reportRange.end,
+      })
     : [[] as PersonRow[], []];
+  const people = reportPeople.filter((person) => Number(person.classroom_id) === classroomId);
+  const [overview] = schoolDailyView
+    ? await db.execute<OverviewRow[]>(`SELECT c.id,c.name,c.class_level,c.room,sas.id session_id,
+         0 student_count,0 present_count,0 authorized_late_count,0 late_count,0 leave_count,0 absent_count
+       FROM classrooms c INNER JOIN academic_years ay ON ay.id=c.academic_year_id
+         AND ay.starts_on<=:date AND ay.ends_on>=:date
+       LEFT JOIN student_attendance_sessions sas ON sas.classroom_id=c.id AND sas.academic_year_id=ay.id
+         AND sas.attendance_date=:date AND sas.status IN ('submitted','locked')
+       ORDER BY c.class_level,c.room`, { date })
+    : [[] as OverviewRow[], []];
+  const overviewById = new Map(overview.map((room) => [Number(room.id), room]));
+  for (const person of reportPeople) {
+    const room = overviewById.get(Number(person.classroom_id));
+    if (!room) continue;
+    room.student_count++;
+    if (person.status === "มาเรียน" || person.status === "กิจกรรม") room.present_count++;
+    else if (person.status === "ขออนุญาตเข้าสาย") room.authorized_late_count++;
+    else if (person.status === "สาย") room.late_count++;
+    else if (person.status === "ลากิจ" || person.status === "ลาป่วย") room.leave_count++;
+    else if (person.status === "ขาด") room.absent_count++;
+  }
+  const counts: Record<string, number> = {};
+  for (const person of people) {
+    if (view === "daily") {
+      if (person.status) counts[person.status] = (counts[person.status] ?? 0) + 1;
+    } else {
+      for (const [status, count] of [
+        ["มาเรียน", person.present_count], ["กิจกรรม", person.activity_count],
+        ["ขออนุญาตเข้าสาย", person.authorized_late_count], ["สาย", person.late_count],
+        ["ลากิจ", person.leave_count], ["ขาด", person.absent_count],
+      ] as const) counts[status] = (counts[status] ?? 0) + Number(count);
+    }
+  }
   const peopleTotal = people.length;
   const monthlyContext = view === "monthly" && classroomId
     ? await Promise.all([
@@ -330,10 +315,11 @@ export default async function AttendanceReportPage({ searchParams }: Props) {
           `SELECT COUNT(DISTINCT attendance_date) checked_days
            FROM student_attendance_sessions
            WHERE classroom_id=:classroomId
+             AND academic_year_id=:academicYearId
              AND attendance_date>=:monthStart
              AND attendance_date<:monthEnd
              AND status IN ('submitted','locked')`,
-          { classroomId, monthEnd: selectedMonthRange.end, monthStart: selectedMonthRange.start },
+          { academicYearId, classroomId, monthEnd: selectedMonthRange.end, monthStart: selectedMonthRange.start },
         ),
         db.execute<TermRangeRow[]>(
           `SELECT DATE_FORMAT(t.starts_on,'%Y-%m-%d') starts_on,

@@ -14,6 +14,7 @@ import { InlineActionForm } from "@/components/inline-action-form";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ConfirmSubmitButton } from "@/components/ui/confirm-submit-button";
+import { ThaiDateInput } from "@/components/thai-date-input";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
 import { Select } from "@/components/ui/select";
@@ -196,7 +197,7 @@ function HealthForm({ record, terms }: { record: HealthRecord; terms: TermRow[] 
     <InlineActionForm action={updateStudentHealthRecordAdmin} className="grid gap-4 sm:grid-cols-2" successMessage="แก้ไขบันทึกสุขภาพเรียบร้อยแล้ว">
       <input name="recordId" type="hidden" value={record.id} />
       <Field label="ภาคเรียน" required><Select defaultValue={record.term_id} name="termId" required>{terms.map((term) => <option key={term.id} value={term.id}>ภาคเรียนที่ {term.term_no}</option>)}</Select></Field>
-      <Field label="วันที่บันทึก" required><Input defaultValue={record.recorded_at} name="recordedAt" required type="date" /></Field>
+              <Field label="วันที่บันทึก" required><ThaiDateInput defaultValue={record.recorded_at} name="recordedAt" required /></Field>
       <Field label="น้ำหนัก (กก.)"><Input defaultValue={record.weight_kg ?? ""} inputMode="decimal" max="999.99" min="1" name="weightKg" step="0.01" type="number" /></Field>
       <Field label="ส่วนสูง (ซม.)"><Input defaultValue={record.height_cm ?? ""} inputMode="decimal" max="999.99" min="30" name="heightCm" step="0.01" type="number" /></Field>
       <EditReason />
@@ -209,7 +210,7 @@ function HomeVisitForm({ record }: { record: HomeVisitRecord }) {
   return (
     <InlineActionForm action={updateHomeVisitRecordAdmin} className="grid gap-4 sm:grid-cols-2" successMessage="แก้ไขบันทึกเยี่ยมบ้านเรียบร้อยแล้ว">
       <input name="recordId" type="hidden" value={record.id} />
-      <Field label="วันที่เยี่ยมบ้าน" required><Input defaultValue={record.visit_date} name="visitDate" required type="date" /></Field>
+              <Field label="วันที่เยี่ยมบ้าน" required><ThaiDateInput defaultValue={record.visit_date} name="visitDate" required /></Field>
       <Field label="ระดับความเสี่ยง" required><Select defaultValue={record.risk_level} name="riskLevel" required><option value="none">ไม่พบความเสี่ยง</option><option value="low">ต่ำ</option><option value="medium">ปานกลาง</option><option value="high">สูง</option></Select></Field>
       <Field label="สภาพที่อยู่อาศัย"><Input defaultValue={record.living_condition ?? ""} maxLength={120} name="livingCondition" /></Field>
       <Field label="ละติจูด"><Input defaultValue={record.latitude ?? ""} inputMode="decimal" max="90" min="-90" name="latitude" step="0.0000001" type="number" /></Field>

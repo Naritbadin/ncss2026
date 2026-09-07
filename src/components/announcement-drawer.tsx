@@ -18,18 +18,28 @@ function dateTimeInput(value: string | null | undefined) {
 
 export function AnnouncementDrawer({ announcement, defaultStartsAt, iconOnly = false }: { announcement?: AnnouncementItem; defaultStartsAt: string; iconOnly?: boolean }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const wasOpenRef = useRef(false);
   const [open, setOpen] = useState(false);
   const editing = Boolean(announcement);
 
   useEffect(() => {
     const dialog = dialogRef.current;
-    if (open && dialog && !dialog.open) dialog.showModal();
-    if (!open && dialog?.open) dialog.close();
+    if (open) {
+      wasOpenRef.current = true;
+      if (dialog && !dialog.open) dialog.showModal();
+    } else {
+      if (dialog?.open) dialog.close();
+      if (wasOpenRef.current) {
+        wasOpenRef.current = false;
+        triggerRef.current?.focus();
+      }
+    }
   }, [open]);
 
   return (
     <>
-      <Button aria-haspopup="dialog" onClick={() => setOpen(true)} size={iconOnly ? "icon" : "default"} type="button" variant={editing ? "outline" : "default"}>
+      <Button aria-haspopup="dialog" onClick={() => setOpen(true)} ref={triggerRef} size={iconOnly ? "icon" : "default"} type="button" variant={editing ? "outline" : "default"}>
         {editing ? <Pencil className="h-4 w-4" aria-hidden="true" /> : <BellPlus className="h-4 w-4" aria-hidden="true" />}
         {iconOnly ? <span className="sr-only">แก้ไขประกาศ {announcement?.title}</span> : "เพิ่มประกาศ"}
       </Button>

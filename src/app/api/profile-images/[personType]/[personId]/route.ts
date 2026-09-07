@@ -24,6 +24,23 @@ type TargetRow = RowDataPacket & {
   old_key: string | null;
 };
 
+async function queueImageCleanup(storageKey: string | null | undefined, actorId: number) {
+  if (!storageKey) return;
+  await db.execute(
+    `INSERT IGNORE INTO upload_cleanup_jobs(storage_key,requested_by_user_id) VALUES(:storageKey,:actorId)`,
+    { actorId, storageKey },
+  );
+}
+
+async function deleteImageOrQueue(storageKey: string | null | undefined, actorId: number) {
+  if (!storageKey) return;
+  try {
+    await deleteProfileImage(storageKey);
+  } catch {
+    await queueImageCleanup(storageKey, actorId);
+  }
+}
+
 function error(message: string, status: number) {
   return NextResponse.json({ message, ok: false }, { status });
 }
@@ -179,14 +196,14 @@ export async function POST(request: Request, { params }: { params: Promise<Param
     await connection.commit();
   } catch (cause) {
     await connection?.rollback();
-    await deleteProfileImage(storageKey);
+    await deleteImageOrQueue(storageKey, access.actor.id);
     console.error("Profile image upload failed", cause);
     return error("บันทึกรูปไม่สำเร็จ กรุณาลองใหม่", 500);
   } finally {
     connection?.release();
   }
 
-  await deleteProfileImage(previousKey);
+  await deleteImageOrQueue(previousKey, access.actor.id);
   return NextResponse.json({ ok: true });
 }
 
@@ -234,6 +251,6 @@ export async function DELETE(_request: Request, { params }: { params: Promise<Pa
   } finally {
     connection.release();
   }
-  await deleteProfileImage(previousKey);
+  await deleteImageOrQueue(previousKey, access.actor.id);
   return NextResponse.json({ ok: true });
 }

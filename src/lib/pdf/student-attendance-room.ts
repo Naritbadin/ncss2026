@@ -2,6 +2,7 @@ import type { RowDataPacket } from "mysql2";
 import { PDFDocument, type PDFFont, type PDFPage } from "pdf-lib";
 
 import { db } from "@/lib/db";
+import { studentAttendanceReportQuery } from "@/lib/student-attendance-report-query";
 import { embedThaiFonts, loadPdfTemplate } from "@/lib/pdf/assets";
 import { drawTopLeftText } from "@/lib/pdf/coordinates";
 import { monthRange } from "@/lib/school-time";
@@ -13,6 +14,7 @@ const ROW_STEP_Y = 19.8;
 const TEXT_SIZE = 14;
 
 type ClassroomContextRow = RowDataPacket & {
+  academic_year_id: number;
   buddhist_year: number;
   classroom_name: string;
   term_no: number | null;
@@ -81,6 +83,7 @@ async function getClassroomContext(
 
   const [rows] = await db.execute<ClassroomContextRow[]>(
     `SELECT
+       c.academic_year_id,
        c.name AS classroom_name,
        ay.buddhist_year,
        (
@@ -101,40 +104,11 @@ async function getClassroomContext(
   return rows[0] ?? null;
 }
 
-async function getStudentMonthlyAttendanceRows(
-  classroomId: number,
-  monthStart: string,
-  monthEnd: string,
-) {
+async function getStudentMonthlyAttendanceRows(classroomId: number, monthStart: string, monthEnd: string) {
   const [rows] = await db.execute<StudentMonthlyAttendanceRow[]>(
-    `SELECT
-       se.student_number,
-       CONCAT(COALESCE(s.prefix, ''), s.firstname, ' ', s.lastname) AS fullname,
-       COUNT(DISTINCT sas.id) AS expected_count,
-       COUNT(sar.id) AS total_count,
-       SUM(sar.status IN ('มาเรียน', 'กิจกรรม', 'ขออนุญาตเข้าสาย')) AS present_count,
-       SUM(sar.status = 'กิจกรรม') AS activity_count,
-       SUM(sar.status = 'ขออนุญาตเข้าสาย') AS authorized_late_count,
-       SUM(sar.status = 'สาย') AS late_count,
-       SUM(sar.status IN ('ลาป่วย', 'ลากิจ')) AS leave_count,
-       SUM(sar.status = 'ขาด') AS absent_count
-     FROM student_enrollments se
-     INNER JOIN students s ON s.id = se.student_id AND s.deleted_at IS NULL
-     LEFT JOIN student_attendance_sessions sas
-       ON sas.classroom_id = se.classroom_id
-      AND sas.attendance_date >= :monthStart
-      AND sas.attendance_date < :monthEnd
-      AND sas.status IN ('submitted', 'locked')
-     LEFT JOIN student_attendance_records sar
-       ON sar.session_id = sas.id
-      AND sar.student_id = se.student_id
-     WHERE se.classroom_id = :classroomId
-       AND se.status = 'กำลังศึกษา'
-     GROUP BY s.id, se.student_number, s.prefix, s.firstname, s.lastname
-     ORDER BY se.student_number, s.firstname, s.lastname`,
-    { classroomId, monthEnd, monthStart },
+    studentAttendanceReportQuery("monthly"),
+    { classroomId, rangeStart: monthStart, rangeEnd: monthEnd },
   );
-
   return rows;
 }
 
@@ -164,7 +138,7 @@ function drawRows(
 ) {
   rows.forEach((row, index) => {
     const y = ROW_START_Y + index * ROW_STEP_Y;
-    const present = Number(row.present_count ?? 0);
+    const present = Number(row.present_count ?? 0) + Number(row.activity_count ?? 0) + Number(row.authorized_late_count ?? 0);
     const authorizedLate = Number(row.authorized_late_count ?? 0);
     const late = Number(row.late_count ?? 0);
     const leave = Number(row.leave_count ?? 0);

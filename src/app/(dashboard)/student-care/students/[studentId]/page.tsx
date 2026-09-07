@@ -12,6 +12,7 @@ import {
 import { InlineActionForm } from "@/components/inline-action-form";
 import { pageParam, PaginationControls } from "@/components/pagination-controls";
 import { ProfilePhoto } from "@/components/profile-photo";
+import { ThaiDateInput } from "@/components/thai-date-input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -323,7 +324,7 @@ export default async function StudentCareDetailPage({ params, searchParams }: Pr
                   </label>
                   <label className="space-y-1.5 text-sm font-medium">
                     <span>วันที่บันทึก</span>
-                    <Input defaultValue={bangkokNow().date} name="recordedAt" type="date" />
+                    <ThaiDateInput defaultValue={bangkokNow().date} name="recordedAt" />
                   </label>
                   <SubmitButton pendingText="กำลังบันทึก">บันทึกสุขภาพ</SubmitButton>
                 </InlineActionForm>
@@ -348,7 +349,7 @@ export default async function StudentCareDetailPage({ params, searchParams }: Pr
                 <input name="studentId" type="hidden" value={student.id} />
                 <label className="space-y-1.5 text-sm font-medium">
                   <span>วันที่เยี่ยมบ้าน</span>
-                  <Input defaultValue={bangkokNow().date} name="visitDate" required type="date" />
+                  <ThaiDateInput defaultValue={bangkokNow().date} name="visitDate" required />
                 </label>
                 <label className="space-y-1.5 text-sm font-medium">
                   <span>ระดับความเสี่ยง</span>

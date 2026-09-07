@@ -358,6 +358,11 @@ export default async function AdminPage() {
           <h2 className="text-lg font-semibold" id="today-work-title">เริ่มใช้งานวันนี้</h2>
           <p className="mt-1 text-sm text-muted-foreground">ตรวจห้องที่ยังไม่เช็คชื่อ ตรวจเวลาบุคลากร แล้วค่อยเปิดรายงานสรุปส่งผู้บริหาร</p>
         </header>
+        <nav aria-label="ข้ามไปส่วนสำคัญ" className="flex gap-2 overflow-x-auto pb-1">
+          <a className="min-h-11 shrink-0 rounded-full border bg-card px-4 py-2 text-sm font-medium hover:bg-brand-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" href="#daily-operations-overview">ภาพรวมทั้งหมด</a>
+          <a className="min-h-11 shrink-0 rounded-full border bg-card px-4 py-2 text-sm font-medium hover:bg-brand-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" href="#missing-rooms-title">ห้องที่ยังไม่เช็ค</a>
+          <a className="min-h-11 shrink-0 rounded-full border bg-card px-4 py-2 text-sm font-medium hover:bg-brand-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" href="#staff-verification">รายการรอตรวจ</a>
+        </nav>
         <div className="panel-surface rounded-xl px-4 sm:px-5">
           <TodayAction
             done={missingRooms === 0}
@@ -393,7 +398,7 @@ export default async function AdminPage() {
       <DailyOperationsOverview date={today} rooms={rooms} staff={staffOverview} />
 
       <div className="grid gap-4 xl:grid-cols-[1.2fr_0.8fr]">
-        <section className="space-y-4" aria-labelledby="missing-rooms-title">
+        <section className="scroll-mt-24 space-y-4" aria-labelledby="missing-rooms-title">
           <header>
             <h2 className="flex items-center gap-2 text-lg font-semibold" id="missing-rooms-title">
               <ClipboardCheck className="h-5 w-5" />

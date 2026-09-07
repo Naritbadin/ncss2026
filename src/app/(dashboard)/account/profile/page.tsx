@@ -19,6 +19,7 @@ import { DetailsToggleButton } from "@/components/details-toggle-button";
 import { ProfileEditPanel } from "@/components/profile-edit-panel";
 import { ProfileImageEditor } from "@/components/profile-image-editor";
 import { ProfilePhoto } from "@/components/profile-photo";
+import { ThaiDateInput } from "@/components/thai-date-input";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
@@ -27,7 +28,7 @@ import { Select } from "@/components/ui/select";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { dateInputValue, formatThaiDate } from "@/lib/school-time";
+import { formatThaiDate } from "@/lib/school-time";
 
 type Profile = RowDataPacket & {
   id: number;
@@ -328,7 +329,7 @@ export default async function AccountProfilePage() {
               <Field label="ชื่อ"><Input defaultValue={profile.firstname} name="firstname" required /></Field>
               <Field label="นามสกุล"><Input defaultValue={profile.lastname} name="lastname" required /></Field>
               <Field label="ชื่อเล่น"><Input defaultValue={profile.nickname ?? ""} name="nickname" /></Field>
-              <Field label="วันเดือนปีเกิด"><Input defaultValue={dateInputValue(profile.birth_date)} name="birthDate" type="date" /></Field>
+              <Field label="วันเดือนปีเกิด"><ThaiDateInput defaultValue={profile.birth_date} name="birthDate" /></Field>
               <Field label="เพศ"><Select defaultValue={profile.gender ?? ""} name="gender"><option value="">ไม่ระบุ</option><option value="M">ชาย</option><option value="F">หญิง</option><option value="X">ไม่ระบุ</option></Select></Field>
               <Field label="สัญชาติ"><LookupSelect items={nationalities} name="nationalityId" value={profile.nationality_id} /></Field>
               <Field label="เชื้อชาติ"><LookupSelect items={ethnicities} name="ethnicityId" value={profile.ethnicity_id} /></Field>
@@ -343,15 +344,15 @@ export default async function AccountProfilePage() {
               <Field label="ประเภทการจ้าง"><Select defaultValue={profile.employment_type ?? ""} name="employmentType"><option value="">ไม่ระบุ</option>{Object.entries(employmentTypeLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</Select></Field>
               <Field label="ตำแหน่ง"><Select defaultValue={profile.position_id ? String(profile.position_id) : ""} name="positionId"><option value="">ไม่ระบุ</option>{positions.map((position) => <option key={position.id} value={position.id}>{position.name_th}</option>)}</Select></Field>
               <Field label="ระดับวิทยฐานะ"><Input defaultValue={profile.academic_standing ?? ""} name="academicStanding" /></Field>
-              <Field label="วันบรรจุแต่งตั้ง"><Input defaultValue={dateInputValue(profile.appointed_date)} name="appointedDate" type="date" /></Field>
-              <Field label="วันเข้าทำงานที่นี่"><Input defaultValue={dateInputValue(profile.school_start_date ?? profile.hire_date)} name="schoolStartDate" type="date" /></Field>
-              <Field label="วันที่ได้รับแต่งตั้งตำแหน่ง/วิทยฐานะปัจจุบัน"><Input defaultValue={dateInputValue(profile.current_position_appointed_date)} name="currentPositionAppointedDate" type="date" /></Field>
+              <Field label="วันบรรจุแต่งตั้ง"><ThaiDateInput defaultValue={profile.appointed_date} name="appointedDate" /></Field>
+              <Field label="วันเข้าทำงานที่นี่"><ThaiDateInput defaultValue={profile.school_start_date ?? profile.hire_date} name="schoolStartDate" /></Field>
+              <Field label="วันที่ได้รับแต่งตั้งตำแหน่ง/วิทยฐานะปัจจุบัน"><ThaiDateInput defaultValue={profile.current_position_appointed_date} name="currentPositionAppointedDate" /></Field>
               <Field label="กลุ่มสาระ/หน่วยงาน"><Select defaultValue={profile.primary_department_id ? String(profile.primary_department_id) : ""} name="primaryDepartmentId"><option value="">ไม่ระบุ</option>{departments.map((department) => <option key={department.id} value={department.id}>{department.name_th}</option>)}</Select></Field>
               <Field label="เงินเดือน"><Input defaultValue={profile.salary ?? ""} min={0} name="salary" step="0.01" type="number" /></Field>
               <Field label="เลขที่ใบประกอบวิชาชีพ"><Input defaultValue={profile.teacher_license_no ?? ""} name="teacherLicenseNo" /></Field>
-              <Field label="วันหมดอายุใบประกอบวิชาชีพ"><Input defaultValue={dateInputValue(profile.teacher_license_expires_on)} name="teacherLicenseExpiresOn" type="date" /></Field>
-              <Field label="วันที่เริ่มงาน"><Input defaultValue={dateInputValue(profile.hire_date)} name="hireDate" type="date" /></Field>
-              <Field label="วันที่สิ้นสุด/เกษียณ"><Input defaultValue={dateInputValue(profile.retire_date)} name="retireDate" type="date" /></Field>
+              <Field label="วันหมดอายุใบประกอบวิชาชีพ"><ThaiDateInput defaultValue={profile.teacher_license_expires_on} name="teacherLicenseExpiresOn" /></Field>
+              <Field label="วันที่เริ่มงาน"><ThaiDateInput defaultValue={profile.hire_date} name="hireDate" /></Field>
+              <Field label="วันที่สิ้นสุด/เกษียณ"><ThaiDateInput defaultValue={profile.retire_date} name="retireDate" /></Field>
             </FormGroup>
 
             <FormGroup id="education" title="ข้อมูลการศึกษา">
@@ -360,7 +361,7 @@ export default async function AccountProfilePage() {
               <Field label="วิชาเอก"><Input defaultValue={profile.major ?? ""} name="major" /></Field>
               <Field label="วิชาโท"><Input defaultValue={profile.minor ?? ""} name="minor" /></Field>
               <Field label="ชื่อสถาบัน"><Input defaultValue={profile.institution_name ?? ""} name="institutionName" /></Field>
-              <Field label="วันที่สำเร็จการศึกษา"><Input defaultValue={dateInputValue(profile.education_graduation_date)} name="educationGraduationDate" type="date" /></Field>
+              <Field label="วันที่สำเร็จการศึกษา"><ThaiDateInput defaultValue={profile.education_graduation_date} name="educationGraduationDate" /></Field>
             </FormGroup>
 
             <FormGroup id="contact" title="ที่อยู่และการติดต่อ">

@@ -1,4 +1,6 @@
 import { InlineActionForm } from "@/components/inline-action-form";
+import { AssigneePicker } from "@/components/assignee-picker";
+import { ThaiDateInput } from "@/components/thai-date-input";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -53,20 +55,13 @@ export function WorkItemForm({
       <fieldset className="lg:col-span-2">
         <legend className="text-sm font-medium">ผู้รับผิดชอบ <span aria-hidden="true" className="text-destructive">*</span></legend>
         <p className="mt-1 text-xs text-muted-foreground">เลือกได้มากกว่าหนึ่งคน ผู้ที่ได้รับมอบหมายจะเห็นงานนี้ในเมนูงาน</p>
-        <div className="mt-2 grid max-h-56 gap-1 overflow-y-auto rounded-md border bg-slate-50 p-2 sm:grid-cols-2">
-          {options.assignees.map((person) => (
-            <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-md px-3 py-2 text-sm hover:bg-white" key={person.id}>
-              <input defaultChecked={selectedAssignees.has(Number(person.id))} className="h-4 w-4 accent-primary" name="assigneeIds" type="checkbox" value={person.id} />
-              <span>{person.label}</span>
-            </label>
-          ))}
-        </div>
+        <AssigneePicker options={options.assignees} selectedIds={[...selectedAssignees]} />
       </fieldset>
-      <FormField label="วันที่เริ่ม">
-        <Input defaultValue={item?.start_date ?? ""} name="startDate" type="date" />
+      <FormField hint="รูปแบบ วว/ดด/พ.ศ." label="วันที่เริ่ม">
+        <ThaiDateInput defaultValue={item?.start_date} name="startDate" />
       </FormField>
-      <FormField label="วันที่สิ้นสุด">
-        <Input defaultValue={item?.end_date ?? ""} name="endDate" type="date" />
+      <FormField hint="รูปแบบ วว/ดด/พ.ศ." label="วันที่สิ้นสุด">
+        <ThaiDateInput defaultValue={item?.end_date} name="endDate" />
       </FormField>
       <FormField label="เวลาเริ่ม (ไม่บังคับ)">
         <Input defaultValue={item?.start_time ?? ""} name="startTime" type="time" />

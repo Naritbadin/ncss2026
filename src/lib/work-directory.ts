@@ -1,4 +1,5 @@
 import type { WorkItemStatus } from "./work-management.ts";
+import { normalizeDateInput } from "./school-time.ts";
 
 export type WorkDirectoryFilters = {
   assigneeId: number | null;
@@ -20,7 +21,6 @@ type RawFilters = Record<string, string | string[] | undefined>;
 export function directorySearchParams(raw: RawFilters) {
   return Object.fromEntries(Object.entries(raw).map(([key, value]) => [key, Array.isArray(value) ? value[0] : value]));
 }
-const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 
 function first(value: string | string[] | undefined) {
   return Array.isArray(value) ? value[0] : value;
@@ -32,8 +32,7 @@ function positiveId(value: string | string[] | undefined) {
 }
 
 function date(value: string | string[] | undefined) {
-  const parsed = first(value)?.trim() ?? "";
-  return datePattern.test(parsed) ? parsed : null;
+  return normalizeDateInput(first(value));
 }
 
 function query(value: string | string[] | undefined) {

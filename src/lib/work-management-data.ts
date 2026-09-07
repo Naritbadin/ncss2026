@@ -13,6 +13,7 @@ export type WorkGroupOption = RowDataPacket & {
 
 export type StaffOption = RowDataPacket & {
   id: number;
+  is_active?: number;
   label: string;
 };
 
@@ -292,19 +293,33 @@ export async function getIncomingDocumentAttachments(id: number) {
   return rows;
 }
 
-export async function getWorkFormOptions(currentDocumentId?: number | null): Promise<WorkFormOptions> {
+export async function getWorkFormOptions(
+  currentDocumentId?: number | null,
+  currentAssigneeIds: readonly number[] = [],
+): Promise<WorkFormOptions> {
+  const savedIds = [...new Set(currentAssigneeIds.filter((id) => Number.isSafeInteger(id) && id > 0))];
+  const savedAssigneeClause = savedIds.length
+    ? ` OR u.id IN (${savedIds.map(() => "?").join(",")})`
+    : "";
   const [[workGroups], [assignees], [incomingDocuments]] = await Promise.all([
     db.execute<WorkGroupOption[]>(
       `SELECT id,name_th name FROM work_groups WHERE is_active=1 ORDER BY sort_order,name_th`,
     ),
     db.execute<StaffOption[]>(
-      `SELECT u.id,CONCAT(COALESCE(u.prefix,''),u.firstname,' ',u.lastname) label
+      `SELECT u.id,CONCAT(COALESCE(u.prefix,''),u.firstname,' ',u.lastname) label,
+              CASE WHEN u.deleted_at IS NULL AND u.role IN ('admin','executive','teacher','trainee')
+                    AND COALESCE(t.employment_status,'ปฏิบัติงาน')='ปฏิบัติงาน'
+                    AND (u.role<>'trainee' OR (t.training_starts_on<=CURRENT_DATE() AND t.training_ends_on>=CURRENT_DATE()))
+                   THEN 1 ELSE 0 END is_active
        FROM users u
        LEFT JOIN teachers t ON t.user_id=u.id AND t.deleted_at IS NULL
-       WHERE u.deleted_at IS NULL AND u.role IN ('admin','executive','teacher','trainee')
+       WHERE (
+         u.deleted_at IS NULL AND u.role IN ('admin','executive','teacher','trainee')
          AND COALESCE(t.employment_status,'ปฏิบัติงาน')='ปฏิบัติงาน'
          AND (u.role<>'trainee' OR (t.training_starts_on<=CURRENT_DATE() AND t.training_ends_on>=CURRENT_DATE()))
+       )${savedAssigneeClause}
        ORDER BY FIELD(u.role,'executive','admin','teacher','trainee'),u.firstname,u.lastname`,
+      savedIds,
     ),
     db.execute<IncomingDocumentOption[]>(
       `SELECT id,CONCAT(LPAD(receipt_number,3,'0'),'/',receipt_year_buddhist,' · ',subject) label

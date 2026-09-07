@@ -33,5 +33,7 @@ export function readProfileImage(storageKey: string) {
 
 export async function deleteProfileImage(storageKey: string | null | undefined) {
   if (!storageKey || !safeProfileImageStorageKey(storageKey)) return;
-  await unlink(profileImagePath(storageKey)).catch(() => undefined);
+  await unlink(profileImagePath(storageKey)).catch((error: NodeJS.ErrnoException) => {
+    if (error.code !== "ENOENT") throw error;
+  });
 }

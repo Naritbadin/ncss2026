@@ -374,13 +374,15 @@ async function updateIncomingDocumentRecord(formData: FormData) {
   try {
     await withTransaction(async (connection) => {
       await assertActiveWorkGroup(connection, data.workGroupId);
-      await assertActiveAssignees(connection, data.assigneeIds);
       const [rows] = await connection.execute<RowDataPacket[]>(
-        `SELECT receipt_year_buddhist,received_on,document_number,document_date,subject,sender,work_group_id,note,urgency
+        `SELECT receipt_year_buddhist,received_on,document_number,document_date,subject,sender,work_group_id,note,urgency,
+                (SELECT GROUP_CONCAT(user_id ORDER BY user_id SEPARATOR ',') FROM incoming_document_assignees WHERE incoming_document_id=:id) assignee_ids
          FROM incoming_documents WHERE id=:id LIMIT 1 FOR UPDATE`,
         { id },
       );
       if (!rows[0]) throw new Error("INCOMING_DOCUMENT_NOT_FOUND");
+      const previousAssigneeIds = String(rows[0].assignee_ids ?? "").split(",").filter(Boolean).map(Number);
+      await assertActiveAssignees(connection, data.assigneeIds.filter((assigneeId) => !previousAssigneeIds.includes(assigneeId)));
       if (Number(rows[0].receipt_year_buddhist) !== buddhistReceiptYearForDate(data.receivedOn)) {
         throw new Error("RECEIPT_YEAR_IMMUTABLE");
       }
@@ -556,11 +558,12 @@ async function updateWorkItemRecord(formData: FormData) {
       ? data.assigneeIds
       : await incomingDocumentAssigneeIds(connection, data.incomingDocumentId);
     if (!assigneeIds.length) throw new Error("WORK_ASSIGNEE_REQUIRED");
-    await assertActiveAssignees(connection, assigneeIds);
     const [assigneeRows] = await connection.execute<RowDataPacket[]>(
       `SELECT user_id FROM work_item_assignees WHERE work_item_id=:id ORDER BY user_id FOR UPDATE`,
       { id },
     );
+    const previousAssigneeIds = assigneeRows.map((row) => Number(row.user_id));
+    await assertActiveAssignees(connection, assigneeIds.filter((assigneeId) => !previousAssigneeIds.includes(assigneeId)));
     await connection.execute(
       `UPDATE work_items
        SET incoming_document_id=:incomingDocumentId,work_group_id=:workGroupId,title=:title,

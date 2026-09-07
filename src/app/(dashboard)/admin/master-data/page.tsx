@@ -31,6 +31,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { SectionNav } from "@/components/ui/section-nav";
 import { Select } from "@/components/ui/select";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { ThaiDateInput } from "@/components/thai-date-input";
 import {
   Table,
   TableBody,
@@ -351,10 +352,10 @@ function AcademicYearForm({ value }: { value?: AcademicYear }) {
         <Input defaultValue={value?.name} name="name" placeholder="2569" required />
       </FormField>
       <FormField label="วันเริ่มต้น" required>
-        <Input defaultValue={value?.starts_on} name="startsOn" required type="date" />
+        <ThaiDateInput defaultValue={value?.starts_on} name="startsOn" required />
       </FormField>
       <FormField label="วันสิ้นสุด" required>
-        <Input defaultValue={value?.ends_on} name="endsOn" required type="date" />
+        <ThaiDateInput defaultValue={value?.ends_on} name="endsOn" required />
       </FormField>
       <SubmitButton pendingText="กำลังบันทึก">
         {value ? "บันทึกการแก้ไข" : "เพิ่มปีการศึกษา"}
@@ -387,10 +388,10 @@ function TermForm({
         </Select>
       </FormField>
       <FormField label="วันเริ่มต้น" required>
-        <Input defaultValue={value?.starts_on} name="startsOn" required type="date" />
+        <ThaiDateInput defaultValue={value?.starts_on} name="startsOn" required />
       </FormField>
       <FormField label="วันสิ้นสุด" required>
-        <Input defaultValue={value?.ends_on} name="endsOn" required type="date" />
+        <ThaiDateInput defaultValue={value?.ends_on} name="endsOn" required />
       </FormField>
       <SubmitButton pendingText="กำลังบันทึก">
         {value ? "บันทึกการแก้ไข" : "เพิ่มภาคเรียน"}
