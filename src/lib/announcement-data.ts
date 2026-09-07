@@ -19,6 +19,15 @@ export type AnnouncementItem = {
   creatorName: string;
 };
 
+export type CalendarAnnouncementFeed = {
+  hasMore: boolean;
+  items: AnnouncementItem[];
+  page: number;
+  query: string;
+};
+
+export const ANNOUNCEMENT_PAGE_SIZE = 20;
+
 type AnnouncementRow = RowDataPacket & {
   id: number;
   title: string;
@@ -78,21 +87,34 @@ export async function getPopupAnnouncements(user: CurrentSessionUser) {
   return rows.map(mapAnnouncement);
 }
 
-export async function getCalendarAnnouncements(user: CurrentSessionUser) {
+export async function getCalendarAnnouncements(
+  user: CurrentSessionUser,
+  options: { page?: number; query?: string } = {},
+): Promise<CalendarAnnouncementFeed> {
   const manager = user.accountType === "staff" && canManageAnnouncements(user.role);
+  const page = Math.max(1, Math.min(1000, Math.trunc(Number(options.page ?? 1)) || 1));
+  const query = String(options.query ?? "").trim().slice(0, 100);
   const visibilityClause = manager
     ? "1=1"
     : `a.status='published'
        AND a.starts_at<=NOW()
        AND (a.ends_at IS NULL OR a.ends_at>=DATE_SUB(NOW(),INTERVAL 30 DAY))
        AND a.audience IN ('all',:targetAudience)`;
+  const searchClause = query ? "AND (a.title LIKE :announcementQuery OR a.body LIKE :announcementQuery)" : "";
+  const offset = (page - 1) * ANNOUNCEMENT_PAGE_SIZE;
   const [rows] = await db.execute<AnnouncementRow[]>(
     `${announcementSelect}
      WHERE ${visibilityClause}
+       ${searchClause}
      ORDER BY FIELD(a.status,'published','draft','archived'),
               FIELD(a.kind,'urgent','update','news'),a.starts_at DESC,a.id DESC
-     LIMIT 50`,
-    { targetAudience: targetAudience(user) },
+     LIMIT ${ANNOUNCEMENT_PAGE_SIZE + 1} OFFSET ${offset}`,
+    { announcementQuery: `%${query}%`, targetAudience: targetAudience(user) },
   );
-  return rows.map(mapAnnouncement);
+  return {
+    hasMore: rows.length > ANNOUNCEMENT_PAGE_SIZE,
+    items: rows.slice(0, ANNOUNCEMENT_PAGE_SIZE).map(mapAnnouncement),
+    page,
+    query,
+  };
 }

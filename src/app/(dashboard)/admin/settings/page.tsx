@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
 import { Select } from "@/components/ui/select";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { ThaiDateInput } from "@/components/thai-date-input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -167,7 +168,7 @@ export default async function SettingsPage() {
               successMessage="บันทึกวันในปฏิทินเรียบร้อย"
             >
               <FormField label="วันที่" required>
-                <Input name="date" type="date" required />
+                <ThaiDateInput name="date" required />
               </FormField>
               <FormField label="ประเภทวัน" required>
                 <Select name="dayType">

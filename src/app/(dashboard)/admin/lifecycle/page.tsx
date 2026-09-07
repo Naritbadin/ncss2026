@@ -15,6 +15,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
 import { SectionNav } from "@/components/ui/section-nav";
+import { ThaiDateInput } from "@/components/thai-date-input";
 import { Select } from "@/components/ui/select";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { requireRole } from "@/lib/auth";
@@ -222,7 +223,7 @@ export default async function LifecyclePage({ searchParams }: Props) {
                   {studentPrefixes.map((prefix) => <option key={prefix.id} value={prefix.id}>{prefix.name_th}</option>)}
                 </Select>
               </Field>
-              <Field label="วันที่เข้าเรียน"><Input name="admissionDate" type="date" /></Field>
+              <Field label="วันที่เข้าเรียน"><ThaiDateInput name="admissionDate" /></Field>
               <Field label="ชื่อ"><Input name="firstname" required /></Field>
               <Field label="นามสกุล"><Input name="lastname" required /></Field>
               <Field label="ห้องเรียน">
@@ -270,9 +271,9 @@ export default async function LifecyclePage({ searchParams }: Props) {
                   {staffPrefixes.map((prefix) => <option key={prefix.id} value={prefix.id}>{prefix.name_th}</option>)}
                 </Select>
               </Field>
-              <Field label="วันที่เริ่มงาน"><Input name="hireDate" type="date" /></Field>
-              <Field label="วันเริ่มฝึกสอน"><Input name="trainingStartsOn" type="date" /></Field>
-              <Field label="วันสิ้นสุดฝึกสอน"><Input name="trainingEndsOn" type="date" /></Field>
+              <Field label="วันที่เริ่มงาน"><ThaiDateInput name="hireDate" /></Field>
+              <Field label="วันเริ่มฝึกสอน"><ThaiDateInput name="trainingStartsOn" /></Field>
+              <Field label="วันสิ้นสุดฝึกสอน"><ThaiDateInput name="trainingEndsOn" /></Field>
               <p className="self-end pb-2 text-xs text-muted-foreground md:col-span-2">
                 หากเลือกบทบาทนักศึกษาฝึกสอน ต้องเลือกตำแหน่งนักศึกษาฝึกสอน ประเภทการจ้าง “ลูกจ้างชั่วคราว” และระบุช่วงฝึกสอนให้ครบ
               </p>
@@ -369,7 +370,7 @@ export default async function LifecyclePage({ searchParams }: Props) {
                     <option value="graduated">สำเร็จการศึกษา</option>
                   </Select>
                 </Field>
-                <Field label="วันที่จบ/จำหน่าย"><Input name="graduationDate" type="date" /></Field>
+                <Field label="วันที่จบ/จำหน่าย"><ThaiDateInput name="graduationDate" /></Field>
                 <Field label="เหตุผลจำหน่าย"><Input name="exitReason" /></Field>
               </div>
               <Field label="เหตุผลการแก้ไข"><Input name="reason" required /></Field>
@@ -431,7 +432,7 @@ export default async function LifecyclePage({ searchParams }: Props) {
                     <option value="สิ้นสุดสัญญา">สิ้นสุดสัญญา</option>
                   </Select>
                 </Field>
-                <Field label="วันที่สิ้นสุด/เกษียณ"><Input name="retireDate" type="date" /></Field>
+              <Field label="วันที่สิ้นสุด/เกษียณ"><ThaiDateInput name="retireDate" /></Field>
               </div>
               <Field label="เหตุผลการแก้ไข"><Input name="reason" required /></Field>
               <SubmitButton className="w-full sm:w-auto" disabled={!staff.length} pendingText="กำลังปรับสถานะ">ปรับสถานะบุคลากร</SubmitButton>

@@ -26,7 +26,7 @@ export function ThaiDateInput({ defaultValue, ...props }: ThaiDateInputProps) {
       maxLength={10}
       pattern="[0-9๐-๙]{1,2}/[0-9๐-๙]{1,2}/[0-9๐-๙]{4}"
       placeholder="วว/ดด/พ.ศ."
-      title="กรอกวันเกิดรูปแบบ วว/ดด/พ.ศ. เช่น 11/07/2556"
+      title="กรอกวันที่รูปแบบ วว/ดด/พ.ศ. เช่น 11/07/2556"
       type="text"
       value={value}
       onChange={(event) => setValue(formatThaiDateTypingInput(event.target.value))}

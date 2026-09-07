@@ -8,6 +8,7 @@ import {
   rollbackPreparedAcademicYear,
 } from "@/actions/academic-year-workflow";
 import { InlineActionForm } from "@/components/inline-action-form";
+import { ThaiDateInput } from "@/components/thai-date-input";
 import { pageParam, PaginationControls } from "@/components/pagination-controls";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ConfirmSubmitButton } from "@/components/ui/confirm-submit-button";
@@ -329,22 +330,22 @@ export default async function AcademicYearWorkflowPage({ searchParams }: Props) 
                 <Input defaultValue={String(nextBuddhistYear)} name="name" required />
               </Field>
               <Field label="วันเริ่มปี">
-                <Input defaultValue={startsOn} name="startsOn" required type="date" />
+                <ThaiDateInput defaultValue={startsOn} name="startsOn" required />
               </Field>
               <Field label="วันสิ้นสุดปี">
-                <Input defaultValue={endsOn} name="endsOn" required type="date" />
+                <ThaiDateInput defaultValue={endsOn} name="endsOn" required />
               </Field>
               <Field label="เทอม 1 เริ่ม">
-                <Input defaultValue={startsOn} name="term1StartsOn" required type="date" />
+                <ThaiDateInput defaultValue={startsOn} name="term1StartsOn" required />
               </Field>
               <Field label="เทอม 1 สิ้นสุด">
-                <Input defaultValue={term1EndsOn} name="term1EndsOn" required type="date" />
+                <ThaiDateInput defaultValue={term1EndsOn} name="term1EndsOn" required />
               </Field>
               <Field label="เทอม 2 เริ่ม">
-                <Input defaultValue={term2StartsOn} name="term2StartsOn" required type="date" />
+                <ThaiDateInput defaultValue={term2StartsOn} name="term2StartsOn" required />
               </Field>
               <Field label="เทอม 2 สิ้นสุด">
-                <Input defaultValue={endsOn} name="term2EndsOn" required type="date" />
+                <ThaiDateInput defaultValue={endsOn} name="term2EndsOn" required />
               </Field>
               <label className="flex min-h-11 items-center gap-2 text-sm font-medium md:col-span-2">
                 <input className="h-4 w-4 rounded border-input accent-brand" defaultChecked name="copyAdvisors" type="checkbox" />

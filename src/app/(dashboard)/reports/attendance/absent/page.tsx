@@ -1,3 +1,5 @@
+import { studentAttendanceReportQuery } from "@/lib/student-attendance-report-query";
+import { nextCalendarDate } from "@/lib/calendar-event";
 import Link from "next/link";
 import type { RowDataPacket } from "mysql2";
 import { ArrowLeft } from "lucide-react";
@@ -7,11 +9,11 @@ import { PdfExportButton } from "@/components/pdf-export-button";
 import { ReportHeader } from "@/components/report-header";
 import { Button } from "@/components/ui/button";
 import { FilterToolbar } from "@/components/ui/filter-toolbar";
-import { Input } from "@/components/ui/input";
 import { MetricStrip } from "@/components/ui/metric-strip";
 import { Select } from "@/components/ui/select";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { ThaiDateInput } from "@/components/thai-date-input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -46,36 +48,16 @@ export default async function StudentAttendanceAbsentPage({ searchParams }: Prop
   const statusFilter = FILTERS.includes(params?.status as (typeof FILTERS)[number])
     ? String(params?.status)
     : "all";
-  const teacherJoin = hasTeacherPermissions(user.role)
-    ? "INNER JOIN classroom_advisors ca ON ca.classroom_id=sas.classroom_id AND ca.teacher_user_id=:userId"
-    : "";
-  const statusWhere = statusFilter === "late"
-    ? "AND sar.status='สาย'"
-    : statusFilter === "authorized-late"
-      ? "AND sar.status='ขออนุญาตเข้าสาย'"
-    : statusFilter === "leave"
-      ? "AND sar.status IN ('ลาป่วย','ลากิจ')"
-      : statusFilter === "absent"
-        ? "AND sar.status='ขาด'"
-        : "AND sar.status<>'มาเรียน'";
-
-  const [rows] = await db.execute<AttendanceException[]>(
-    `SELECT sar.id,s.student_code,se.student_number,
-            CONCAT(s.prefix,s.firstname,' ',s.lastname) fullname,
-            c.name classroom_name,sar.status,sar.note
-     FROM student_attendance_records sar
-     INNER JOIN student_attendance_sessions sas ON sas.id=sar.session_id
-       AND sas.attendance_date=:date
-     ${teacherJoin}
-     INNER JOIN students s ON s.id=sar.student_id
-     INNER JOIN student_enrollments se ON se.student_id=s.id
-       AND se.classroom_id=sas.classroom_id
-       AND se.academic_year_id=sas.academic_year_id
-     INNER JOIN classrooms c ON c.id=sas.classroom_id
-     WHERE sas.status IN ('submitted','locked') ${statusWhere}
-     ORDER BY c.class_level,c.room,se.student_number,s.firstname,s.lastname`,
-    { date, userId: user.id },
+  const [allRows] = await db.execute<AttendanceException[]>(
+    studentAttendanceReportQuery("daily", hasTeacherPermissions(user.role)),
+    { classroomId: null, teacherUserId: user.id, rangeStart: date, rangeEnd: nextCalendarDate(date) },
   );
+  const statuses = statusFilter === "late" ? ["สาย"]
+    : statusFilter === "authorized-late" ? ["ขออนุญาตเข้าสาย"]
+    : statusFilter === "leave" ? ["ลาป่วย", "ลากิจ"]
+    : statusFilter === "absent" ? ["ขาด"]
+    : ["สาย", "ขออนุญาตเข้าสาย", "ลาป่วย", "ลากิจ", "ขาด"];
+  const rows = allRows.filter((row) => statuses.includes(row.status));
   const page = clampPage(requestedPage, rows.length, PAGE_SIZE);
   const offset = pageOffset(page, PAGE_SIZE);
   const pagedRows = rows.slice(offset, offset + PAGE_SIZE);
@@ -103,7 +85,7 @@ export default async function StudentAttendanceAbsentPage({ searchParams }: Prop
           <form className="grid gap-3 sm:grid-cols-[180px_180px_auto]">
             <label className="space-y-1.5 text-sm font-medium">
               <span>วันที่</span>
-              <Input defaultValue={date} name="date" type="date" />
+              <ThaiDateInput defaultValue={date} name="date" />
             </label>
             <label className="space-y-1.5 text-sm font-medium">
               <span>สถานะ</span>

@@ -14,7 +14,7 @@ import { bangkokNow, monthRange } from "@/lib/school-time";
 
 export const dynamic = "force-dynamic";
 
-type Props = { searchParams?: Promise<{ month?: string }> };
+type Props = { searchParams?: Promise<{ announcementPage?: string; announcementQ?: string; month?: string }> };
 
 export default async function StudentCalendarPage({ searchParams }: Props) {
   const student = await requireStudent();
@@ -24,10 +24,12 @@ export default async function StudentCalendarPage({ searchParams }: Props) {
   const month = selectedRange ? String(params?.month) : current;
   const range = selectedRange ?? monthRange(current);
   if (!range) throw new Error("INVALID_CURRENT_MONTH");
+  const announcementPage = Math.max(1, Math.min(1000, Math.trunc(Number(params?.announcementPage ?? 1)) || 1));
+  const announcementQuery = String(params?.announcementQ ?? "").trim().slice(0, 100);
 
   const [calendar, announcements] = await Promise.all([
-    getCalendarMonthData({ month, range }),
-    getCalendarAnnouncements(student),
+    getCalendarMonthData({ month, range, viewer: student }),
+    getCalendarAnnouncements(student, { page: announcementPage, query: announcementQuery }),
   ]);
   const { calendarDays, calendarEvents, calendarWorkItems, cells, events } = calendar;
   const monthLabel = new Intl.DateTimeFormat("th-TH", { month: "long", year: "numeric", timeZone: "Asia/Bangkok" }).format(new Date(`${month}-01T00:00:00+07:00`));
@@ -41,7 +43,7 @@ export default async function StudentCalendarPage({ searchParams }: Props) {
         title="ข่าวสารและปฏิทิน"
       />
 
-      <AnnouncementFeed announcements={announcements} canManage={false} defaultStartsAt={`${now.date}T${now.time.slice(0, 5)}`} />
+      <AnnouncementFeed announcements={announcements.items} canManage={false} defaultStartsAt={`${now.date}T${now.time.slice(0, 5)}`} hasMore={announcements.hasMore} month={month} page={announcements.page} query={announcements.query} />
 
       <Card>
         <CardContent className="p-3 sm:p-4"><SchoolCalendarGrid cells={cells} days={calendarDays} events={calendarEvents} /></CardContent>

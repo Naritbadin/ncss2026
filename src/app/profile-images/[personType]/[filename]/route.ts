@@ -8,6 +8,8 @@ import { getCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { safeProfileImageStorageKey } from "@/lib/profile-image-policy";
 import { readProfileImage } from "@/lib/profile-image-storage";
+import { bangkokNow } from "@/lib/school-time";
+import { traineePlacementState } from "@/lib/trainee-access";
 
 const allowedTypes = new Set(["staff", "students"]);
 const allowedExtensions = ["webp", "jpg", "png"] as const;
@@ -32,6 +34,21 @@ export async function GET(
   const user = await getCurrentUser();
 
   if (!user) {
+    return new NextResponse("Unauthorized", {
+      headers: { "Cache-Control": "private, no-store" },
+      status: 401,
+    });
+  }
+
+  if (
+    user.accountType === "staff"
+    && (user.employmentStatus && user.employmentStatus !== "ปฏิบัติงาน"
+      || user.role === "trainee" && traineePlacementState({
+        startsOn: user.trainingStartsOn,
+        endsOn: user.trainingEndsOn,
+        today: bangkokNow().date,
+      }) !== "active")
+  ) {
     return new NextResponse("Unauthorized", {
       headers: { "Cache-Control": "private, no-store" },
       status: 401,

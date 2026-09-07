@@ -13,7 +13,31 @@ function announcementTime(value: string) {
   return `${formatThaiDate(value.slice(0, 10))} เวลา ${value.slice(11, 16)} น.`;
 }
 
-export function AnnouncementFeed({ announcements, canManage, defaultStartsAt }: { announcements: AnnouncementItem[]; canManage: boolean; defaultStartsAt: string }) {
+export function AnnouncementFeed({
+  announcements,
+  canManage,
+  defaultStartsAt,
+  hasMore,
+  month,
+  page,
+  query,
+}: {
+  announcements: AnnouncementItem[];
+  canManage: boolean;
+  defaultStartsAt: string;
+  hasMore: boolean;
+  month?: string;
+  page: number;
+  query: string;
+}) {
+  const pageHref = (nextPage: number, search = query) => {
+    const params = new URLSearchParams();
+    if (month) params.set("month", month);
+    if (search) params.set("announcementQ", search);
+    if (nextPage > 1) params.set("announcementPage", String(nextPage));
+    return `?${params.toString()}#announcements`;
+  };
+
   return (
     <section className="scroll-mt-24 space-y-4" id="announcements" aria-labelledby="announcements-title">
       <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -21,10 +45,19 @@ export function AnnouncementFeed({ announcements, canManage, defaultStartsAt }: 
           <h2 className="flex items-center gap-2 text-lg font-semibold" id="announcements-title"><BellRing className="h-5 w-5 text-brand" aria-hidden="true" />ข่าวสารและประกาศ</h2>
           <p className="mt-1 text-sm text-muted-foreground">ติดตามข่าวสำคัญและรายละเอียดการอัปเดตของโรงเรียน</p>
         </div>
-        {canManage ? <AnnouncementDrawer defaultStartsAt={defaultStartsAt} /> : null}
+        <div className="flex flex-wrap items-center gap-2">
+          <form className="flex min-w-0 flex-1 gap-2 sm:flex-none" method="get">
+            {month ? <input name="month" type="hidden" value={month} /> : null}
+            <input name="announcementQ" type="search" defaultValue={query} className="min-h-10 min-w-0 flex-1 rounded-md border bg-card px-3 text-sm outline-none focus:ring-2 focus:ring-ring/35 sm:w-56" placeholder="ค้นหาประกาศ" aria-label="ค้นหาประกาศ" />
+            <button className="min-h-10 rounded-md border px-3 text-sm font-medium hover:bg-muted" type="submit">ค้นหา</button>
+          </form>
+          {query ? <a className="text-sm text-muted-foreground underline" href={pageHref(1, "")}>ล้างค้นหา</a> : null}
+          {canManage ? <AnnouncementDrawer defaultStartsAt={defaultStartsAt} /> : null}
+        </div>
       </header>
 
       {announcements.length ? (
+        <>
         <div className="divide-y overflow-hidden rounded-xl border bg-card">
           {announcements.map((announcement) => (
             <article className="p-4 sm:p-5" key={announcement.id}>
@@ -62,11 +95,17 @@ export function AnnouncementFeed({ announcements, canManage, defaultStartsAt }: 
             </article>
           ))}
         </div>
+        <nav aria-label="หน้าประกาศ" className="flex items-center justify-between border-t bg-muted/25 px-4 py-3 text-sm">
+          {page > 1 ? <a className="font-medium text-brand-foreground underline" href={pageHref(page - 1)}>← ใหม่กว่า</a> : <span className="text-muted-foreground">หน้าแรก</span>}
+          <span className="text-muted-foreground">หน้า {page}</span>
+          {hasMore ? <a className="font-medium text-brand-foreground underline" href={pageHref(page + 1)}>เก่ากว่า →</a> : <span className="text-muted-foreground">สิ้นสุดรายการ</span>}
+        </nav>
+        </>
       ) : (
         <div className="rounded-xl border border-dashed bg-card px-5 py-10 text-center">
           <BellRing className="mx-auto h-8 w-8 text-muted-foreground" aria-hidden="true" />
-          <p className="mt-3 font-medium">ยังไม่มีประกาศ</p>
-          <p className="mt-1 text-sm text-muted-foreground">ประกาศใหม่ของโรงเรียนจะแสดงในส่วนนี้</p>
+          <p className="mt-3 font-medium">{query ? "ไม่พบประกาศที่ค้นหา" : "ยังไม่มีประกาศในหน้านี้"}</p>
+          {page > 1 ? <a className="mt-3 inline-block text-sm text-brand underline" href={pageHref(page - 1)}>กลับหน้าก่อนหน้า</a> : <p className="mt-1 text-sm text-muted-foreground">ประกาศใหม่ของโรงเรียนจะแสดงในส่วนนี้</p>}
         </div>
       )}
     </section>

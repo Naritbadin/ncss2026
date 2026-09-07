@@ -19,14 +19,24 @@ export function CalendarEventDrawer({
   iconOnly?: boolean;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const wasOpenRef = useRef(false);
   const [open, setOpen] = useState(false);
   const editing = Boolean(event);
 
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
-    if (open && !dialog.open) dialog.showModal();
-    if (!open && dialog.open) dialog.close();
+    if (open) {
+      wasOpenRef.current = true;
+      if (!dialog.open) dialog.showModal();
+    } else {
+      if (dialog.open) dialog.close();
+      if (wasOpenRef.current) {
+        wasOpenRef.current = false;
+        triggerRef.current?.focus();
+      }
+    }
   }, [open]);
 
   return (
@@ -35,6 +45,7 @@ export function CalendarEventDrawer({
         aria-haspopup="dialog"
         data-calendar-event-trigger={editing ? "edit" : "create"}
         onClick={() => setOpen(true)}
+        ref={triggerRef}
         size={iconOnly ? "icon" : "default"}
         type="button"
         variant={editing ? "outline" : "default"}

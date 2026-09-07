@@ -1,6 +1,7 @@
 import type { RowDataPacket } from "mysql2";
 import { db } from "@/lib/db";
 import { deleteIncomingDocumentAttachment } from "@/lib/incoming-document-attachment-storage";
+import { deleteProfileImage } from "@/lib/profile-image-storage";
 
 export async function processUploadCleanup(keys?: readonly string[]) {
   const [rows] = await db.execute<RowDataPacket[]>(
@@ -10,7 +11,9 @@ export async function processUploadCleanup(keys?: readonly string[]) {
   let failed = 0;
   for (const row of rows) {
     try {
-      await deleteIncomingDocumentAttachment(String(row.storage_key));
+      const storageKey = String(row.storage_key);
+      if (storageKey.startsWith("students/") || storageKey.startsWith("staff/")) await deleteProfileImage(storageKey);
+      else await deleteIncomingDocumentAttachment(storageKey);
       await db.execute(`DELETE FROM upload_cleanup_jobs WHERE id=?`, [row.id]);
     } catch (error) {
       failed++;

@@ -13,6 +13,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { SectionNav } from "@/components/ui/section-nav";
 import { Select } from "@/components/ui/select";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { ThaiDateInput } from "@/components/thai-date-input";
 import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { clampPage, pageOffset } from "@/lib/pagination";
@@ -181,10 +182,10 @@ export default async function AdminSdqRoundsPage({
               </Select>
             </FormField>
             <FormField label="วันที่เปิด" required>
-              <Input name="startsOn" required type="date" />
+              <ThaiDateInput name="startsOn" required />
             </FormField>
             <FormField label="วันที่ปิด" required>
-              <Input name="endsOn" required type="date" />
+              <ThaiDateInput name="endsOn" required />
             </FormField>
             <div className="md:col-span-2">
               <SubmitButton pendingText="กำลังสร้าง">สร้างรอบประเมิน</SubmitButton>

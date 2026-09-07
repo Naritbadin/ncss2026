@@ -2,6 +2,7 @@ import type { RowDataPacket } from "mysql2";
 import { ClipboardList, Search } from "lucide-react";
 
 import { pageParam, PaginationControls } from "@/components/pagination-controls";
+import { ThaiDateInput } from "@/components/thai-date-input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -208,11 +209,11 @@ export default async function AuditPage({ searchParams }: Props) {
             </label>
             <label className="space-y-1.5 text-sm font-medium">
               <span>จากวันที่</span>
-              <Input defaultValue={params?.from ?? ""} name="from" type="date" />
+              <ThaiDateInput defaultValue={params?.from} name="from" />
             </label>
             <label className="space-y-1.5 text-sm font-medium">
               <span>ถึงวันที่</span>
-              <Input defaultValue={params?.to ?? ""} name="to" type="date" />
+              <ThaiDateInput defaultValue={params?.to} name="to" />
             </label>
             <div className="grid gap-2 sm:flex sm:items-end lg:col-span-6">
               <Button className="w-full sm:w-auto" type="submit" variant="outline"><Search className="h-4 w-4" />ค้นหา</Button>

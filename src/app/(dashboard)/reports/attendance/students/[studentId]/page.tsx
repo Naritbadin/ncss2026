@@ -105,11 +105,22 @@ export default async function StudentAttendancePage({ params, searchParams }: Pr
   const [students] = await db.execute<RowDataPacket[]>(
     `SELECT s.id,s.student_code,s.prefix,s.firstname,s.lastname,c.name classroom_name
      FROM students s
-     INNER JOIN student_enrollments se ON se.student_id=s.id
-     INNER JOIN classrooms c ON c.id=se.classroom_id
-     WHERE s.id=:id AND se.classroom_id=:classroomId
+     INNER JOIN classrooms c ON c.id=:classroomId
+     LEFT JOIN student_enrollments se ON se.student_id=s.id
+       AND se.classroom_id=c.id AND se.academic_year_id=c.academic_year_id
+     WHERE s.id=:id
+       AND (se.id IS NOT NULL OR EXISTS (
+         SELECT 1
+         FROM student_attendance_records historical_sar
+         INNER JOIN student_attendance_sessions historical_sas ON historical_sas.id=historical_sar.session_id
+         WHERE historical_sar.student_id=s.id AND historical_sas.classroom_id=c.id
+           AND historical_sas.academic_year_id=c.academic_year_id
+           AND historical_sas.attendance_date >= :monthStart
+           AND historical_sas.attendance_date < :monthEnd
+           AND historical_sas.status IN ('submitted','locked')
+       ))
      LIMIT 1`,
-    { classroomId, id },
+    { classroomId, id, monthEnd: selectedMonthRange.end, monthStart: selectedMonthRange.start },
   );
   const student = students[0];
   if (!student) notFound();
@@ -122,13 +133,14 @@ export default async function StudentAttendancePage({ params, searchParams }: Pr
        AND sas.classroom_id=:classroomId
        AND sas.attendance_date >= :monthStart
        AND sas.attendance_date < :monthEnd
+       AND sas.status IN ('submitted','locked')
      ORDER BY sas.attendance_date DESC`,
     { classroomId, id, monthEnd: selectedMonthRange.end, monthStart: selectedMonthRange.start },
   );
 
   const count = (statuses: string[]) => history.filter((item) => statuses.includes(item.status)).length;
   const attended = history.filter((item) => countsAsAttended(item.status)).length;
-  const rate = history.length ? Math.round((attended / history.length) * 100) : 0;
+  const rate = history.length ? Math.round((attended / history.length) * 100) : null;
   const isAdmin = user.role === "admin";
 
   return (
@@ -158,14 +170,16 @@ export default async function StudentAttendancePage({ params, searchParams }: Pr
       </FilterToolbar>
 
       <MetricStrip
-        className="sm:grid-cols-3 xl:grid-cols-6"
+        className="sm:grid-cols-3 xl:grid-cols-8"
         items={[
           { label: "บันทึก", value: history.length },
           { label: "มาเรียน", value: count(["มาเรียน"]) },
+          { label: "กิจกรรม", value: count(["กิจกรรม"]) },
           { label: "ขออนุญาตเข้าสาย", value: count(["ขออนุญาตเข้าสาย"]) },
           { label: "สาย", value: count(["สาย"]) },
           { label: "ลา", value: count(["ลาป่วย", "ลากิจ"]) },
-          { label: "อัตรามาเรียน", value: `${rate}%` },
+          { label: "ขาด", value: count(["ขาด"]) },
+          { label: "อัตรามาเรียน", value: rate === null ? "—" : `${rate}%` },
         ]}
       />
 

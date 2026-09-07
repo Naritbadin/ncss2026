@@ -156,19 +156,14 @@ export default async function TeacherPage() {
             {hasHomeroom ? (
               <div className="overflow-hidden rounded-md border bg-card">
                 {homeroomTasks.map((task) => (
-                  <div className="flex items-center justify-between gap-3 border-b px-3 py-3 last:border-b-0" key={task.classroom_id}>
+                  <Link className="flex min-h-16 items-center justify-between gap-3 border-b px-3 py-3 last:border-b-0 hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring" href={`/homeroom?classroomId=${task.classroom_id}`} key={task.classroom_id}>
                     <div>
                       <p className="font-medium">ห้อง {task.classroom_name}</p>
                       <p className="text-sm text-muted-foreground">{task.submitted_at ? "บันทึกแล้ว" : "ยังไม่เช็คชื่อวันนี้"}</p>
                     </div>
                     <StatusBadge status={task.submitted_at ? "ยืนยันแล้ว" : "ยังไม่ยืนยัน"} />
-                  </div>
-                ))}
-                <Button asChild className="mx-3 mb-3 flex" disabled={Boolean(holiday)} variant={homeroomDone ? "outline" : "default"}>
-                  <Link href={`/homeroom?classroomId=${homeroomTasks[0]?.classroom_id ?? ""}`}>
-                    {homeroomDone ? "เปิดดูการเช็คชื่อ" : "ไปเช็คชื่อนักเรียน"}
                   </Link>
-                </Button>
+                ))}
               </div>
             ) : (
               <div className="rounded-md border bg-muted/40 p-4 text-sm text-muted-foreground">

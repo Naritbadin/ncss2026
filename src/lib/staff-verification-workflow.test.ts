@@ -58,7 +58,7 @@ test("monthly student exports and print views ignore draft attendance sessions",
     "src/app/(dashboard)/reports/print/student-attendance/page.tsx",
   ]) {
     const source = readSource(relativePath);
-    assert.match(source, /sas\.status IN \('submitted','locked'\)/);
+    assert.match(source, /studentAttendanceReportQuery\(view, hasTeacherPermissions\(user.role\)\)/);
   }
 });
 

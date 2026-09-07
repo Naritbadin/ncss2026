@@ -15,6 +15,7 @@ import { DetailsToggleButton } from "@/components/details-toggle-button";
 import { ProfileEditPanel } from "@/components/profile-edit-panel";
 import { ProfilePhoto } from "@/components/profile-photo";
 import { StudentProfileForm } from "@/components/student-profile-form";
+import { ThaiDateInput } from "@/components/thai-date-input";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { MobileActionBar } from "@/components/ui/mobile-action-bar";
@@ -25,7 +26,7 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { requireStudentReady } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { formatParentFullname } from "@/lib/parent-name";
-import { bangkokNow, dateInputValue, formatThaiDate } from "@/lib/school-time";
+import { formatThaiDate } from "@/lib/school-time";
 
 type StudentProfile = RowDataPacket & {
   id: number;
@@ -328,14 +329,12 @@ export default async function StudentProfilePage() {
             <Field label="เพศ"><Select defaultValue={profile.gender ?? ""} name="gender"><option value="">ไม่ระบุ</option><option value="M">ชาย</option><option value="F">หญิง</option></Select></Field>
             <div className="space-y-1.5 text-sm font-medium md:col-span-2">
               <label htmlFor="student-birth-date">วันเดือนปีเกิด</label>
-              <Input
+              <ThaiDateInput
                 aria-describedby="student-birth-date-help"
-                defaultValue={dateInputValue(profile.birth_date)}
+                defaultValue={profile.birth_date}
                 id="student-birth-date"
-                max={bangkokNow().date}
                 name="birthDate"
                 required
-                type="date"
               />
               <p className="text-xs font-normal leading-5 text-muted-foreground" id="student-birth-date-help">
                 เมื่อบันทึก รหัสผ่านเข้าสู่ระบบจะเปลี่ยนตามวันเกิดใหม่ในรูปแบบ วว/ดด/พ.ศ.

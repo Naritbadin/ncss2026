@@ -62,7 +62,7 @@ export function DailyOperationsOverview({ date, rooms, staff }: Props) {
   ) as Record<StaffDailyFocus, number>;
 
   return (
-    <section aria-labelledby="daily-operations-title" className="space-y-4">
+    <section aria-labelledby="daily-operations-title" className="scroll-mt-24 space-y-4" id="daily-operations-overview">
       <header>
         <h2 className="text-xl font-semibold" id="daily-operations-title">ภาพรวมการดำเนินงานวันนี้</h2>
         <p className="mt-1 text-sm text-muted-foreground">

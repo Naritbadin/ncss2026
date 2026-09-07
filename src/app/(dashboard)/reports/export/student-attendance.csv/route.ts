@@ -3,6 +3,8 @@ import type { RowDataPacket } from "mysql2";
 import { requireRole } from "@/lib/auth";
 import { csvDownloadResponse, toCsv } from "@/lib/csv";
 import { db } from "@/lib/db";
+import { nextCalendarDate } from "@/lib/calendar-event";
+import { studentAttendanceReportQuery } from "@/lib/student-attendance-report-query";
 import { bangkokNow, monthRange, normalizeDateInput, normalizeMonthInput } from "@/lib/school-time";
 import { hasTeacherPermissions } from "@/lib/staff-role";
 
@@ -38,55 +40,15 @@ export async function GET(request: Request) {
   const month = validMonth(url.searchParams.get("month"));
   const selectedMonthRange = monthRange(month)!;
   const classroomId = Number(url.searchParams.get("classroomId"));
-  const classroomFilter = Number.isInteger(classroomId) && classroomId > 0 ? "AND se.classroom_id=:classroomId" : "";
-  const teacherFilter = hasTeacherPermissions(user.role)
-    ? `INNER JOIN classroom_advisors ca ON ca.classroom_id=se.classroom_id AND ca.teacher_user_id=:userId`
-    : "";
-
   const [rows] = await db.execute<Row[]>(
-    view === "daily"
-      ? `SELECT c.name classroom_name,se.student_number,s.student_code,CONCAT(s.prefix,s.firstname,' ',s.lastname) fullname,
-                sar.status,sar.note,0 present_count,0 activity_count,0 authorized_late_count,0 late_count,0 leave_count,0 absent_count,0 total_count
-         FROM student_enrollments se
-         ${teacherFilter}
-         INNER JOIN students s ON s.id=se.student_id
-         INNER JOIN classrooms c ON c.id=se.classroom_id
-         INNER JOIN academic_years ay ON ay.id=se.academic_year_id AND ay.is_active=TRUE
-         LEFT JOIN student_attendance_sessions sas ON sas.classroom_id=se.classroom_id AND sas.attendance_date=:date
-         LEFT JOIN student_attendance_records sar ON sar.session_id=sas.id AND sar.student_id=s.id
-         WHERE se.status='กำลังศึกษา' ${classroomFilter}
-         ORDER BY c.class_level,c.room,se.student_number`
-      : `SELECT c.name classroom_name,se.student_number,s.student_code,CONCAT(s.prefix,s.firstname,' ',s.lastname) fullname,
-                NULL status,NULL note,
-                SUM(sar.status='มาเรียน') present_count,
-                SUM(sar.status='กิจกรรม') activity_count,
-                SUM(sar.status='ขออนุญาตเข้าสาย') authorized_late_count,
-                SUM(sar.status='สาย') late_count,
-                SUM(sar.status IN ('ลาป่วย','ลากิจ')) leave_count,
-                SUM(sar.status='ขาด') absent_count,
-                COUNT(sar.id) total_count
-         FROM student_enrollments se
-         ${teacherFilter}
-         INNER JOIN students s ON s.id=se.student_id
-         INNER JOIN classrooms c ON c.id=se.classroom_id
-         INNER JOIN academic_years ay ON ay.id=se.academic_year_id AND ay.is_active=TRUE
-         LEFT JOIN student_attendance_sessions sas ON sas.classroom_id=se.classroom_id
-           AND sas.attendance_date >= :monthStart
-           AND sas.attendance_date < :monthEnd
-           AND sas.status IN ('submitted','locked')
-         LEFT JOIN student_attendance_records sar ON sar.session_id=sas.id AND sar.student_id=s.id
-         WHERE se.status='กำลังศึกษา' ${classroomFilter}
-         GROUP BY c.name,c.class_level,c.room,se.student_number,s.student_code,s.prefix,s.firstname,s.lastname
-         ORDER BY c.class_level,c.room,se.student_number`,
+    studentAttendanceReportQuery(view, hasTeacherPermissions(user.role)),
     {
-      classroomId,
-      date,
-      monthEnd: selectedMonthRange.end,
-      monthStart: selectedMonthRange.start,
-      userId: user.id,
+      classroomId: Number.isInteger(classroomId) && classroomId > 0 ? classroomId : null,
+      teacherUserId: user.id,
+      rangeStart: view === "daily" ? date : selectedMonthRange.start,
+      rangeEnd: view === "daily" ? nextCalendarDate(date) : selectedMonthRange.end,
     },
   );
-
   const header = view === "daily"
     ? ["classroom", "student_number", "student_code", "fullname", "status", "note"]
     : ["classroom", "student_number", "student_code", "fullname", "present", "activity", "authorized_late", "late", "leave", "absent", "total"];

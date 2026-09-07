@@ -22,6 +22,7 @@ import { DetailsToggleButton } from "@/components/details-toggle-button";
 import { ProfileEditPanel } from "@/components/profile-edit-panel";
 import { ProfileImageEditor } from "@/components/profile-image-editor";
 import { ProfilePhoto } from "@/components/profile-photo";
+import { ThaiDateInput } from "@/components/thai-date-input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -33,7 +34,7 @@ import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { formatParentFullname } from "@/lib/parent-name";
 import { normalizeAdminPeopleReturnTo } from "@/lib/people-return-navigation";
-import { dateInputValue, formatThaiDate } from "@/lib/school-time";
+import { formatThaiDate } from "@/lib/school-time";
 import { hasTeacherPermissions } from "@/lib/staff-role";
 import { canAccessSensitiveStudentProfile } from "@/lib/student-profile-access";
 
@@ -441,7 +442,7 @@ export default async function StudentBasicProfilePage({ params, searchParams }: 
                 <Field label="นามสกุล"><Input defaultValue={student.lastname} name="lastname" required /></Field>
                 <Field label="ชื่อเล่น"><Input defaultValue={student.nickname ?? ""} name="nickname" /></Field>
                 <Field label="เพศ"><Select defaultValue={student.gender ?? ""} name="gender"><option value="">ไม่ระบุ</option><option value="M">ชาย</option><option value="F">หญิง</option></Select></Field>
-                <Field label="วันเกิด"><Input defaultValue={dateInputValue(student.birth_date)} name="birthDate" type="date" /></Field>
+                <Field label="วันเกิด"><ThaiDateInput defaultValue={student.birth_date} name="birthDate" /></Field>
                 <Field label="คำนำหน้า EN"><Input defaultValue={student.prefix_en ?? ""} name="prefixEn" /></Field>
                 <Field label="ชื่อ EN"><Input defaultValue={student.firstname_en ?? ""} name="firstnameEn" /></Field>
                 <Field label="นามสกุล EN"><Input defaultValue={student.lastname_en ?? ""} name="lastnameEn" /></Field>
@@ -449,10 +450,10 @@ export default async function StudentBasicProfilePage({ params, searchParams }: 
                 <Field label="สัญชาติ"><LookupSelect items={nationalities} name="nationalityId" value={student.nationality_id} /></Field>
                 <Field label="ศาสนา"><LookupSelect items={religions} name="religionId" value={student.religion_id} /></Field>
                 <Field label="สถานะ"><Select defaultValue={student.current_status_code ?? "studying"} name="currentStatusCode">{statuses.map((status) => <option key={status.code} value={status.code}>{status.name_th}</option>)}</Select></Field>
-                <Field label="วันที่เข้าเรียน"><Input defaultValue={dateInputValue(student.admission_date)} name="admissionDate" type="date" /></Field>
+                <Field label="วันที่เข้าเรียน"><ThaiDateInput defaultValue={student.admission_date} name="admissionDate" /></Field>
                 <Field label="ปีการศึกษาที่เข้าเรียน"><Select defaultValue={student.admission_academic_year_id ? String(student.admission_academic_year_id) : ""} name="admissionAcademicYearId"><option value="">ไม่ระบุ</option>{academicYears.map((year) => <option key={year.id} value={year.id}>{year.name}</option>)}</Select></Field>
                 <Field label="โรงเรียนเดิม"><Input defaultValue={student.previous_school_name ?? ""} name="previousSchoolName" /></Field>
-                <Field label="วันที่จบ/ย้ายออก"><Input defaultValue={dateInputValue(student.graduation_date)} name="graduationDate" type="date" /></Field>
+                <Field label="วันที่จบ/ย้ายออก"><ThaiDateInput defaultValue={student.graduation_date} name="graduationDate" /></Field>
                 <Field className="md:col-span-2" label="เหตุผลการออก/ย้าย"><Input defaultValue={student.exit_reason ?? ""} name="exitReason" /></Field>
               </FormGroup>
 
