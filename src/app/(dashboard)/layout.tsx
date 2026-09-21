@@ -4,16 +4,17 @@ import { KeyRound, UserRound } from "lucide-react";
 import { logoutAction } from "@/actions/auth";
 import { AnnouncementPopup } from "@/components/announcement-popup";
 import {
-  DashboardNavLink,
   DashboardRouteHeader,
-  MobileDashboardNavigation,
+  DashboardNavigation,
   type IconName,
 } from "@/components/dashboard-shell-client";
 import { SchoolHomeLink } from "@/components/school-home-link";
+import { WorkspaceHeaderMetrics } from "@/components/workspace-header-metrics";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { requireRole, type StaffRole } from "@/lib/auth";
 import { getPopupAnnouncements } from "@/lib/announcement-data";
 import { getPopupCalendarEvents } from "@/lib/daily-popup-data";
+import { bangkokNow } from "@/lib/school-time";
 import { getSchoolProfile, schoolShortName } from "@/lib/school-profile";
 import { staffHomePathForRole } from "@/lib/staff-home";
 
@@ -134,6 +135,7 @@ const navItems: NavItem[] = [
     group: "งานและเอกสาร",
     href: "/calendar",
     label: "ปฏิทินโรงเรียน",
+    mobileLabel: "ปฏิทิน",
     icon: "calendar",
     roles: ["admin", "executive", "teacher", "trainee"],
   },
@@ -244,6 +246,7 @@ const navItems: NavItem[] = [
     icon: "database",
     roles: ["admin"],
   },
+  { group: "ระบบ", href: "/admin/passwords", label: "รีเซ็ตรหัสผ่านครู", icon: "shield", roles: ["admin"] },
 ];
 
 export default async function DashboardLayout({
@@ -260,39 +263,25 @@ export default async function DashboardLayout({
   const homeHref = staffHomePathForRole(user.role);
   const visibleNavItems = navItems.filter((item) => item.roles.includes(user.role));
   const mobileHrefs = user.role === "admin"
-    ? ["/teacher", "/homeroom", "/admin", "/information"]
+    ? ["/admin", "/teacher", "/homeroom", "/calendar"]
     : user.role === "teacher" || user.role === "trainee"
-      ? ["/teacher", "/homeroom", "/information", "/calendar"]
-      : ["/executive", "/information", "/reports/attendance", "/calendar"];
-  const mobileNavItems = visibleNavItems.filter((item) => mobileHrefs.includes(item.href));
+      ? ["/teacher", "/homeroom", "/work", "/calendar"]
+      : ["/executive", "/reports/attendance", "/reports/staff", "/calendar"];
+  const mobileNavItems = mobileHrefs.flatMap((href) => visibleNavItems.filter((item) => item.href === href));
   const navGroups = Array.from(new Set(visibleNavItems.map((item) => item.group))).map((group) => ({
     group,
     items: visibleNavItems.filter((item) => item.group === group),
   }));
 
   return (
-    <div className="min-h-dvh bg-background">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-brand-border/70 bg-surface text-card-foreground lg:flex">
-        <div className="flex h-16 items-center gap-3 border-b border-brand-border/60 px-5">
-          <SchoolHomeLink href={homeHref} schoolName={school.nameTh} subtitle={schoolShortName(school.nameTh)} />
-        </div>
-        <nav className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-3 pb-6">
-          {navGroups.map((group) => (
-            <div className="space-y-1" key={group.group}>
-              <p className="px-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{group.group}</p>
-              {group.items.map((item) => (
-                <DashboardNavLink href={item.href} icon={item.icon} key={item.href} label={item.label} />
-              ))}
-            </div>
-          ))}
-        </nav>
-      </aside>
-      <div className="lg:pl-60">
-        <header className="sticky top-0 z-20 border-b border-brand-border/70 bg-surface/95 text-card-foreground backdrop-blur-sm">
-          <div className="mx-auto flex min-h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-            <div className="flex min-w-0 items-center gap-2">
-              <SchoolHomeLink className="lg:hidden" compact href={homeHref} schoolName={school.nameTh} />
-              <DashboardRouteHeader />
+    <div className="campus-workspace">
+      <div>
+        <header className="campus-header">
+          <WorkspaceHeaderMetrics />
+          <div className="campus-container campus-header-inner">
+            <div className="flex min-w-0 items-center gap-5">
+              <SchoolHomeLink href={homeHref} schoolName={school.nameTh} subtitle={schoolShortName(school.nameTh)} />
+              <div className="hidden xl:block"><DashboardRouteHeader /></div>
             </div>
             <div className="flex items-center gap-2">
               <div className="flex items-center gap-1">
@@ -302,7 +291,7 @@ export default async function DashboardLayout({
                   title="โปรไฟล์ของฉัน"
                 >
                   <UserRound className="h-4 w-4" aria-hidden="true" />
-                  <span className="hidden md:inline">โปรไฟล์ของฉัน</span>
+                  <span className="hidden xl:inline">โปรไฟล์ของฉัน</span>
                 </Link>
                 <Link
                   className="inline-flex h-11 min-w-11 items-center justify-center gap-2 rounded-md border border-input bg-card px-2 text-sm font-medium shadow-sm transition-colors hover:border-brand-border-strong hover:bg-brand-soft sm:px-3"
@@ -310,7 +299,7 @@ export default async function DashboardLayout({
                   title="รหัสผ่าน"
                 >
                   <KeyRound className="h-4 w-4" aria-hidden="true" />
-                  <span className="hidden md:inline">รหัสผ่าน</span>
+                  <span className="hidden xl:inline">รหัสผ่าน</span>
                 </Link>
               </div>
               <div className="hidden px-2 text-right text-sm sm:block">
@@ -327,11 +316,11 @@ export default async function DashboardLayout({
               </form>
             </div>
           </div>
-          <MobileDashboardNavigation groups={navGroups} primaryItems={mobileNavItems} />
+          <div className="campus-container"><DashboardNavigation groups={navGroups} primaryItems={mobileNavItems} /></div>
         </header>
-        <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-7xl px-4 py-6 text-card-foreground outline-none sm:px-6 sm:py-8 lg:px-8">{children}</main>
+        <main id="main-content" tabIndex={-1} className="campus-container campus-main text-card-foreground outline-none">{children}</main>
       </div>
-      <AnnouncementPopup announcements={popupAnnouncements} calendarEvents={popupCalendarEvents} calendarHref="/calendar#announcements" />
+      <AnnouncementPopup announcements={popupAnnouncements} calendarEvents={popupCalendarEvents} calendarHref="/calendar#announcements" dismissalKey={`staff:${user.id}:${bangkokNow().date}`} />
     </div>
   );
 }

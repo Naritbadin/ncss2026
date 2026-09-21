@@ -56,7 +56,7 @@ export function CalendarEventDrawer({
 
       <dialog
         aria-labelledby={`calendar-event-drawer-title-${event?.id ?? "new"}`}
-        className="fixed inset-0 m-0 ml-auto h-dvh max-h-none w-full max-w-none overflow-hidden border-0 bg-surface p-0 text-card-foreground backdrop:bg-black/35 sm:w-[min(34rem,calc(100vw-2rem))]"
+        className="campus-sheet fixed inset-0 m-0 ml-auto h-dvh max-h-none w-full max-w-none overflow-hidden border-0 bg-surface p-0 text-card-foreground backdrop:bg-black/35 sm:w-[min(34rem,calc(100vw-2rem))]"
         onCancel={(browserEvent) => {
           browserEvent.preventDefault();
           setOpen(false);

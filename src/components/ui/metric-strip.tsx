@@ -10,6 +10,7 @@ export type MetricStripItem = {
   icon?: LucideIcon;
   label: React.ReactNode;
   tone?: "danger" | "info" | "neutral" | "success" | "warning";
+  unit?: React.ReactNode;
   value: React.ReactNode;
 };
 
@@ -48,7 +49,10 @@ export function MetricStrip({
             ) : <span aria-hidden="true" className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${toneClass}`} />}
             <div className="min-w-0">
               <p className="text-sm text-muted-foreground">{item.label}</p>
-              <p className="mt-1 text-2xl font-semibold tracking-[-0.02em] tabular-nums">{item.value}</p>
+              <p className="mt-1 text-2xl font-semibold tracking-[-0.02em] tabular-nums">
+                {item.value}
+                {item.unit ? <span className="ml-1 text-sm font-medium text-muted-foreground">{item.unit}</span> : null}
+              </p>
               {item.detail ? <div className="mt-1 text-xs text-muted-foreground">{item.detail}</div> : null}
             </div>
           </>

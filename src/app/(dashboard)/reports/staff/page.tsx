@@ -64,7 +64,7 @@ export default async function StaffReport({ searchParams }: Props) {
   const now = bangkokNow();
   const today = now.date;
   const view = params?.view === "monthly" ? "monthly" : "daily";
-  const manageMode = user.role === "admin" && params?.mode === "manage";
+  const manageMode = user.role === "admin" && view === "daily" && params?.mode === "manage";
   const date = normalizeDateInput(params?.date) ?? today;
   const month = normalizeMonthInput(params?.month) ?? today.slice(0, 7);
   const selectedMonthRange = monthRange(month)!;
@@ -129,7 +129,7 @@ export default async function StaffReport({ searchParams }: Props) {
   const earlyCheckoutMinutes = user.role === "admin" && date === today ? now.minutes : null;
 
   return (
-    <div className="space-y-6">
+    <div className="campus-report space-y-6">
       <ReportHeader
         actions={(
           <div className="grid gap-2 sm:flex sm:flex-wrap">
@@ -149,12 +149,12 @@ export default async function StaffReport({ searchParams }: Props) {
         )}
         activeView={view === "daily"
           ? `/reports/staff?view=daily&date=${date}&filter=${dailyFilter}${manageMode ? "&mode=manage" : ""}`
-          : `/reports/staff?view=monthly&month=${month}${manageMode ? "&mode=manage" : ""}`}
+          : `/reports/staff?view=monthly&month=${month}`}
         description={reportDescription}
         title="รายงานการมาปฏิบัติงาน"
         views={[
           { href: `/reports/staff?view=daily&date=${date}&filter=${dailyFilter}${manageMode ? "&mode=manage" : ""}`, label: "รายวัน" },
-          { href: `/reports/staff?view=monthly&month=${month}${manageMode ? "&mode=manage" : ""}`, label: "รายเดือน" },
+          { href: `/reports/staff?view=monthly&month=${month}`, label: "รายเดือน" },
           { href: `/reports/staff?view=monthly&month=${month}#staff-list`, label: "รายบุคคล" },
         ]}
       />
@@ -163,29 +163,31 @@ export default async function StaffReport({ searchParams }: Props) {
         <StaffDailyOverview date={date} focus={dailyFilter} manageMode={manageMode} rows={daily} />
       ) : (
         <MetricStrip
-          className="sm:grid-cols-2 lg:grid-cols-4"
+          className="grid-cols-2 lg:grid-cols-4"
           items={[
-            { label: "มาทำงาน", value: monthlyWorkTotal },
-            { label: "สาย", value: monthlyLateTotal },
-            { detail: `ลา ${monthlyLeaveTotal} · ราชการ ${monthlyOfficialTotal}`, label: "ลา / ราชการ", value: monthlyLeaveTotal + monthlyOfficialTotal },
-            { detail: `ขาด ${monthlyAbsentTotal} · ไม่ทราบ ${monthlyUnknownTotal}`, label: "ขาด / ไม่ทราบ", value: monthlyAbsentTotal + monthlyUnknownTotal },
+            { label: "มาทำงาน", unit: "วัน", value: monthlyWorkTotal },
+            { label: "สาย", unit: "วัน", value: monthlyLateTotal },
+            { detail: `ลา ${monthlyLeaveTotal} · ราชการ ${monthlyOfficialTotal}`, label: "ลา / ราชการ", unit: "วัน", value: monthlyLeaveTotal + monthlyOfficialTotal },
+            { detail: `ขาด ${monthlyAbsentTotal} · ไม่ทราบ ${monthlyUnknownTotal}`, label: "ขาด / ไม่ทราบ", unit: "วัน", value: monthlyAbsentTotal + monthlyUnknownTotal },
           ]}
         />
       )}
 
       <FilterToolbar label="เลือกช่วงรายงานบุคลากร">
         <div className="space-y-3">
-          <form className="grid gap-2 sm:max-w-md sm:grid-cols-[1fr_auto]">
+          <form className="grid gap-2 sm:max-w-md sm:grid-cols-[1fr_auto] sm:items-end">
             <input type="hidden" name="view" value={view} />
             {view === "daily" ? <input type="hidden" name="filter" value={dailyFilter} /> : null}
             {manageMode ? <input type="hidden" name="mode" value="manage" /> : null}
-            <label className="sr-only" htmlFor="staff-report-period">ช่วงรายงานบุคลากร</label>
-            <Input
-              defaultValue={view === "daily" ? date : month}
-              id="staff-report-period"
-              name={view === "daily" ? "date" : "month"}
-              type={view === "daily" ? "date" : "month"}
-            />
+            <label className="space-y-1.5 text-sm font-medium" htmlFor="staff-report-period">
+              <span>{view === "daily" ? "วันที่รายงาน" : "เดือนที่รายงาน"}</span>
+              <Input
+                defaultValue={view === "daily" ? date : month}
+                id="staff-report-period"
+                name={view === "daily" ? "date" : "month"}
+                type={view === "daily" ? "date" : "month"}
+              />
+            </label>
             <SubmitButton className="w-full" pendingText="กำลังเปิด" variant="outline">เปิดรายงาน</SubmitButton>
           </form>
           <div className="grid gap-2 sm:flex sm:flex-wrap">
@@ -196,8 +198,8 @@ export default async function StaffReport({ searchParams }: Props) {
                 {view === "daily" ? "วันนี้" : "เดือนนี้"}
               </Link>
             </Button>
-            {user.role === "admin" ? (
-              <Button asChild className="w-full sm:ml-auto sm:w-auto" variant={manageMode ? "destructive" : "outline"}>
+            {user.role === "admin" && view === "daily" ? (
+              <Button asChild className="w-full sm:ml-auto sm:w-auto" variant={manageMode ? "secondary" : "outline"}>
                 <Link href={manageMode
                   ? `?view=${view}&date=${date}&month=${month}&filter=${dailyFilter}`
                   : `?view=${view}&date=${date}&month=${month}&filter=${dailyFilter}&mode=manage`}>
@@ -210,6 +212,16 @@ export default async function StaffReport({ searchParams }: Props) {
         </div>
       </FilterToolbar>
 
+      {manageMode ? (
+        <section className="flex items-start gap-3 rounded-xl border border-warning/30 bg-warning-soft p-4 text-sm text-warning-foreground" aria-label="สถานะโหมดจัดการข้อมูล">
+          <Settings2 className="mt-0.5 h-5 w-5 shrink-0 text-warning" aria-hidden="true" />
+          <div>
+            <p className="font-semibold">กำลังใช้โหมดแก้ไขและล้างข้อมูล</p>
+            <p className="mt-1">เปิดเครื่องมือแยกเป็นรายคน การแก้ไขและล้างข้อมูลต้องระบุเหตุผลเพื่อบันทึกใน Audit Log</p>
+          </div>
+        </section>
+      ) : null}
+
       <section aria-labelledby="staff-list-heading" className="scroll-mt-24 space-y-4" id="staff-list">
         <div>
           <h2 className="text-lg font-semibold" id="staff-list-heading">
@@ -217,7 +229,7 @@ export default async function StaffReport({ searchParams }: Props) {
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
             {view === "daily"
-              ? `แสดงรายการ: ${dailyFilterLabel}${dailyFilter === "all" ? "" : ` (${filteredDaily.length} คน)`}`
+              ? `${formatThaiDate(date)} · แสดง ${filteredDaily.length.toLocaleString("th-TH")} คน · ตัวกรอง: ${dailyFilterLabel}`
               : `บุคลากร ${monthly.length} คนในเดือน ${month}`}
           </p>
         </div>
@@ -232,23 +244,24 @@ export default async function StaffReport({ searchParams }: Props) {
               rows={pagedDaily}
             />
             <div className="hidden lg:block">
-              <Table className="min-w-[960px]" scrollLabel="รายชื่อและเวลาปฏิบัติงานของบุคลากร">
+              <Table className="min-w-[960px]" containerClassName="border" scrollLabel="รายชื่อและเวลาปฏิบัติงานของบุคลากร">
+                <caption className="sr-only">รายงานประจำวันที่ {formatThaiDate(date)} เรียงตามเวลาเข้า ผู้ที่ยังไม่ลงเวลาอยู่ท้ายรายการ</caption>
                 <TableHeader>
                   <TableRow>
                     <TableHead>บุคลากร</TableHead>
-                    <TableHead>เข้า</TableHead>
-                    <TableHead>ออก</TableHead>
+                    <TableHead className="text-right">เวลาเข้า</TableHead>
+                    <TableHead className="text-right">เวลากลับ</TableHead>
                     <TableHead>สถานะ</TableHead>
                     <TableHead>ตรวจสอบ</TableHead>
-                    {manageMode ? <TableHead className="w-[600px]">จัดการ</TableHead> : null}
+                    {manageMode ? <TableHead className="w-[26rem]">จัดการ</TableHead> : null}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {pagedDaily.length ? pagedDaily.map((row) => (
                     <TableRow key={row.user_id}>
                       <TableCell><Link className="inline-flex min-h-11 items-center font-medium hover:underline" href={`/reports/staff/people/${row.user_id}`}>{row.fullname}</Link></TableCell>
-                      <TableCell>{row.time_in ?? "-"}</TableCell>
-                      <TableCell>{row.time_out ?? "-"}</TableCell>
+                      <TableCell className="text-right tabular-nums whitespace-nowrap">{row.time_in ?? "-"}</TableCell>
+                      <TableCell className="text-right tabular-nums whitespace-nowrap">{row.time_out ?? "-"}</TableCell>
                       <TableCell><StatusBadge status={row.status} /></TableCell>
                       <TableCell>
                         <div className="space-y-2">
@@ -257,9 +270,16 @@ export default async function StaffReport({ searchParams }: Props) {
                         </div>
                       </TableCell>
                       {manageMode ? (
-                        <TableCell className="space-y-2">
-                          <StaffAttendanceEditForm date={date} row={row} />
-                          {row.attendance_id ? <StaffAttendanceResetForm attendanceId={row.attendance_id} /> : null}
+                        <TableCell>
+                          <details className="rounded-lg border bg-card">
+                            <summary className="flex min-h-11 cursor-pointer items-center px-3 text-sm font-medium text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+                              เปิดเครื่องมือแก้ไข
+                            </summary>
+                            <div className="space-y-3 border-t bg-muted/20 p-3">
+                              <StaffAttendanceEditForm date={date} row={row} stacked />
+                              {row.attendance_id ? <StaffAttendanceResetForm attendanceId={row.attendance_id} stacked /> : null}
+                            </div>
+                          </details>
                         </TableCell>
                       ) : null}
                     </TableRow>
@@ -276,11 +296,35 @@ export default async function StaffReport({ searchParams }: Props) {
           <>
             <StaffMonthlyMobileList month={month} rows={pagedMonthly} />
             <div className="hidden lg:block">
-              <Table scrollLabel="สรุปการมาปฏิบัติงานรายเดือนของบุคลากร">
-                <TableHeader><TableRow><TableHead>บุคลากร</TableHead><TableHead>มา</TableHead><TableHead>สาย</TableHead><TableHead>ลา</TableHead><TableHead>ราชการ</TableHead><TableHead>ขาด</TableHead><TableHead>ไม่ทราบ</TableHead><TableHead>ร้อยละ</TableHead></TableRow></TableHeader>
+              <Table className="report-numeric-table min-w-[960px]" containerClassName="border" scrollLabel="สรุปการมาปฏิบัติงานรายเดือนของบุคลากร">
+                <caption className="sr-only">ผลรายเดือน หน่วยวัน และอัตรามาปฏิบัติงาน หน่วยเปอร์เซ็นต์</caption>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead rowSpan={2}>บุคลากร</TableHead>
+                    <TableHead colSpan={6} scope="colgroup" className="border-x text-center">ผลรายเดือน (วัน)</TableHead>
+                    <TableHead rowSpan={2} className="text-right">อัตรามาปฏิบัติงาน</TableHead>
+                  </TableRow>
+                  <TableRow>
+                    <TableHead className="text-right text-emerald-800">มา</TableHead>
+                    <TableHead className="text-right text-amber-900">สาย</TableHead>
+                    <TableHead className="text-right text-sky-900">ลา</TableHead>
+                    <TableHead className="text-right text-violet-900">ราชการ</TableHead>
+                    <TableHead className="text-right text-rose-800">ขาด</TableHead>
+                    <TableHead className="text-right">ไม่ทราบ</TableHead>
+                  </TableRow>
+                </TableHeader>
                 <TableBody>
                   {pagedMonthly.map((row) => (
-                    <TableRow key={row.user_id}><TableCell><Link className="inline-flex min-h-11 items-center font-medium hover:underline" href={`/reports/staff/people/${row.user_id}?month=${month}`}>{row.fullname}</Link></TableCell><TableCell>{row.work_count}</TableCell><TableCell>{row.late_count}</TableCell><TableCell>{row.leave_count}</TableCell><TableCell>{row.official_count}</TableCell><TableCell>{row.absent_count}</TableCell><TableCell>{row.unknown_count}</TableCell><TableCell>{staffMonthlyAttendanceRate(row)}%</TableCell></TableRow>
+                    <TableRow key={row.user_id}>
+                      <TableCell><Link className="inline-flex min-h-11 items-center font-medium hover:underline" href={`/reports/staff/people/${row.user_id}?month=${month}`}>{row.fullname}</Link></TableCell>
+                      <StaffMonthlyCountCell value={row.work_count} />
+                      <StaffMonthlyCountCell value={row.late_count} />
+                      <StaffMonthlyCountCell value={row.leave_count} />
+                      <StaffMonthlyCountCell value={row.official_count} />
+                      <StaffMonthlyCountCell value={row.absent_count} />
+                      <StaffMonthlyCountCell value={row.unknown_count} />
+                      <TableCell className="font-semibold">{staffMonthlyAttendanceRate(row)}%</TableCell>
+                    </TableRow>
                   ))}
                 </TableBody>
               </Table>
@@ -317,13 +361,13 @@ function StaffDailyMobileList({
     <div className="divide-y overflow-hidden rounded-lg border bg-card lg:hidden">
       {rows.length ? (
         rows.map((row) => (
-          <article className="space-y-3 p-3 sm:p-4" key={row.user_id}>
-            <div className="flex items-start justify-between gap-3">
+          <article className="space-y-3 p-4 odd:bg-card even:bg-table-row-stripe" key={row.user_id}>
+            <div className="flex flex-wrap items-start justify-between gap-2">
               <div className="min-w-0">
-                <Link className="flex min-h-11 items-center truncate font-medium hover:underline" href={`/reports/staff/people/${row.user_id}`}>
+                <Link className="flex min-h-11 items-center break-words font-medium hover:underline" href={`/reports/staff/people/${row.user_id}`}>
                   {row.fullname}
                 </Link>
-                <p className="mt-1 text-sm text-muted-foreground">
+                <p className="mt-1 text-sm tabular-nums text-muted-foreground">
                   เข้า {row.time_in ?? "-"} · ออก {row.time_out ?? "-"}
                 </p>
               </div>
@@ -348,10 +392,10 @@ function StaffDailyMobileList({
           </article>
         ))
       ) : (
-        <div className="px-5 py-8 text-center text-emerald-900">
+        <div className="px-5 py-8 text-center text-foreground">
           <CheckCircle2 className="mx-auto h-6 w-6" aria-hidden="true" />
           <p className="mt-2 text-sm font-medium">ไม่มีบุคลากรในตัวกรองนี้</p>
-          <p className="mt-1 text-xs text-emerald-800">เลือก “ทั้งหมด” เพื่อดูรายชื่อครบทุกคน</p>
+          <p className="mt-1 text-xs text-muted-foreground">เลือก “ทั้งหมด” เพื่อดูรายชื่อครบทุกคน</p>
         </div>
       )}
     </div>
@@ -371,8 +415,8 @@ function StaffVerificationControl({ canVerify, row }: { canVerify: boolean; row:
   return (
     <InlineActionForm action={verifyTeacherAttendanceFromForm} successMessage="ตรวจสอบรายการเรียบร้อยแล้ว">
       <input name="attendanceId" type="hidden" value={row.attendance_id} />
-      <SubmitButton pendingText="กำลังตรวจสอบ" size="sm">
-        ตรวจสอบแล้ว
+      <SubmitButton pendingText="กำลังยืนยัน" size="sm">
+        ยืนยันการตรวจสอบ
       </SubmitButton>
     </InlineActionForm>
   );
@@ -388,8 +432,8 @@ function StaffEarlyCheckoutControl({ minutes, row }: { minutes: number | null; r
   if (!decision.allowed) return null;
 
   return (
-    <details className="rounded-md border border-amber-200 bg-amber-50/40 p-2">
-      <summary className="cursor-pointer text-sm font-medium text-amber-900">ลงเวลากลับก่อนเวลา</summary>
+    <details className="rounded-md border border-warning/30 bg-warning-soft p-2">
+      <summary className="cursor-pointer text-sm font-medium text-warning-foreground">ลงเวลากลับก่อนเวลา</summary>
       <div className="mt-2">
         <StaffEarlyCheckoutActionForm teacherId={row.user_id} />
       </div>
@@ -402,11 +446,12 @@ function StaffMonthlyMobileList({ month, rows }: { month: string; rows: MonthlyR
     <div className="divide-y overflow-hidden rounded-lg border bg-card lg:hidden">
       {rows.map((row) => (
         <Link
-          className="block p-3 transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/40 sm:p-4"
+          className="block p-4 odd:bg-card even:bg-table-row-stripe transition-colors hover:bg-table-row-hover focus-visible:bg-table-row-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/40"
           href={`/reports/staff/people/${row.user_id}?month=${month}`}
           key={row.user_id}
         >
           <p className="font-medium">{row.fullname}</p>
+          <p className="mt-1 text-xs text-muted-foreground">ผลรายเดือน (วัน)</p>
           <div className="mt-2 grid grid-cols-4 gap-2 text-center text-sm sm:grid-cols-7">
             <MiniCount label="มา" value={row.work_count} />
             <MiniCount label="สาย" value={row.late_count} />
@@ -414,7 +459,7 @@ function StaffMonthlyMobileList({ month, rows }: { month: string; rows: MonthlyR
             <MiniCount label="ราชการ" value={row.official_count} />
             <MiniCount label="ขาด" value={row.absent_count} />
             <MiniCount label="ไม่ทราบ" value={row.unknown_count} />
-            <MiniCount label="ร้อยละ" value={`${staffMonthlyAttendanceRate(row)}%`} />
+            <MiniCount label="อัตรามาปฏิบัติงาน" value={`${staffMonthlyAttendanceRate(row)}%`} />
           </div>
         </Link>
       ))}
@@ -426,9 +471,14 @@ function MiniCount({ label, value }: { label: string; value: number | string }) 
   return (
     <span className="rounded-md bg-muted px-2 py-2">
       <span className="block text-xs text-muted-foreground">{label}</span>
-      <span className="block font-semibold tabular-nums">{value}</span>
+      <span className="block font-semibold tabular-nums">{typeof value === "number" || value == null ? Number(value ?? 0).toLocaleString("th-TH") : value}</span>
     </span>
   );
+}
+
+function StaffMonthlyCountCell({ value }: { value: number | string | null }) {
+  const count = Number(value ?? 0);
+  return <TableCell className={count ? "font-medium" : "text-muted-foreground"}>{count.toLocaleString("th-TH")}</TableCell>;
 }
 
 function StaffAttendanceEditForm({

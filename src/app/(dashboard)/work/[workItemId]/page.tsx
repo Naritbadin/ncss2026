@@ -45,13 +45,20 @@ export default async function WorkDetailPage({ params }: Props) {
           <dl className="grid gap-4 border-t pt-5 sm:grid-cols-2">
             <div><dt className="flex items-center gap-2 text-sm text-muted-foreground"><CalendarDays className="h-4 w-4" />ช่วงวันที่</dt><dd className="mt-1 font-medium">{displayDate(item.start_date)}{item.end_date && item.end_date !== item.start_date ? ` – ${displayDate(item.end_date)}` : ""}</dd></div>
             <div><dt className="text-sm text-muted-foreground">เวลา</dt><dd className="mt-1 font-medium">{item.start_time || item.end_time ? `${item.start_time ?? "—"}${item.end_time ? ` – ${item.end_time}` : ""} น.` : "ไม่ระบุเวลา"}</dd></div>
-            <div><dt className="flex items-center gap-2 text-sm text-muted-foreground"><UsersRound className="h-4 w-4" />ผู้รับผิดชอบ</dt><dd className="mt-1 font-medium">{names.join(", ")}</dd></div>
-            <div><dt className="flex items-center gap-2 text-sm text-muted-foreground"><FileText className="h-4 w-4" />หนังสือเข้า</dt><dd className="mt-1 font-medium">{item.receipt_number && item.receipt_year_buddhist ? <Link className="text-brand underline-offset-4 hover:underline" href={`/incoming-documents/${item.incoming_document_id}`}>เลขรับ {formatIncomingReceipt(item.receipt_number,item.receipt_year_buddhist)}{item.document_number ? ` · ${item.document_number}` : ""}</Link> : "ไม่ได้เชื่อมหนังสือเข้า"}</dd></div>
+            <div><dt className="flex items-center gap-2 text-sm text-muted-foreground"><UsersRound className="h-4 w-4" />ผู้รับผิดชอบ</dt><dd className="mt-1 font-medium">{names.length ? names.join(", ") : "ยังไม่ได้มอบหมาย"}</dd></div>
+            <div><dt className="flex items-center gap-2 text-sm text-muted-foreground"><FileText className="h-4 w-4" />หนังสือเข้า</dt><dd className="mt-1 font-medium">{item.receipt_number && item.receipt_year_buddhist ? <><Link className="text-brand underline-offset-4 hover:underline" href={`/incoming-documents/${item.incoming_document_id}`}>เลขรับ {formatIncomingReceipt(item.receipt_number,item.receipt_year_buddhist)}{item.document_number ? ` · ${item.document_number}` : ""}</Link><span className="mt-1 block text-xs font-normal text-muted-foreground">เปิดหนังสือเพื่อดูรายละเอียดและดาวน์โหลดไฟล์แนบ</span></> : "ไม่ได้เชื่อมหนังสือเข้า"}</dd></div>
           </dl>
         </CardContent></Card>
-        {canManage && options ? <Card><CardHeader><CardTitle>แก้ไขงาน</CardTitle></CardHeader><CardContent><WorkItemForm action={updateWorkItem} item={item} options={options} /></CardContent></Card> : null}
+        {canManage && options ? (
+          <details className="rounded-xl bg-card shadow-sm">
+            <summary className="min-h-14 cursor-pointer px-5 py-4 text-base font-semibold text-brand-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">แก้ไขรายละเอียดและผู้รับผิดชอบ</summary>
+            <div className="border-t p-5">
+              <WorkItemForm action={updateWorkItem} item={item} options={options} />
+            </div>
+          </details>
+        ) : null}
       </div>
-      <aside className="space-y-4 xl:sticky xl:top-24 xl:self-start">
+      <aside className="campus-sticky-below-shell space-y-4 xl:sticky xl:top-24 xl:self-start">
         <Card><CardHeader><CardTitle>สถานะงาน</CardTitle></CardHeader><CardContent className="space-y-4">
           <div className={item.status === "completed" ? "rounded-md bg-emerald-50 p-4 text-emerald-900" : "rounded-md bg-amber-50 p-4 text-amber-950"}><p className="font-semibold">{workStatusLabel(item.status)}</p><p className="mt-1 text-sm">{Boolean(item.is_hidden) ? "ซ่อนจากหน้าแรกและปฏิทินแล้ว" : Boolean(item.show_on_calendar) ? "แสดงในปฏิทินโรงเรียน" : "ไม่แสดงในปฏิทิน"}</p></div>
 {canManage && item.status === "in_progress" ? <InlineActionForm refreshOnSuccess action={completeWorkItem} className="space-y-3" errorMessage="เปลี่ยนสถานะไม่สำเร็จ" successMessage="บันทึกว่างานสำเร็จแล้ว"><input name="id" type="hidden" value={item.id} /><label className="flex items-start gap-3 rounded-md border bg-slate-50 p-3 text-sm"><input className="mt-0.5 h-4 w-4 accent-primary" defaultChecked name="hideAfterCompletion" type="checkbox" /><span><span className="block font-medium">ซ่อนจากหน้าแรกและปฏิทิน</span><span className="mt-0.5 block text-xs text-muted-foreground">งานยังค้นหาได้ในคลังงาน</span></span></label><ConfirmSubmitButton className="w-full" confirmMessage="ยืนยันว่างานนี้สำเร็จแล้วหรือไม่" pendingText="กำลังบันทึก...">ทำเครื่องหมายว่าสำเร็จ</ConfirmSubmitButton></InlineActionForm> : null}

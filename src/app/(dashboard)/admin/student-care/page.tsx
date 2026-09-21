@@ -198,7 +198,6 @@ export default async function AdminStudentCarePage({ searchParams }: Props) {
           </Button>
         }
         description="ตรวจสอบ แก้ไข ลบแบบเก็บประวัติ และกู้คืนข้อมูลจากจุดเดียว"
-        eyebrow="สำหรับผู้ดูแลระบบ"
         title="จัดการระบบดูแลช่วยเหลือนักเรียน"
       />
 

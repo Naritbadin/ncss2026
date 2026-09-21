@@ -1,4 +1,4 @@
-const CACHE_VERSION = "ncss-pwa-v2";
+const CACHE_VERSION = "ncss-pwa-v3";
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const OFFLINE_URL = "/offline.html";
 const PRECACHE_URLS = [
@@ -10,7 +10,13 @@ const PRECACHE_URLS = [
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(STATIC_CACHE).then((cache) => cache.addAll(PRECACHE_URLS)),
+    caches.open(STATIC_CACHE).then((cache) =>
+      Promise.all(
+        PRECACHE_URLS.map((url) =>
+          cache.add(new Request(url, { cache: "reload" })),
+        ),
+      ),
+    ),
   );
   self.skipWaiting();
 });
@@ -31,6 +37,7 @@ self.addEventListener("activate", (event) => {
 });
 
 function isSafeStaticAsset(url) {
+  // Never cache authenticated pages, APIs, reports, or user-uploaded files.
   return (
     url.origin === self.location.origin &&
     (url.pathname.startsWith("/_next/static/") ||

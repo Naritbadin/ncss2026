@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import mysql from "mysql2/promise";
+import nextEnv from "@next/env";
 import { checkAttendanceRegressions } from "./attendance-regression-checks.mjs";
 
 import { migrations } from "./migration-manifest.mjs";
@@ -8,6 +9,8 @@ import {
   persistWorkItemHidden,
   persistWorkItemStatus,
 } from "../../src/lib/work-item-mutations.ts";
+
+nextEnv.loadEnvConfig(process.cwd());
 
 const databaseUrl = process.env.INTEGRATION_DATABASE_URL?.trim();
 

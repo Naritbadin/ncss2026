@@ -125,7 +125,7 @@ export default async function StaffPersonPage({ params, searchParams }: Props) {
   const isAdmin = viewer.role === "admin";
 
   return (
-    <div className="space-y-6">
+    <div className="campus-report space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
         <ProfilePhoto code={person.employee_code} name={`${person.prefix ?? ""}${person.firstname} ${person.lastname}`} personType="staff" size="lg" fit="contain" priority />
         <PageHeader
@@ -141,7 +141,6 @@ export default async function StaffPersonPage({ params, searchParams }: Props) {
           )}
           className="min-w-0 flex-1"
           description={`${person.position_name} · ${person.employee_code}`}
-          eyebrow="ประวัติบุคลากรรายบุคคล"
           title={`${person.prefix ?? ""}${person.firstname} ${person.lastname}`}
         />
       </div>
@@ -157,13 +156,13 @@ export default async function StaffPersonPage({ params, searchParams }: Props) {
       <MetricStrip
         className="sm:grid-cols-2 lg:grid-cols-4"
         items={[
-          { label: "บันทึก", value: history.length },
-          { label: "มาทำงาน", value: count(["มาปฏิบัติงาน"]) },
-          { label: "สาย", value: count(["สาย"]) },
-          { label: "ลา", value: count(["ลากิจ", "ลาป่วย", "ลาคลอด", "ลาอุปสมบท"]) },
-          { label: "ไปราชการ", value: count(["ไปราชการ"]) },
-          { label: "ขาด", value: count(["ขาด"]) },
-          { label: "ไม่ทราบสาเหตุ", value: count(["ไม่ทราบสาเหตุ"]) },
+          { label: "บันทึก", unit: "วัน", value: history.length },
+          { label: "มาทำงาน", unit: "วัน", value: count(["มาปฏิบัติงาน"]) },
+          { label: "สาย", unit: "วัน", value: count(["สาย"]) },
+          { label: "ลา", unit: "วัน", value: count(["ลากิจ", "ลาป่วย", "ลาคลอด", "ลาอุปสมบท"]) },
+          { label: "ไปราชการ", unit: "วัน", value: count(["ไปราชการ"]) },
+          { label: "ขาด", unit: "วัน", value: count(["ขาด"]) },
+          { label: "ไม่ทราบสาเหตุ", unit: "วัน", value: count(["ไม่ทราบสาเหตุ"]) },
           { label: "ร้อยละมาปฏิบัติงาน", value: `${attendanceRate}%` },
         ]}
       />

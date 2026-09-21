@@ -24,3 +24,9 @@ export const announcementStatusLabel: Record<AnnouncementStatus, string> = {
   draft: "ฉบับร่าง",
   published: "เผยแพร่",
 };
+
+export const announcementStatusStyles: Record<AnnouncementStatus, string> = {
+  archived: "bg-slate-100 text-slate-700 ring-slate-200",
+  draft: "bg-amber-50 text-amber-800 ring-amber-200",
+  published: "bg-emerald-50 text-emerald-800 ring-emerald-200",
+};

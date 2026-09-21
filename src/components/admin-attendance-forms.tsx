@@ -60,7 +60,7 @@ export function StaffAttendanceEditActionForm({
   const [state, action] = useActionState(updateTeacherAttendanceAdminAction, initialState);
 
   return (
-    <form action={action} className={cn("space-y-3 rounded-md border bg-white p-3", className)}>
+    <form action={action} className={cn("space-y-3 rounded-md border bg-card p-3", className)}>
       <div className="space-y-3">
         <input name="attendanceId" type="hidden" value={attendanceId ?? ""} />
         <input name="teacherId" type="hidden" value={teacherId} />
@@ -89,7 +89,7 @@ export function StaffAttendanceEditActionForm({
           <span>เหตุผลที่แก้ไข</span>
           <textarea
             aria-label="เหตุผลที่แก้ไขเวลาปฏิบัติงาน"
-            className="min-h-24 w-full rounded-md border border-input bg-white px-3 py-2 text-base text-card-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/35 md:text-sm"
+            className="min-h-24 w-full rounded-md border border-input bg-card px-3 py-2 text-base text-card-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/35 md:text-sm"
             minLength={5}
             name="reason"
             placeholder="เช่น แก้ตามสมุดลงเวลา, ครูแจ้งลืมกดลงเวลา, หรือธุรการตรวจสอบแล้วพบว่าบันทึกผิด"
@@ -110,17 +110,17 @@ export function StaffEarlyCheckoutActionForm({ teacherId }: { teacherId: number 
   const [state, action] = useActionState(recordTeacherEarlyCheckoutAdminAction, initialState);
 
   return (
-    <form action={action} className="space-y-3 rounded-md border border-amber-200 bg-amber-50/50 p-3">
+    <form action={action} className="space-y-3 rounded-md border border-warning/30 bg-warning-soft p-3">
       <input name="teacherId" type="hidden" value={teacherId} />
       <div>
-        <p className="text-sm font-medium text-amber-950">ลงเวลากลับก่อนเวลาแทนบุคลากร</p>
-        <p className="text-xs text-amber-800">ระบบจะใช้เวลาปัจจุบันและเก็บเหตุผลไว้ใน Audit Log โดยยังตรวจสอบรายการแยกได้ตามปกติ</p>
+        <p className="text-sm font-medium text-warning-foreground">ลงเวลากลับก่อนเวลาแทนบุคลากร</p>
+        <p className="text-xs text-warning-foreground">ระบบจะใช้เวลาปัจจุบันและเก็บเหตุผลไว้ใน Audit Log โดยยังตรวจสอบรายการแยกได้ตามปกติ</p>
       </div>
-      <label className="block space-y-1.5 text-sm font-medium text-amber-950">
+      <label className="block space-y-1.5 text-sm font-medium text-warning-foreground">
         <span>เหตุผลที่กลับก่อนเวลา</span>
         <textarea
           aria-label="เหตุผลที่ลงเวลากลับก่อนเวลา"
-          className="min-h-20 w-full rounded-md border border-amber-200 bg-white px-3 py-2 text-base text-card-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-amber-400 focus-visible:ring-2 focus-visible:ring-amber-200 md:text-sm"
+          className="min-h-20 w-full rounded-md border border-warning/30 bg-card px-3 py-2 text-base text-card-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/35 md:text-sm"
           maxLength={255}
           name="reason"
           placeholder="เช่น ขออนุญาตกลับไปพบแพทย์"
@@ -149,7 +149,7 @@ export function StaffAttendanceResetActionForm({
   return (
     <form
       action={action}
-      className={cn("space-y-3 rounded-md border border-red-200 bg-red-50/40 p-3", !stacked && "min-w-[360px]", className)}
+      className={cn("space-y-3 rounded-md border border-destructive/25 bg-destructive/5 p-3", !stacked && "min-w-[360px]", className)}
       onSubmit={(event) => {
         if (!window.confirm("ยืนยันล้างรายการลงเวลาของบุคลากรคนนี้ใช่ไหม? ระบบจะลบข้อมูลจริงและบันทึก Audit Log")) {
           event.preventDefault();
@@ -159,14 +159,14 @@ export function StaffAttendanceResetActionForm({
       <div className="space-y-3">
         <input name="attendanceId" type="hidden" value={attendanceId} />
         <div>
-          <p className="text-sm font-medium text-red-800">ล้างรายการลงเวลานี้</p>
-          <p className="text-xs text-red-700">ใช้เฉพาะกรณีบันทึกผิดและต้องการลบรายการจริง ระบบจะเก็บเหตุผลไว้ใน Audit Log</p>
+          <p className="text-sm font-medium text-destructive">ล้างรายการลงเวลานี้</p>
+          <p className="text-xs text-destructive">ใช้เฉพาะกรณีบันทึกผิดและต้องการลบรายการจริง ระบบจะเก็บเหตุผลไว้ใน Audit Log</p>
         </div>
-        <label className="block space-y-1.5 text-sm font-medium text-red-900">
+        <label className="block space-y-1.5 text-sm font-medium text-destructive">
           <span>เหตุผลที่ต้องล้างข้อมูล</span>
           <textarea
             aria-label="เหตุผลที่ต้องล้างรายการลงเวลา"
-            className="min-h-24 w-full rounded-md border border-red-200 bg-white px-3 py-2 text-base text-card-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-red-400 focus-visible:ring-2 focus-visible:ring-red-200 md:text-sm"
+            className="min-h-24 w-full rounded-md border border-destructive/25 bg-card px-3 py-2 text-base text-card-foreground outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/35 md:text-sm"
             minLength={5}
             name="reason"
             placeholder="เช่น บันทึกผิดคน ต้องให้ลงเวลาใหม่ หรือรายการนี้เป็นข้อมูลทดสอบ"
@@ -229,28 +229,36 @@ export function StudentAttendanceEditActionForm({
   const [selectedStatus, setSelectedStatus] = useState(status);
 
   return (
-    <form action={action} className={cn("space-y-2", className)}>
-      <div className={stacked ? "grid gap-2" : "grid min-w-[480px] grid-cols-[130px_1fr_1fr_auto] gap-2"}>
+    <form action={action} className={cn("space-y-3", className)}>
+      <div className={stacked ? "grid gap-3" : "grid min-w-[680px] grid-cols-[150px_minmax(180px,1fr)_minmax(220px,1fr)_auto] items-end gap-3"}>
         <input name="recordId" type="hidden" value={recordId} />
-        <Select
-          aria-label="สถานะการมาเรียน"
-          name="status"
-          onChange={(event) => setSelectedStatus(event.target.value)}
-          value={selectedStatus}
-        >
-          {STUDENT_ATTENDANCE_STATUSES.map((item) => <option key={item}>{item}</option>)}
-        </Select>
-        <Input
-          aria-label="หมายเหตุการมาเรียน"
-          name="note"
-          defaultValue={note ?? ""}
-          maxLength={255}
-          placeholder={selectedStatus === "ขออนุญาตเข้าสาย" ? "จำเป็น เช่น ผู้ปกครองพาไปทำฟัน" : "หมายเหตุ เช่น ผู้ปกครองแจ้งลา"}
-          required={selectedStatus === "ขออนุญาตเข้าสาย"}
-        />
-        <Input aria-label="เหตุผลที่แก้ไขการมาเรียน" name="reason" required placeholder="เช่น แก้ตามใบลา หรือครูแจ้งแก้ไข" />
-        <SubmitButton pendingText="กำลังบันทึกสถานะ" size="sm">บันทึกสถานะนักเรียน</SubmitButton>
+        <label className="space-y-1.5 text-sm font-medium">
+          <span>สถานะ</span>
+          <Select
+            name="status"
+            onChange={(event) => setSelectedStatus(event.target.value)}
+            value={selectedStatus}
+          >
+            {STUDENT_ATTENDANCE_STATUSES.map((item) => <option key={item}>{item}</option>)}
+          </Select>
+        </label>
+        <label className="space-y-1.5 text-sm font-medium">
+          <span>หมายเหตุ {selectedStatus === "ขออนุญาตเข้าสาย" ? <span className="text-destructive">*</span> : <span className="font-normal text-muted-foreground">(ถ้ามี)</span>}</span>
+          <Input
+            name="note"
+            defaultValue={note ?? ""}
+            maxLength={255}
+            placeholder={selectedStatus === "ขออนุญาตเข้าสาย" ? "จำเป็น เช่น ผู้ปกครองพาไปทำฟัน" : "เช่น ผู้ปกครองแจ้งลา"}
+            required={selectedStatus === "ขออนุญาตเข้าสาย"}
+          />
+        </label>
+        <label className="space-y-1.5 text-sm font-medium">
+          <span>เหตุผลที่แก้ไข <span className="text-destructive">*</span></span>
+          <Input minLength={5} name="reason" required placeholder="เช่น แก้ตามใบลา หรือครูแจ้งแก้ไข" />
+        </label>
+        <SubmitButton pendingText="กำลังบันทึกสถานะ" size="sm">บันทึกสถานะ</SubmitButton>
       </div>
+      {selectedStatus === "ขออนุญาตเข้าสาย" ? <p className="text-xs text-muted-foreground">สถานะนี้นับเป็นมาเรียน และต้องระบุหมายเหตุประกอบ</p> : null}
       <InlineFeedback state={state} />
     </form>
   );

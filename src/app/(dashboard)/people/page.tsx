@@ -180,7 +180,6 @@ export default async function PeoplePage({ searchParams }: Props) {
         description={type === "students"
           ? `ทะเบียนนักเรียนที่กำลังศึกษา${context.activeYear ? ` ปีการศึกษา ${context.activeYear.name}` : ""}`
           : "ข้อมูลสาธารณะภายในของบุคลากรที่ปฏิบัติงานปัจจุบัน"}
-        eyebrow="ข้อมูลรายบุคคล"
         title={type === "students" ? "ค้นหาข้อมูลนักเรียน" : "ค้นหาข้อมูลบุคลากร"}
       />
 
@@ -374,7 +373,7 @@ function StudentResults({
             <div className="divide-y lg:hidden">
               {people.map((student) => (
                 <Link
-                  className="group block px-4 py-4 transition-colors hover:bg-table-row-hover focus-visible:bg-table-row-hover focus-visible:outline-none"
+                  className="group block px-4 py-4 transition-colors hover:bg-table-row-hover focus-visible:bg-table-row-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                   href={`/people/students/${student.id}`}
                   key={student.id}
                 >
@@ -503,7 +502,7 @@ function StaffResults({
             <div className="divide-y lg:hidden">
               {people.map((person) => (
                 <Link
-                  className="group block px-4 py-4 transition-colors hover:bg-table-row-hover focus-visible:bg-table-row-hover focus-visible:outline-none"
+                  className="group block px-4 py-4 transition-colors hover:bg-table-row-hover focus-visible:bg-table-row-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                   href={`/people/staff/${person.id}`}
                   key={person.id}
                 >

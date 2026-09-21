@@ -35,7 +35,6 @@ export default async function StudentSdqPage() {
     <div className="space-y-6">
       <PageHeader
         description="ทำแบบประเมินของนักเรียนและผู้ปกครอง พร้อมดูผลแปลคะแนนย้อนหลังในแต่ละรอบ"
-        eyebrow="แบบประเมิน SDQ"
         title="สุขภาพใจและพฤติกรรม"
       />
 

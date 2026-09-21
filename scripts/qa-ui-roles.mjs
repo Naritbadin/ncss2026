@@ -316,6 +316,8 @@ const authorizationOnly = process.env.QA_AUTHORIZATION_ONLY === "1";
 const releaseMatrix = process.env.QA_RELEASE_MATRIX === "1";
 const captureSuccessful = process.env.QA_CAPTURE === "1";
 const exerciseHomeroomDraft = process.env.QA_HOMEROOM_DRAFT === "1";
+const exerciseStaffWorkflow = process.env.QA_STAFF_WORKFLOW === "1";
+const exerciseProfileWorkflow = process.env.QA_PROFILE_WORKFLOW === "1";
 const simulateHomeroomFailure = process.env.QA_HOMEROOM_FAILURE === "1";
 const exerciseImportPreview = process.env.QA_IMPORT_PREVIEW === "1";
 const exercisePeopleReturn = process.env.QA_PEOPLE_RETURN === "1";
@@ -325,24 +327,32 @@ const assertUniformTableRows = process.env.QA_TABLE_ROW_COLORS === "1";
 const assertPageScrollOwnership = process.env.QA_PAGE_SCROLL_OWNERSHIP === "1";
 const exerciseAnnouncementPopup = process.env.QA_ANNOUNCEMENT_POPUP === "1";
 const exerciseAnnouncementManagement = process.env.QA_ANNOUNCEMENT_MANAGEMENT === "1";
+if ((exerciseAnnouncementPopup || exerciseAnnouncementManagement) &&
+    (databaseUrl.pathname !== "/ncss2026_dev" || !["127.0.0.1", "localhost"].includes(databaseUrl.hostname))) {
+  await pool.end();
+  throw new Error("Announcement fixture QA requires the local ncss2026_dev tunnel");
+}
 let qaAnnouncementId = null;
+let qaFollowupAnnouncementId = null;
 let qaCalendarEventId = null;
 const qaAnnouncementTitle = `ประกาศทดสอบ ${Date.now()}`;
+const qaFollowupAnnouncementTitle = `ประกาศใหม่ระหว่างวัน ${Date.now()}`;
+const qaAnnouncementBody = "ประกาศทดสอบสำหรับตรวจการอ่านเนื้อหายาวบนมือถือ ".repeat(12);
 const qaCalendarEventTitle = `กิจกรรมวันนี้ทดสอบ ${Date.now()}`;
 const qaManagedAnnouncementTitle = `ประกาศจัดการทดสอบ ${Date.now()}`;
 if (exerciseAnnouncementPopup) {
   const [result] = await pool.execute(
     `INSERT INTO announcements
       (title,body,kind,audience,status,starts_at,ends_at,created_by_user_id,updated_by_user_id)
-     VALUES(:title,'ใช้ตรวจสอบการแสดงและการปิดประกาศประจำวัน','update','all','published',
-            NOW(),DATE_ADD(NOW(),INTERVAL 1 DAY),:adminId,:adminId)`,
-    { adminId: admin.id, title: qaAnnouncementTitle },
+      VALUES(:title,:body,'update','all','published',
+             NOW(),DATE_ADD(NOW(),INTERVAL 1 DAY),:adminId,:adminId)`,
+    { adminId: admin.id, body: qaAnnouncementBody, title: qaAnnouncementTitle },
   );
   qaAnnouncementId = Number(result.insertId);
   const [calendarResult] = await pool.execute(
     `INSERT INTO school_calendar_events
       (event_date,start_time,end_time,title,description,location,event_type,created_by_user_id)
-     VALUES(CURRENT_DATE(),'07:30:00','08:15:00',:title,'ใช้ตรวจสอบกิจกรรมวันนี้ใน Popup',
+      VALUES(DATE(UTC_TIMESTAMP() + INTERVAL 7 HOUR),'07:30:00','08:15:00',:title,'ใช้ตรวจสอบกิจกรรมวันนี้ใน Popup',
             'ห้องประชุม','meeting',:adminId)`,
     { adminId: admin.id, title: qaCalendarEventTitle },
   );
@@ -428,17 +438,40 @@ for (const role of roleRoutes.filter((item) => !onlyRole || item.name === onlyRo
           const announcementDialog = page.getByRole("dialog", { name: "ข่าวสารและประกาศ" });
           await announcementDialog.getByText(qaAnnouncementTitle).waitFor();
           await announcementDialog.getByText(qaCalendarEventTitle).waitFor();
+          const announcementArticle = announcementDialog.getByRole("article").filter({ hasText: qaAnnouncementTitle });
+          const announcementBeforeCalendar = await announcementArticle.evaluate((article, calendarTitle) => {
+            const calendar = [...article.closest("dialog").querySelectorAll("article")]
+              .find((item) => item.textContent.includes(calendarTitle));
+            return Boolean(calendar && article.compareDocumentPosition(calendar) & Node.DOCUMENT_POSITION_FOLLOWING);
+          }, qaCalendarEventTitle);
+          if (!announcementBeforeCalendar) throw new Error("daily popup did not prioritize announcements");
+          const longBody = announcementArticle.locator("details");
+          await longBody.getByText("อ่านรายละเอียดทั้งหมด").click();
+          if (await longBody.getAttribute("open") === null) throw new Error("long announcement did not expand");
+          await longBody.getByText("ย่อรายละเอียด").click();
+          if (await longBody.getAttribute("open") !== null) throw new Error("long announcement did not collapse");
           if (captureSuccessful) {
             const popupScreenshot = join(screenshotDir, `${role.name}-${viewport.name}-announcement-popup.png`);
             await page.screenshot({ fullPage: true, path: popupScreenshot });
             console.log(`captured ${popupScreenshot}`);
           }
-          await announcementDialog.getByRole("button", { name: "ปิดประกาศวันนี้" }).last().click();
+          await announcementDialog.getByRole("button", { name: "ปิดสำหรับวันนี้" }).click();
           await announcementDialog.waitFor({ state: "hidden" });
           await page.reload({ waitUntil: "domcontentloaded" });
-          if (await page.getByRole("dialog", { name: "ข่าวสารและประกาศ" }).count()) {
+          if (await page.getByRole("dialog", { name: "ข่าวสารและประกาศ" }).isVisible()) {
             throw new Error("dismissed announcement appeared again on the same day");
           }
+          const [followupResult] = await pool.execute(
+            `INSERT INTO announcements
+              (title,body,kind,audience,status,starts_at,ends_at,created_by_user_id,updated_by_user_id)
+             VALUES(:title,'ใช้ตรวจสอบว่าประกาศใหม่ในวันเดิมยังแสดง','urgent','all','published',
+                    NOW(),DATE_ADD(NOW(),INTERVAL 1 DAY),:adminId,:adminId)`,
+            { adminId: admin.id, title: qaFollowupAnnouncementTitle },
+          );
+          qaFollowupAnnouncementId = Number(followupResult.insertId);
+          await page.reload({ waitUntil: "domcontentloaded" });
+          await page.getByRole("dialog", { name: "ข่าวสารและประกาศ" }).getByText(qaFollowupAnnouncementTitle).waitFor();
+          await page.evaluate(() => document.querySelectorAll("dialog[open]").forEach((dialog) => dialog.close()));
         }
 
         if (exerciseAnnouncementManagement && role.name === "admin" && finalPath === "/calendar") {
@@ -450,13 +483,17 @@ for (const role of roleRoutes.filter((item) => !onlyRole || item.name === onlyRo
           await announcementForm.getByLabel("กลุ่มผู้รับ").selectOption("staff");
           await announcementForm.getByLabel("สถานะ").selectOption("draft");
           await announcementForm.getByRole("button", { name: "บันทึกประกาศ" }).click();
-          await page.getByRole("heading", { name: qaManagedAnnouncementTitle }).waitFor();
+          await page.waitForURL(/\/calendar(?:#announcements)?$/);
+          await page.goto(`${baseUrl}/calendar?announcementQ=${encodeURIComponent(qaManagedAnnouncementTitle)}#announcements`, { waitUntil: "networkidle" });
+          await page.getByRole("heading", { exact: true, name: qaManagedAnnouncementTitle }).waitFor();
 
           await page.getByRole("button", { name: `แก้ไขประกาศ ${qaManagedAnnouncementTitle}` }).click();
           const editDialog = page.getByRole("dialog", { name: "แก้ไขประกาศ" });
           await editDialog.getByLabel("หัวข้อประกาศ").fill(`${qaManagedAnnouncementTitle} แก้ไขแล้ว`);
           await editDialog.getByRole("button", { name: "บันทึกการแก้ไข" }).click();
-          await page.getByRole("heading", { name: `${qaManagedAnnouncementTitle} แก้ไขแล้ว` }).waitFor();
+          await page.waitForURL(/\/calendar(?:#announcements)?$/);
+          await page.goto(`${baseUrl}/calendar?announcementQ=${encodeURIComponent(`${qaManagedAnnouncementTitle} แก้ไขแล้ว`)}#announcements`, { waitUntil: "networkidle" });
+          await page.getByRole("heading", { exact: true, name: `${qaManagedAnnouncementTitle} แก้ไขแล้ว` }).waitFor();
 
           page.once("dialog", (dialog) => dialog.accept());
           await page.getByRole("button", { name: `เก็บประกาศ ${qaManagedAnnouncementTitle} แก้ไขแล้ว` }).click();
@@ -467,7 +504,7 @@ for (const role of roleRoutes.filter((item) => !onlyRole || item.name === onlyRo
           await managedAnnouncement.getByRole("button", { name: `ลบประกาศ ${qaManagedAnnouncementTitle} แก้ไขแล้ว` }).click();
           await page.waitForURL(/\/calendar(?:#announcements)?$/);
           await page.waitForLoadState("networkidle");
-          if (await page.getByRole("heading", { name: `${qaManagedAnnouncementTitle} แก้ไขแล้ว` }).count()) {
+          if (await page.getByRole("heading", { exact: true, name: `${qaManagedAnnouncementTitle} แก้ไขแล้ว` }).count()) {
             throw new Error("managed announcement was not deleted");
           }
         }
@@ -645,6 +682,77 @@ for (const role of roleRoutes.filter((item) => !onlyRole || item.name === onlyRo
           }
         }
 
+        if (exerciseStaffWorkflow && finalPath === "/teacher") {
+          await page.getByText("เวลาเข้าวันนี้", { exact: true }).waitFor();
+          await page.getByRole("button", { name: "บันทึกเวลาเข้าทำงานวันนี้", exact: true }).waitFor();
+          await page.getByText(
+            /ลงเวลากลับได้ตั้งแต่ 16:00 น\.|กรุณาลงเวลาเข้าก่อน|บันทึกเวลากลับเรียบร้อยแล้ว|วันนี้เป็นวันหยุด จึงไม่ต้องลงเวลา/,
+          ).first().waitFor();
+        }
+
+        if (exerciseProfileWorkflow) {
+          const profilePanelId = finalPath === "/student/profile"
+            ? "student-self-profile-form"
+            : finalPath === "/account/profile"
+              ? "profile-form"
+              : finalPath.startsWith("/people/students/") && role.name === "admin"
+                ? "student-profile-form"
+                : finalPath.startsWith("/people/staff/") && role.name === "admin"
+                  ? "staff-profile-form"
+                  : null;
+
+          if (profilePanelId) {
+            const panel = page.locator(`#${profilePanelId}`);
+            await panel.getByRole("button", { name: "แก้ไขข้อมูล" }).click();
+            await panel.getByText("ยังไม่มีการเปลี่ยนแปลง").waitFor();
+            const editableInput = panel.locator("input:not([type=hidden])").first();
+            const currentValue = await editableInput.inputValue();
+            await editableInput.fill(`${currentValue} `);
+            await panel.getByText("มีข้อมูลที่ยังไม่ได้บันทึก").waitFor();
+            page.once("dialog", (dialog) => dialog.accept());
+            await panel.getByRole("button", { name: "ปิดโหมดแก้ไข" }).click();
+            await panel.getByRole("button", { name: "แก้ไขข้อมูล" }).waitFor();
+          }
+
+          const imageButton = page.getByRole("button", { name: "เปลี่ยนรูป" });
+          if (await imageButton.count()) {
+            await imageButton.click();
+            const imageEditor = page.getByRole("region", { name: "จัดรูปโปรไฟล์" });
+            await imageEditor.waitFor();
+            await page.getByText("JPG, PNG หรือ WebP ไม่เกิน 5 MB").waitFor();
+            await imageEditor.locator('input[type="file"]').setInputFiles({
+              buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=", "base64"),
+              mimeType: "image/png",
+              name: "qa-profile.png",
+            });
+            await imageEditor.getByText("qa-profile.png").waitFor();
+            await imageEditor.getByRole("button", { name: "หมุนรูป" }).click();
+            await imageEditor.getByRole("button", { name: "เริ่มใหม่" }).click();
+            await imageEditor.getByRole("button", { name: "บันทึกรูป" }).waitFor();
+            await page.getByRole("button", { name: "ปิดการแก้ไขรูป" }).click();
+            await imageButton.waitFor();
+          }
+        }
+        if (exerciseStaffWorkflow && finalPath === "/reports/staff") {
+          const currentUrl = new URL(page.url());
+          const manageMode = currentUrl.searchParams.get("view") !== "monthly"
+            && currentUrl.searchParams.get("mode") === "manage";
+          if (manageMode) {
+            await page.getByRole("region", { name: "สถานะโหมดจัดการข้อมูล" }).waitFor();
+            const summaryText = viewport.width >= 1024 ? "เปิดเครื่องมือแก้ไข" : "แก้ไขเวลาหรือสถานะ";
+            const editor = page.locator("details:visible").filter({ hasText: summaryText }).first();
+            await editor.waitFor();
+            if (await editor.evaluate((element) => element.open)) throw new Error("staff editor opened before an explicit action");
+            await editor.locator("summary").click();
+            if (!(await editor.evaluate((element) => element.open))) throw new Error("staff editor did not open");
+            await editor.getByLabel("เหตุผลที่แก้ไขเวลาปฏิบัติงาน").waitFor();
+            await editor.locator("summary").click();
+            if (await editor.evaluate((element) => element.open)) throw new Error("staff editor did not close");
+          } else if (await page.getByRole("region", { name: "สถานะโหมดจัดการข้อมูล" }).count()) {
+            throw new Error("staff management banner leaked into read-only mode");
+          }
+        }
+
         const structure = await page.evaluate(() => ({
           h1: document.querySelectorAll("h1").length,
           overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
@@ -784,6 +892,10 @@ await browser.close();
 if (qaAnnouncementId) {
   await pool.execute("DELETE FROM announcement_daily_dismissals WHERE announcement_id=:id", { id: qaAnnouncementId });
   await pool.execute("DELETE FROM announcements WHERE id=:id", { id: qaAnnouncementId });
+}
+if (qaFollowupAnnouncementId) {
+  await pool.execute("DELETE FROM announcement_daily_dismissals WHERE announcement_id=:id", { id: qaFollowupAnnouncementId });
+  await pool.execute("DELETE FROM announcements WHERE id=:id", { id: qaFollowupAnnouncementId });
 }
 if (qaCalendarEventId) {
   await pool.execute("DELETE FROM calendar_event_daily_dismissals WHERE calendar_event_id=:id", { id: qaCalendarEventId });

@@ -12,6 +12,8 @@ import {
   YAxis,
 } from "recharts";
 
+import { reportChartTheme } from "@/lib/report-chart-theme";
+
 export type AttendanceOverviewItem = {
   authorizedLate: number;
   id: number;
@@ -28,15 +30,6 @@ export type AttendanceOverviewItem = {
 type Props = {
   data: AttendanceOverviewItem[];
   date: string;
-};
-
-const colors = {
-  authorizedLate: "#0284c7",
-  present: "#2f855a",
-  late: "#c7360a",
-  leave: "#2c6f86",
-  absent: "#9b0f06",
-  unrecorded: "#7b5d38",
 };
 
 function ChartTooltip({ active, payload }: { active?: boolean; payload?: Array<{ payload: AttendanceOverviewItem }> }) {
@@ -69,6 +62,7 @@ export function AttendanceOverviewChart({ data, date }: Props) {
 
   return (
     <div aria-label="กราฟภาพรวมการมาเรียนทุกห้อง" className="w-full cursor-pointer" role="region">
+      <p className="mb-2 text-right text-xs text-muted-foreground">หน่วย: คน</p>
       <ResponsiveContainer height={height} width="100%">
         <BarChart
           accessibilityLayer
@@ -80,17 +74,17 @@ export function AttendanceOverviewChart({ data, date }: Props) {
             if (room) router.push(`/reports/attendance?view=daily&date=${date}&classroomId=${room.id}#room-detail`);
           }}
         >
-          <CartesianGrid horizontal={false} stroke="#ead6bb" />
-          <XAxis allowDecimals={false} tick={{ fill: "#61666b", fontSize: 12 }} type="number" />
-          <YAxis dataKey="name" tick={{ fill: "#241514", fontSize: 13 }} type="category" width={54} />
-          <Tooltip content={<ChartTooltip />} cursor={{ fill: "#f5e6d0" }} />
+          <CartesianGrid horizontal={false} stroke={reportChartTheme.grid} />
+          <XAxis allowDecimals={false} tick={{ fill: reportChartTheme.axis, fontSize: 12 }} type="number" unit=" คน" />
+          <YAxis dataKey="name" tick={{ fill: "currentColor", fontSize: 13 }} type="category" width={54} />
+          <Tooltip content={<ChartTooltip />} cursor={{ fill: reportChartTheme.hover }} />
           <Legend iconType="circle" wrapperStyle={{ fontSize: 13, paddingTop: 12 }} />
-          <Bar activeBar={{ opacity: 0.86 }} dataKey="present" fill={colors.present} isAnimationActive={false} name="มาเรียน" stackId="attendance" />
-          <Bar activeBar={{ opacity: 0.86 }} dataKey="authorizedLate" fill={colors.authorizedLate} isAnimationActive={false} name="ขออนุญาตเข้าสาย" stackId="attendance" />
-          <Bar activeBar={{ opacity: 0.86 }} dataKey="late" fill={colors.late} isAnimationActive={false} name="สาย" stackId="attendance" />
-          <Bar activeBar={{ opacity: 0.86 }} dataKey="leave" fill={colors.leave} isAnimationActive={false} name="ลา" stackId="attendance" />
-          <Bar activeBar={{ opacity: 0.86 }} dataKey="absent" fill={colors.absent} isAnimationActive={false} name="ขาด" stackId="attendance" />
-          <Bar activeBar={{ opacity: 0.86 }} dataKey="unrecorded" fill={colors.unrecorded} isAnimationActive={false} name="ยังไม่บันทึก" radius={[0, 4, 4, 0]} stackId="attendance" />
+          <Bar activeBar={{ opacity: 0.86 }} dataKey="present" fill={reportChartTheme.present} isAnimationActive={false} name="มาเรียน" unit=" คน" stackId="attendance" />
+          <Bar activeBar={{ opacity: 0.86 }} dataKey="authorizedLate" fill={reportChartTheme.info} isAnimationActive={false} name="ขออนุญาตเข้าสาย" unit=" คน" stackId="attendance" />
+          <Bar activeBar={{ opacity: 0.86 }} dataKey="late" fill={reportChartTheme.warning} isAnimationActive={false} name="สาย" unit=" คน" stackId="attendance" />
+          <Bar activeBar={{ opacity: 0.86 }} dataKey="leave" fill={reportChartTheme.leave} isAnimationActive={false} name="ลา" unit=" คน" stackId="attendance" />
+          <Bar activeBar={{ opacity: 0.86 }} dataKey="absent" fill={reportChartTheme.absent} isAnimationActive={false} name="ขาด" unit=" คน" stackId="attendance" />
+          <Bar activeBar={{ opacity: 0.86 }} dataKey="unrecorded" fill={reportChartTheme.unrecorded} isAnimationActive={false} name="ยังไม่บันทึก" unit=" คน" radius={[0, 4, 4, 0]} stackId="attendance" />
         </BarChart>
       </ResponsiveContainer>
     </div>

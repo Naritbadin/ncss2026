@@ -107,21 +107,10 @@ export default async function StudentHomePage() {
   const profileComplete = profileSignals.every(Boolean);
 
   return (
-    <div className="space-y-6">
+    <div className="campus-home">
       <PageHeader
         description={`รหัสนักเรียน ${profile?.student_code ?? student.username} · ${profile?.class_level ?? "-"}/${profile?.room ?? "-"} · เลขที่ ${profile?.student_number ?? "-"}`}
-        eyebrow="หน้าหลักนักเรียน"
         title={`${student.prefix}${student.firstname} ${student.lastname}`}
-      />
-
-      <MetricStrip
-        className="sm:grid-cols-2 lg:grid-cols-4"
-        items={[
-          { detail: "จากวันที่มีการเช็กชื่อ", icon: CalendarCheck, label: "บันทึกการมาเรียน", value: total },
-            { detail: "นับรวมมาเรียน กิจกรรม ขออนุญาตเข้าสาย และสาย", icon: CheckCircle2, label: "อัตรามาเรียน", value: attendanceRate },
-          { href: "/student/attendance", label: "มาสาย", value: Number(attendance?.late_count ?? 0) },
-          { href: "/student/attendance", label: "ขาด", value: Number(attendance?.absent_count ?? 0) },
-        ]}
       />
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1.2fr)_minmax(320px,0.8fr)]">
@@ -130,7 +119,7 @@ export default async function StudentHomePage() {
             <h2 className="text-lg font-semibold" id="student-tasks-title">สิ่งที่ต้องทำ</h2>
             <p className="mt-1 text-sm text-muted-foreground">รายการสำคัญที่ควรตรวจสอบก่อน</p>
           </div>
-          <div className="divide-y overflow-hidden rounded-lg border bg-card">
+          <div className="panel-surface divide-y overflow-hidden rounded-xl">
             {sdq ? (
               <>
                 <TaskRow
@@ -169,7 +158,7 @@ export default async function StudentHomePage() {
             <h2 className="text-lg font-semibold" id="student-latest-title">ข้อมูลล่าสุด</h2>
             <p className="mt-1 text-sm text-muted-foreground">สถานะที่บันทึกล่าสุดในระบบ</p>
           </div>
-          <div className="rounded-lg border bg-card px-4 py-4">
+          <div className="panel-surface rounded-xl px-4 py-4">
             <div className="flex min-h-14 items-center justify-between gap-4">
               <div>
                 <p className="text-sm text-muted-foreground">การมาเรียนล่าสุด</p>
@@ -177,12 +166,22 @@ export default async function StudentHomePage() {
               </div>
               {latest ? <StatusBadge status={latest.status} /> : null}
             </div>
-            <Link className="mt-3 inline-flex min-h-10 items-center gap-1 text-sm font-medium text-brand-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40" href="/student/attendance">
+            <Link className="mt-3 inline-flex min-h-11 items-center gap-1 text-sm font-medium text-brand-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40" href="/student/attendance">
               ดูประวัติทั้งหมด <ChevronRight className="h-4 w-4" aria-hidden="true" />
             </Link>
           </div>
         </section>
       </div>
+
+      <MetricStrip
+        className="grid-cols-2 lg:grid-cols-4"
+        items={[
+          { detail: "จากวันที่มีการเช็กชื่อ", icon: CalendarCheck, label: "บันทึกการมาเรียน", value: total },
+            { detail: "นับรวมมาเรียน กิจกรรม ขออนุญาตเข้าสาย และสาย", icon: CheckCircle2, label: "อัตรามาเรียน", value: attendanceRate },
+          { href: "/student/attendance", label: "มาสาย", value: Number(attendance?.late_count ?? 0) },
+          { href: "/student/attendance", label: "ขาด", value: Number(attendance?.absent_count ?? 0) },
+        ]}
+      />
 
       <section className="space-y-3" aria-labelledby="student-services-title">
         <div>

@@ -2,6 +2,8 @@
 
 import dynamic from "next/dynamic";
 
+import { DeferredRender } from "@/components/deferred-render";
+
 export type ExecutiveRoomChartItem = {
   absent: number;
   authorizedLate: number;
@@ -59,9 +61,17 @@ const LazyExecutiveTrendChart = dynamic(
 );
 
 export function ExecutiveRoomChart({ data }: { data: ExecutiveRoomChartItem[] }) {
-  return <LazyExecutiveRoomChart data={data} />;
+  return (
+    <DeferredRender fallback={<RoomChartSkeleton data={data} />} minHeight={Math.max(288, data.length * 34)}>
+      <LazyExecutiveRoomChart data={data} />
+    </DeferredRender>
+  );
 }
 
 export function ExecutiveTrendChart({ data }: { data: ExecutiveTrendChartItem[] }) {
-  return <LazyExecutiveTrendChart data={data} />;
+  return (
+    <DeferredRender fallback={<TrendChartSkeleton />} minHeight={262}>
+      <LazyExecutiveTrendChart data={data} />
+    </DeferredRender>
+  );
 }

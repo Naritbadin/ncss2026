@@ -210,7 +210,6 @@ export default async function StudentAccessPage({ searchParams }: Props) {
         description={scope === "all"
           ? `จัดการนักเรียนสถานะกำลังศึกษาทั้งหมด${activeYear ? ` · ปีการศึกษา ${activeYear.name}` : ""}`
           : `จัดการเฉพาะนักเรียนในห้องที่คุณเป็นครูที่ปรึกษา${activeYear ? ` · ปีการศึกษา ${activeYear.name}` : ""}`}
-        eyebrow="บัญชีนักเรียน"
         title="จัดการวันเกิดสำหรับเข้าสู่ระบบ"
       />
 
@@ -232,7 +231,7 @@ export default async function StudentAccessPage({ searchParams }: Props) {
       />
 
       <FilterToolbar>
-        <form className="grid gap-3 md:grid-cols-[minmax(240px,1fr)_200px_180px_auto]">
+        <form className="grid gap-3 lg:grid-cols-[minmax(240px,1fr)_200px_180px_auto]">
           <label className="relative">
             <span className="sr-only">ค้นหานักเรียน</span>
             <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-3.5 h-4 w-4 text-muted-foreground" />
@@ -257,7 +256,7 @@ export default async function StudentAccessPage({ searchParams }: Props) {
       <section aria-labelledby="student-access-list-title" className="overflow-hidden rounded-lg border bg-card">
         <div className="border-b px-4 py-4 sm:px-6">
           <h2 className="font-semibold" id="student-access-list-title">รายชื่อนักเรียน</h2>
-          <p className="mt-1 text-sm text-muted-foreground">บันทึกทีละคนเพื่อลดความผิดพลาดของข้อมูลวันเกิด</p>
+          <p className="mt-1 text-sm text-muted-foreground">บันทึกทีละคนเพื่อลดความผิดพลาด · พิมพ์ 11072556 ระบบจะจัดเป็น 11/07/2556</p>
         </div>
         <div className="hidden grid-cols-[minmax(240px,1.4fr)_120px_170px_minmax(300px,1fr)] gap-4 border-b bg-muted/40 px-6 py-3 text-sm font-medium text-muted-foreground lg:grid">
           <span>นักเรียน</span>
@@ -270,20 +269,25 @@ export default async function StudentAccessPage({ searchParams }: Props) {
             {students.map((student) => (
               <ActionStateForm
                 action={updateStudentBirthDateAction}
-                className="grid gap-4 p-4 sm:p-6 lg:grid-cols-[minmax(240px,1.4fr)_120px_170px_minmax(300px,1fr)] lg:items-center"
+                className="grid gap-3 p-4 sm:p-6 lg:grid-cols-[minmax(240px,1.4fr)_120px_170px_minmax(300px,1fr)] lg:items-center lg:gap-4"
                 feedbackClassName="lg:col-span-4"
                 key={student.student_id}
               >
                 <input name="studentId" type="hidden" value={student.student_id} />
-                <div className="min-w-0">
-                  <p className="truncate font-medium">{student.prefix}{student.firstname} {student.lastname}</p>
-                  <p className="mt-1 text-sm text-muted-foreground">รหัส {student.student_code}</p>
+                <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-3 lg:block">
+                  <div className="min-w-0">
+                    <p className="truncate font-medium">{student.prefix}{student.firstname} {student.lastname}</p>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      รหัส {student.student_code}<span className="lg:hidden"> · {student.classroom_name ?? "ยังไม่จัดห้อง"} / {student.student_number ?? "-"}</span>
+                    </p>
+                  </div>
+                  <span className="lg:hidden"><ReadinessBadge student={student} /></span>
                 </div>
-                <div>
+                <div className="hidden lg:block">
                   <p className="text-xs font-medium text-muted-foreground lg:hidden">ห้อง / เลขที่</p>
                   <p className="mt-1 text-sm lg:mt-0">{student.classroom_name ?? "ยังไม่จัดห้อง"} / {student.student_number ?? "-"}</p>
                 </div>
-                <div>
+                <div className="hidden lg:block">
                   <p className="mb-1.5 text-xs font-medium text-muted-foreground lg:hidden">สถานะ</p>
                   <ReadinessBadge student={student} />
                 </div>
@@ -291,27 +295,22 @@ export default async function StudentAccessPage({ searchParams }: Props) {
                   <label className="mb-1.5 block text-xs font-medium text-muted-foreground lg:sr-only" htmlFor={`birth-date-${student.student_id}`}>
                     วันเดือนปีเกิดของ {student.firstname} {student.lastname}
                   </label>
-                  <div className="space-y-1.5">
-                    <div className="flex flex-col gap-2 sm:flex-row">
+                  <div>
+                    <div className="flex gap-2">
                       <ThaiDateInput
                         aria-describedby={`birth-date-help-${student.student_id}`}
-                        className="min-w-0"
+                        className="min-w-0 flex-1"
                         defaultValue={student.birth_date}
                         id={`birth-date-${student.student_id}`}
                         name="birthDate"
                         required
                       />
-                      <SubmitButton className="shrink-0" pendingText="กำลังบันทึก" size="sm">
+                      <SubmitButton className="shrink-0 px-3" pendingText="กำลังบันทึก" size="sm">
                         <Save aria-hidden="true" className="h-4 w-4" />
                         บันทึก
                       </SubmitButton>
                     </div>
-                    <p
-                      className="text-xs text-muted-foreground"
-                      id={`birth-date-help-${student.student_id}`}
-                    >
-                      พิมพ์ 11072556 ระบบจะจัดรูปแบบเป็น 11/07/2556
-                    </p>
+                    <span className="sr-only" id={`birth-date-help-${student.student_id}`}>กรอกวันเดือนปีเกิดในรูปแบบวัน เดือน ปีพุทธศักราช</span>
                   </div>
                 </div>
               </ActionStateForm>

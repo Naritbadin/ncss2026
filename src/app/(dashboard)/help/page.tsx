@@ -82,7 +82,6 @@ export default async function HelpPage() {
     <div className="space-y-6">
       <PageHeader
         description="คู่มือสั้นสำหรับงานที่ต้องทำบ่อย เลือกงานที่ต้องการ ระบบจะพาไปยังหน้าที่เกี่ยวข้องทันที"
-        eyebrow="ช่วยเหลือ"
         title="เริ่มใช้งานระบบ"
       />
 

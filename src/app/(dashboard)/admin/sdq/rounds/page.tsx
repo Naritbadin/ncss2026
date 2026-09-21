@@ -118,7 +118,6 @@ export default async function AdminSdqRoundsPage({
     <div className="space-y-6">
       <PageHeader
         description="เปิดรอบประเมินทุก 6 เดือน ติดตามช่วงเก็บข้อมูล และปิดรอบเมื่อสิ้นสุดการประเมิน"
-        eyebrow="Admin SDQ"
         title="จัดการรอบประเมิน"
       />
 

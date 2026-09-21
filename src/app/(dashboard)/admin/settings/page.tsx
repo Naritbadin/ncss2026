@@ -94,7 +94,6 @@ export default async function SettingsPage() {
     <div className="space-y-6">
       <PageHeader
         description="กำหนดเวลาตัดรอบ วันหยุด วันเรียนชดเชย และบัญชีผู้บริหารที่ใช้ดูรายงาน"
-        eyebrow="ผู้ดูแลระบบ"
         title="ตั้งค่าระบบ"
       />
 

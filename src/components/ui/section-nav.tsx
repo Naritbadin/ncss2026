@@ -22,7 +22,7 @@ export function SectionNav({
     <nav
       aria-label={label}
       className={cn(
-        "sticky top-[8.25rem] z-10 flex gap-1 overflow-x-auto rounded-lg border bg-card/95 p-1.5 shadow-sm backdrop-blur-sm lg:top-20",
+        "campus-sticky-below-shell sticky top-[8.25rem] z-10 flex gap-1 overflow-x-auto rounded-lg border bg-card/95 p-1.5 shadow-sm backdrop-blur-sm lg:top-20",
         className,
       )}
     >

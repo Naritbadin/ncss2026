@@ -314,7 +314,7 @@ function EditorPanel({
   return (
     <aside
       aria-labelledby="master-data-editor-title"
-      className="rounded-lg border bg-card p-5 shadow-sm xl:sticky xl:top-24 xl:self-start"
+      className="campus-sticky-below-shell rounded-lg border bg-card p-5 shadow-sm xl:sticky xl:top-24 xl:self-start"
     >
       <header className="flex items-start justify-between gap-3 border-b pb-4">
         <div>
@@ -723,7 +723,6 @@ export default async function MasterDataPage({ searchParams }: Props) {
           </Button>
         }
         description="จัดการรายการอ้างอิงที่ใช้ร่วมกันในระบบ เลือกทำงานทีละหมวดเพื่อลดความซ้ำซ้อนและข้อผิดพลาด"
-        eyebrow="ระบบตั้งค่า"
         title="ข้อมูลหลัก"
       />
 

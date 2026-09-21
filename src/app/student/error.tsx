@@ -1,7 +1,7 @@
 "use client";
 
 import { AlertTriangle, RotateCcw } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 
 import { Button } from "@/components/ui/button";
 import { reportClientError } from "@/components/web-vitals-reporter";
@@ -13,8 +13,11 @@ export default function StudentError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  const headingRef = useRef<HTMLHeadingElement>(null);
+
   useEffect(() => {
     reportClientError(error.digest);
+    headingRef.current?.focus();
   }, [error.digest]);
 
   return (
@@ -23,7 +26,7 @@ export default function StudentError({
         <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-red-50 text-red-700">
           <AlertTriangle className="h-6 w-6" aria-hidden="true" />
         </div>
-        <h1 className="mt-4 text-xl font-semibold">โหลดข้อมูลไม่สำเร็จ</h1>
+        <h1 className="mt-4 text-xl font-semibold outline-none" ref={headingRef} tabIndex={-1}>โหลดข้อมูลไม่สำเร็จ</h1>
         <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
           กรุณาลองโหลดใหม่อีกครั้ง หากยังพบปัญหาให้แจ้งผู้ดูแลระบบพร้อมเวลาที่เกิดเหตุ
         </p>

@@ -55,18 +55,25 @@ try {
   await adminPage.locator("input[name=receivedOn]").fill("2026-09-02");
   await adminPage.locator("select[name=workGroupId]").selectOption(String(group.id));
   await adminPage.locator("input[name=subject]").fill(subject);
-  await adminPage.locator(`input[name=assigneeIds][value="${teacher.id}"]`).check();
+  await adminPage.locator(`input[type=checkbox][value="${teacher.id}"]`).check();
   await adminPage.locator("input[name=attachments]").setInputFiles({
     buffer: Buffer.from("%PDF-1.7\nQA attachment"),
     mimeType: "application/pdf",
     name: "หนังสือทดสอบ.pdf",
   });
+  await adminPage.getByText(/เลือก 1 ไฟล์ · รวม/).waitFor();
   await Promise.all([
     adminPage.waitForURL(/\/incoming-documents\/\d+$/),
     adminPage.getByRole("button", { name: "รับหนังสือ" }).click(),
   ]);
   documentId = Number(new URL(adminPage.url()).pathname.split("/").at(-1));
+  await adminPage.getByRole("heading", { name: "รายละเอียดหนังสือเข้า" }).waitFor();
   await adminPage.getByText("หนังสือทดสอบ.pdf", { exact: true }).waitFor();
+  const documentEditor = adminPage.locator("details").filter({ hasText: "แก้ไขข้อมูลหนังสือและเพิ่มไฟล์แนบ" });
+  if (await documentEditor.evaluate((element) => element.open)) throw new Error("QA_DOCUMENT_EDITOR_OPEN_BY_DEFAULT");
+  await documentEditor.locator("summary").click();
+  await documentEditor.getByLabel("ไฟล์หนังสือ/เอกสารแนบ").waitFor();
+  await documentEditor.locator("summary").click();
   const download = await (async () => {
     const event = adminPage.waitForEvent("download");
     await adminPage.getByRole("link", { name: "ดาวน์โหลด" }).click();
@@ -75,13 +82,15 @@ try {
   if ((await downloadSize(download)) === 0) throw new Error("QA_DOWNLOAD_EMPTY");
 
   await adminPage.goto(`${baseUrl}/work/new?documentId=${documentId}`, { waitUntil: "networkidle" });
-  if (!(await adminPage.locator(`input[name=assigneeIds][value="${teacher.id}"]`).isChecked())) throw new Error("QA_ASSIGNEE_NOT_COPIED");
+  await adminPage.getByText(/ระบบเลือกผู้รับผิดชอบจากหนังสือเข้าให้แล้ว/).waitFor();
+  if (!(await adminPage.locator(`input[type=checkbox][value="${teacher.id}"]`).isChecked())) throw new Error("QA_ASSIGNEE_NOT_COPIED");
 
   const teacherContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
   await teacherContext.addCookies([{ name: "ncss_session", url: baseUrl, value: sessionCookie(teacher) }]);
   const teacherPage = await teacherContext.newPage();
   await teacherPage.goto(`${baseUrl}/incoming-documents/${documentId}`, { waitUntil: "networkidle" });
   await teacherPage.getByText(subject, { exact: true }).waitFor();
+  if (await teacherPage.locator("details").filter({ hasText: "แก้ไขข้อมูลหนังสือและเพิ่มไฟล์แนบ" }).count()) throw new Error("QA_TEACHER_DOCUMENT_EDITOR_VISIBLE");
   const teacherDownload = await (async () => {
     const event = teacherPage.waitForEvent("download");
     await teacherPage.getByRole("link", { name: "ดาวน์โหลด" }).click();

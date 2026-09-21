@@ -88,7 +88,6 @@ export default async function TeacherSdqAssessPage({ params, searchParams }: Ass
     <div className="space-y-6">
       <PageHeader
         description={`${student.classroom_name} · รหัส ${student.student_code}`}
-        eyebrow="ครูประเมินนักเรียน"
         title={student.fullname}
       />
 

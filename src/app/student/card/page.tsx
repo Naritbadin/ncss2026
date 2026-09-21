@@ -106,7 +106,6 @@ export default async function StudentDigitalCardPage() {
           studentNumber={student?.student_number ? String(student.student_number) : "-"}
         />}
         description="บัตรประจำตัวนักเรียนแบบแนวนอน พร้อมบันทึกเป็นภาพคุณภาพสูงลงอุปกรณ์"
-        eyebrow="บัตรนักเรียนดิจิทัล"
         title="บัตรประจำตัวนักเรียน"
       />
 

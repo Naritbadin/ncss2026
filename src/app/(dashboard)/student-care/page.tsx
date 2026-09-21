@@ -241,7 +241,6 @@ export default async function StudentCarePage({ searchParams }: Props) {
     <div className="space-y-6">
       <PageHeader
         description="แสดงนักเรียนทุกห้องในปีการศึกษาปัจจุบัน พร้อมสถานะสุขภาพ เยี่ยมบ้าน และเคสช่วยเหลือ"
-        eyebrow="ระบบดูแลช่วยเหลือนักเรียน"
         title={`ภาพรวมการดูแล ปีการศึกษา ${activeYear.name}`}
       />
 

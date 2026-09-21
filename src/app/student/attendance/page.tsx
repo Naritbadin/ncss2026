@@ -73,7 +73,6 @@ export default async function StudentAttendancePage({ searchParams }: StudentAtt
     <div className="space-y-6">
       <PageHeader
         description="แสดงประวัติจากรอบเช็คชื่อของห้องเรียน ครั้งละ 25 รายการ"
-        eyebrow="การมาเรียน"
         title="ประวัติการมาเรียนของฉัน"
       />
 

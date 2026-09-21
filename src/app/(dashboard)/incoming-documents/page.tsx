@@ -21,6 +21,10 @@ import { incomingDocumentUrgencies } from "@/lib/incoming-document-urgency";
 export const dynamic = "force-dynamic";
 type Props = { searchParams?: Promise<Record<string, string | string[] | undefined>> };
 
+function shortThaiDate(value: string) {
+  return new Intl.DateTimeFormat("th-TH", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Bangkok" }).format(new Date(`${value}T00:00:00+07:00`));
+}
+
 export default async function IncomingDocumentsPage({ searchParams }: Props) {
   const user = await requireRole(["admin", "executive", "teacher", "trainee"]);
   const params = directorySearchParams((await searchParams) ?? {});
@@ -41,12 +45,40 @@ export default async function IncomingDocumentsPage({ searchParams }: Props) {
       <FormField label="กลุ่มงาน"><Select defaultValue={filters.groupId ?? ""} name="groupId"><option value="">ทุกกลุ่มงาน</option>{workGroups.map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}</Select></FormField>
       <div className="flex items-end gap-2"><SubmitButton pendingText="กำลังค้นหา..."><Search className="h-4 w-4" />ค้นหา</SubmitButton><Button asChild variant="ghost"><Link href="/incoming-documents">ล้าง</Link></Button></div>
     </form></FilterToolbar>
-    <p className="text-sm text-muted-foreground">พบ {result.total} รายการ</p>
-    {documents.length ? <div className="overflow-hidden rounded-xl border bg-card"><div className="divide-y">{documents.map((document) => <Link className="group grid min-h-24 gap-3 px-4 py-4 hover:bg-table-row-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:grid-cols-[9rem_minmax(0,1fr)_auto] sm:items-center sm:px-5" href={`/incoming-documents/${document.id}`} key={document.id}>
-      <div><p className="text-xs text-muted-foreground">เลขรับ · {incomingDocumentUrgencies[document.urgency]}</p><p className="mt-1 text-lg font-semibold text-brand-foreground">{formatIncomingReceipt(document.receipt_number,document.receipt_year_buddhist)}</p></div>
-      <div className="min-w-0"><p className="font-semibold leading-6">{document.subject}</p><p className="mt-1 text-sm text-muted-foreground">{document.document_number || "ไม่ระบุเลขที่หนังสือ"} · {document.sender || "ไม่ระบุผู้ส่ง"} · {document.group_name}</p><p className="mt-1 text-xs text-muted-foreground">ผู้รับผิดชอบ: {(document.assignee_names ?? "").split("||").filter(Boolean).join(", ") || "ยังไม่ได้มอบหมาย"}</p></div>
-      <div className="flex items-center gap-3"><span className="text-xs text-muted-foreground">เชื่อม {document.work_count} งาน</span><ChevronRight className="h-5 w-5 text-muted-foreground transition-transform group-hover:translate-x-0.5" /></div>
-    </Link>)}</div></div> : <EmptyState title="ยังไม่มีหนังสือเข้าที่ตรงกับตัวกรอง" description="เพิ่มหนังสือใหม่หรือลองเปลี่ยนคำค้นหา" />}
+    <p className="text-sm text-muted-foreground">พบ {result.total.toLocaleString("th-TH")} รายการ</p>
+    {documents.length ? (
+      <div className="overflow-hidden rounded-xl bg-card shadow-sm">
+        <div className="divide-y">
+          {documents.map((document) => {
+            const assignees = (document.assignee_names ?? "").split("||").filter(Boolean);
+            const urgencyClass = document.urgency === "most_urgent"
+              ? "border-destructive/25 bg-destructive/5 text-destructive"
+              : document.urgency === "normal"
+                ? "border-border bg-muted/40 text-muted-foreground"
+                : "border-warning/30 bg-warning-soft text-warning-foreground";
+            return (
+              <Link className="group grid min-h-24 gap-3 px-4 py-4 hover:bg-table-row-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:grid-cols-[9rem_minmax(0,1fr)_auto] sm:items-center sm:px-5" href={`/incoming-documents/${document.id}`} key={document.id}>
+                <div>
+                  <p className="text-xs text-muted-foreground">เลขรับ</p>
+                  <p className="mt-1 text-lg font-semibold tabular-nums text-brand-foreground">{formatIncomingReceipt(document.receipt_number, document.receipt_year_buddhist)}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">รับเมื่อ {shortThaiDate(document.received_on)}</p>
+                  <span className={`mt-2 inline-flex rounded-full border px-2 py-0.5 text-xs font-medium ${urgencyClass}`}>{incomingDocumentUrgencies[document.urgency]}</span>
+                </div>
+                <div className="min-w-0">
+                  <p className="break-words font-semibold leading-6 group-hover:text-brand-foreground">{document.subject}</p>
+                  <p className="mt-1 break-words text-sm text-muted-foreground">{document.document_number || "ไม่ระบุเลขที่หนังสือ"} · {document.sender || "ไม่ระบุผู้ส่ง"}</p>
+                  <p className="mt-1 break-words text-xs text-muted-foreground">กลุ่มงาน {document.group_name} · ผู้รับผิดชอบ: {assignees.length ? assignees.join(", ") : "ยังไม่ได้มอบหมาย"}</p>
+                </div>
+                <div className="flex items-center justify-between gap-3 sm:justify-end">
+                  <span className="text-xs text-muted-foreground">งานที่เชื่อม {document.work_count}</span>
+                  <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+                </div>
+              </Link>
+            );
+          })}
+        </div>
+      </div>
+    ) : <EmptyState title="ยังไม่มีหนังสือเข้าที่ตรงกับตัวกรอง" description="เพิ่มหนังสือใหม่หรือลองเปลี่ยนคำค้นหา" />}
     <PaginationControls currentPage={result.page} total={result.total} pathname="/incoming-documents" params={params} />
   </div>;
 }

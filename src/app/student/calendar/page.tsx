@@ -1,11 +1,10 @@
 import { CalendarDays, MapPin } from "lucide-react";
 
 import { AnnouncementFeed } from "@/components/announcement-feed";
+import { CalendarMonthNavigation } from "@/components/calendar-month-navigation";
 import { Card, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
 import { SchoolCalendarGrid } from "@/components/school-calendar-grid";
-import { SubmitButton } from "@/components/ui/submit-button";
 import { getCalendarAnnouncements } from "@/lib/announcement-data";
 import { requireStudent } from "@/lib/auth";
 import { getCalendarMonthData } from "@/lib/calendar-data";
@@ -38,10 +37,10 @@ export default async function StudentCalendarPage({ searchParams }: Props) {
   return (
     <div className="space-y-6">
       <PageHeader
-        actions={<form className="grid w-full grid-cols-[1fr_auto] gap-2 sm:w-auto"><Input aria-label="เลือกเดือน" defaultValue={month} name="month" type="month" /><SubmitButton pendingText="กำลังเปิด" variant="outline">เปิดเดือน</SubmitButton></form>}
         description={`${monthLabel} · ข่าวสาร กิจกรรม วันเรียน และวันหยุดของโรงเรียน`}
         title="ข่าวสารและปฏิทิน"
       />
+      <CalendarMonthNavigation month={month} pathname="/student/calendar" />
 
       <AnnouncementFeed announcements={announcements.items} canManage={false} defaultStartsAt={`${now.date}T${now.time.slice(0, 5)}`} hasMore={announcements.hasMore} month={month} page={announcements.page} query={announcements.query} />
 
@@ -62,7 +61,7 @@ export default async function StudentCalendarPage({ searchParams }: Props) {
                 {` · โดย ${event.creator_name}`}
               </p>
               {event.location ? <p className="mt-1 flex items-center gap-1 text-sm text-muted-foreground"><MapPin className="h-4 w-4" aria-hidden="true" />{event.location}</p> : null}
-              {event.description ? <p className="mt-2 whitespace-pre-line text-sm leading-6">{event.description}</p> : null}
+              {event.description ? <details className="mt-2 text-sm"><summary className="min-h-11 cursor-pointer py-2 font-medium text-brand-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">อ่านรายละเอียด</summary><p className="whitespace-pre-line leading-6">{event.description}</p></details> : null}
             </article>
           )) : <p className="py-8 text-center text-sm text-muted-foreground">ยังไม่มีกิจกรรมในเดือนนี้</p>}
         </div>

@@ -221,7 +221,6 @@ export default async function TeacherSdqPage({ searchParams }: TeacherSdqPagePro
         description={selectedRound
           ? `${selectedRound.name} · ${selectedRound.academicYearName}`
           : "ยังไม่มีรอบประเมินที่เปิดเผยผลหรือประวัติให้ดู"}
-        eyebrow="แบบประเมิน SDQ"
         title="ครูประเมินนักเรียนที่ปรึกษา"
       />
 

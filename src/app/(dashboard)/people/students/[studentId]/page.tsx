@@ -19,6 +19,7 @@ import { updateStudentEnrollmentAdminAction, updateStudentProfileDetailsAdminAct
 import { ActionStateForm } from "@/components/action-state-form";
 import { DashboardBreadcrumbs } from "@/components/dashboard-breadcrumbs";
 import { DetailsToggleButton } from "@/components/details-toggle-button";
+import { ProfileDefinitionList as DefinitionList, ProfileSection, ProfileSummaryItem as SummaryItem } from "@/components/profile-display";
 import { ProfileEditPanel } from "@/components/profile-edit-panel";
 import { ProfileImageEditor } from "@/components/profile-image-editor";
 import { ProfilePhoto } from "@/components/profile-photo";
@@ -304,19 +305,18 @@ export default async function StudentBasicProfilePage({ params, searchParams }: 
           </>
         )}
         description="ข้อมูลทะเบียน สุขภาพ ที่อยู่ ครอบครัว และข้อมูลติดต่อ"
-        eyebrow="แฟ้มนักเรียน"
         title="ข้อมูลนักเรียนรายบุคคล"
       />
 
       <Card>
         <CardContent className="p-5 sm:p-6">
-          <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
+          <div className="flex flex-col items-center gap-5 sm:flex-row sm:items-start">
             {canEditPhoto ? (
               <ProfileImageEditor code={student.student_code} name={fullname} personId={student.id} personType="students" />
             ) : (
               <ProfilePhoto code={student.student_code} name={fullname} personType="students" size="lg" fit="contain" priority />
             )}
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0 w-full flex-1">
               <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                 <div>
                   <h3 className="text-2xl font-semibold">{fullname}</h3>
@@ -533,7 +533,6 @@ function BasicStudentProfile({ student }: { student: BasicStudentProfileRow }) {
       />
       <PageHeader
         description="ข้อมูลพื้นฐานสำหรับบุคลากรในโรงเรียน"
-        eyebrow="แฟ้มนักเรียน"
         title="ข้อมูลนักเรียนรายบุคคล"
       />
 
@@ -568,59 +567,6 @@ function BasicStudentProfile({ student }: { student: BasicStudentProfileRow }) {
         </CardContent>
       </Card>
     </div>
-  );
-}
-
-function SummaryItem({ icon: Icon, label, value }: { icon: typeof Hash; label: string; value: string }) {
-  return (
-    <div className="flex min-w-0 gap-3">
-      <Icon className="mt-0.5 h-5 w-5 shrink-0 text-brand" />
-      <div className="min-w-0">
-        <p className="text-sm text-muted-foreground">{label}</p>
-        <p className="truncate font-medium">{value}</p>
-      </div>
-    </div>
-  );
-}
-
-function ProfileSection({
-  children,
-  icon: Icon,
-  id,
-  title,
-}: {
-  children: React.ReactNode;
-  icon: typeof Hash;
-  id?: string;
-  title: string;
-}) {
-  return (
-    <section className="scroll-mt-24 space-y-3" id={id}>
-      <h2 className="flex items-center gap-2 text-lg font-semibold"><Icon className="h-5 w-5 text-brand" />{title}</h2>
-      {children}
-    </section>
-  );
-}
-
-function DefinitionList({
-  columns = "two",
-  items,
-}: {
-  columns?: "one" | "two";
-  items: [string, string][];
-}) {
-  return (
-    <dl className={`overflow-hidden rounded-md border bg-card ${columns === "two" ? "grid md:grid-cols-2" : ""}`}>
-      {items.map(([label, value]) => (
-        <div
-          className="grid min-h-14 gap-1 border-b px-5 py-3.5 sm:grid-cols-[minmax(120px,0.85fr)_minmax(0,1.15fr)] sm:gap-4 sm:px-6"
-          key={label}
-        >
-          <dt className="text-sm text-muted-foreground">{label}</dt>
-          <dd className="break-words font-medium">{value}</dd>
-        </div>
-      ))}
-    </dl>
   );
 }
 

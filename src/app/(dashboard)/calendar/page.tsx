@@ -5,6 +5,8 @@ import { deleteCalendarEvent, deleteSchoolCalendarDay } from "@/actions/calendar
 import { saveSchoolCalendarDay } from "@/actions/settings";
 import { AnnouncementFeed } from "@/components/announcement-feed";
 import { CalendarEventDrawer } from "@/components/calendar-event-drawer";
+import { CalendarMonthNavigation } from "@/components/calendar-month-navigation";
+import { ConfirmSubmitButton } from "@/components/ui/confirm-submit-button";
 import { InlineActionForm } from "@/components/inline-action-form";
 import { Card, CardContent } from "@/components/ui/card";
 import { FormField } from "@/components/ui/form-field";
@@ -63,19 +65,11 @@ export default async function CalendarPage({ searchParams }: Props) {
     <div className="space-y-6">
       <WorkSectionNav activeHref="/calendar" role={user.role} />
       <PageHeader
-        actions={
-          <>
-            <form className="grid w-full grid-cols-[1fr_auto] gap-2 sm:w-auto">
-              <Input aria-label="เลือกเดือน" defaultValue={month} name="month" type="month" />
-              <SubmitButton pendingText="กำลังเปิด" variant="outline">เปิดเดือน</SubmitButton>
-            </form>
-            <CalendarEventDrawer defaultDate={defaultEventDate} />
-          </>
-        }
+        actions={<CalendarEventDrawer defaultDate={defaultEventDate} />}
         description={`${monthLabel} · กิจกรรม งาน วันเรียน และวันหยุดของโรงเรียน`}
-        eyebrow="ปฏิทินโรงเรียน"
-        title="ภาพรวมปฏิทิน"
+        title="ปฏิทินโรงเรียน"
       />
+      <CalendarMonthNavigation month={month} pathname="/calendar" />
 
       <AnnouncementFeed
         announcements={announcements.items}
@@ -110,7 +104,7 @@ export default async function CalendarPage({ searchParams }: Props) {
                     {` · โดย ${event.creator_name}`}
                   </p>
                   {event.location ? <p className="mt-1 flex items-center gap-1 text-sm text-muted-foreground"><MapPin className="h-4 w-4" />{event.location}</p> : null}
-                  {event.description ? <p className="mt-2 text-sm">{event.description}</p> : null}
+                  {event.description ? <details className="mt-2 text-sm"><summary className="min-h-11 cursor-pointer py-2 font-medium text-brand-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">อ่านรายละเอียด</summary><p className="whitespace-pre-line leading-6">{event.description}</p></details> : null}
                 </div>
                 {canManageCalendarEvent(user.role, user.id, Number(event.created_by_user_id)) ? (
                   <div className="flex gap-2">
@@ -129,7 +123,7 @@ export default async function CalendarPage({ searchParams }: Props) {
                       }}
                       iconOnly
                     />
-                    <InlineActionForm action={deleteCalendarEvent} errorMessage="ไม่สามารถลบกิจกรรมได้" successMessage=""><input name="eventId" type="hidden" value={event.id} /><SubmitButton aria-label="ลบกิจกรรม" pendingText="..." size="icon" variant="destructive"><Trash2 className="h-4 w-4" /></SubmitButton></InlineActionForm>
+                    <InlineActionForm action={deleteCalendarEvent} errorMessage="ไม่สามารถลบกิจกรรมได้" successMessage=""><input name="eventId" type="hidden" value={event.id} /><ConfirmSubmitButton aria-label={`ลบกิจกรรม ${event.title}`} confirmMessage={`ยืนยันลบกิจกรรม “${event.title}” ใช่ไหม`} pendingText="กำลังลบ" size="icon" variant="destructive"><Trash2 className="h-4 w-4" /></ConfirmSubmitButton></InlineActionForm>
                   </div>
                 ) : null}
               </div>
@@ -180,8 +174,8 @@ export default async function CalendarPage({ searchParams }: Props) {
             <div className="divide-y rounded-md border bg-card px-4">
               {days.map((day) => (
                 <div className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between" key={day.calendar_date}>
-                  <div><p className="font-medium">{day.calendar_date} · {day.day_type === "holiday" ? "วันหยุด" : "วันเรียน"}</p><p className="text-sm text-muted-foreground">{day.title ?? "-"}</p></div>
-                  <InlineActionForm action={deleteSchoolCalendarDay} className="self-start sm:self-auto" errorMessage="ไม่สามารถลบวันจากปฏิทินได้" successMessage=""><input name="date" type="hidden" value={day.calendar_date} /><SubmitButton aria-label="ลบวันจากปฏิทิน" pendingText="..." size="icon" variant="destructive"><Trash2 className="h-4 w-4" /></SubmitButton></InlineActionForm>
+                  <div><p className="font-medium">{formatCalendarEventDateRange(day.calendar_date, null)} · {day.day_type === "holiday" ? "วันหยุด" : "วันเรียน"}</p><p className="text-sm text-muted-foreground">{day.title ?? "-"}</p></div>
+                  <InlineActionForm action={deleteSchoolCalendarDay} className="self-start sm:self-auto" errorMessage="ไม่สามารถลบวันจากปฏิทินได้" successMessage=""><input name="date" type="hidden" value={day.calendar_date} /><ConfirmSubmitButton aria-label={`ลบวันจากปฏิทิน ${formatCalendarEventDateRange(day.calendar_date, null)}`} confirmMessage="ยืนยันลบวันหยุดหรือวันเรียนชดเชยนี้ใช่ไหม" pendingText="กำลังลบ" size="icon" variant="destructive"><Trash2 className="h-4 w-4" /></ConfirmSubmitButton></InlineActionForm>
                 </div>
               ))}
             </div>

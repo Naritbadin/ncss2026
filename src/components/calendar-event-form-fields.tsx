@@ -5,7 +5,7 @@ import { useState } from "react";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
-import { nextCalendarDate } from "@/lib/calendar-event";
+import { calendarEventTotalDays, nextCalendarDate } from "@/lib/calendar-event";
 import {
   formatThaiDateTypingInput,
   normalizeDateInput,
@@ -69,6 +69,9 @@ export function CalendarEventFormFields({
   const [eventDate, setEventDate] = useState(() => thaiDateInputValue(event?.eventDate ?? defaultDate));
   const [endDate, setEndDate] = useState(() => thaiDateInputValue(event?.endDate));
   const [multipleDays, setMultipleDays] = useState(Boolean(event?.endDate));
+  const startIso = normalizeDateInput(eventDate);
+  const endIso = normalizeDateInput(endDate);
+  const rangeDays = multipleDays && startIso && endIso ? calendarEventTotalDays(startIso, endIso) : 0;
 
   function selectMultipleDays() {
     setMultipleDays(true);
@@ -116,12 +119,22 @@ export function CalendarEventFormFields({
           />
         </FormField>
       ) : null}
+      {multipleDays ? (
+        <p aria-live="polite" className={`text-sm sm:col-span-2 ${startIso && endIso && !rangeDays ? "text-destructive" : "text-muted-foreground"}`}>
+          {rangeDays
+            ? `กิจกรรมจะแสดงในปฏิทินทุกวันตั้งแต่วันเริ่มถึงวันสิ้นสุด รวม ${rangeDays} วัน`
+            : startIso && endIso
+              ? "วันที่สิ้นสุดต้องไม่ก่อนวันที่เริ่ม"
+              : "ระบุวันที่เริ่มและสิ้นสุด เพื่อแสดงกิจกรรมทุกวันในช่วงนั้น"}
+        </p>
+      ) : null}
       <FormField hint={multipleDays ? "ไม่บังคับ · เวลาเริ่มของวันแรก" : "ไม่บังคับ"} label={multipleDays ? "เวลาเริ่มวันแรก" : "เวลาเริ่ม"}>
         <Input defaultValue={event?.startTime?.slice(0, 5) ?? ""} name="startTime" type="time" />
       </FormField>
       <FormField hint={multipleDays ? "ไม่บังคับ · เวลาสิ้นสุดของวันสุดท้าย" : "ไม่บังคับ"} label={multipleDays ? "เวลาสิ้นสุดวันสุดท้าย" : "เวลาสิ้นสุด"}>
         <Input defaultValue={event?.endTime?.slice(0, 5) ?? ""} name="endTime" type="time" />
       </FormField>
+      <p className="text-xs text-muted-foreground sm:col-span-2">ไม่จำเป็นต้องระบุเวลา หากกิจกรรมมีเพียงวันที่</p>
       <FormField className="sm:col-span-2" label="ชื่อกิจกรรมหรืองาน" required>
         <Input defaultValue={event?.title ?? ""} maxLength={180} name="title" required />
       </FormField>
@@ -138,7 +151,7 @@ export function CalendarEventFormFields({
       </FormField>
       <FormField className="sm:col-span-2" label="รายละเอียดโดยย่อ">
         <textarea
-          className="min-h-32 w-full rounded-md border bg-white p-3 text-sm outline-none focus:ring-2 focus:ring-ring/35"
+          className="min-h-32 w-full rounded-md border bg-card p-3 text-sm outline-none focus:ring-2 focus:ring-ring/35"
           defaultValue={event?.description ?? ""}
           maxLength={2000}
           name="description"

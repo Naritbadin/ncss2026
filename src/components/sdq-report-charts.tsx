@@ -11,6 +11,8 @@ import {
   YAxis,
 } from "recharts";
 
+import { reportChartTheme } from "@/lib/report-chart-theme";
+
 export type SdqClassroomChartItem = {
   classroomName: string;
   totalStudents: number;
@@ -19,14 +21,6 @@ export type SdqClassroomChartItem = {
   teacherDone: number;
   riskCount: number;
   problemCount: number;
-};
-
-const colors = {
-  parent: "#2c6f86",
-  problem: "#9b0f06",
-  risk: "#c7360a",
-  student: "#2f855a",
-  teacher: "#6b46c1",
 };
 
 export function SdqCompletionChart({ data }: { data: SdqClassroomChartItem[] }) {
@@ -38,16 +32,17 @@ export function SdqCompletionChart({ data }: { data: SdqClassroomChartItem[] }) 
 
   return (
     <div className="w-full" role="region" aria-label="กราฟสถานะการประเมิน SDQ รายห้อง">
+      <p className="mb-2 text-right text-xs text-muted-foreground">หน่วย: คน</p>
       <ResponsiveContainer height={height} width="100%">
         <BarChart accessibilityLayer data={data} layout="vertical" margin={{ bottom: 8, left: 8, right: 20, top: 8 }}>
-          <CartesianGrid horizontal={false} stroke="#ead6bb" />
-          <XAxis allowDecimals={false} tick={{ fill: "#61666b", fontSize: 12 }} type="number" />
-          <YAxis dataKey="classroomName" tick={{ fill: "#241514", fontSize: 12 }} type="category" width={64} />
+          <CartesianGrid horizontal={false} stroke={reportChartTheme.grid} />
+          <XAxis allowDecimals={false} tick={{ fill: reportChartTheme.axis, fontSize: 12 }} type="number" unit=" คน" />
+          <YAxis dataKey="classroomName" tick={{ fill: "currentColor", fontSize: 12 }} type="category" width={64} />
           <Tooltip contentStyle={{ borderColor: "#cfd5d9", borderRadius: 8, boxShadow: "none" }} />
           <Legend iconType="circle" wrapperStyle={{ fontSize: 13, paddingTop: 12 }} />
-          <Bar dataKey="studentDone" fill={colors.student} isAnimationActive={false} name="นักเรียนส่ง" stackId="completion" />
-          <Bar dataKey="parentDone" fill={colors.parent} isAnimationActive={false} name="ผู้ปกครองส่ง" stackId="completion" />
-          <Bar dataKey="teacherDone" fill={colors.teacher} isAnimationActive={false} name="ครูส่ง" radius={[0, 4, 4, 0]} stackId="completion" />
+          <Bar dataKey="studentDone" fill={reportChartTheme.present} isAnimationActive={false} name="นักเรียนส่ง" unit=" คน" stackId="completion" />
+          <Bar dataKey="parentDone" fill={reportChartTheme.leave} isAnimationActive={false} name="ผู้ปกครองส่ง" unit=" คน" stackId="completion" />
+          <Bar dataKey="teacherDone" fill={reportChartTheme.official} isAnimationActive={false} name="ครูส่ง" unit=" คน" radius={[0, 4, 4, 0]} stackId="completion" />
         </BarChart>
       </ResponsiveContainer>
     </div>
@@ -63,15 +58,16 @@ export function SdqRiskChart({ data }: { data: SdqClassroomChartItem[] }) {
 
   return (
     <div className="w-full" role="region" aria-label="กราฟกลุ่มเสี่ยงและมีปัญหา SDQ รายห้อง">
+      <p className="mb-2 text-right text-xs text-muted-foreground">หน่วย: คน</p>
       <ResponsiveContainer height={height} width="100%">
         <BarChart accessibilityLayer data={data} layout="vertical" margin={{ bottom: 8, left: 8, right: 20, top: 8 }}>
-          <CartesianGrid horizontal={false} stroke="#ead6bb" />
-          <XAxis allowDecimals={false} tick={{ fill: "#61666b", fontSize: 12 }} type="number" />
-          <YAxis dataKey="classroomName" tick={{ fill: "#241514", fontSize: 12 }} type="category" width={64} />
+          <CartesianGrid horizontal={false} stroke={reportChartTheme.grid} />
+          <XAxis allowDecimals={false} tick={{ fill: reportChartTheme.axis, fontSize: 12 }} type="number" unit=" คน" />
+          <YAxis dataKey="classroomName" tick={{ fill: "currentColor", fontSize: 12 }} type="category" width={64} />
           <Tooltip contentStyle={{ borderColor: "#cfd5d9", borderRadius: 8, boxShadow: "none" }} />
           <Legend iconType="circle" wrapperStyle={{ fontSize: 13, paddingTop: 12 }} />
-          <Bar dataKey="riskCount" fill={colors.risk} isAnimationActive={false} name="เสี่ยง" />
-          <Bar dataKey="problemCount" fill={colors.problem} isAnimationActive={false} name="มีปัญหา" />
+          <Bar dataKey="riskCount" fill={reportChartTheme.warning} isAnimationActive={false} name="เสี่ยง" unit=" คน" />
+          <Bar dataKey="problemCount" fill={reportChartTheme.absent} isAnimationActive={false} name="มีปัญหา" unit=" คน" />
         </BarChart>
       </ResponsiveContainer>
     </div>

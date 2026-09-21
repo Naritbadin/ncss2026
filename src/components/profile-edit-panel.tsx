@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Pencil, X } from "lucide-react";
+import { CircleAlert, Pencil, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -109,12 +109,20 @@ export function ProfileEditPanel({
       onInput={() => setDirty(true)}
       ref={panelRef}
     >
-      <header className="sticky top-16 z-20 border-b bg-card/95 px-4 py-4 backdrop-blur-sm sm:px-6">
+      <header className="campus-sticky-below-shell sticky top-16 z-20 border-b bg-card/95 px-4 py-4 backdrop-blur-sm sm:px-6">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <p className="text-xs font-medium text-brand">โหมดแก้ไข</p>
-            <h2 className="mt-1 font-semibold" data-profile-editor-heading tabIndex={-1}>{title}</h2>
+            <h2 className="font-semibold" data-profile-editor-heading tabIndex={-1}>{title}</h2>
             <p className="mt-1 text-sm text-muted-foreground">{description}</p>
+            <p
+              aria-live="polite"
+              className={cn(
+                "mt-2 flex min-h-5 items-center gap-1.5 text-xs font-medium",
+                dirty ? "text-warning-foreground" : "text-muted-foreground",
+              )}
+            >
+              {dirty ? <><CircleAlert aria-hidden="true" className="h-3.5 w-3.5" />มีข้อมูลที่ยังไม่ได้บันทึก</> : "ยังไม่มีการเปลี่ยนแปลง"}
+            </p>
           </div>
           <Button aria-label="ปิดโหมดแก้ไข" onClick={closeEditor} size="icon" type="button" variant="outline">
             <X className="h-5 w-5" aria-hidden="true" />
@@ -126,7 +134,7 @@ export function ProfileEditPanel({
               <button
                 aria-current={activeSection === section.id ? "step" : undefined}
                 className={cn(
-                  "min-h-10 shrink-0 rounded-md px-3 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40",
+                  "min-h-11 shrink-0 rounded-md px-3 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40",
                   activeSection === section.id
                     ? "bg-brand-soft text-brand-foreground"
                     : "text-muted-foreground hover:bg-muted hover:text-card-foreground",

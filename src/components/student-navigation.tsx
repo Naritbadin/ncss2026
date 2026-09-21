@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   BarChart3,
   CalendarDays,
@@ -77,7 +77,7 @@ export function StudentNavigation() {
   return navigationItems.map((item) => <NavigationLink item={item} key={item.href} />);
 }
 
-export function StudentMobileNavigation() {
+export function StudentWorkspaceNavigation() {
   const pathname = usePathname();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
@@ -85,13 +85,20 @@ export function StudentMobileNavigation() {
   const primaryItems = navigationItems.filter((item) => item.primary);
   const primaryActive = primaryItems.some((item) => item.href === activeHref);
 
+  useEffect(() => {
+    if (!open) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = previousOverflow; };
+  }, [open]);
+
   function closeMenu() {
     dialogRef.current?.close();
   }
 
   return (
     <>
-      <nav aria-label="เมนูนักเรียน" className="grid grid-cols-5 border-t border-brand-border/70 bg-surface lg:hidden">
+      <nav aria-label="เมนูนักเรียน" className="campus-navigation">
         {primaryItems.map((item) => (
           <NavigationLink item={item} key={item.href} mobile />
         ))}
@@ -117,7 +124,7 @@ export function StudentMobileNavigation() {
 
       <dialog
         aria-labelledby="student-more-menu-title"
-        className="fixed inset-0 m-0 ml-auto h-dvh max-h-none w-[min(22rem,calc(100vw-1.5rem))] max-w-none overflow-hidden border-0 bg-surface p-0 text-card-foreground backdrop:bg-black/35 lg:hidden"
+        className="campus-menu fixed inset-0 m-0 ml-auto h-dvh max-h-none w-[min(22rem,calc(100vw-1.5rem))] max-w-none overflow-hidden border-0 bg-surface p-0 text-card-foreground"
         onClose={() => setOpen(false)}
         ref={dialogRef}
       >

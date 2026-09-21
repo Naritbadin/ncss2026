@@ -12,6 +12,21 @@ type DraftStudent = {
   initialStatus: StudentAttendanceStatus;
 };
 
+export function studentAttendanceWorkflowStep({
+  canSubmit,
+  hasStudents,
+  submitted,
+}: {
+  canSubmit: boolean;
+  hasStudents: boolean;
+  submitted: boolean;
+}): 1 | 2 | 3 | null {
+  if (!hasStudents) return 1;
+  if (!canSubmit) return 2;
+  if (!submitted) return 3;
+  return null;
+}
+
 export function summarizeStudentAttendanceDraft(
   students: readonly DraftStudent[],
   selectedStatuses: Readonly<Record<number, StudentAttendanceStatus | undefined>>,

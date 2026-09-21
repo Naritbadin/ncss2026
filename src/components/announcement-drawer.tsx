@@ -45,7 +45,7 @@ export function AnnouncementDrawer({ announcement, defaultStartsAt, iconOnly = f
       </Button>
       <dialog
         aria-labelledby={`announcement-drawer-title-${announcement?.id ?? "new"}`}
-        className="fixed inset-0 m-0 ml-auto h-dvh max-h-none w-full max-w-none overflow-hidden border-0 bg-surface p-0 text-card-foreground backdrop:bg-black/35 sm:w-[min(36rem,calc(100vw-2rem))]"
+        className="campus-sheet fixed inset-0 m-0 ml-auto h-dvh max-h-none w-full max-w-none overflow-hidden border-0 bg-surface p-0 text-card-foreground backdrop:bg-black/35 sm:w-[min(36rem,calc(100vw-2rem))]"
         onCancel={(event) => { event.preventDefault(); setOpen(false); }}
         onClose={() => setOpen(false)}
         ref={dialogRef}
@@ -54,7 +54,6 @@ export function AnnouncementDrawer({ announcement, defaultStartsAt, iconOnly = f
           <div className="flex h-full min-h-0 flex-col">
             <header className="flex min-h-16 items-center justify-between gap-3 border-b px-4 sm:px-6">
               <div>
-                <p className="text-xs text-muted-foreground">ข่าวสารโรงเรียน</p>
                 <h2 className="font-semibold" id={`announcement-drawer-title-${announcement?.id ?? "new"}`}>{editing ? "แก้ไขประกาศ" : "เพิ่มประกาศ"}</h2>
               </div>
               <Button aria-label="ปิดแบบฟอร์มประกาศ" onClick={() => setOpen(false)} size="icon" type="button" variant="outline"><X className="h-5 w-5" aria-hidden="true" /></Button>
@@ -63,14 +62,14 @@ export function AnnouncementDrawer({ announcement, defaultStartsAt, iconOnly = f
               <InlineActionForm action={editing ? updateAnnouncement : createAnnouncement} className="grid gap-5 sm:grid-cols-2" errorMessage="ไม่สามารถบันทึกประกาศได้ กรุณาตรวจสอบหัวข้อ เนื้อหา และช่วงเวลา">
                 {announcement ? <input name="announcementId" type="hidden" value={announcement.id} /> : null}
                 <FormField className="sm:col-span-2" label="หัวข้อประกาศ" required><Input defaultValue={announcement?.title ?? ""} maxLength={180} name="title" required /></FormField>
-                <FormField className="sm:col-span-2" label="รายละเอียด" required>
-                  <textarea className="min-h-40 w-full rounded-md border bg-white p-3 text-sm leading-6 outline-none focus:ring-2 focus:ring-ring/35" defaultValue={announcement?.body ?? ""} maxLength={5000} name="body" required />
+                <FormField className="sm:col-span-2" hint="ข้อความยาวจะแสดงแบบย่อ ผู้ใช้กดอ่านทั้งหมดได้" label="รายละเอียด" required>
+                  <textarea className="min-h-40 w-full rounded-md border bg-card p-3 text-sm leading-6 outline-none focus:ring-2 focus:ring-ring/35" defaultValue={announcement?.body ?? ""} maxLength={5000} name="body" required />
                 </FormField>
                 <FormField label="ประเภท" required><Select defaultValue={announcement?.kind ?? "news"} name="kind"><option value="news">ข่าวสาร</option><option value="update">อัปเดตระบบ</option><option value="urgent">ประกาศด่วน</option></Select></FormField>
                 <FormField label="กลุ่มผู้รับ" required><Select defaultValue={announcement?.audience ?? "all"} name="audience"><option value="all">ทุกคน</option><option value="staff">บุคลากร</option><option value="students">นักเรียน</option></Select></FormField>
                 <FormField label="เริ่มแสดง" required><Input defaultValue={dateTimeInput(announcement?.startsAt ?? defaultStartsAt)} name="startsAt" required type="datetime-local" /></FormField>
-                <FormField label="สิ้นสุดการแสดง"><Input defaultValue={dateTimeInput(announcement?.endsAt)} name="endsAt" type="datetime-local" /></FormField>
-                <FormField className="sm:col-span-2" label="สถานะ" required><Select defaultValue={announcement?.status === "published" ? "published" : "draft"} name="status"><option value="published">เผยแพร่</option><option value="draft">บันทึกเป็นฉบับร่าง</option></Select></FormField>
+                <FormField hint="เว้นว่างได้ หากต้องการแสดงต่อไป" label="สิ้นสุดการแสดง"><Input defaultValue={dateTimeInput(announcement?.endsAt)} name="endsAt" type="datetime-local" /></FormField>
+                <FormField className="sm:col-span-2" hint="ฉบับร่างจะไม่แสดงต่อผู้ใช้ ส่วนประกาศที่เผยแพร่จะแสดงตามช่วงเวลาที่กำหนด" label="สถานะ" required><Select defaultValue={announcement?.status === "published" ? "published" : "draft"} name="status"><option value="published">เผยแพร่</option><option value="draft">บันทึกเป็นฉบับร่าง</option></Select></FormField>
                 <div className="sticky bottom-0 col-span-full -mx-4 mt-2 flex flex-col-reverse gap-2 border-t bg-surface px-4 py-4 sm:-mx-6 sm:flex-row sm:justify-end sm:px-6">
                   <Button onClick={() => setOpen(false)} type="button" variant="outline">ยกเลิก</Button>
                   <SubmitButton pendingText="กำลังบันทึก">{editing ? "บันทึกการแก้ไข" : "บันทึกประกาศ"}</SubmitButton>

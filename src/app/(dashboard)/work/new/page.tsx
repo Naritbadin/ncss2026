@@ -30,6 +30,15 @@ export default async function NewWorkPage({ searchParams }: Props) {
   return <div className="space-y-6">
     <WorkSectionNav activeHref="/work" role={user.role} />
     <PageHeader title="เพิ่มงาน" description="กำหนดผู้รับผิดชอบ วันที่ และเลือกว่าจะแสดงในปฏิทินหรือไม่" actions={<Button asChild variant="outline"><Link href="/work"><ArrowLeft className="h-4 w-4" />กลับรายการงาน</Link></Button>} />
+    {sourceDocument ? (
+      <div className="rounded-xl border border-brand-border bg-brand-soft p-4 text-sm text-brand-foreground">
+        <p className="font-semibold">สร้างงานจากหนังสือเลขรับ {formatIncomingReceipt(sourceDocument.receipt_number, sourceDocument.receipt_year_buddhist)}</p>
+        <p className="mt-1">{sourceDocument.subject}</p>
+        <p className="mt-2 text-xs">{sourceDocument.assigneeIdList?.length
+          ? "ระบบเลือกผู้รับผิดชอบจากหนังสือเข้าให้แล้ว ตรวจสอบรายชื่อก่อนบันทึกงาน"
+          : "หนังสือนี้ยังไม่มีผู้รับผิดชอบ กรุณาเลือกผู้รับผิดชอบงานก่อนบันทึก"}</p>
+      </div>
+    ) : null}
     <Card><CardHeader><CardTitle>รายละเอียดงาน</CardTitle></CardHeader><CardContent><WorkItemForm action={createWorkItemAndRedirect} defaultAssigneeIds={sourceDocument?.assigneeIdList} defaultIncomingDocumentId={defaultIncomingDocumentId} options={formOptions} /></CardContent></Card>
   </div>;
 }

@@ -70,7 +70,6 @@ export default async function StudentSdqResultsPage({ searchParams }: StudentSdq
     <div className="space-y-6">
       <PageHeader
         description="ผลแปลคะแนนจากนักเรียน ผู้ปกครอง และครู พร้อมประวัติในแต่ละรอบ"
-        eyebrow="ผลการประเมิน SDQ"
         title="ประวัติผลการประเมินของฉัน"
       />
       <section className="space-y-4" aria-labelledby="student-sdq-results-title">

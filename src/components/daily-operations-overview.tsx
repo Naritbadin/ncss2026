@@ -50,6 +50,8 @@ const staffFocusLabels: Record<StaffDailyFocus, string> = {
 };
 
 export function DailyOperationsOverview({ date, rooms, staff }: Props) {
+  const [allRooms, setAllRooms] = useState(false);
+  const [allStaff, setAllStaff] = useState(false);
   const [roomFocus, setRoomFocus] = useState<AttendanceRoomFocus>("all");
   const [staffFocus, setStaffFocus] = useState<StaffDailyFocus>("all");
   const visibleRooms = filterAttendanceRooms(rooms, roomFocus);
@@ -66,7 +68,7 @@ export function DailyOperationsOverview({ date, rooms, staff }: Props) {
       <header>
         <h2 className="text-xl font-semibold" id="daily-operations-title">ภาพรวมการดำเนินงานวันนี้</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          แสดงข้อมูลครบทุกห้องและทุกคน เลือกตัวกรองเมื่อต้องการดูเฉพาะสถานะ
+          ดูได้ครบทุกห้องและทุกคน เลือกตัวกรองหรือกดแสดงทั้งหมดเพื่ออ่านต่อ
         </p>
       </header>
 
@@ -75,24 +77,28 @@ export function DailyOperationsOverview({ date, rooms, staff }: Props) {
           count={visibleRooms.length}
           filters={roomFocusOrder.map((focus) => ({ count: roomCounts[focus], label: roomFocusLabels[focus], value: focus }))}
           icon={ClipboardCheck}
-          onFilterChange={(value) => setRoomFocus(value as AttendanceRoomFocus)}
+          onFilterChange={(value) => { setRoomFocus(value as AttendanceRoomFocus); setAllRooms(false); }}
+          expanded={allRooms}
+          onExpand={() => setAllRooms(!allRooms)}
           selectedFilter={roomFocus}
           title="การเช็กชื่อนักเรียนรายห้อง"
           total={rooms.length}
         >
-          <RoomOverviewList date={date} rooms={visibleRooms} />
+          <RoomOverviewList date={date} rooms={allRooms ? visibleRooms : visibleRooms.slice(0, 6)} />
         </OverviewPanel>
 
         <OverviewPanel
           count={visibleStaff.length}
           filters={staffFocusOrder.map((focus) => ({ count: staffCounts[focus], label: staffFocusLabels[focus], value: focus }))}
           icon={UsersRound}
-          onFilterChange={(value) => setStaffFocus(value as StaffDailyFocus)}
+          onFilterChange={(value) => { setStaffFocus(value as StaffDailyFocus); setAllStaff(false); }}
+          expanded={allStaff}
+          onExpand={() => setAllStaff(!allStaff)}
           selectedFilter={staffFocus}
           title="การลงเวลาบุคลากร"
           total={staff.length}
         >
-          <StaffOverviewList staff={visibleStaff} />
+          <StaffOverviewList staff={allStaff ? visibleStaff : visibleStaff.slice(0, 6)} />
         </OverviewPanel>
       </div>
     </section>
@@ -101,6 +107,8 @@ export function DailyOperationsOverview({ date, rooms, staff }: Props) {
 
 function OverviewPanel({
   children,
+  expanded,
+  onExpand,
   count,
   filters,
   icon: Icon,
@@ -110,6 +118,8 @@ function OverviewPanel({
   total,
 }: {
   children: React.ReactNode;
+  expanded: boolean;
+  onExpand: () => void;
   count: number;
   filters: { count: number; label: string; value: string }[];
   icon: typeof ClipboardCheck;
@@ -129,7 +139,7 @@ function OverviewPanel({
             <div>
               <h3 className="font-semibold">{title}</h3>
               <p className="mt-0.5 text-sm text-muted-foreground">
-                แสดง {count.toLocaleString("th-TH")} จาก {total.toLocaleString("th-TH")} รายการ
+                แสดง {Math.min(count, expanded ? count : 6).toLocaleString("th-TH")} จาก {count.toLocaleString("th-TH")} รายการ · ทั้งหมด {total.toLocaleString("th-TH")}
               </p>
             </div>
           </div>
@@ -153,6 +163,11 @@ function OverviewPanel({
         </div>
       </header>
       <div className="daily-operations-scroll-region">{children}</div>
+      {count > 6 ? (
+        <button aria-expanded={expanded} className="flex min-h-12 w-full items-center justify-center border-t px-4 py-3 text-sm font-medium text-brand hover:bg-brand-soft" onClick={onExpand} type="button">
+          {expanded ? "ย่อรายการ" : `แสดงทั้งหมด ${count.toLocaleString("th-TH")} รายการ`}
+        </button>
+      ) : null}
     </section>
   );
 }
@@ -166,7 +181,7 @@ function RoomOverviewList({ date, rooms }: { date: string; rooms: AttendanceRoom
         const unrecorded = roomUnrecordedCount(room);
         return (
           <Link
-            className="group grid min-h-20 gap-3 px-4 py-3 odd:bg-card even:bg-table-row-stripe hover:bg-table-row-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
+            className="group grid min-h-20 gap-2 px-4 py-3 odd:bg-card even:bg-table-row-stripe hover:bg-table-row-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
             href={`/reports/attendance?view=daily&date=${date}&classroomId=${room.id}#room-detail`}
             key={room.id}
           >

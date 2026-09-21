@@ -144,7 +144,7 @@ export default async function StudentAttendancePage({ params, searchParams }: Pr
   const isAdmin = user.role === "admin";
 
   return (
-    <div className="space-y-6">
+    <div className="campus-report space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
         <ProfilePhoto code={student.student_code} name={`${student.prefix}${student.firstname} ${student.lastname}`} personType="students" size="lg" fit="contain" priority />
         <PageHeader
@@ -155,7 +155,6 @@ export default async function StudentAttendancePage({ params, searchParams }: Pr
           ) : undefined}
           className="min-w-0 flex-1"
           description={`เลขประจำตัว ${student.student_code} · ห้อง ${student.classroom_name}`}
-          eyebrow="ประวัตินักเรียนรายบุคคล"
           title={`${student.prefix}${student.firstname} ${student.lastname}`}
         />
       </div>
@@ -172,13 +171,13 @@ export default async function StudentAttendancePage({ params, searchParams }: Pr
       <MetricStrip
         className="sm:grid-cols-3 xl:grid-cols-8"
         items={[
-          { label: "บันทึก", value: history.length },
-          { label: "มาเรียน", value: count(["มาเรียน"]) },
-          { label: "กิจกรรม", value: count(["กิจกรรม"]) },
-          { label: "ขออนุญาตเข้าสาย", value: count(["ขออนุญาตเข้าสาย"]) },
-          { label: "สาย", value: count(["สาย"]) },
-          { label: "ลา", value: count(["ลาป่วย", "ลากิจ"]) },
-          { label: "ขาด", value: count(["ขาด"]) },
+          { label: "บันทึก", unit: "วัน", value: history.length },
+          { label: "มาเรียน", unit: "วัน", value: count(["มาเรียน"]) },
+          { label: "กิจกรรม", unit: "วัน", value: count(["กิจกรรม"]) },
+          { label: "ขออนุญาตเข้าสาย", unit: "วัน", value: count(["ขออนุญาตเข้าสาย"]) },
+          { label: "สาย", unit: "วัน", value: count(["สาย"]) },
+          { label: "ลา", unit: "วัน", value: count(["ลาป่วย", "ลากิจ"]) },
+          { label: "ขาด", unit: "วัน", value: count(["ขาด"]) },
           { label: "อัตรามาเรียน", value: rate === null ? "—" : `${rate}%` },
         ]}
       />

@@ -1,0 +1,67 @@
+import assert from 'node:assert/strict';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+import { chromium } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+
+const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), 'evidence');
+await mkdir(dir,{recursive:true});
+const browser=await chromium.launch();
+const results=[];
+try {
+  for(const width of [1440,768,390,360]) {
+    const context=await browser.newContext({viewport:{width,height:844},reducedMotion:'reduce'});
+    const page=await context.newPage(); const errors=[]; const outgoing=[];
+    page.on('pageerror',e=>errors.push(e.message));
+    page.on('request',r=>{ if(!new URL(r.url()).hostname.match(/^(127\.0\.0\.1|localhost)$/)||r.method()!=='GET')outgoing.push(r.url()); });
+    await page.goto('http://127.0.0.1:3100/components');
+    await page.evaluate(()=>document.fonts.ready);
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,'page must not overflow');
+    assert.equal(await page.locator('.color-swatch>div').first().evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(52, 84, 207)','Tailwind theme token compiled');
+    assert.equal(await page.locator('.cw-button').first().evaluate(el=>el.getBoundingClientRect().height>=44),true);
+    const audit=await new AxeBuilder({page}).analyze();
+    assert.deepEqual(audit.violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.target)})),[]);
+    if([1440,390].includes(width))await page.screenshot({path:path.join(dir,`components-${width}.png`),fullPage:true});
+    await page.locator('#demo-save').click();
+    assert.equal(await page.locator('#demo-save').getAttribute('aria-busy'),'true');
+    await page.waitForFunction(()=>document.querySelector('#demo-save').getAttribute('aria-busy')===null);
+    assert.match(await page.locator('#button-feedback').innerText(),/สำเร็จ/);
+    await page.locator('#demo-form button[type=submit]').click();
+    assert.equal(await page.locator('#student-name').getAttribute('aria-invalid'),'true');
+    await page.locator('#student-name').fill('ชื่อจำลอง');
+    await page.locator('#attendance-status').selectOption({label:'ขออนุญาตเข้าสาย'});
+    await page.locator('#demo-form button[type=submit]').click();
+    assert.equal(await page.locator('#note').getAttribute('aria-invalid'),'true');
+    await page.locator('#note').fill('ผู้ปกครองพาไปทำฟัน');
+    await page.locator('#demo-form button[type=submit]').click();
+    assert.match(await page.locator('#form-feedback').innerText(),/สำเร็จ/);
+    assert.equal(await page.locator('#student-name').inputValue(),'ชื่อจำลอง');
+    await page.locator('#demo-form button[type=reset]').click();
+    assert.equal(await page.locator('#student-name').inputValue(),'');
+    await page.locator('[data-table-filter=absent]').click();
+    assert.equal(await page.locator('#table-body tr').count(),1);
+    await page.locator('#clear-table-filter').click();
+    assert.equal(await page.locator('#table-body tr').count(),4);
+    const uniform=await page.locator('#table-body tr').evaluateAll(rows=>rows.every(row=>new Set([...row.cells].map(c=>getComputedStyle(c).backgroundColor)).size===1));
+    assert.equal(uniform,true);
+    await page.locator('#open-delete').click();
+    assert.equal(await page.evaluate(()=>document.activeElement.textContent.trim()),'ยกเลิก');
+    const dialogAudit=await new AxeBuilder({page}).analyze();assert.deepEqual(dialogAudit.violations.map(v=>v.id),[]);
+    await page.keyboard.press('Escape');
+    assert.equal(await page.evaluate(()=>document.activeElement.id),'open-delete');
+    await page.locator('#open-delete').click();await page.locator('#confirm-delete-action').click();
+    assert.match(await page.locator('#button-feedback').innerText(),/จำลองการลบสำเร็จ/);
+    await page.locator('#open-drawer').click();
+    if([1440,390].includes(width))await page.screenshot({path:path.join(dir,`drawer-${width}.png`)});
+    await page.keyboard.press('Escape');assert.equal(await page.evaluate(()=>document.activeElement.id),'open-drawer');
+    await page.locator('#retry').click();assert.match(await page.locator('#retry').innerText(),/สำเร็จ/);
+    await page.addStyleTag({content:'html { font-size: 200%; }'});
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,'200% text root sizing must not overflow page');
+    assert.deepEqual(errors,[]);assert.deepEqual(outgoing,[]);
+    results.push({width,axe:'passed',interaction:'passed',overflow:false,externalRequests:0});
+    console.log(JSON.stringify(results.at(-1)));
+    await context.close();
+  }
+} finally { await browser.close(); }
+await writeFile(path.join(dir,'components-results.json'),JSON.stringify({checkedAt:new Date().toISOString(),results},null,2));

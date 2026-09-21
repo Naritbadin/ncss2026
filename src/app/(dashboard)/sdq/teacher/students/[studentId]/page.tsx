@@ -123,7 +123,6 @@ export default async function TeacherSdqStudentReportPage({ params, searchParams
       <PageHeader
         actions={<Button asChild variant="outline"><Link href="/sdq/teacher">กลับหน้ารายชื่อ</Link></Button>}
         description={`${student.classroom_name} · รหัสนักเรียน ${student.student_code}`}
-        eyebrow="ผล SDQ นักเรียนที่ปรึกษา"
         title={student.fullname}
       />
 

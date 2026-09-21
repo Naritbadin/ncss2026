@@ -6,10 +6,11 @@ import {
   incomingDocumentAttachmentKey,
   safeIncomingDocumentAttachmentKey,
 } from "./incoming-document-attachments.ts";
+import { defaultUploadRoot } from "./upload-root.ts";
 
 export function incomingDocumentUploadRoot() {
   const configured = process.env.UPLOAD_ROOT?.trim()
-    || (process.env.NODE_ENV === "production" ? "/opt/ncss2026/shared/uploads" : ".local/uploads");
+    || defaultUploadRoot();
   return isAbsolute(configured) ? resolve(configured) : resolve(process.cwd(), configured);
 }
 

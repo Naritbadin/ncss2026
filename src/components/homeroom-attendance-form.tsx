@@ -15,6 +15,7 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
   STUDENT_ATTENDANCE_STATUSES,
+  studentAttendanceWorkflowStep,
   submitStudentAttendanceDraft,
   summarizeStudentAttendanceDraft,
   type StudentAttendanceStatus,
@@ -72,6 +73,7 @@ export function HomeroomAttendanceForm({
   disabled,
   editReasonRequired,
   holidayTitle,
+  isHistorical,
   locked,
   students,
   submitted,
@@ -81,6 +83,7 @@ export function HomeroomAttendanceForm({
   disabled: boolean;
   editReasonRequired: boolean;
   holidayTitle?: string | null;
+  isHistorical: boolean;
   locked: boolean;
   students: HomeroomStudent[];
   submitted: boolean;
@@ -122,6 +125,11 @@ export function HomeroomAttendanceForm({
   const { attentionCount, changedCount, counts, incompleteCount, missingRequiredNoteCount } = draft;
   const filteredCount = filteredStudents.length;
   const allPresent = attentionCount === 0;
+  const workflowStep = studentAttendanceWorkflowStep({
+    canSubmit: draft.canSubmit,
+    hasStudents: students.length > 0,
+    submitted,
+  });
 
   function setAllVisible(status: AttendanceStatus) {
     setStudentStatuses((current) => {
@@ -165,37 +173,43 @@ export function HomeroomAttendanceForm({
 
       <ActionFeedback state={state} />
 
-      <section className="hidden gap-3 md:grid lg:grid-cols-3">
-        <StepCard
-          active
+      <ol className="hidden overflow-hidden rounded-xl border bg-card md:grid md:grid-cols-3" aria-label="ขั้นตอนการเช็คชื่อ">
+        <WorkflowStep
+          active={workflowStep === 1}
           done={students.length > 0}
           number="1"
           title="ตรวจรายชื่อ"
           description={`มีนักเรียน ${students.length} คน ค่าเริ่มต้นคือมาเรียน`}
         />
-        <StepCard
-          active={students.length > 0}
-          done={attentionCount > 0}
+        <WorkflowStep
+          active={workflowStep === 2}
+          done={draft.canSubmit}
           number="2"
-          title="แก้เฉพาะสถานะที่ต้องติดตาม"
-          description={allPresent ? "ถ้าทุกคนมาเรียน ไม่ต้องแก้ทีละคน" : `มี ${attentionCount} คนที่ต้องตรวจทาน`}
+          title="เติมข้อมูลที่จำเป็น"
+          description={draft.canSubmit
+            ? allPresent
+              ? "ไม่มีข้อมูลที่ต้องกรอกเพิ่ม"
+              : `กรอกข้อมูลบังคับครบแล้ว มี ${attentionCount} คนให้ตรวจทาน`
+            : `ยังขาดข้อมูลที่จำเป็น ${incompleteCount + missingRequiredNoteCount} คน`}
         />
-        <StepCard
-          active={!disabled && students.length > 0}
+        <WorkflowStep
+          active={!disabled && workflowStep === 3}
           done={submitted}
           number="3"
-          title="ยืนยันการเช็คชื่อ"
-          description={submitted ? "วันนี้บันทึกแล้ว แก้ไขได้ตามเวลาที่กำหนด" : "ตรวจตัวเลขด้านล่างแล้วกดยืนยัน"}
+          title="ตรวจทานและยืนยัน"
+          description={submitted
+            ? isHistorical ? "บันทึกของวันที่เลือกแล้ว ผู้ดูแลระบบแก้ไขได้พร้อมระบุเหตุผล" : "วันนี้บันทึกแล้ว แก้ไขได้ตามสิทธิ์ที่กำหนด"
+            : "ตรวจตัวเลขด้านล่างแล้วกดยืนยัน"}
         />
-      </section>
+      </ol>
 
-      <div className="grid grid-cols-3 gap-1.5 md:hidden" aria-label="สรุปและกรองสถานะการมาเรียน">
+      <div className="grid grid-cols-4 gap-2 md:hidden" aria-label="สรุปและกรองสถานะการมาเรียน">
         {statuses.map((status) => (
           <button
             aria-label={`กรองรายชื่อนักเรียนสถานะ${status}`}
             aria-pressed={statusFilter === status}
             className={cn(
-              "flex min-h-16 flex-col items-center justify-center rounded-md border bg-white px-1 py-2 text-center",
+              "flex min-h-16 flex-col items-center justify-center rounded-lg border bg-card px-1 py-2 text-center transition-colors hover:bg-table-row-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               statusFilter === status && "border-brand bg-brand-soft text-brand-foreground",
             )}
             key={status}
@@ -208,11 +222,11 @@ export function HomeroomAttendanceForm({
         ))}
       </div>
 
-      <div className="hidden gap-3 md:grid sm:grid-cols-2 lg:grid-cols-6">
+      <div className="hidden gap-3 md:grid md:grid-cols-4 xl:grid-cols-7">
         {statuses.map((status) => (
           <button
             className={cn(
-              "rounded-lg border bg-white p-4 text-left transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              "rounded-xl border bg-card p-4 text-left transition-colors hover:bg-table-row-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               statusFilter === status && "border-ring bg-brand-soft",
             )}
             key={status}
@@ -226,7 +240,7 @@ export function HomeroomAttendanceForm({
         ))}
       </div>
 
-      <Card>
+      <Card className="overflow-visible">
         <CardHeader>
           <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
             <div>
@@ -237,16 +251,16 @@ export function HomeroomAttendanceForm({
             </div>
             <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
               <Button className="w-full sm:w-auto" disabled={disabled || filteredStudents.length === 0} onClick={() => setAllVisible("มาเรียน")} type="button" variant="outline">
-                ตั้งรายการที่เห็นเป็นมาเรียน
+                ตั้ง {filteredCount} คนที่แสดงเป็นมา
               </Button>
-              <Button className="w-full sm:w-auto" disabled={disabled || filteredStudents.length === 0} onClick={() => setAllVisible("ขาด")} type="button" variant="outline">
-                ตั้งรายการที่เห็นเป็นขาด
+              <Button className="w-full sm:w-auto" disabled={disabled || filteredStudents.length === 0} onClick={() => setAllVisible("ขาด")} type="button" variant="secondary">
+                ตั้ง {filteredCount} คนที่แสดงเป็นขาด
               </Button>
             </div>
           </div>
         </CardHeader>
         <CardContent className="space-y-5">
-          <div className="grid gap-3 md:grid-cols-[1fr_220px]">
+          <div className="z-10 grid gap-3 rounded-xl border bg-card/95 p-3 shadow-sm md:sticky md:top-[calc(var(--campus-header-height)+0.5rem)] md:grid-cols-[1fr_220px]">
             <label className="relative">
               <Search className="pointer-events-none absolute left-3 top-3 h-5 w-5 text-muted-foreground" />
               <Input
@@ -326,8 +340,8 @@ export function HomeroomAttendanceForm({
                             {statuses.map((status) => <option key={status}>{status}</option>)}
                           </Select>
                           {(studentStatuses[student.id] ?? student.attendance_status) === "ขออนุญาตเข้าสาย" ? (
-                            <label className="block space-y-1 text-xs font-medium text-sky-900">
-                              <span>เหตุผลที่ขออนุญาตเข้าสาย <span aria-hidden="true">*</span></span>
+                            <label className="block space-y-1 text-xs font-medium">
+                              <span>เหตุผลที่ขออนุญาตเข้าสาย <span className="text-destructive" aria-hidden="true">*</span></span>
                               <Input
                                 aria-label={`เหตุผลที่ ${student.firstname} ขออนุญาตเข้าสาย`}
                                 disabled={disabled}
@@ -337,6 +351,7 @@ export function HomeroomAttendanceForm({
                                 required
                                 value={studentNotes[student.id] ?? ""}
                               />
+                              <span className="block font-normal text-muted-foreground">สถานะนี้นับเป็นมาเรียน และต้องระบุเหตุผลเพื่อให้ตรวจสอบย้อนหลังได้</span>
                             </label>
                           ) : null}
                         </TableCell>
@@ -346,21 +361,26 @@ export function HomeroomAttendanceForm({
                 </Table>
               </div>
 
-              <div className="divide-y md:hidden">
+              <div className="divide-y overflow-hidden rounded-xl border md:hidden">
                 {filteredStudents.map((student) => (
-                  <article className="py-4" key={student.id}>
+                  <article className="p-4 odd:bg-card even:bg-table-row-stripe" key={student.id}>
                     <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <p className="font-semibold">{student.prefix}{student.firstname} {student.lastname}</p>
-                        <p className="mt-1 text-xs text-muted-foreground">
-                          เลขที่ {student.student_number ?? "-"} · {student.student_code}
-                        </p>
+                      <div className="flex min-w-0 items-start gap-3">
+                        <span className="inline-flex h-8 min-w-8 shrink-0 items-center justify-center rounded-lg bg-muted px-2 text-sm font-semibold tabular-nums text-muted-foreground">
+                          {student.student_number ?? "-"}
+                        </span>
+                        <div className="min-w-0">
+                          <p className="font-semibold leading-6">{student.prefix}{student.firstname} {student.lastname}</p>
+                          <p className="mt-1 text-xs text-muted-foreground">
+                            รหัส {student.student_code}
+                          </p>
+                        </div>
                       </div>
-                      <StatusBadge status={studentStatuses[student.id] ?? student.attendance_status} />
+                      <StatusBadge className="shrink-0" status={studentStatuses[student.id] ?? student.attendance_status} />
                     </div>
                     <div
                       aria-label={`เลือกสถานะการมาเรียนของ ${student.firstname} ${student.lastname}`}
-                      className="mt-3 grid grid-cols-3 gap-1.5"
+                      className="mt-3 grid grid-cols-4 gap-1.5"
                       role="group"
                     >
                       {statuses.map((status) => {
@@ -385,8 +405,8 @@ export function HomeroomAttendanceForm({
                       })}
                     </div>
                     {(studentStatuses[student.id] ?? student.attendance_status) === "ขออนุญาตเข้าสาย" ? (
-                      <label className="mt-3 block space-y-1.5 text-sm font-medium text-sky-950">
-                        <span>เหตุผลที่ขออนุญาตเข้าสาย <span className="text-rose-700">*</span></span>
+                      <label className="mt-3 block space-y-1.5 text-sm font-medium">
+                        <span>เหตุผลที่ขออนุญาตเข้าสาย <span className="text-destructive">*</span></span>
                         <Input
                           aria-label={`เหตุผลที่ ${student.firstname} ขออนุญาตเข้าสาย`}
                           disabled={disabled}
@@ -396,7 +416,7 @@ export function HomeroomAttendanceForm({
                           required
                           value={studentNotes[student.id] ?? ""}
                         />
-                        <span className="block text-xs font-normal text-muted-foreground">จำเป็นต้องระบุ เพื่อให้ครูและผู้บริหารตรวจสอบย้อนหลังได้</span>
+                        <span className="block text-xs font-normal text-muted-foreground">สถานะนี้นับเป็นมาเรียน และต้องระบุเหตุผลเพื่อให้ตรวจสอบย้อนหลังได้</span>
                       </label>
                     ) : null}
                   </article>
@@ -478,7 +498,9 @@ export function HomeroomAttendanceForm({
               size="lg"
             >
               <Save className="h-5 w-5" />
-              {submitted ? "บันทึกการแก้ไขเช็คชื่อวันนี้" : "บันทึกการเช็คชื่อวันนี้"}
+              {submitted
+                ? isHistorical ? "บันทึกการแก้ไขย้อนหลัง" : "บันทึกการแก้ไขวันนี้"
+                : isHistorical ? "บันทึกการเช็คชื่อย้อนหลัง" : "บันทึกการเช็คชื่อวันนี้"}
             </ConfirmSubmitButton>
           </MobileActionBar>
         </CardContent>
@@ -487,7 +509,7 @@ export function HomeroomAttendanceForm({
   );
 }
 
-function StepCard({
+function WorkflowStep({
   active,
   description,
   done,
@@ -501,10 +523,10 @@ function StepCard({
   title: string;
 }) {
   return (
-    <div className={cn(
-      "rounded-lg border bg-white p-4",
-      active && "border-brand-border bg-brand-soft/50",
-    )}>
+    <li className={cn(
+      "border-b p-4 last:border-b-0 md:border-b-0 md:border-r md:last:border-r-0",
+      active && "bg-brand-soft/50",
+    )} aria-current={active ? "step" : undefined}>
       <div className="flex items-start gap-3">
         <span className={cn(
           "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold",
@@ -517,6 +539,6 @@ function StepCard({
           <p className="mt-1 text-sm text-muted-foreground">{description}</p>
         </div>
       </div>
-    </div>
+    </li>
   );
 }

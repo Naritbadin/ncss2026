@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 
 import { DetailsToggleButton } from "@/components/details-toggle-button";
+import { ProfileDefinitionList as DefinitionList, ProfileSection, ProfileSummaryItem as SummaryItem } from "@/components/profile-display";
 import { ProfileEditPanel } from "@/components/profile-edit-panel";
 import { ProfilePhoto } from "@/components/profile-photo";
 import { StudentProfileForm } from "@/components/student-profile-form";
@@ -207,15 +208,14 @@ export default async function StudentProfilePage() {
       <PageHeader
         actions={<DetailsToggleButton targetId="student-self-profile-form">แก้ไขข้อมูล</DetailsToggleButton>}
         description="ตรวจสอบข้อมูลทะเบียน สุขภาพ ที่อยู่ ครอบครัว และผู้ปกครองของคุณได้ครบในหน้าเดียว"
-        eyebrow="โปรไฟล์นักเรียน"
         title="ข้อมูลของฉัน"
       />
 
       <Card>
         <CardContent className="p-5 sm:p-6">
-          <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
+          <div className="flex flex-col items-center gap-5 sm:flex-row sm:items-start">
             <ProfilePhoto code={profile.student_code} fit="contain" name={fullname} personType="students" priority size="lg" />
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0 w-full flex-1">
               <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                 <div>
                   <h2 className="text-xl font-semibold sm:text-2xl">{fullname}</h2>
@@ -388,18 +388,6 @@ export default async function StudentProfilePage() {
       </ProfileEditPanel>
     </div>
   );
-}
-
-function SummaryItem({ icon: Icon, label, value }: { icon: typeof Hash; label: string; value: string }) {
-  return <div className="flex min-w-0 gap-3"><Icon className="mt-0.5 h-5 w-5 shrink-0 text-brand" aria-hidden="true" /><div className="min-w-0"><p className="text-sm text-muted-foreground">{label}</p><p className="break-words font-medium">{value}</p></div></div>;
-}
-
-function ProfileSection({ children, icon: Icon, id, title }: { children: React.ReactNode; icon: typeof Hash; id?: string; title: string }) {
-  return <section className="scroll-mt-24 space-y-3" id={id}><h2 className="flex items-center gap-2 text-lg font-semibold"><Icon className="h-5 w-5 text-brand" aria-hidden="true" />{title}</h2>{children}</section>;
-}
-
-function DefinitionList({ columns = "two", items }: { columns?: "one" | "two"; items: [string, string][] }) {
-  return <dl className={`overflow-hidden rounded-md border bg-card ${columns === "two" ? "grid md:grid-cols-2" : ""}`}>{items.map(([label, value]) => <div className="grid min-h-14 gap-1 border-b px-4 py-3.5 sm:grid-cols-[minmax(120px,0.85fr)_minmax(0,1.15fr)] sm:gap-4 sm:px-5" key={label}><dt className="text-sm text-muted-foreground">{label}</dt><dd className="break-words font-medium">{value}</dd></div>)}</dl>;
 }
 
 function AddressSection({ address, showTravel = false, title }: { address: Address | null; showTravel?: boolean; title: string }) {

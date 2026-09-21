@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 
 import type { AttendanceOverviewItem } from "@/components/attendance-overview-chart";
+import { DeferredRender } from "@/components/deferred-render";
 
 type Props = {
   data: AttendanceOverviewItem[];
@@ -41,5 +42,10 @@ const LazyAttendanceOverviewChart = dynamic(
 );
 
 export function AttendanceOverviewChartLoader({ data, date }: Props) {
-  return <LazyAttendanceOverviewChart data={data} date={date} />;
+  const reservedHeight = Math.max(420, data.length * 42) + 28;
+  return (
+    <DeferredRender fallback={<ChartSkeleton data={data} />} minHeight={reservedHeight}>
+      <LazyAttendanceOverviewChart data={data} date={date} />
+    </DeferredRender>
+  );
 }

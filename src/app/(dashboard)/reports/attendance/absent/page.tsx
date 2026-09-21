@@ -64,7 +64,7 @@ export default async function StudentAttendanceAbsentPage({ searchParams }: Prop
   const count = (statuses: string[]) => rows.filter((row) => statuses.includes(row.status)).length;
 
   return (
-    <div className="space-y-6">
+    <div className="campus-report space-y-6">
       <ReportHeader
         actions={(
           <>
@@ -105,11 +105,11 @@ export default async function StudentAttendanceAbsentPage({ searchParams }: Prop
 
       <MetricStrip
         items={[
-          { label: "ทั้งหมด", value: rows.length },
-          { label: "ขออนุญาตเข้าสาย", value: count(["ขออนุญาตเข้าสาย"]) },
-          { label: "สาย", value: count(["สาย"]) },
-          { label: "ลา", value: count(["ลาป่วย", "ลากิจ"]) },
-          { label: "ขาด", value: count(["ขาด"]) },
+          { label: "ทั้งหมด", unit: "คน", value: rows.length },
+          { label: "ขออนุญาตเข้าสาย", unit: "คน", value: count(["ขออนุญาตเข้าสาย"]) },
+          { label: "สาย", unit: "คน", value: count(["สาย"]) },
+          { label: "ลา", unit: "คน", value: count(["ลาป่วย", "ลากิจ"]) },
+          { label: "ขาด", unit: "คน", value: count(["ขาด"]) },
         ]}
       />
 

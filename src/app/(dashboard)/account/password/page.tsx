@@ -33,7 +33,6 @@ export default async function PasswordPage({ searchParams }: PasswordPageProps) 
     <div className="max-w-2xl space-y-6">
       <PageHeader
         description="เปลี่ยนรหัสผ่านสำหรับบัญชีที่กำลังเข้าสู่ระบบ"
-        eyebrow="บัญชีผู้ใช้"
         title="เปลี่ยนรหัสผ่าน"
       />
 

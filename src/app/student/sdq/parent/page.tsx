@@ -53,7 +53,6 @@ export default async function StudentSdqParentPage({ searchParams }: StudentSdqP
     <div className="space-y-6">
       <PageHeader
         description="ผู้ปกครองประเมินผ่านบัญชีนักเรียน พร้อมบันทึกชื่อและความสัมพันธ์ของผู้ประเมิน"
-        eyebrow="แบบประเมิน SDQ"
         title="ผู้ปกครองประเมินนักเรียน"
       />
       {params?.error === "parent" ? <Notice title="ข้อมูลผู้ปกครองไม่ครบ" description="กรุณาระบุชื่อผู้ปกครองและความสัมพันธ์ก่อนส่งแบบประเมิน" /> : null}

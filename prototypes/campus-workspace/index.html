@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NCSS · ทดลอง Campus Workspace</title><link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script></head>
+<body>
+<!-- THESIS: Daily school work first, not empty dashboard cards.
+OWN-WORLD: User-approved B, cobalt, periwinkle, white surfaces, soft downward elevation.
+STORY: Understand recording completeness, inspect a room, perform today's work.
+FIRST VIEWPORT: Horizontal navigation, compact summary, list/detail workspace; teacher actions above fold.
+FORM: Campus Workspace B, explicitly chosen by user; seed 36f9ccbc is not visual authority over this choice.
+FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, and DESIGN.md -->
+<a class="skip" href="#main">ข้ามไปเนื้อหา</a>
+<section class="demo-bar" aria-label="เครื่องมือทดลอง"><span>ต้นแบบ B · ข้อมูลจำลอง ไม่บันทึกเข้าระบบจริง</span><a href="/components">ดูมาตรฐาน UI</a><button id="reset">เริ่มทดลองใหม่</button></section>
+<header class="app-header"><a href="#overview" class="brand"><img src="/logo.png" alt="ตราโรงเรียนนาจานศึกษา" width="36" height="42"><span>NCSS <b>2026</b></span></a><nav class="desktop-nav" aria-label="เมนูหลัก"><button data-view="overview">ภาพรวม</button><button data-view="attendance">การมาเรียน</button><button data-view="staff">บุคลากร</button><button data-view="calendar">ปฏิทิน</button><button data-view="work">งาน</button></nav><label class="role-control">ทดลองบทบาท<select id="role"><option value="executive">ผู้บริหาร / แอดมิน</option><option value="teacher">ครู</option></select></label></header>
+<main id="main" class="mx-auto max-w-7xl px-4 pb-28 pt-6 sm:px-8 sm:pt-9" tabindex="-1"></main>
+<nav class="mobile-nav" aria-label="เมนูมือถือ"><button data-view="overview">ภาพรวม</button><button data-view="attendance">การมาเรียน</button><button data-view="calendar">ปฏิทิน</button><button data-view="work">งาน</button></nav>
+<div id="toast" role="status" aria-live="polite"></div>
+<dialog id="detail-dialog" aria-labelledby="dialog-title"><div class="dialog-head"><h2 id="dialog-title">รายละเอียด</h2><button id="close-dialog" aria-label="ปิดรายละเอียด">ปิด ×</button></div><div id="dialog-body"></div></dialog>
+</body></html>

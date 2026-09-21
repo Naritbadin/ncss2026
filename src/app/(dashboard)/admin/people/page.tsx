@@ -334,7 +334,6 @@ export default async function AdminPeoplePage({ searchParams }: Props) {
           </>
         }
         description="ค้นหา กรอง และจัดการข้อมูลนักเรียนหรือบุคลากรทุกสถานะ รวมถึงข้อมูลย้อนหลัง"
-        eyebrow="ระบบผู้ดูแล"
         title="ทะเบียนกลาง"
       />
 

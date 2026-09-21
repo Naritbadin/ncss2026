@@ -24,7 +24,6 @@ import { db } from "@/lib/db";
 import { formatThaiDateTime } from "@/lib/school-time";
 import {
   isStudentCareRecordType,
-  studentCareRecordLabels,
   type StudentCareRecordType,
 } from "@/lib/student-care-admin";
 
@@ -137,7 +136,6 @@ export default async function AdminStudentCareRecordPage({ params }: Props) {
           </Button>
         }
         description={`${record.student_code} · ${record.classroom_name ?? "ไม่พบห้องเรียน"} · ปีการศึกษา ${record.academic_year_name}`}
-        eyebrow={studentCareRecordLabels[route.recordType]}
         title={`${record.prefix}${record.firstname} ${record.lastname}`}
       />
 

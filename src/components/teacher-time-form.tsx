@@ -34,7 +34,7 @@ export function TeacherCheckInForm({ disabled }: { disabled: boolean }) {
 
   return (
     <form action={action}>
-      <SubmitButton disabled={disabled} pendingText="กำลังบันทึกเวลาเข้า">
+      <SubmitButton className="w-full" disabled={disabled} pendingText="กำลังบันทึกเวลาเข้า">
         <Clock3 className="h-5 w-5" />
         บันทึกเวลาเข้าทำงานวันนี้
       </SubmitButton>
@@ -70,11 +70,11 @@ export function TeacherCheckOutForm({
 
   return (
     <form action={action}>
-      <SubmitButton disabled={disabled || waitingForCheckoutTime} pendingText="กำลังบันทึกเวลาออก" variant="outline">
+      <SubmitButton className="w-full" disabled={disabled || waitingForCheckoutTime} pendingText="กำลังบันทึกเวลาออก" variant="outline">
         <LogOut className="h-5 w-5" />
         บันทึกเวลาออกวันนี้
       </SubmitButton>
-      {waitingForCheckoutTime ? <p className="mt-2 text-sm text-amber-700">ลงเวลากลับได้ตั้งแต่ {STAFF_SELF_CHECKOUT_START_TIME} น.</p> : null}
+      {waitingForCheckoutTime ? <p className="mt-2 text-sm font-medium text-warning">ลงเวลากลับได้ตั้งแต่ {STAFF_SELF_CHECKOUT_START_TIME} น.</p> : null}
       <InlineFeedback state={state} />
     </form>
   );

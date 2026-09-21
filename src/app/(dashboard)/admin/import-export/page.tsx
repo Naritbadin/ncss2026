@@ -31,8 +31,7 @@ export default async function ImportExportPage() {
     <div className="space-y-6">
       <PageHeader
         description="ตรวจสอบไฟล์ก่อนบันทึกจริง แสดงข้อผิดพลาดเป็นภาษาไทย และสรุปผลหลังนำเข้าเพื่อให้ตรวจสอบย้อนหลังง่าย"
-        eyebrow="ทะเบียนกลาง"
-        title="Import / Export"
+        title="นำเข้าและส่งออกข้อมูล"
       />
 
       <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ImageUp, RotateCw, Trash2, X } from "lucide-react";
+import { CheckCircle2, ImageUp, RotateCcw, RotateCw, Trash2, X } from "lucide-react";
 
 import { ProfilePhoto } from "@/components/profile-photo";
 import { Button } from "@/components/ui/button";
@@ -51,6 +51,7 @@ export function ProfileImageEditor({ code, name, personId, personType }: Props) 
   const [imageReady, setImageReady] = useState(false);
   const [revision, setRevision] = useState(0);
   const [selectedName, setSelectedName] = useState("");
+  const [success, setSuccess] = useState("");
   const busy = action !== "idle";
 
   useEffect(() => {
@@ -74,6 +75,7 @@ export function ProfileImageEditor({ code, name, personId, personType }: Props) 
 
   function chooseFile(file: File | undefined) {
     setError("");
+    setSuccess("");
     if (!file) return;
     if (file.size > PROFILE_IMAGE_MAX_BYTES) {
       setError("ไฟล์รูปต้องมีขนาดไม่เกิน 5 MB");
@@ -124,6 +126,7 @@ export function ProfileImageEditor({ code, name, personId, personType }: Props) 
       if (!response.ok) throw new Error(result?.message || "บันทึกรูปไม่สำเร็จ กรุณาลองใหม่");
       setRevision(Date.now());
       closeEditor();
+      setSuccess("บันทึกรูปใหม่เรียบร้อยแล้ว");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "บันทึกรูปไม่สำเร็จ กรุณาลองใหม่");
     } finally {
@@ -141,6 +144,7 @@ export function ProfileImageEditor({ code, name, personId, personType }: Props) 
       if (!response.ok) throw new Error(result?.message || "ลบรูปไม่สำเร็จ กรุณาลองใหม่");
       setRevision(Date.now());
       closeEditor();
+      setSuccess("ลบรูปเรียบร้อยแล้ว ระบบกำลังใช้ภาพเริ่มต้น");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "ลบรูปไม่สำเร็จ กรุณาลองใหม่");
     } finally {
@@ -153,27 +157,35 @@ export function ProfileImageEditor({ code, name, personId, personType }: Props) 
       <div className="flex flex-col items-center gap-3">
         <ProfilePhoto code={code} fit="contain" name={name} personType={personType} priority revision={revision} size="lg" />
         {!editing ? (
-          <Button className="w-full" onClick={() => setEditing(true)} type="button" variant="outline">
+          <Button className="w-full" onClick={() => { setSuccess(""); setEditing(true); }} type="button" variant="outline">
             <ImageUp aria-hidden="true" /> เปลี่ยนรูป
           </Button>
         ) : null}
       </div>
 
+      {success ? (
+        <p aria-live="polite" className="mt-3 flex items-start gap-2 text-sm font-medium text-emerald-800" role="status">
+          <CheckCircle2 aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
+          {success}
+        </p>
+      ) : null}
+
       {editing ? (
-        <section aria-label="จัดรูปโปรไฟล์" className="mt-4 space-y-4 rounded-xl bg-muted/60 p-4">
+        <section aria-label="จัดรูปโปรไฟล์" className="mt-4 space-y-4 rounded-xl border bg-muted/40 p-4 shadow-xs">
           <div className="flex items-start justify-between gap-3">
             <div>
               <h3 className="font-medium">จัดรูปให้พอดีกรอบ</h3>
-              <p className="mt-1 text-xs text-muted-foreground">รองรับ JPG, PNG, WebP ไม่เกิน 5 MB</p>
+              <p className="mt-1 text-xs leading-5 text-muted-foreground">เลือกรูป แล้วเลื่อนหรือซูมให้ใบหน้าอยู่กลางกรอบ</p>
             </div>
             <Button aria-label="ปิดการแก้ไขรูป" disabled={busy} onClick={closeEditor} size="icon" type="button" variant="ghost">
               <X aria-hidden="true" />
             </Button>
           </div>
 
-          <label className="block cursor-pointer rounded-lg border border-dashed border-input bg-background px-3 py-3 text-center text-sm font-medium hover:bg-accent focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/30 has-disabled:cursor-not-allowed has-disabled:opacity-60">
+          <label className="block min-h-11 cursor-pointer rounded-lg border border-dashed border-input bg-background px-3 py-3 text-center text-sm font-medium hover:bg-accent focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/30 has-disabled:cursor-not-allowed has-disabled:opacity-60">
             <input accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={busy} onChange={(event) => { chooseFile(event.target.files?.[0]); event.currentTarget.value = ""; }} type="file" />
-            {action === "decoding" ? "กำลังอ่านรูป…" : selectedName || "เลือกรูปจากเครื่อง"}
+            <span className="block truncate">{action === "decoding" ? "กำลังอ่านรูป…" : selectedName || "เลือกรูปจากเครื่อง"}</span>
+            <span className="mt-0.5 block text-xs font-normal text-muted-foreground">JPG, PNG หรือ WebP ไม่เกิน 5 MB</span>
           </label>
 
           <div className="relative aspect-square w-full overflow-hidden rounded-lg bg-background">
@@ -191,9 +203,14 @@ export function ProfileImageEditor({ code, name, personId, personType }: Props) 
               <RangeControl disabled={busy} label="ซูม" max={3} min={1} onChange={(zoom) => setCrop((value) => ({ ...value, zoom }))} step={0.05} value={crop.zoom} />
               <RangeControl disabled={busy} label="เลื่อนซ้าย–ขวา" max={100} min={-100} onChange={(offsetX) => setCrop((value) => ({ ...value, offsetX }))} step={1} value={crop.offsetX} />
               <RangeControl disabled={busy} label="เลื่อนขึ้น–ลง" max={100} min={-100} onChange={(offsetY) => setCrop((value) => ({ ...value, offsetY }))} step={1} value={crop.offsetY} />
-              <Button className="w-full" disabled={busy} onClick={() => setCrop((value) => ({ ...value, rotation: (value.rotation + 90) % 360 }))} type="button" variant="outline">
-                <RotateCw aria-hidden="true" /> หมุนรูป 90°
-              </Button>
+              <div className="grid grid-cols-2 gap-2">
+                <Button disabled={busy} onClick={() => setCrop((value) => ({ ...value, rotation: (value.rotation + 90) % 360 }))} type="button" variant="outline">
+                  <RotateCw aria-hidden="true" /> หมุนรูป
+                </Button>
+                <Button disabled={busy} onClick={() => setCrop(initialCrop)} type="button" variant="outline">
+                  <RotateCcw aria-hidden="true" /> เริ่มใหม่
+                </Button>
+              </div>
             </div>
           ) : null}
 

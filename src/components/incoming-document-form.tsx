@@ -1,4 +1,5 @@
 import { InlineActionForm } from "@/components/inline-action-form";
+import { IncomingDocumentAttachmentPicker } from "@/components/incoming-document-attachment-picker";
 import { FormField } from "@/components/ui/form-field";
 import { AssigneePicker } from "@/components/assignee-picker";
 import { ThaiDateInput } from "@/components/thai-date-input";
@@ -43,9 +44,11 @@ export function IncomingDocumentForm({
         <p className="mt-1 text-xs text-muted-foreground">ผู้ที่ได้รับมอบหมายจะเปิดดูรายละเอียดหนังสือและไฟล์แนบได้ และจะถูกเลือกให้อัตโนมัติเมื่อสร้างงานจากหนังสือนี้</p>
         <AssigneePicker options={assignees} selectedIds={[...selectedAssignees]} />
       </fieldset>
-      <FormField className="lg:col-span-2" label="ไฟล์หนังสือ/เอกสารแนบ" hint="รองรับ PDF, DOC, DOCX, JPG, PNG และ WebP · ไม่เกิน 10 ไฟล์ ไฟล์ละ 10 MB รวมไม่เกิน 50 MB">
-        <Input accept=".pdf,.doc,.docx,.jpeg,image/jpeg,image/png,image/webp" multiple name="attachments" type="file" />
-      </FormField>
+      <div className="space-y-1.5 lg:col-span-2">
+        <label className="block text-sm font-medium" htmlFor="incoming-document-attachments">ไฟล์หนังสือ/เอกสารแนบ</label>
+        <p className="text-xs text-muted-foreground">รองรับ PDF, DOC, DOCX, JPG, PNG และ WebP · ไม่เกิน 10 ไฟล์ ไฟล์ละ 10 MB รวมไม่เกิน 50 MB</p>
+        <IncomingDocumentAttachmentPicker />
+      </div>
       <SubmitButton className="w-full sm:w-fit lg:col-span-2" pendingText="กำลังบันทึก...">{document ? "บันทึกการแก้ไข" : "รับหนังสือ"}</SubmitButton>
     </InlineActionForm>
   );

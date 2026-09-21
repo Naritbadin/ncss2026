@@ -404,7 +404,6 @@ export default async function DataHealthPage({ searchParams }: DataHealthPagePro
           </Button>
         }
         description={`ปีที่ตรวจ: ${activeYearName} · ใช้เช็คก่อนเปิดใช้งานรายวันหรือก่อนสรุปรายงานผู้บริหาร`}
-        eyebrow="คุณภาพข้อมูล"
         title="ตรวจสุขภาพข้อมูล"
       />
 

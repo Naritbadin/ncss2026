@@ -132,7 +132,7 @@ export default async function SdqStudentReportPage({ params, searchParams }: Pag
   );
 
   return (
-    <div className="space-y-6">
+    <div className="campus-report space-y-6">
       <ReportHeader
         actions={(
           <Button asChild variant="outline">
@@ -145,10 +145,10 @@ export default async function SdqStudentReportPage({ params, searchParams }: Pag
 
       <MetricStrip
         items={[
-          { label: "ผลทั้งหมด", value: total },
-          { label: "นักเรียนประเมิน", value: Number(summary?.student_count ?? 0) },
-          { label: "ผู้ปกครองประเมิน", value: Number(summary?.parent_count ?? 0) },
-          { label: "ครูประเมิน", value: Number(summary?.teacher_count ?? 0) },
+          { label: "ผลทั้งหมด", unit: "ผล", value: total },
+          { label: "นักเรียนประเมิน", unit: "ผล", value: Number(summary?.student_count ?? 0) },
+          { label: "ผู้ปกครองประเมิน", unit: "ผล", value: Number(summary?.parent_count ?? 0) },
+          { label: "ครูประเมิน", unit: "ผล", value: Number(summary?.teacher_count ?? 0) },
         ]}
       />
 

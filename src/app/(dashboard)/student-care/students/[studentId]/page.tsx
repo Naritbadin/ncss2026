@@ -239,7 +239,6 @@ export default async function StudentCareDetailPage({ params, searchParams }: Pr
       <PageHeader
         actions={<Button asChild variant="outline"><Link href={`/people/students/${student.id}`}>เปิดข้อมูลนักเรียนทั้งหมด</Link></Button>}
         description={`${student.student_code} · ${student.classroom_name} · เลขที่ ${student.student_number ?? "-"}`}
-        eyebrow="ระบบดูแลช่วยเหลือนักเรียน"
         title={`${student.prefix}${student.firstname} ${student.lastname}`}
       />
 

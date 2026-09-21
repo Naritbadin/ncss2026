@@ -13,7 +13,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { bangkokNow, formatThaiDate, isWeekend } from "@/lib/school-time";
-import { staffCheckoutAvailableAt, staffSelfCheckoutDecision } from "@/lib/staff-checkout-policy";
+import { STAFF_SELF_CHECKOUT_START_TIME, staffCheckoutAvailableAt, staffSelfCheckoutDecision } from "@/lib/staff-checkout-policy";
 import { hasTeacherPermissions } from "@/lib/staff-role";
 import { getWorkItems } from "@/lib/work-management-data";
 
@@ -100,14 +100,12 @@ export default async function TeacherPage() {
           : { href: "/reports/attendance", label: "ดูสรุปห้องที่ปรึกษา" };
 
   return (
-    <div className="space-y-8">
+    <div className="campus-home">
       <PageHeader
         actions={<Button asChild variant="outline"><Link href="/calendar"><CalendarDays className="h-4 w-4" />ปฏิทินโรงเรียน</Link></Button>}
         description={<span className="inline-flex items-center gap-2"><CalendarDays className="h-4 w-4" aria-hidden="true" />{formatThaiDate(now.date)}</span>}
         title="งานวันนี้"
       />
-
-      <WorkHomePanel items={assignedWork} />
 
       {holiday ? (
         <div className="panel-surface rounded-lg bg-surface p-4 text-sm">
@@ -116,14 +114,13 @@ export default async function TeacherPage() {
         </div>
       ) : null}
 
-      <section className="panel-surface relative flex flex-col gap-5 overflow-hidden rounded-xl p-5 pt-7 sm:flex-row sm:items-center sm:justify-between sm:p-6 sm:pt-8" aria-labelledby="teacher-next-action-title">
-          <div aria-hidden="true" className="absolute inset-x-0 top-0 h-1 bg-brand" />
+      <section className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between" aria-labelledby="teacher-next-action-title">
           <div>
             <h2 className="font-semibold" id="teacher-next-action-title">เริ่มใช้งานวันนี้</h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              ทำตามลำดับนี้ได้เลย เสร็จแล้ว {completedTasks}/{totalTasks} รายการ ระบบจะแสดงงานที่ควรทำต่อไว้ด้านบนเสมอ
+              ลงเวลาเข้า เช็กชื่อห้องที่ปรึกษา และลงเวลากลับ · เสร็จแล้ว {completedTasks}/{totalTasks} รายการ
             </p>
-            <div className="mt-4 flex items-center gap-3" aria-label={`ทำเสร็จแล้ว ${completedTasks} จาก ${totalTasks} รายการ`}>
+            <div className="mt-3 flex max-w-sm items-center gap-3" aria-label={`ทำเสร็จแล้ว ${completedTasks} จาก ${totalTasks} รายการ`}>
               <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-200">
                 <div className="h-full rounded-full bg-emerald-500 transition-[width]" style={{ width: `${(completedTasks / totalTasks) * 100}%` }} />
               </div>
@@ -143,8 +140,22 @@ export default async function TeacherPage() {
             <TaskHeading done={checkInDone || Boolean(holiday)} icon={Clock3} title="1. ลงเวลามาทำงาน" />
           </CardHeader>
           <CardContent className="pt-5 sm:pt-6">
-            <p className="mb-2 text-sm text-muted-foreground">เวลาเข้าวันนี้</p>
-            <p className="mb-4 text-3xl font-semibold tabular-nums">{today?.time_in ?? "--:--"}</p>
+            <div className="mb-4 flex items-start justify-between gap-3">
+              <div>
+                <p className="text-sm text-muted-foreground">เวลาเข้าวันนี้</p>
+                <p className="mt-1 text-3xl font-semibold tabular-nums">{today?.time_in ?? "--:--"}</p>
+              </div>
+              <StatusBadge status={today?.status ?? "ยังไม่ลงเวลา"} />
+            </div>
+            <p className="mb-4 text-sm text-muted-foreground">
+              {holiday
+                ? "วันนี้เป็นวันหยุด จึงไม่ต้องลงเวลา"
+                : checkInDone
+                  ? today?.is_verified
+                    ? "บันทึกเวลาเข้าและผู้ดูแลตรวจสอบแล้ว"
+                    : "บันทึกเวลาเข้าแล้ว รอผู้ดูแลตรวจสอบรายการ"
+                  : "กดเพียงครั้งเดียว ระบบจะบันทึกเวลาปัจจุบันให้อัตโนมัติ"}
+            </p>
             <TeacherCheckInForm disabled={Boolean(today?.time_in) || Boolean(holiday)} />
           </CardContent>
         </Card>
@@ -179,6 +190,15 @@ export default async function TeacherPage() {
           <CardContent className="pt-5 sm:pt-6">
             <p className="mb-2 text-sm text-muted-foreground">เวลาออกวันนี้</p>
             <p className="mb-4 text-3xl font-semibold tabular-nums">{today?.time_out ?? "--:--"}</p>
+            <p className="mb-4 text-sm text-muted-foreground">
+              {holiday
+                ? "วันนี้เป็นวันหยุด จึงไม่ต้องลงเวลา"
+                : checkOutDone
+                  ? "บันทึกเวลากลับเรียบร้อยแล้ว"
+                  : !checkInDone
+                    ? "กรุณาลงเวลาเข้าก่อน จึงจะลงเวลากลับได้"
+                    : `ลงเวลากลับได้ตั้งแต่ ${STAFF_SELF_CHECKOUT_START_TIME} น. ระบบจะบันทึกเวลาปัจจุบันให้อัตโนมัติ`}
+            </p>
             <TeacherCheckOutForm
               availableAt={checkOutAvailableAt}
               disabled={Boolean(holiday) || !today?.time_in || Boolean(today?.time_out)}
@@ -187,6 +207,8 @@ export default async function TeacherPage() {
         </Card>
       </div>
 
+      <WorkHomePanel items={assignedWork} />
+
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <QuickAction href="/reports/attendance" icon={BarChart3} label="สรุปห้องที่ปรึกษา" />
         <QuickAction href="/people?type=students" icon={UsersRound} label="ค้นหานักเรียน" />
@@ -194,6 +216,9 @@ export default async function TeacherPage() {
         <QuickAction href="/reports/staff" icon={Clock3} label="ประวัติลงเวลาของฉัน" />
       </div>
 
+      <details className="campus-disclosure">
+        <summary>ประวัติลงเวลา 10 วันล่าสุด</summary>
+        <div className="campus-disclosure-body">
       <Card className="overflow-hidden">
         <CardHeader className="border-b bg-slate-50"><CardTitle>ประวัติ 10 วันล่าสุด</CardTitle></CardHeader>
         <CardContent className="pt-5 sm:pt-6">
@@ -230,6 +255,8 @@ export default async function TeacherPage() {
           )}
         </CardContent>
       </Card>
+        </div>
+      </details>
     </div>
   );
 }

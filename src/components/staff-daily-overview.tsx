@@ -97,6 +97,7 @@ function StaffSignal({ label, tone, value }: { label: string; tone: "danger" | "
       <dt className="text-sm text-muted-foreground">{label}</dt>
       <dd className={cn("mt-1 flex items-center gap-2 text-2xl font-semibold tabular-nums", valueClass)}>
         {value.toLocaleString("th-TH")}
+        <span className="text-sm font-medium text-muted-foreground">คน</span>
         {label === "รอตรวจสอบ" && value > 0 ? <UserRoundCheck className="h-5 w-5" aria-hidden="true" /> : null}
       </dd>
     </div>

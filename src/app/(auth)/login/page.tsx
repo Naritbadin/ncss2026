@@ -2,7 +2,7 @@ import { LockKeyhole, ShieldCheck, TimerReset, UserRound, UsersRound } from "luc
 import Image from "next/image";
 import { redirect } from "next/navigation";
 
-// impeccable-disable design-system-font-size: the signed-off login display size is tuned to keep the Thai school-system title on one line.
+// impeccable-disable design-system-font-size: the signed-off login display size preserves the established school-system hierarchy.
 
 import { loginAction } from "@/actions/auth";
 import { SubmitButton } from "@/components/ui/submit-button";
@@ -65,7 +65,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
 
             <div className="mt-16 max-w-5xl">
               <p className="text-sm font-semibold text-sky-700">NCSS 2026</p>
-              <h1 className="mt-3 whitespace-nowrap text-[2.45rem] font-semibold leading-tight tracking-normal text-slate-800 xl:text-[2.7rem]">
+              <h1 className="mt-3 max-w-5xl text-[2.45rem] font-semibold leading-tight tracking-normal text-slate-800 xl:text-[2.7rem]">
                 ระบบสารสนเทศเพื่อการบริหารจัดการโรงเรียน
               </h1>
               <p className="mt-5 max-w-2xl text-lg leading-8 text-slate-700">

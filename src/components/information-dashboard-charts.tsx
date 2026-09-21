@@ -2,6 +2,8 @@
 
 import dynamic from "next/dynamic";
 
+import { DeferredRender } from "@/components/deferred-render";
+
 export type EnrollmentChartItem = {
   female: number;
   male: number;
@@ -93,13 +95,25 @@ const LazyAttendanceTrendChart = dynamic(
 );
 
 export function EnrollmentChart({ data }: { data: EnrollmentChartItem[] }) {
-  return <LazyEnrollmentChart data={data} />;
+  return (
+    <DeferredRender fallback={<BarSkeleton data={data} />} minHeight={288}>
+      <LazyEnrollmentChart data={data} />
+    </DeferredRender>
+  );
 }
 
 export function AttendanceCompositionChart({ data }: { data: AttendanceChartItem[] }) {
-  return <LazyAttendanceChart data={data} />;
+  return (
+    <DeferredRender fallback={<DonutSkeleton />} minHeight={288}>
+      <LazyAttendanceChart data={data} />
+    </DeferredRender>
+  );
 }
 
 export function AttendanceTrendChart({ data }: { data: AttendanceTrendChartItem[] }) {
-  return <LazyAttendanceTrendChart data={data} />;
+  return (
+    <DeferredRender fallback={<TrendSkeleton />} minHeight={288}>
+      <LazyAttendanceTrendChart data={data} />
+    </DeferredRender>
+  );
 }

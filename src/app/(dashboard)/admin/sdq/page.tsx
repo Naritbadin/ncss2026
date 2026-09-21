@@ -30,6 +30,12 @@ type AdminSdqPageProps = {
 
 const PAGE_SIZE = 25;
 
+const evaluatorRoleLabels: Record<string, string> = {
+  parent: "ผู้ปกครองประเมิน",
+  self: "นักเรียนประเมินตนเอง",
+  teacher: "ครูประเมิน",
+};
+
 export default async function AdminSdqPage({ searchParams }: AdminSdqPageProps) {
   await requireRole(["admin"]);
   const params = await searchParams;
@@ -62,8 +68,7 @@ export default async function AdminSdqPage({ searchParams }: AdminSdqPageProps) 
     <div className="space-y-6">
       <PageHeader
         description="จัดการรอบประเมินและเปิดให้ประเมินใหม่เมื่อมีข้อมูลผิดพลาด"
-        eyebrow="Admin SDQ"
-        title="ศูนย์ควบคุม SDQ"
+        title="จัดการแบบประเมิน SDQ"
       />
 
       <SectionNav
@@ -102,7 +107,7 @@ export default async function AdminSdqPage({ searchParams }: AdminSdqPageProps) 
                   <h3 className="truncate font-semibold">{row.student_code} · {row.fullname}</h3>
                 </div>
                 <div className="text-sm">
-                  <p className="font-medium">{row.evaluator_role}</p>
+                  <p className="font-medium">{evaluatorRoleLabels[row.evaluator_role] ?? row.evaluator_role}</p>
                   <p className="text-muted-foreground">{formatThaiDate(row.submitted_date)}</p>
                 </div>
                 <p className="text-sm font-medium">ผลรวม: {row.total_difficulties_result ?? "-"}</p>

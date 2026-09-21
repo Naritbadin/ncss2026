@@ -158,7 +158,7 @@ export default async function SdqReportPage({ searchParams }: Props) {
   }));
 
   return (
-    <div className="space-y-6">
+    <div className="campus-report space-y-6">
       <ReportHeader
         description="ดูภาพรวมก่อน แล้วเจาะลงรายห้องและรายบุคคล"
         title="ภาพรวม SDQ ทั้งโรงเรียน"
@@ -166,10 +166,10 @@ export default async function SdqReportPage({ searchParams }: Props) {
 
       <MetricStrip
         items={[
-          { label: "นักเรียนทั้งหมด", value: Number(summary?.total_students ?? 0) },
-          { label: "ผลประเมินที่ส่งแล้ว", value: Number(summary?.submitted_assessments ?? 0) },
-          { label: "กลุ่มเสี่ยง", value: Number(summary?.risk_count ?? 0) },
-          { label: "มีปัญหา", value: Number(summary?.problem_count ?? 0) },
+          { label: "นักเรียนทั้งหมด", unit: "คน", value: Number(summary?.total_students ?? 0) },
+          { label: "ผลประเมินที่ส่งแล้ว", unit: "ผล", value: Number(summary?.submitted_assessments ?? 0) },
+          { label: "กลุ่มเสี่ยง", unit: "คน", value: Number(summary?.risk_count ?? 0) },
+          { label: "มีปัญหา", unit: "คน", value: Number(summary?.problem_count ?? 0) },
         ]}
       />
 

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   BarChart3,
   BriefcaseBusiness,
@@ -28,8 +28,10 @@ import {
 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import { activeStaffNavigationHref } from "@/lib/staff-navigation";
 
 type NavLinkProps = {
+  active: boolean;
   href: string;
   icon: IconName;
   label: string;
@@ -145,9 +147,7 @@ export function DashboardRouteHeader() {
   );
 }
 
-export function DashboardNavLink({ href, icon: Icon, label, mobile = false, onNavigate }: NavLinkProps) {
-  const pathname = usePathname();
-  const active = isActive(pathname, href);
+export function DashboardNavLink({ active, href, icon: Icon, label, mobile = false, onNavigate }: NavLinkProps) {
   const IconComponent = icons[Icon];
 
   if (mobile) {
@@ -187,7 +187,7 @@ export function DashboardNavLink({ href, icon: Icon, label, mobile = false, onNa
   );
 }
 
-export function MobileDashboardNavigation({
+export function DashboardNavigation({
   groups,
   primaryItems,
 }: {
@@ -197,7 +197,15 @@ export function MobileDashboardNavigation({
   const pathname = usePathname();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
-  const primaryRouteActive = primaryItems.some((item) => isActive(pathname, item.href));
+  const activeHref = activeStaffNavigationHref(pathname, groups.flatMap((group) => group.items.map((item) => item.href)));
+  const primaryRouteActive = primaryItems.some((item) => item.href === activeHref);
+
+  useEffect(() => {
+    if (!open) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = previousOverflow; };
+  }, [open]);
 
   function openMenu() {
     if (!dialogRef.current?.open) dialogRef.current?.showModal();
@@ -210,9 +218,10 @@ export function MobileDashboardNavigation({
 
   return (
     <>
-      <nav aria-label="เมนูลัด" className="grid grid-cols-5 border-t border-brand-border/70 bg-surface lg:hidden">
+      <nav aria-label="เมนูลัด" className="campus-navigation">
         {primaryItems.map((item) => (
           <DashboardNavLink
+            active={item.href === activeHref}
             href={item.href}
             icon={item.icon}
             key={item.href}
@@ -221,6 +230,7 @@ export function MobileDashboardNavigation({
           />
         ))}
         <button
+          aria-label="เมนูทั้งหมด"
           aria-expanded={open}
           aria-haspopup="dialog"
           className={cn(
@@ -233,13 +243,13 @@ export function MobileDashboardNavigation({
           type="button"
         >
           <Menu className="h-5 w-5" aria-hidden="true" />
-          <span>เมนูทั้งหมด</span>
+          <span>เมนู</span>
         </button>
       </nav>
 
       <dialog
         aria-labelledby="mobile-navigation-title"
-        className="fixed inset-0 m-0 ml-auto h-dvh max-h-none w-[min(22rem,calc(100vw-1.5rem))] max-w-none overflow-hidden border-0 bg-surface p-0 text-card-foreground backdrop:bg-black/35 lg:hidden"
+        className="campus-menu fixed inset-0 m-0 ml-auto h-dvh max-h-none w-[min(22rem,calc(100vw-1.5rem))] max-w-none overflow-hidden border-0 bg-surface p-0 text-card-foreground"
         onClose={() => setOpen(false)}
         onKeyDown={(event) => {
           if (event.key === "Escape") {
@@ -273,6 +283,7 @@ export function MobileDashboardNavigation({
                 <div className="space-y-1">
                   {group.items.map((item) => (
                     <DashboardNavLink
+                      active={item.href === activeHref}
                       href={item.href}
                       icon={item.icon}
                       key={item.href}

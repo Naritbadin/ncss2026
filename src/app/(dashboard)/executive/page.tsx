@@ -225,7 +225,7 @@ export default async function ExecutiveDashboardPage() {
   const SummaryIcon = dayState.tone === "good" ? CheckCircle2 : AlertTriangle;
 
   return (
-    <div className="space-y-10">
+    <div className="campus-home">
       <PageHeader
         actions={
           <>
@@ -246,8 +246,19 @@ export default async function ExecutiveDashboardPage() {
         title="สถานการณ์โรงเรียนวันนี้"
       />
 
-      <WorkHomePanel items={schoolWork} />
+      <dl className="campus-summary" aria-label="ความคืบหน้าวันนี้">
+        <div><dt>ห้องเช็กชื่อแล้ว</dt><dd>{stats.checkedRooms} <span className="text-sm font-normal text-muted-foreground">/ {stats.totalRooms} ห้อง</span></dd></div>
+        <div><dt>มีผลเช็กชื่อแล้ว</dt><dd>{stats.recorded} <span className="text-sm font-normal text-muted-foreground">/ {stats.totalStudents} คน</span></dd></div>
+        <div><dt>บุคลากรลงข้อมูลแล้ว</dt><dd>{Number(staff.checked_in)} <span className="text-sm font-normal text-muted-foreground">/ {Number(staff.total_staff)} คน</span></dd></div>
+        <div><dt>นักเรียนขาด / สาย</dt><dd>{stats.absent} / {stats.late} <span className="text-sm font-normal text-muted-foreground">คน</span></dd></div>
+      </dl>
 
+      <DailyOperationsOverview date={today} rooms={classrooms} staff={staffPeople} />
+
+      <WorkHomePanel items={schoolWork} />
+      <details className="campus-disclosure">
+        <summary>รายละเอียดที่ต้องติดตาม · {dayState.label}</summary>
+        <div className="campus-disclosure-body space-y-6">
       <section className="panel-surface overflow-hidden rounded-xl text-card-foreground" aria-labelledby="executive-alert-title">
         <div className="grid lg:grid-cols-[minmax(18rem,0.78fr)_minmax(0,1.22fr)]">
           <div className="flex min-h-full flex-col justify-between bg-sky-50 p-5 sm:p-7 lg:p-8">
@@ -314,8 +325,6 @@ export default async function ExecutiveDashboardPage() {
         </div>
       </section>
 
-      <DailyOperationsOverview date={today} rooms={classrooms} staff={staffPeople} />
-
       <section className="grid gap-8 xl:grid-cols-[minmax(0,1.35fr)_minmax(19rem,0.65fr)]">
         <section className="space-y-4" aria-labelledby="rooms-follow-up-title">
           <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -346,6 +355,11 @@ export default async function ExecutiveDashboardPage() {
         </div>
       </section>
 
+        </div>
+      </details>
+      <details className="campus-disclosure">
+        <summary>กราฟรายห้องและแนวโน้มการมาเรียน</summary>
+        <div className="campus-disclosure-body">
       <section className="space-y-4" aria-labelledby="executive-insights-title">
         <header>
           <h2 className="text-xl font-semibold" id="executive-insights-title">บริบทและแนวโน้ม</h2>
@@ -375,6 +389,8 @@ export default async function ExecutiveDashboardPage() {
           </Card>
         </div>
       </section>
+        </div>
+      </details>
     </div>
   );
 }

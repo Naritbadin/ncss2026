@@ -53,7 +53,6 @@ export default async function StudentSdqSelfPage({ searchParams }: StudentSdqSel
     <div className="space-y-6">
       <PageHeader
         description="ตอบตามพฤติกรรมในช่วงที่ผ่านมา ระบบจะแสดงผลและเก็บประวัติของแต่ละรอบให้"
-        eyebrow="แบบประเมิน SDQ"
         title="นักเรียนประเมินตนเอง"
       />
       {params?.error === "answers" ? (

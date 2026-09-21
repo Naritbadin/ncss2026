@@ -51,7 +51,6 @@ export default async function AdminPasswordsPage({
     <div className="max-w-2xl space-y-6">
       <PageHeader
         description="ใช้ตั้งรหัสผ่านให้บัญชีใหม่หรือรีเซ็ตรหัสเดิม ระบบจะยกเลิก session เดิมของบัญชีนั้นทันที"
-        eyebrow="ผู้ดูแลระบบ"
         title="รีเซ็ตรหัสผ่านบุคลากร"
       />
 

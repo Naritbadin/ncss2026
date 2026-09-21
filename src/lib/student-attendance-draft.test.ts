@@ -1,7 +1,18 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { submitStudentAttendanceDraft, summarizeStudentAttendanceDraft } from "./student-attendance-draft.ts";
+import {
+  studentAttendanceWorkflowStep,
+  submitStudentAttendanceDraft,
+  summarizeStudentAttendanceDraft,
+} from "./student-attendance-draft.ts";
+
+test("attendance workflow advances from roster to required details and final review", () => {
+  assert.equal(studentAttendanceWorkflowStep({ canSubmit: false, hasStudents: false, submitted: false }), 1);
+  assert.equal(studentAttendanceWorkflowStep({ canSubmit: false, hasStudents: true, submitted: false }), 2);
+  assert.equal(studentAttendanceWorkflowStep({ canSubmit: true, hasStudents: true, submitted: false }), 3);
+  assert.equal(studentAttendanceWorkflowStep({ canSubmit: true, hasStudents: true, submitted: true }), null);
+});
 
 test("attendance draft reports totals, changes, attention, and roster completeness", () => {
   const summary = summarizeStudentAttendanceDraft(

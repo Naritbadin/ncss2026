@@ -264,8 +264,7 @@ export default async function AcademicYearWorkflowPage({ searchParams }: Props) 
     <div className="space-y-6">
       <PageHeader
         description="เตรียมปีการศึกษาใหม่ เลื่อนชั้นนักเรียน และสลับปีใช้งานโดยไม่ทับประวัติปีเดิม"
-        eyebrow="งานประจำปี"
-        title="Academic Year Workflow"
+        title="จัดการปีการศึกษา"
       />
 
       <MetricStrip

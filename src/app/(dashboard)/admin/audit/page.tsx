@@ -103,7 +103,7 @@ function AuditMobileList({ rows }: { rows: AuditRow[] }) {
             <span className="text-muted-foreground">เหตุผล: </span>
             {row.reason ?? "-"}
           </p>
-          <details className="rounded-md border bg-white p-3">
+          <details className="rounded-lg border bg-card p-3">
             <summary className="cursor-pointer text-sm font-medium text-muted-foreground">ดูข้อมูลที่บันทึก</summary>
             <pre className="mt-3 max-h-48 overflow-auto whitespace-pre-wrap break-words rounded-md bg-muted p-3 text-xs text-muted-foreground">
               {shortJson(row.new_values)}
@@ -179,8 +179,7 @@ export default async function AuditPage({ searchParams }: Props) {
     <div className="space-y-6">
       <PageHeader
         description={<>ดูประวัติการเพิ่ม แก้ไข ลบ reset และ import โดยค่าข้อมูลส่วนบุคคลจะถูกปกป้อง และเก็บย้อนหลัง {auditRetentionDays().toLocaleString("th-TH")} วัน</>}
-        eyebrow="ความปลอดภัยและตรวจสอบย้อนหลัง"
-        title="Audit Log"
+        title="ประวัติการทำรายการ (Audit Log)"
       />
 
       <Card>
@@ -194,7 +193,7 @@ export default async function AuditPage({ searchParams }: Props) {
               <Input defaultValue={params?.q ?? ""} name="q" placeholder="action, table, ผู้ใช้, เหตุผล" />
             </label>
             <label className="space-y-1.5 text-sm font-medium">
-              <span>Action</span>
+              <span>ประเภทการทำรายการ</span>
               <Select defaultValue={params?.action ?? ""} name="action">
                 <option value="">ทั้งหมด</option>
                 {actions.map((row) => <option key={row.action} value={row.action}>{row.action}</option>)}
@@ -238,9 +237,9 @@ export default async function AuditPage({ searchParams }: Props) {
                 <TableRow>
                   <TableHead>เวลา</TableHead>
                   <TableHead>ผู้ทำรายการ</TableHead>
-                  <TableHead>Action</TableHead>
-                  <TableHead>Table</TableHead>
-                  <TableHead>Entity</TableHead>
+                  <TableHead>ประเภท</TableHead>
+                  <TableHead>ส่วนข้อมูล</TableHead>
+                  <TableHead>เลขอ้างอิง</TableHead>
                   <TableHead>เหตุผล</TableHead>
                   <TableHead>ข้อมูลใหม่</TableHead>
                 </TableRow>

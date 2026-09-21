@@ -1,0 +1,92 @@
+/* Campus Workspace B — approved M2/M3. Scoped rollout: authenticated shell and M4 home pages.
+   Data, permission checks and server actions retain their existing contracts. */
+.campus-workspace {
+  --background: #eef1fc;
+  --foreground: #182238;
+  --card-foreground: #182238;
+  --popover-foreground: #182238;
+  --primary: #3454cf;
+  --primary-foreground: #ffffff;
+  --secondary: #edf1ff;
+  --secondary-foreground: #2542b0;
+  --muted: #eef1f7;
+  --muted-foreground: #56627a;
+  --accent: #e9efff;
+  --accent-foreground: #2542b0;
+  --destructive: #b4233c;
+  --border: #e6eaf3;
+  --input: #8997b1;
+  --ring: #3454cf;
+  --brand: #3454cf;
+  --brand-foreground: #2542b0;
+  --brand-soft: #e9efff;
+  --brand-soft-hover: #dce5ff;
+  --brand-border: #c3cff5;
+  --brand-border-strong: #3454cf;
+  --surface-strong: #f8faff;
+  --table-header: #edf1f8;
+  --table-row-stripe: #f8faff;
+  --table-row-hover: #edf1ff;
+  --chart-axis: #56627a;
+  --chart-grid: #e6eaf3;
+  --chart-hover: #edf1ff;
+  --chart-absent: #b4233c;
+  --chart-unrecorded: #71809e;
+  --campus-panel-shadow: 0 6px 24px rgb(35 54 114 / 7%);
+  --campus-nav-height: calc(4rem + env(safe-area-inset-bottom, 0px));
+  --campus-header-height: 4.5rem;
+  background: var(--background);
+  color: var(--foreground);
+  min-height: 100dvh;
+}
+
+.campus-workspace .panel-surface { box-shadow: var(--campus-panel-shadow); }
+.campus-home .panel-surface { border-radius: 1rem; }
+.campus-workspace .bg-destructive:hover { background: #8f1830; border-color: #8f1830; }
+.campus-header { position: sticky; top: 0; z-index: 30; background: var(--surface); border-bottom: 1px solid var(--border); }
+.campus-header-inner { display: flex; min-height: 4.5rem; align-items: center; justify-content: space-between; gap: 1rem; }
+.campus-container { width: 100%; max-width: 90rem; margin-inline: auto; padding-inline: clamp(1rem, 3vw, 2.5rem); }
+.campus-main { padding-top: 1.5rem; padding-bottom: calc(var(--campus-nav-height) + 2rem); }
+.campus-main [id] { scroll-margin-top: calc(var(--campus-header-height) + 5rem); }
+.campus-workspace .campus-sticky-below-shell { top: calc(var(--campus-header-height) + .5rem); }
+.campus-navigation { position: fixed; inset: auto 0 0; z-index: 40; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); padding-bottom: env(safe-area-inset-bottom, 0px); background: var(--surface); border-top: 1px solid var(--border); }
+.campus-navigation > a, .campus-navigation > button { min-height: 4rem; border: 0; border-radius: 0; box-shadow: none; }
+.campus-navigation > button > span { white-space: nowrap; }
+.campus-menu { box-shadow: 0 18px 70px rgb(24 34 56 / 20%); }
+.campus-menu::backdrop { background: rgb(24 34 56 / 35%); }
+.campus-home { display: flex; flex-direction: column; gap: 1.5rem; }
+.campus-home > * { margin-block: 0; }
+.campus-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; background: var(--border); border-radius: 1rem; overflow: hidden; }
+.campus-summary > * { min-width: 0; padding: 1rem; background: var(--card); }
+.campus-summary dt { font-size: .875rem; color: var(--muted-foreground); }
+.campus-summary dd { margin-top: .25rem; font-size: 1.5rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.campus-disclosure { border-radius: 1rem; background: var(--card); box-shadow: var(--campus-panel-shadow); }
+.campus-disclosure > summary { min-height: 3.5rem; cursor: pointer; padding: 1rem 1.25rem; font-weight: 500; }
+.campus-disclosure[open] > summary { border-bottom: 1px solid var(--border); }
+.campus-disclosure > .campus-disclosure-body { padding: 1.25rem; }
+.campus-home .daily-operations-scroll-region { max-height: none; overflow: visible; }
+
+/* M5 report foundation: keep semantic tables and real GET filters. */
+.campus-report .report-header { padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; overflow: visible; }
+.campus-report .report-header > [aria-hidden] { display: none; }
+.campus-report .report-header nav { position: static; background: var(--card); backdrop-filter: none; }
+.campus-report .report-filter { background: var(--card); border-color: var(--border); }
+.campus-report .report-numeric-table tbody td:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.campus-report .report-numeric-table tbody td:first-child { min-width: 14rem; }
+.campus-report table th { padding-block: .75rem; }
+
+/* A footer in the document must not sit under PWA navigation. Dialog footers
+   live in the top layer and deliberately retain their own bottom edge. */
+@media (max-width: 1023px) {
+  .campus-main .sticky.bottom-0:not(dialog *),
+  .campus-main .sticky.bottom-3:not(dialog *) { bottom: calc(var(--campus-nav-height) + .5rem); }
+  .campus-workspace .fixed.bottom-4:not(dialog *) { bottom: calc(var(--campus-nav-height) + 1rem); }
+}
+@media (min-width: 640px) { .campus-summary { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (min-width: 1024px) {
+  .campus-workspace { --campus-header-height: 8.25rem; }
+  .campus-navigation { position: static; display: flex; gap: .5rem; padding: .5rem 0; border-top: 0; }
+  .campus-navigation > a, .campus-navigation > button { min-height: 2.75rem; flex-direction: row; gap: .5rem; padding: .5rem 1.25rem; font-size: .875rem; border-radius: .625rem; }
+  .campus-main { padding-block: 2rem 3rem; }
+}
+@media print { .campus-workspace { background: #fff; } .campus-main { padding: 0; } }

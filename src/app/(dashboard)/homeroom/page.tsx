@@ -5,6 +5,7 @@ import { CalendarDays, LockKeyhole, UsersRound } from "lucide-react";
 import { HomeroomAttendanceForm, type HomeroomStudent } from "@/components/homeroom-attendance-form";
 import { ThaiDateInput } from "@/components/thai-date-input";
 import { EmptyState } from "@/components/ui/empty-state";
+import { FilterToolbar } from "@/components/ui/filter-toolbar";
 import { PageHeader } from "@/components/ui/page-header";
 import { Select } from "@/components/ui/select";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -82,13 +83,13 @@ export default async function HomeroomPage({ searchParams }: Props) {
       : null;
   const submitted = sessions.length > 0;
   const locked = hasTeacherPermissions(user.role) && submitted && now.minutes >= timeToMinutes(cutoff);
+  const isHistorical = attendanceDate !== now.date;
 
   if (!classroomId) {
     return (
-      <div className="space-y-6">
+      <div className="campus-operation space-y-6">
         <PageHeader
           description={formatThaiDate(attendanceDate)}
-          eyebrow="รอบเช็คชื่อ"
           title="เช็คชื่อนักเรียนประจำวัน"
         />
         <EmptyState
@@ -105,11 +106,17 @@ export default async function HomeroomPage({ searchParams }: Props) {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="campus-operation space-y-6">
       <PageHeader
         actions={
           <StatusBadge
-            status={locked ? "ปิดแก้ไขแล้ว" : submitted ? `ยืนยันแล้ว แก้ได้ถึง ${cutoff} น.` : "ยังไม่ยืนยัน"}
+            status={locked
+              ? "ปิดแก้ไขแล้ว"
+              : submitted
+                ? user.role === "admin"
+                  ? isHistorical ? "บันทึกแล้ว · ข้อมูลย้อนหลัง" : "ยืนยันแล้ว · ผู้ดูแลแก้ไขได้"
+                  : `ยืนยันแล้ว แก้ได้ถึง ${cutoff} น.`
+                : isHistorical ? "ยังไม่มีข้อมูลในวันที่เลือก" : "ยังไม่ยืนยัน"}
           />
         }
         description={
@@ -118,25 +125,34 @@ export default async function HomeroomPage({ searchParams }: Props) {
             {formatThaiDate(attendanceDate)} · ห้อง {classroom?.name ?? "-"}
           </span>
         }
-        eyebrow="รอบเช็คชื่อ"
         title="เช็คชื่อนักเรียนประจำวัน"
       />
 
       {user.role === "admin" || classrooms.length > 1 ? (
-        <form className="grid gap-3 rounded-lg border bg-white p-4 sm:grid-cols-[1fr_180px_auto]">
-          <Select aria-label="ห้องเรียน" name="classroomId" defaultValue={String(classroomId)}>
-            {classrooms.map((item) => (
-              <option key={item.id} value={item.id}>{item.name}</option>
-            ))}
-          </Select>
-          {user.role === "admin" ? <ThaiDateInput aria-label="วันที่เช็คชื่อ" name="date" defaultValue={attendanceDate} /> : null}
-          <SubmitButton className={user.role === "admin" ? "" : "sm:col-span-2 sm:w-fit"} pendingText="กำลังเปิดข้อมูล" variant="outline">เปิดข้อมูล</SubmitButton>
-        </form>
+        <FilterToolbar label="เลือกห้องและวันที่เช็คชื่อ">
+          <form className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_180px_auto] sm:items-end">
+            <label className="space-y-1.5 text-sm font-medium">
+              <span>ห้องเรียน</span>
+              <Select name="classroomId" defaultValue={String(classroomId)}>
+                {classrooms.map((item) => (
+                  <option key={item.id} value={item.id}>{item.name}</option>
+                ))}
+              </Select>
+            </label>
+            {user.role === "admin" ? (
+              <label className="space-y-1.5 text-sm font-medium">
+                <span>วันที่เช็คชื่อ</span>
+                <ThaiDateInput name="date" defaultValue={attendanceDate} />
+              </label>
+            ) : null}
+            <SubmitButton className={user.role === "admin" ? "w-full" : "sm:col-span-2 sm:w-fit"} pendingText="กำลังเปิดข้อมูล" variant="outline">เปิดข้อมูล</SubmitButton>
+          </form>
+        </FilterToolbar>
       ) : null}
 
       {locked ? (
-        <div className="flex gap-3 rounded-lg border bg-white p-4 text-sm text-muted-foreground">
-          <LockKeyhole className="h-5 w-5 shrink-0" />
+        <div className="flex gap-3 rounded-xl border border-warning/30 bg-warning-soft p-4 text-sm text-warning-foreground">
+          <LockKeyhole className="h-5 w-5 shrink-0 text-warning" />
           <p>ข้อมูลของวันนี้ปิดแก้ไขหลังเวลา {cutoff} น. หากต้องการแก้ไข กรุณาแจ้งผู้ดูแลระบบ</p>
         </div>
       ) : null}
@@ -147,6 +163,7 @@ export default async function HomeroomPage({ searchParams }: Props) {
         disabled={locked || Boolean(holiday)}
         editReasonRequired={user.role === "admin" && submitted}
         holidayTitle={holiday?.title ? String(holiday.title) : null}
+        isHistorical={isHistorical}
         locked={locked}
         students={students}
         submitted={submitted}

@@ -122,7 +122,6 @@ export default async function LifecycleHistoryPage({ searchParams }: Props) {
           </Button>
         }
         description="ตรวจสอบการรับเข้า ย้ายออก จบการศึกษา ลาออก และการเปลี่ยนสถานะย้อนหลัง"
-        eyebrow="งานทะเบียนและบุคลากร"
         title="ประวัติการเปลี่ยนสถานะ"
       />
 

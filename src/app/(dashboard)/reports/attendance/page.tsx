@@ -80,7 +80,7 @@ function AttendancePersonMobileList({
             href={`/reports/attendance/students/${person.id}?classroomId=${classroomId}&month=${month}`}
             key={person.id}
           >
-            <div className="flex items-start justify-between gap-3">
+            <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="font-semibold group-hover:underline">{person.fullname}</p>
                 <p className="mt-1 text-xs text-muted-foreground">
@@ -160,7 +160,7 @@ function AttendancePersonDesktopTable({
     <div className="hidden md:block">
       <Table
         className={view === "monthly" ? "min-w-[1020px]" : "min-w-[720px]"}
-        containerClassName="max-h-[70vh] border"
+        containerClassName="border"
         scrollLabel="ตารางประวัติการมาเรียนรายบุคคล"
       >
         <caption className="sr-only">
@@ -386,7 +386,7 @@ export default async function AttendanceReportPage({ searchParams }: Props) {
     : `เดือน ${month} · ห้อง ${classroom?.name ?? "-"}`;
 
   return (
-    <div className="space-y-6">
+    <div className="campus-report space-y-6">
       <ReportHeader
         activeView={view === "monthly" ? `?view=monthly&classroomId=${classroomId}&month=${month}#room-detail` : `?view=daily&classroomId=${classroomId}&date=${date}&focus=${focus}#school-overview`}
         description={reportDescription}
@@ -433,7 +433,7 @@ export default async function AttendanceReportPage({ searchParams }: Props) {
               value={monthlySummary.recordedStudentDays}
             />
           </section>
-          <MetricStrip className="lg:grid-cols-6" items={[
+          <MetricStrip className="grid-cols-2 lg:grid-cols-6" items={[
             { detail: total ? `มาเรียน ${attendedCount.toLocaleString("th-TH")} จาก ${total.toLocaleString("th-TH")} ผลที่บันทึก` : "ยังไม่มีผลเช็กชื่อ", label: "อัตรามาเรียน", tone: "success", value: formatAttendancePercentage(monthlySummary.attendanceRate) },
             { detail: `${activityCount.toLocaleString("th-TH")} รายการ`, label: "กิจกรรม", tone: "info", value: formatAttendancePercentage(attendancePercentage(activityCount, total)) },
             { detail: `${authorizedLateCount.toLocaleString("th-TH")} รายการ`, label: "ขออนุญาตเข้าสาย", tone: "info", value: formatAttendancePercentage(monthlySummary.authorizedLateRate) },
@@ -443,14 +443,14 @@ export default async function AttendanceReportPage({ searchParams }: Props) {
           ]} />
         </div>
       ) : (
-        <MetricStrip className="lg:grid-cols-7" items={[
-          { detail: total ? `อัตรามาเรียน ${attendanceRate}%` : "ยังไม่มีข้อมูล", label: "ผลที่บันทึก", tone: "info", value: total.toLocaleString("th-TH") },
-          { detail: `กิจกรรม ${activityCount.toLocaleString("th-TH")} · ขอเข้าสาย ${authorizedLateCount.toLocaleString("th-TH")}`, label: "มาเรียนรวม", tone: "success", value: presentCount.toLocaleString("th-TH") },
-          { label: "กิจกรรม", tone: "info", value: activityCount.toLocaleString("th-TH") },
-          { label: "ขออนุญาตเข้าสาย", tone: "info", value: authorizedLateCount.toLocaleString("th-TH") },
-          { label: "สาย", tone: "warning", value: lateCount.toLocaleString("th-TH") },
-          { label: "ลา", tone: "info", value: leaveCount.toLocaleString("th-TH") },
-          { label: "ขาด", tone: "danger", value: absentCount.toLocaleString("th-TH") },
+        <MetricStrip className="grid-cols-2 lg:grid-cols-7" items={[
+          { detail: total ? `อัตรามาเรียน ${attendanceRate}%` : "ยังไม่มีข้อมูล", label: "ผลที่บันทึก", tone: "info", unit: "รายการ", value: total.toLocaleString("th-TH") },
+          { detail: `กิจกรรม ${activityCount.toLocaleString("th-TH")} · ขอเข้าสาย ${authorizedLateCount.toLocaleString("th-TH")}`, label: "มาเรียนรวม", tone: "success", unit: "คน", value: presentCount.toLocaleString("th-TH") },
+          { label: "กิจกรรม", tone: "info", unit: "คน", value: activityCount.toLocaleString("th-TH") },
+          { label: "ขออนุญาตเข้าสาย", tone: "info", unit: "คน", value: authorizedLateCount.toLocaleString("th-TH") },
+          { label: "สาย", tone: "warning", unit: "คน", value: lateCount.toLocaleString("th-TH") },
+          { label: "ลา", tone: "info", unit: "คน", value: leaveCount.toLocaleString("th-TH") },
+          { label: "ขาด", tone: "danger", unit: "คน", value: absentCount.toLocaleString("th-TH") },
         ]} />
       )}
       <FilterToolbar className="space-y-4" label="ตัวกรองรายงานการมาเรียน">

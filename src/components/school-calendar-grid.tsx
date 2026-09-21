@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { CalendarDays, Clock3, MapPin, X } from "lucide-react";
+import Link from "next/link";
 
 import { CalendarEventDrawer } from "@/components/calendar-event-drawer";
 import { Button } from "@/components/ui/button";
@@ -53,6 +54,14 @@ function eventTime(event: CalendarGridEvent) {
   if (start) return `เริ่ม ${start} น.`;
   if (end) return `สิ้นสุด ${end} น.`;
   return "ไม่ระบุเวลา";
+}
+
+function eventKind(event: CalendarGridEvent) {
+  if (event.id < 0) return "งาน";
+  if (event.eventType === "meeting") return "ประชุม";
+  if (event.eventType === "work") return "งาน";
+  if (event.eventType === "other") return "อื่น ๆ";
+  return "กิจกรรม";
 }
 
 export function SchoolCalendarGrid({ cells, days, events }: Props) {
@@ -112,7 +121,7 @@ export function SchoolCalendarGrid({ cells, days, events }: Props) {
           const day = dayMap.get(date);
           const dayEvents = eventMap.get(date) ?? [];
           return (
-            <div className={`min-h-20 border-b border-r p-1 sm:min-h-28 sm:p-2 ${day?.holiday ? "bg-red-50/45" : day?.schoolDay ? "bg-emerald-50/45" : "bg-white"}`} key={date}>
+            <div aria-label={`${formatCalendarEventDateRange(date, null)} · ${dayEvents.length} รายการ`} className={`min-h-20 border-b border-r p-1 sm:min-h-28 sm:p-2 ${day?.holiday ? "bg-red-50/45" : day?.schoolDay ? "bg-emerald-50/45" : "bg-white"}`} key={date} role="group">
               <div className="flex flex-col items-start justify-between gap-0.5 sm:flex-row sm:gap-1">
                 <span className="text-xs font-medium sm:text-sm">{Number(date.slice(-2))}</span>
                 {day?.holiday ? <span className="text-xs text-red-700">หยุด</span> : day?.schoolDay ? <span className="text-xs text-emerald-700">วันเรียน</span> : null}
@@ -120,23 +129,19 @@ export function SchoolCalendarGrid({ cells, days, events }: Props) {
               {day?.title ? <p className="mt-1 hidden line-clamp-2 text-xs text-muted-foreground sm:block">{day.title}</p> : null}
               <div className="mt-1 space-y-1">
                 {dayEvents.slice(0, 3).map((event) => (
-                  <div className="group/event relative" key={event.id}>
+                  <div key={event.id}>
                     <button
-                      className="min-h-10 w-full cursor-pointer rounded bg-brand-soft px-0.5 py-0.5 text-left text-brand-foreground outline-none transition-colors hover:bg-brand-soft-hover focus-visible:ring-2 focus-visible:ring-ring sm:min-h-8 sm:px-1.5"
+                      aria-label={`${eventKind(event)} ${event.title} · ${formatCalendarEventDateRange(event.eventDate, event.endDate)}`}
+                      className="min-h-11 w-full cursor-pointer rounded bg-brand-soft px-0.5 py-0.5 text-left text-brand-foreground outline-none transition-colors hover:bg-brand-soft-hover focus-visible:ring-2 focus-visible:ring-ring sm:min-h-8 sm:px-1.5"
                       onClick={(clickEvent) => { returnFocusRef.current = clickEvent.currentTarget; setSelected(event); }}
+                      title={event.title}
                       type="button"
                     >
                       <span className="line-clamp-3 text-[9px] leading-3 sm:line-clamp-2 sm:text-[11px] sm:leading-4">{event.title}</span>
                     </button>
-                    <div className="pointer-events-none absolute bottom-full left-0 z-30 mb-2 hidden w-64 rounded-md border bg-white p-3 text-left shadow-lg group-hover/event:block group-focus-within/event:block">
-                      <p className="text-sm font-semibold text-foreground">{event.title}</p>
-                      <p className="mt-1 text-xs text-muted-foreground">{formatCalendarEventDateRange(event.eventDate, event.endDate)}</p>
-                      <p className="mt-1 text-xs text-muted-foreground">{eventTime(event)}</p>
-                      {event.description ? <p className="mt-2 line-clamp-3 text-xs text-foreground">{event.description}</p> : null}
-                    </div>
                   </div>
                 ))}
-                {dayEvents.length > 3 ? <button className="min-h-11 text-xs text-muted-foreground underline" onClick={(clickEvent) => { returnFocusRef.current = clickEvent.currentTarget; setOverflowDay({ date, events: dayEvents }); }} type="button">ดูอีก {dayEvents.length - 3} รายการ</button> : null}
+                {dayEvents.length > 3 ? <button aria-label={`ดูรายการทั้งหมด ${dayEvents.length} รายการ วันที่ ${formatCalendarEventDateRange(date, null)}`} className="min-h-11 text-xs font-medium text-brand underline" onClick={(clickEvent) => { returnFocusRef.current = clickEvent.currentTarget; setOverflowDay({ date, events: dayEvents }); }} type="button">ดูอีก {dayEvents.length - 3} รายการ</button> : null}
               </div>
             </div>
           );
@@ -154,8 +159,8 @@ export function SchoolCalendarGrid({ cells, days, events }: Props) {
         >
             <div className="flex items-start justify-between gap-4 border-b px-5 py-4">
               <div>
-                <p className="text-xs font-medium text-brand">กิจกรรมทั้งหมดในวันนี้</p>
-                <h3 className="mt-1 font-semibold" id="calendar-overflow-title">{formatCalendarEventDateRange(overflowDay.date, null)} · {overflowDay.events.length} รายการ</h3>
+                <h3 className="font-semibold" id="calendar-overflow-title">{formatCalendarEventDateRange(overflowDay.date, null)}</h3>
+                <p className="mt-1 text-sm text-muted-foreground">กิจกรรมและงาน {overflowDay.events.length} รายการ</p>
               </div>
               <Button aria-label="ปิดรายการกิจกรรม" onClick={() => setOverflowDay(null)} size="icon" type="button" variant="ghost"><X className="h-5 w-5" /></Button>
             </div>
@@ -171,7 +176,10 @@ export function SchoolCalendarGrid({ cells, days, events }: Props) {
                   type="button"
                 >
                   <span className="block font-medium">{event.title}</span>
-                  <span className="mt-1 block text-xs text-muted-foreground">{eventTime(event)}</span>
+                  <span className="mt-1 block text-xs text-muted-foreground">
+                    {eventKind(event)} · {formatCalendarEventDateRange(event.eventDate, event.endDate)}
+                    {event.startTime || event.endTime ? ` · ${eventTime(event)}` : ""}
+                  </span>
                 </button>
               ))}
             </div>
@@ -189,14 +197,14 @@ export function SchoolCalendarGrid({ cells, days, events }: Props) {
           <div className="max-h-[min(38rem,calc(100dvh-2rem))] overflow-y-auto p-5">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <p className="text-xs font-medium text-brand">รายละเอียดกิจกรรม</p>
-                <h3 className="mt-1 text-lg font-semibold" id="calendar-selected-title">{selected.title}</h3>
+                <h3 className="text-lg font-semibold" id="calendar-selected-title">{selected.title}</h3>
+                <p className="mt-1 text-sm text-muted-foreground">{eventKind(selected)}</p>
               </div>
               <Button aria-label="ปิด" onClick={() => setSelected(null)} size="icon" type="button" variant="ghost"><X className="h-5 w-5" /></Button>
             </div>
             <div className="mt-4 space-y-2 text-sm">
               <p className="flex items-start gap-2"><CalendarDays className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />{formatCalendarEventDateRange(selected.eventDate, selected.endDate)}</p>
-              <p className="flex items-center gap-2"><Clock3 className="h-4 w-4 text-muted-foreground" />{eventTime(selected)}</p>
+              {selected.startTime || selected.endTime ? <p className="flex items-center gap-2"><Clock3 className="h-4 w-4 text-muted-foreground" />{eventTime(selected)}</p> : null}
               {selected.location ? <p className="flex items-center gap-2"><MapPin className="h-4 w-4 text-muted-foreground" />{selected.location}</p> : null}
               {selected.description ? <p className="rounded-md bg-muted p-3 leading-6">{selected.description}</p> : <p className="text-muted-foreground">ไม่มีรายละเอียดเพิ่มเติม</p>}
               <p className="text-xs text-muted-foreground">บันทึกโดย {selected.creatorName}</p>
@@ -218,6 +226,11 @@ export function SchoolCalendarGrid({ cells, days, events }: Props) {
                   }}
                 />
               </div>
+            ) : null}
+            {selected.id < 0 ? (
+              <Button asChild className="mt-5 w-full" variant="outline">
+                <Link href={`/work/${-selected.id}`}>เปิดรายละเอียดงาน</Link>
+              </Button>
             ) : null}
           </div>
         </dialog>

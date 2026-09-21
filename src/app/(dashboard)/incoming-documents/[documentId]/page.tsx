@@ -24,6 +24,11 @@ function formatBytes(bytes: number) {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+function formatDocumentDate(value: string | null) {
+  if (!value) return "ไม่ระบุ";
+  return new Intl.DateTimeFormat("th-TH", { dateStyle: "medium", timeZone: "Asia/Bangkok" }).format(new Date(`${value}T00:00:00+07:00`));
+}
+
 export default async function IncomingDocumentDetailPage({ params }: Props) {
   const user = await requireRole(["admin", "executive", "teacher", "trainee"]);
   const id = Number((await params).documentId);
@@ -54,27 +59,40 @@ export default async function IncomingDocumentDetailPage({ params }: Props) {
     />
     <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
       <div className="space-y-6">
-        {canManage && options ? <Card><CardHeader><CardTitle>แก้ไขข้อมูลหนังสือ</CardTitle><CardDescription>เพิ่มผู้รับผิดชอบหรือไฟล์แนบภายหลังได้ โดยไฟล์เดิมจะยังคงอยู่</CardDescription></CardHeader><CardContent><IncomingDocumentForm action={updateIncomingDocument} assignees={options.assignees} document={document} workGroups={options.workGroups} /></CardContent></Card> : (
-          <Card><CardHeader><CardTitle>รายละเอียดหนังสือเข้า</CardTitle><CardDescription>คุณได้รับมอบหมายให้เข้าถึงข้อมูลและไฟล์แนบของหนังสือนี้</CardDescription></CardHeader><CardContent>
+        <Card>
+          <CardHeader>
+            <CardTitle>รายละเอียดหนังสือเข้า</CardTitle>
+            <CardDescription>ตรวจเลขรับ ผู้ส่ง และผู้รับผิดชอบก่อนเปิดไฟล์หรืออ่านงานที่เชื่อม</CardDescription>
+          </CardHeader>
+          <CardContent>
             <dl className="grid gap-4 sm:grid-cols-2">
-              <div><dt className="text-sm text-muted-foreground">วันที่รับ</dt><dd className="mt-1 font-medium">{document.received_on}</dd></div>
+              <div><dt className="text-sm text-muted-foreground">วันที่รับ</dt><dd className="mt-1 font-medium">{formatDocumentDate(document.received_on)}</dd></div>
               <div><dt className="text-sm text-muted-foreground">เลขรับ</dt><dd className="mt-1 font-medium">{formatIncomingReceipt(document.receipt_number, document.receipt_year_buddhist)}</dd></div>
               <div><dt className="text-sm text-muted-foreground">เลขที่หนังสือ</dt><dd className="mt-1 font-medium">{document.document_number || "ไม่ระบุ"}</dd></div>
-              <div><dt className="text-sm text-muted-foreground">วันที่หนังสือ</dt><dd className="mt-1 font-medium">{document.document_date || "ไม่ระบุ"}</dd></div>
+              <div><dt className="text-sm text-muted-foreground">วันที่หนังสือ</dt><dd className="mt-1 font-medium">{formatDocumentDate(document.document_date)}</dd></div>
               <div className="sm:col-span-2"><dt className="text-sm text-muted-foreground">จากหน่วยงาน/ผู้ส่ง</dt><dd className="mt-1 font-medium">{document.sender || "ไม่ระบุ"}</dd></div>
               <div className="sm:col-span-2"><dt className="flex items-center gap-2 text-sm text-muted-foreground"><UsersRound className="h-4 w-4" />ผู้รับผิดชอบ</dt><dd className="mt-1 font-medium">{responsibleNames.length ? responsibleNames.join(", ") : "ยังไม่ได้มอบหมาย"}</dd></div>
               <div className="sm:col-span-2"><dt className="text-sm text-muted-foreground">หมายเหตุ</dt><dd className="mt-1 whitespace-pre-line leading-7">{document.note || "ไม่มีหมายเหตุ"}</dd></div>
             </dl>
-          </CardContent></Card>
-        )}
+          </CardContent>
+        </Card>
         <Card><CardHeader><CardTitle className="flex items-center gap-2"><FileText className="h-5 w-5 text-brand" />ไฟล์หนังสือและเอกสารแนบ</CardTitle><CardDescription>ดาวน์โหลดไฟล์ต้นฉบับได้จากรายการด้านล่าง</CardDescription></CardHeader><CardContent>
-          {attachments.length ? <ul className="divide-y rounded-lg border">{attachments.map((attachment) => <li className="flex items-center justify-between gap-3 px-3 py-3 sm:px-4" key={attachment.id}><div className="min-w-0"><p className="truncate text-sm font-medium">{attachment.original_filename}</p><p className="mt-1 text-xs text-muted-foreground">{formatBytes(Number(attachment.size_bytes))} · {attachment.created_at}</p></div><Button asChild size="sm" variant="outline"><a download href={`/incoming-documents/attachments/${attachment.id}`}><Download className="h-4 w-4" />ดาวน์โหลด</a></Button></li>)}</ul> : <div className="rounded-lg border border-dashed bg-slate-50 p-5 text-center text-sm text-muted-foreground">ยังไม่มีไฟล์แนบ</div>}
+          {attachments.length ? <ul className="divide-y rounded-lg border">{attachments.map((attachment) => <li className="flex flex-col gap-3 px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-4" key={attachment.id}><div className="min-w-0"><p className="break-all text-sm font-medium">{attachment.original_filename}</p><p className="mt-1 text-xs text-muted-foreground">{formatBytes(Number(attachment.size_bytes))} · {attachment.created_at}</p></div><Button asChild className="w-full sm:w-auto" size="sm" variant="outline"><a download href={`/incoming-documents/attachments/${attachment.id}`}><Download className="h-4 w-4" />ดาวน์โหลด</a></Button></li>)}</ul> : <div className="rounded-lg border border-dashed bg-muted/30 p-5 text-center text-sm text-muted-foreground">ยังไม่มีไฟล์แนบ{canManage ? " · เปิดแก้ไขหนังสือด้านล่างเพื่อเพิ่มไฟล์" : ""}</div>}
         </CardContent></Card>
+        {canManage && options ? (
+          <details className="rounded-xl bg-card shadow-sm">
+            <summary className="min-h-14 cursor-pointer px-5 py-4 text-base font-semibold text-brand-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">แก้ไขข้อมูลหนังสือและเพิ่มไฟล์แนบ</summary>
+            <div className="border-t p-5">
+              <p className="mb-5 text-sm text-muted-foreground">ไฟล์ที่แนบไว้เดิมจะยังคงอยู่ เมื่อเลือกไฟล์ใหม่ ระบบจะเพิ่มต่อท้าย</p>
+              <IncomingDocumentForm action={updateIncomingDocument} assignees={options.assignees} document={document} workGroups={options.workGroups} />
+            </div>
+          </details>
+        ) : null}
         {user.role === "admin" ? <Card className="border-red-200 bg-red-50/40"><CardHeader><CardTitle className="flex items-center gap-2 text-red-900"><Trash2 className="h-5 w-5" />ลบหนังสือเข้า</CardTitle><CardDescription className="text-red-800">การลบเป็นการลบข้อมูลหนังสือและไฟล์แนบถาวร และไม่สามารถกู้คืนได้</CardDescription></CardHeader><CardContent>
           {linked.length ? <p className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">ยังลบไม่ได้ เพราะหนังสือนี้เชื่อมกับ {linked.length} งาน กรุณาลบงานที่เชื่อมโยงจากหน้ารายละเอียดงานก่อน</p> : <InlineActionForm action={deleteIncomingDocumentAdmin} errorMessage="ลบหนังสือเข้าไม่สำเร็จ อาจมีงานเชื่อมโยงอยู่หรือข้อมูลถูกลบไปแล้ว" successMessage="ลบหนังสือเข้าแล้ว"><input name="id" type="hidden" value={document.id} /><ConfirmSubmitButton className="w-full sm:w-fit" confirmMessage="ยืนยันลบหนังสือเข้าและไฟล์แนบถาวรใช่ไหม? การดำเนินการนี้กู้คืนไม่ได้" pendingText="กำลังลบ..." variant="destructive"><Trash2 className="h-4 w-4" />ลบหนังสือเข้า</ConfirmSubmitButton></InlineActionForm>}
         </CardContent></Card> : null}
       </div>
-      <aside className="space-y-4 xl:sticky xl:top-24 xl:self-start">
+      <aside className="campus-sticky-below-shell space-y-4 xl:sticky xl:top-24 xl:self-start">
         <Card><CardHeader><CardTitle>ผู้รับผิดชอบ</CardTitle></CardHeader><CardContent className="space-y-3"><div className="rounded-lg bg-brand-soft p-4 text-sm leading-6">{responsibleNames.length ? responsibleNames.join(", ") : "ยังไม่ได้มอบหมาย"}</div>{canManage ? <p className="text-xs text-muted-foreground">ผู้รับผิดชอบจะเห็นหนังสือนี้และดาวน์โหลดไฟล์ได้</p> : null}</CardContent></Card>
         <Card><CardHeader><CardTitle>งานที่เชื่อมโยง</CardTitle></CardHeader><CardContent className="space-y-3"><p className="text-sm text-muted-foreground">หนังสือนี้เชื่อมกับ {linked.length} งาน</p>{linked.map((item) => <Link className="block rounded-md border px-3 py-3 text-sm font-medium hover:bg-muted" href={`/work/${item.id}`} key={item.id}>{item.title}</Link>)}{canManage ? <Button asChild className="w-full"><Link href={`/work/new?documentId=${id}`}><Plus className="h-4 w-4" />สร้างงานจากหนังสือ</Link></Button> : null}{!linked.length ? <div className="flex items-start gap-2 rounded-md bg-slate-50 p-3 text-sm text-muted-foreground"><BriefcaseBusiness className="mt-0.5 h-4 w-4 shrink-0" />ยังไม่มีงานที่เชื่อมกับหนังสือนี้</div> : null}</CardContent></Card>
       </aside>

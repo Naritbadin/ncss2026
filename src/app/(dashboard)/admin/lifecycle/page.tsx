@@ -188,7 +188,6 @@ export default async function LifecyclePage({ searchParams }: Props) {
           </Button>
         }
         description="รับนักเรียนใหม่ เพิ่มบุคลากร และปรับสถานะคนที่ย้ายออก ลาออก พักการเรียน หรือเกษียณ"
-        eyebrow="งานทะเบียนประจำปี"
         title="รับเข้า ย้ายเข้า และจัดการสถานะ"
       />
 

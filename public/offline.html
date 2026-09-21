@@ -8,13 +8,14 @@
     <style>
       :root {
         color-scheme: light;
-        --background: #f6f7f8;
-        --foreground: #241514;
-        --muted: #61666b;
+        --background: #eef1fc;
+        --foreground: #182238;
+        --muted: #56627a;
         --card: #ffffff;
-        --border: #dfe3e6;
-        --brand: #c7360a;
-        --brand-soft: #f8ead8;
+        --border: #e6eaf3;
+        --brand: #3454cf;
+        --brand-strong: #2542b0;
+        --brand-soft: #e9efff;
       }
 
       * {
@@ -44,7 +45,7 @@
         background: var(--card);
         padding: 32px;
         text-align: center;
-        box-shadow: 0 1px 2px rgba(36, 21, 20, 0.05);
+        box-shadow: 0 6px 24px rgb(35 54 114 / 7%);
       }
 
       img {
@@ -55,7 +56,7 @@
 
       h1 {
         margin: 20px 0 8px;
-        font-size: clamp(1.5rem, 5vw, 2rem);
+        font-size: 1.5rem;
         line-height: 1.25;
       }
 
@@ -63,7 +64,7 @@
         margin: 0 auto;
         max-width: 44ch;
         color: var(--muted);
-        font-size: 1rem;
+        font-size: 0.875rem;
         line-height: 1.65;
       }
 
@@ -76,8 +77,27 @@
         border-radius: 8px;
         background: var(--brand-soft);
         padding: 0 16px;
-        color: #5e0006;
+        color: var(--brand-strong);
         font-weight: 600;
+      }
+
+      .retry {
+        display: inline-flex;
+        min-height: 44px;
+        align-items: center;
+        justify-content: center;
+        margin-top: 12px;
+        border-radius: 8px;
+        background: var(--brand);
+        padding: 0 18px;
+        color: #ffffff;
+        font-weight: 600;
+        text-decoration: none;
+      }
+
+      .retry:focus-visible {
+        outline: 3px solid var(--brand-strong);
+        outline-offset: 3px;
       }
     </style>
   </head>
@@ -88,9 +108,11 @@
         <h1 id="offline-title">ไม่ได้เชื่อมต่ออินเทอร์เน็ต</h1>
         <p>
           ระบบยังไม่สามารถเปิดหน้านี้ได้ในขณะออฟไลน์
-          กรุณาตรวจสอบสัญญาณอินเทอร์เน็ตแล้วลองใหม่อีกครั้ง
+          กรุณาตรวจสอบสัญญาณอินเทอร์เน็ตก่อนเปิดข้อมูลหรือบันทึกรายการ
         </p>
-        <div class="status">NCSS 2026 พร้อมใช้งานเมื่อกลับมาออนไลน์</div>
+        <div class="status">ข้อมูลที่กำลังกรอกจะไม่ถูกส่งจนกว่าจะกลับมาออนไลน์</div>
+        <br />
+        <a class="retry" href="">ลองใหม่</a>
       </section>
     </main>
   </body>

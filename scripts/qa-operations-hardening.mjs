@@ -25,6 +25,12 @@ async function go(page, path) {
   assert.equal(response.status(), 200, path);
   await page.evaluate(() => document.querySelectorAll("dialog[open]").forEach((dialog) => dialog.close()));
 }
+async function openDocumentEditor(page) {
+  const editor = page.locator("details").filter({ hasText: "แก้ไขข้อมูลหนังสือและเพิ่มไฟล์แนบ" });
+  if (!(await editor.evaluate((element) => element.open))) await editor.locator("summary").click();
+  await editor.locator("form").waitFor();
+  return editor;
+}
 try {
   const [[admin]] = await db.query(`SELECT id,session_version FROM users WHERE role='admin' AND deleted_at IS NULL ORDER BY id LIMIT 1`);
   const [user] = await db.execute(`INSERT INTO users(username,password_hash,firstname,lastname,role) VALUES(?,?,'QA','Work member','teacher')`, [prefix, randomBytes(32).toString("hex")]); userId = user.insertId;
@@ -47,11 +53,14 @@ try {
   page = await adminContext.newPage(); page.on("dialog", (dialog) => dialog.accept());
   await go(page, `/work/${work.id}`);
   assert.equal(await page.locator("select[name=incomingDocumentId]").inputValue(), String(source.id));
-  await page.locator(`input[name=assigneeIds][value="${admin.id}"]`).uncheck();
+  const workEditor = page.locator("details").filter({ hasText: "แก้ไขรายละเอียดและผู้รับผิดชอบ" });
+  assert.equal(await workEditor.evaluate((element) => element.open), false, "Work editor starts collapsed");
+  await workEditor.locator("summary").click();
+  await workEditor.locator(`input[type=checkbox][value="${admin.id}"]`).uncheck();
   await page.getByRole("button", { name: "บันทึกการแก้ไข" }).click();
   await page.getByText("กรุณาเลือกผู้รับผิดชอบอย่างน้อยหนึ่งคน", { exact: true }).waitFor({ timeout: 10000 });
   console.log("PASS: validation feedback returns and releases the submit button");
-  await page.locator(`input[name=assigneeIds][value="${admin.id}"]`).check();
+  await workEditor.locator(`input[type=checkbox][value="${admin.id}"]`).check();
   await page.locator("input[name=title]").fill(prefix + " edited");
   await page.getByRole("button", { name: "บันทึกการแก้ไข" }).click();
   await page.getByText("บันทึกการแก้ไขงานแล้ว", { exact: true }).waitFor({ timeout: 10000 });
@@ -63,15 +72,17 @@ try {
   }
   console.log("PASS: pagination beyond 250 documents and works");
   await go(page, `/incoming-documents/${source.id}`);
-  await page.locator("select[name=urgency]").selectOption("most_urgent");
-  await page.locator("input[name=attachments]").setInputFiles(Array.from({ length: 9 }, (_, i) => pdf(`sample-${i}.pdf`)));
-  await page.getByRole("button", { name: "บันทึกการแก้ไข", exact: true }).click();
+  const sourceEditor = await openDocumentEditor(page);
+  await sourceEditor.locator("select[name=urgency]").selectOption("most_urgent");
+  await sourceEditor.locator("input[name=attachments]").setInputFiles(Array.from({ length: 9 }, (_, i) => pdf(`sample-${i}.pdf`)));
+  await sourceEditor.getByRole("button", { name: "บันทึกการแก้ไข", exact: true }).click();
   await page.getByText("บันทึกการแก้ไขหนังสือเข้าแล้ว", { exact: true }).waitFor();
   const second = await adminContext.newPage();
   await Promise.all([go(page, `/incoming-documents/${source.id}`), go(second, `/incoming-documents/${source.id}`)]);
-  await page.locator("input[name=attachments]").setInputFiles(pdf("concurrent-a.pdf"));
-  await second.locator("input[name=attachments]").setInputFiles(pdf("concurrent-b.pdf"));
-  await Promise.all([page.getByRole("button", { name: "บันทึกการแก้ไข", exact: true }).click(), second.getByRole("button", { name: "บันทึกการแก้ไข", exact: true }).click()]);
+  const [pageEditor, secondEditor] = await Promise.all([openDocumentEditor(page), openDocumentEditor(second)]);
+  await pageEditor.locator("input[name=attachments]").setInputFiles(pdf("concurrent-a.pdf"));
+  await secondEditor.locator("input[name=attachments]").setInputFiles(pdf("concurrent-b.pdf"));
+  await Promise.all([pageEditor.getByRole("button", { name: "บันทึกการแก้ไข", exact: true }).click(), secondEditor.getByRole("button", { name: "บันทึกการแก้ไข", exact: true }).click()]);
   const uploadOutcome = /บันทึกการแก้ไขหนังสือเข้าแล้ว|หนังสือหนึ่งฉบับมีไฟล์แนบรวมได้ไม่เกิน 10 ไฟล์/;
   await Promise.all([page.getByText(uploadOutcome).waitFor(), second.getByText(uploadOutcome).waitFor()]);
   const [files] = await db.execute(`SELECT id,storage_key FROM incoming_document_attachments WHERE incoming_document_id=?`, [source.id]);
@@ -80,8 +91,9 @@ try {
   console.log("PASS: concurrent uploads enforce the total file quota");
   await second.close();
   await go(page, `/incoming-documents/${source.id}`);
-  await page.locator("input[name=attachments]").setInputFiles({ name: "fake.docx", mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", buffer: Buffer.from([80, 75, 3, 4, 0, 0, 0, 0]) });
-  await page.getByRole("button", { name: "บันทึกการแก้ไข", exact: true }).click();
+  const invalidFileEditor = await openDocumentEditor(page);
+  await invalidFileEditor.locator("input[name=attachments]").setInputFiles({ name: "fake.docx", mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", buffer: Buffer.from([80, 75, 3, 4, 0, 0, 0, 0]) });
+  await invalidFileEditor.getByRole("button", { name: "บันทึกการแก้ไข", exact: true }).click();
   await page.getByRole("alert").filter({ hasText: "โครงสร้างไฟล์เสีย" }).waitFor();
   const member = await browser.newContext({ viewport: { width: 390, height: 844 } });
   await member.addCookies([{ name: "ncss_session", url: base, value: cookie(userId) }]);
@@ -94,7 +106,7 @@ try {
   const memberPage = await member.newPage();
   await memberPage.goto(base + "/teacher", { waitUntil: "networkidle" });
   await memberPage.locator("dialog[open]").getByText(prefix + " edited", { exact: true }).waitFor();
-  await memberPage.getByRole("button", { name: "ปิดประกาศวันนี้", exact: true }).last().click();
+  await memberPage.getByRole("button", { name: "ปิดสำหรับวันนี้", exact: true }).last().click();
   await memberPage.waitForFunction(() => !document.querySelector("dialog[open]"));
   await memberPage.reload({ waitUntil: "networkidle" });
   assert.equal(await memberPage.locator("dialog[open]").getByText(prefix + " edited", { exact: true }).count(), 0);

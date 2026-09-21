@@ -1,0 +1,46 @@
+/* B semantic tokens. Isolated from production until the integration milestone. */
+:root {
+  --cw-canvas: #eef1fc;
+  --cw-surface: #ffffff;
+  --cw-ink: #182238;
+  --cw-muted: #56627a;
+  --cw-primary: #3454cf;
+  --cw-primary-hover: #2542b0;
+  --cw-selected: #e9efff;
+  --cw-brand: #b64613;
+  --cw-danger: #b4233c;
+  --cw-danger-hover: #8f1830;
+  --cw-danger-soft: #fff0f2;
+  --cw-success: #087347;
+  --cw-success-soft: #e6f5ef;
+  --cw-warning: #875400;
+  --cw-warning-soft: #fff3da;
+  --cw-info: #155e75;
+  --cw-info-soft: #e2f5fa;
+  --cw-leave: #075985;
+  --cw-leave-soft: #e5f3ff;
+  --cw-official: #653a99;
+  --cw-official-soft: #f1eafa;
+  --cw-review: #914208;
+  --cw-review-soft: #fff0df;
+  --cw-border: #e6eaf3;
+  --cw-input-border: #8997b1;
+  --cw-stripe: #f8faff;
+  --cw-hover: #edf1ff;
+  --cw-radius-control: 10px;
+  --cw-radius-inset: 12px;
+  --cw-radius-panel: 16px;
+  --cw-shadow-panel: 0 6px 24px rgb(35 54 114 / 7%);
+  --cw-shadow-popover: 0 12px 36px rgb(24 34 56 / 14%);
+  --cw-shadow-dialog: 0 18px 70px rgb(24 34 56 / 20%);
+  --cw-motion-fast: 160ms;
+  --ink: var(--cw-ink);
+  --muted: var(--cw-muted);
+  --primary: var(--cw-primary);
+  --soft: var(--cw-selected);
+  --orange: var(--cw-brand);
+  --green: var(--cw-success);
+  --amber: var(--cw-warning);
+  --line: var(--cw-border);
+  --elevation: var(--cw-shadow-panel);
+}

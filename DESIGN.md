@@ -1,7 +1,27 @@
 ---
 name: NCSS 2026
-description: ระบบสารสนเทศโรงเรียนพื้นเทาอ่อนอ่านง่าย ใช้สีประจำโรงเรียนแดง-ส้มกับ action และสถานะสำคัญ
+description: NCSS 2026 — Campus Workspace B for the authenticated shell, role home pages and Milestone 5 screen reports; legacy red defaults remain outside that scope.
 colors:
+  campus-background: "#eef1fc"
+  campus-foreground: "#182238"
+  campus-primary: "#3454cf"
+  campus-primary-foreground: "#ffffff"
+  campus-muted: "#eef1f7"
+  campus-muted-foreground: "#56627a"
+  campus-accent: "#e9efff"
+  campus-accent-foreground: "#2542b0"
+  campus-brand-soft-hover: "#dce5ff"
+  campus-brand-border: "#c3cff5"
+  campus-border: "#e6eaf3"
+  campus-input: "#8997b1"
+  campus-destructive: "#b4233c"
+  campus-destructive-hover: "#8f1830"
+  campus-table-header: "#edf1f8"
+  campus-table-row-stripe: "#f8faff"
+  campus-table-row-hover: "#edf1ff"
+  chart-axis: "#56627a"
+  chart-grid: "#e6eaf3"
+  chart-hover: "#edf1ff"
   background: "#f3f6fa"
   foreground: "#182033"
   card: "#ffffff"
@@ -45,6 +65,8 @@ typography:
     lineHeight: 1.4
     letterSpacing: "0"
 rounded:
+  campus-panel: "16px"
+  campus-control: "10px"
   sm: "4px"
   md: "8px"
   lg: "12px"
@@ -56,6 +78,13 @@ spacing:
   lg: "24px"
   xl: "32px"
 components:
+  campus-panel:
+    backgroundColor: "{colors.card}"
+    textColor: "{colors.campus-foreground}"
+    rounded: "{rounded.campus-panel}"
+  campus-desktop-navigation-item:
+    rounded: "{rounded.campus-control}"
+    padding: "8px 20px"
   button-primary:
     backgroundColor: "{colors.primary}"
     textColor: "{colors.primary-foreground}"
@@ -82,6 +111,46 @@ components:
 ---
 
 # Design System: NCSS 2026
+
+## Campus Workspace B — phased production implementation
+
+The user approved direction B and the Milestone 3 catalog. Milestones 4–5 implement that world in the authenticated shell, role home pages and screen reports on Local; this is not a claim that the whole application redesign or release is complete. The prototype remains a separate mock-data reference, not production business logic.
+
+### Scope and authority
+
+- `src/app/campus-workspace.css` scopes B overrides to `.campus-workspace`; `src/app/globals.css` retains the legacy `:root` defaults and maps semantic utilities through `@theme inline`.
+- Frontmatter keys prefixed `campus-` describe that scoped implementation. Unprefixed tokens and the legacy sections below describe the retained defaults, not the blue authenticated shell. White cards/surfaces and Kanit remain shared.
+- Login and routes outside the authenticated shell retain the legacy red identity. Print has its own white-background/hidden-navigation rules; it has not received a full redesign.
+- Screen reports now use the B report header, filter, summary, table and chart foundations. Print/PDF remains separately governed. Tasks, profiles and operational forms inherit B tokens and navigation, but their detailed redesign is deferred to Milestone 6.
+- `prototypes/campus-workspace/DESIGN.md` records the approved prototype. Production CSS is authoritative for implemented values: for example, production active tint is `campus-accent`, rather than assuming every prototype value was copied unchanged.
+
+### Visual rules
+
+Campus B uses cobalt primary actions and focus, a light lavender canvas, dark blue-black text, muted blue-gray supporting text, and white working surfaces. Danger is distinct from primary action: `campus-destructive` is the destructive fill and `campus-destructive-hover` is its darker hover. Existing attendance/status meanings remain intact; never recolor every status as brand blue.
+
+Report charts consume semantic CSS variables through `reportChartTheme`; they do not own raw palette literals. Axes, grids and hover use neutral Campus B tokens while attendance/SDQ series preserve status meaning. Every graph states its unit, and standalone KPI values display a visible unit unless the value already contains a percentage.
+
+Charts below the initial viewport or inside a collapsed disclosure defer their Recharts code until they approach the viewport. Their loading state reserves the same computed height as the rendered chart so deferred loading does not cause layout shift; chart data and text summaries remain available from the server-rendered page.
+
+Keep Kanit through the existing `--font-kanit`/sans mapping; the prototype heading scale is not a new global type override. The home summary uses 14px labels and 24px semibold, tabular figures. Scoped panels use the soft shadow `0 6px 24px rgb(35 54 114 / 7%)`. Home panels, summary and disclosures have 16px corners; desktop navigation controls have 10px corners. These do not imply that every inherited report card or form control has already changed radius. Retain readable fields, visible focus and existing reduced-motion support; do not add glass, gradients or decorative texture.
+
+Motion in Campus Workspace explains state instead of decorating page load. Centered dialogs arrive through a short depth transition, while navigation and editing sheets move from the right edge that owns them. Routine controls acknowledge a press within 120ms. Entrances stay within 160–220ms, use no new runtime dependency, and collapse to effectively zero duration under `prefers-reduced-motion: reduce`. Do not add repeated card entrances, scroll reveals, bounce, or motion that delays daily work.
+
+PWA updates activate in the background without showing a technical update prompt or forcing the current page to reload. Present only actionable connection state in one compact status surface above mobile navigation, with plain-language consequences and a direct recovery action. Cache only versioned application assets and the public offline fallback; never store authenticated HTML, API responses, student data, reports, or submitted form data for offline use.
+
+### Shell and responsive behavior
+
+The white header is sticky. At 1024px and above, navigation is horizontal in the header; below that breakpoint it is fixed to the bottom with safe-area padding and an all-menu dialog. This production breakpoint differs from the prototype's 900px breakpoint. The container is capped at 90rem with fluid 1rem–2.5rem side padding. Summary cells change from two to four columns at 640px.
+
+`WorkspaceHeaderMetrics` measures the actual header height with `ResizeObserver` and shares `--campus-header-height` with sticky consumers; CSS heights are fallbacks, not fixed assumptions for enlarged text. Sticky submenus/editors sit below the measured shell. Mobile page-bottom actions and content reserve space above navigation; dialog footers keep their own top-layer bottom edge. Home daily-operation lists use normal page scrolling rather than a nested scroll region.
+
+### Milestone boundaries
+
+Role home pages prioritize each role's existing work: teacher recording/check-in, student actions, and administrative summaries with access to complete lists. Screen reports use full-row zebra stripes, right-aligned tabular numeric columns, horizontally scrollable wide tables without nested vertical page traps, grouped headings where units differ, and compact mobile representations. Preserve authorization, data contracts, server actions, status calculations and all existing business states. Do not import prototype delays, mock data or demonstration controls. See `docs/ui-overhaul-milestone-4.md` and `docs/ui-overhaul-milestone-5.md` for implementation and QA status; acceptance/release is a separate decision.
+
+## Legacy defaults — outside the Campus Workspace scope
+
+The following retained guidance applies to the legacy identity. Where an authenticated surface inherits B tokens, the scoped rules above take precedence; component-specific redesign remains phased.
 
 ## 1. Overview
 
@@ -133,6 +202,6 @@ Motion ใช้เพื่อ feedback เท่านั้น: hover ยก�
 - ค่า token ที่ถูกใช้งานจริงอยู่ที่ `src/app/globals.css` ภายใต้ `:root` และ `@theme inline` เอกสารนี้เป็นคำอธิบายเชิงนโยบาย ไม่ควรสร้างสีใหม่ใน component โดยไม่เพิ่ม token ก่อน
 - shell และ component หลักต้องใช้ semantic token เช่น `bg-card`, `bg-surface`, `text-muted-foreground`, `text-brand` และ `ring-brand-border` เพื่อให้เปลี่ยนธีมได้จากจุดเดียว
 - ตารางรายงานทุกชนิดใช้แถวขาว–เทาสลับกัน (`--table-row-stripe`) และ hover (`--table-row-hover`) โดยให้สีทั้งแถวสอดคล้องกัน ไม่ลงสีเฉพาะ cell
-- ปฏิทินมีข้อยกเว้นด้านความหนาแน่น: ชื่อกิจกรรมบนจอเล็กใช้ตัวอักษร 9px และตัดบรรทัดเพื่อให้เห็นหลายงานในวันเดียว รายละเอียดเต็มต้องเปิดอ่านได้จาก drawer/detail view ไม่ควรแก้ด้วยการขยายทั้ง grid
+- ปฏิทินมีข้อยกเว้นด้านความหนาแน่น: ชื่อกิจกรรมบนจอเล็กใช้ตัวอักษร 9px และบนจอกว้างใช้ 11px พร้อมตัดบรรทัดเพื่อให้เห็นหลายงานในวันเดียว ปุ่มกดคงขนาดสัมผัสอย่างน้อย 44px บนมือถือ และชื่อเต็มอ่านได้จากรายละเอียด/รายการทั้งหมด ไม่ควรแก้ด้วยการขยายทั้ง grid
 - สี `#0284C7` เป็น semantic info ที่สงวนไว้สำหรับ “ขออนุญาตเข้าสาย” ในกราฟและรายละเอียด ไม่ใช่สี brand ใหม่
 - การปรับ design รอบถัดไปต้องแก้ token และเอกสารนี้พร้อมกัน แล้วตรวจ responsive, focus, reduced-motion และ contrast ก่อนนำไปใช้ในทุกบทบาท

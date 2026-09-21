@@ -26,7 +26,9 @@ test("admin can verify every pending attendance row from the complete report", (
 
   assert.match(source, /verifyTeacherAttendanceFromForm/);
   assert.match(source, /name="attendanceId"/);
-  assert.match(source, />\s*ตรวจสอบแล้ว\s*</);
+  assert.match(source, />\s*ยืนยันการตรวจสอบ\s*</);
+  assert.match(source, /<details className="rounded-lg border bg-card">/);
+  assert.match(source, /เปิดเครื่องมือแก้ไข/);
 });
 
 test("staff-attendance rosters exclude executives who do not check in", () => {
@@ -64,5 +66,5 @@ test("monthly student exports and print views ignore draft attendance sessions",
 
 test("individual attendance report keeps authorized late visible as its own metric", () => {
   const source = readSource("src/app/(dashboard)/reports/attendance/students/[studentId]/page.tsx");
-  assert.match(source, /label: "ขออนุญาตเข้าสาย", value: count\(\["ขออนุญาตเข้าสาย"\]\)/);
+  assert.match(source, /label: "ขออนุญาตเข้าสาย",[^}\n]*value: count\(\["ขออนุญาตเข้าสาย"\]\)/);
 });

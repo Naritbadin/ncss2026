@@ -69,10 +69,10 @@ export function AttendanceSchoolOverview({ classroomId, date, focus, rooms }: Pr
             </p>
           </div>
           <dl className="grid gap-px bg-border sm:grid-cols-2 lg:grid-cols-4">
-            <OverviewStat label="นักเรียนทั้งหมด" value={totals.totalStudents} />
-            <OverviewStat label="บันทึกผลแล้ว" value={totals.recorded} />
-            <OverviewStat label="ขออนุญาตเข้าสาย" value={totals.authorizedLate} />
-            <OverviewStat label="ขาด / สาย" tone={totals.absent + totals.late > 0 ? "warning" : "neutral"} value={`${totals.absent} / ${totals.late}`} />
+            <OverviewStat label="นักเรียนทั้งหมด" unit="คน" value={totals.totalStudents} />
+            <OverviewStat label="บันทึกผลแล้ว" unit="คน" value={totals.recorded} />
+            <OverviewStat label="ขออนุญาตเข้าสาย" unit="คน" value={totals.authorizedLate} />
+            <OverviewStat label="ขาด / สาย" tone={totals.absent + totals.late > 0 ? "warning" : "neutral"} unit="คน" value={`${totals.absent} / ${totals.late}`} />
           </dl>
         </div>
       </div>
@@ -110,7 +110,7 @@ export function AttendanceSchoolOverview({ classroomId, date, focus, rooms }: Pr
             ))}
           </div>
           <div className="hidden overflow-hidden rounded-xl border bg-card md:block">
-            <Table className="min-w-[700px]" containerClassName="max-h-[36rem]" scrollLabel={`ตาราง${focusLabels[focus]}`}>
+            <Table className="min-w-[700px]" scrollLabel={`ตาราง${focusLabels[focus]}`}>
               <caption className="sr-only">{focusLabels[focus]} เรียงตามระดับชั้นและเลขห้อง</caption>
               <TableHeader>
                 <TableRow>
@@ -126,7 +126,7 @@ export function AttendanceSchoolOverview({ classroomId, date, focus, rooms }: Pr
                 {focusedRooms.map((room) => {
                   const selected = Number(room.id) === classroomId;
                   return (
-                    <TableRow className={cn("group", selected && "bg-brand-soft/60")} key={room.id}>
+                    <TableRow className={cn("group", selected && "!bg-brand-soft/60")} key={room.id}>
                       <TableCell className="sticky left-0 z-[5] bg-inherit font-semibold">{room.name}</TableCell>
                       <TableCell><RoomStatus room={room} /></TableCell>
                       <TableCell className="text-right tabular-nums">{roomRecordedCount(room)}/{Number(room.student_count)}</TableCell>
@@ -171,12 +171,15 @@ export function AttendanceSchoolOverview({ classroomId, date, focus, rooms }: Pr
   );
 }
 
-function OverviewStat({ label, tone = "neutral", value }: { label: string; tone?: "danger" | "neutral" | "warning"; value: number | string }) {
+function OverviewStat({ label, tone = "neutral", unit, value }: { label: string; tone?: "danger" | "neutral" | "warning"; unit: string; value: number | string }) {
   const valueClass = tone === "danger" ? "text-rose-800" : tone === "warning" ? "text-amber-800" : "text-foreground";
   return (
     <div className="bg-card p-4 sm:p-5">
       <dt className="text-sm text-muted-foreground">{label}</dt>
-      <dd className={cn("mt-1 text-2xl font-semibold tabular-nums", valueClass)}>{typeof value === "number" ? value.toLocaleString("th-TH") : value}</dd>
+      <dd className={cn("mt-1 text-2xl font-semibold tabular-nums", valueClass)}>
+        {typeof value === "number" ? value.toLocaleString("th-TH") : value}
+        <span className="ml-1 text-sm font-medium text-muted-foreground">{unit}</span>
+      </dd>
     </div>
   );
 }
@@ -186,7 +189,7 @@ function RoomLink({ classroomId, date, focus, room }: Omit<Props, "rooms"> & { r
   return (
     <Link
       aria-current={selected ? "location" : undefined}
-      className={cn("block min-h-20 p-4 transition-colors odd:bg-card even:bg-table-row-stripe hover:bg-table-row-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring", selected && "bg-brand-soft/60")}
+      className={cn("block min-h-20 p-4 transition-colors odd:bg-card even:bg-table-row-stripe hover:bg-table-row-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring", selected && "!bg-brand-soft/60")}
       href={`?view=daily&date=${date}&classroomId=${room.id}&focus=${focus}#room-detail`}
     >
       <div className="flex items-start justify-between gap-3">

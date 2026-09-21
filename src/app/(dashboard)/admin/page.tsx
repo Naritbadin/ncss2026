@@ -1,5 +1,5 @@
 import type { RowDataPacket } from "mysql2";
-import { AlertCircle, CalendarDays, CheckCircle2, ClipboardCheck, Search, ShieldCheck, Upload, UserRoundCheck, UsersRound } from "lucide-react";
+import { AlertCircle, CalendarDays, CheckCircle2, ClipboardCheck, Search, ShieldCheck, Upload, UserRoundCheck } from "lucide-react";
 import Link from "next/link";
 
 import { verifyTeacherAttendanceFromForm } from "@/actions/attendance";
@@ -16,7 +16,6 @@ import {
 } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
-import { MetricStrip } from "@/components/ui/metric-strip";
 import { PageHeader } from "@/components/ui/page-header";
 import { Select } from "@/components/ui/select";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -286,22 +285,169 @@ export default async function AdminPage() {
         : "งานตรวจวันนี้เรียบร้อย";
 
   return (
-    <div className="space-y-8">
+    <div className="campus-home">
       <PageHeader
         actions={
           <>
-            <Button asChild variant="outline"><Link href="/admin/student-care">จัดการดูแลนักเรียน</Link></Button>
-            <Button asChild variant="outline"><Link href="/admin/data-health">ตรวจสุขภาพข้อมูล</Link></Button>
-            <Button asChild variant="outline"><Link href="/admin/passwords">รีเซ็ตรหัสผ่านครู</Link></Button>
+            <Button asChild><Link href="#staff-verification">ตรวจรายการลงเวลา</Link></Button>
           </>
         }
         description={<span className="inline-flex items-center gap-2"><CalendarDays className="h-4 w-4" aria-hidden="true" />{formatThaiDate(today)} · งานต่อไปที่ควรทำ: {priorityAction}</span>}
         title="ตรวจงานวันนี้"
       />
 
-      <WorkHomePanel items={schoolWork} />
+      <dl className="campus-summary" aria-label="ความคืบหน้าวันนี้">
+        <div><dt>ห้องเช็กชื่อแล้ว</dt><dd>{Number(roomStats.submitted_rooms ?? 0)} <span className="text-sm font-normal text-muted-foreground">/ {Number(roomStats.total_rooms ?? 0)} ห้อง</span></dd></div>
+        <div><dt>บุคลากรลงข้อมูลแล้ว</dt><dd>{Number(staffStats.checked_in ?? 0)} <span className="text-sm font-normal text-muted-foreground">/ {Number(staffStats.active_staff ?? 0)} คน</span></dd></div>
+        <div><dt>ยังไม่ลงเวลา</dt><dd>{missingCheckin} <span className="text-sm font-normal text-muted-foreground">คน</span></dd></div>
+        <div><dt><a className="inline-flex min-h-11 items-center text-brand underline underline-offset-4" href="#staff-verification">รายการรอตรวจสอบ</a></dt><dd>{unverified} <span className="text-sm font-normal text-muted-foreground">รายการ</span></dd></div>
+      </dl>
 
-      <section aria-labelledby="admin-inbox-title" className="space-y-3">
+      <DailyOperationsOverview date={today} rooms={rooms} staff={staffOverview} />
+
+      <Card className="overflow-hidden" id="staff-verification">
+        <CardHeader className="border-b bg-surface-strong">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <CardTitle className="flex items-center gap-2 text-lg">
+              <UserRoundCheck className="h-5 w-5" aria-hidden="true" />
+              ข้อยกเว้นการลงเวลาที่ต้องตรวจ
+            </CardTitle>
+            <Button asChild size="sm" variant="outline">
+              <Link href={`/reports/staff?view=daily&date=${today}&filter=unverified#staff-list`}>ดูรายการรอตรวจทั้งหมด</Link>
+            </Button>
+          </div>
+          <CardDescription>
+            แสดงสูงสุด 8 คนที่ยังไม่ลงเวลาหรือยังไม่ผ่านการยืนยัน
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="pt-5 sm:pt-6">
+          <StaffVerificationMobileList teachers={verificationRows} />
+          <div className="hidden overflow-hidden rounded-md border lg:block">
+            <Table className="min-w-[760px]" scrollLabel="ข้อยกเว้นการลงเวลาบุคลากร">
+              <TableHeader>
+                <TableRow>
+                  <TableHead>ครู/บุคลากร</TableHead>
+                  <TableHead>เวลาเข้า</TableHead>
+                  <TableHead>เวลาออก</TableHead>
+                  <TableHead>สถานะ</TableHead>
+                  <TableHead className="text-right">การตรวจสอบ</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {verificationRows.length === 0 ? (
+                  <TableRow>
+                    <TableCell className="text-muted-foreground" colSpan={5}>
+                      ไม่มีรายการลงเวลาที่ต้องตรวจเพิ่มเติม
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  verificationRows.map((teacher) => (
+                    <TableRow key={teacher.user_id}>
+                      <TableCell>
+                        <p className="font-medium">
+                          {teacher.prefix}{teacher.firstname} {teacher.lastname}
+                        </p>
+                        <p className="text-xs text-muted-foreground">{teacher.username}</p>
+                      </TableCell>
+                      <TableCell>{teacher.time_in ?? "-"}</TableCell>
+                      <TableCell>{teacher.time_out ?? "-"}</TableCell>
+                      <TableCell><StatusBadge status={teacher.status} /></TableCell>
+                      <TableCell className="text-right">
+                        {teacher.is_verified ? (
+                          <span className="inline-flex items-center gap-2 text-sm font-medium text-emerald-700">
+                            <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                            ตรวจสอบแล้ว
+                          </span>
+                        ) : teacher.attendance_id ? (
+                          <InlineActionForm action={verifyTeacherAttendanceFromForm} successMessage="">
+                            <input name="attendanceId" type="hidden" value={teacher.attendance_id} />
+                            <SubmitButton pendingText="กำลังตรวจสอบ" size="sm">
+                              ตรวจสอบแล้ว
+                            </SubmitButton>
+                          </InlineActionForm>
+                        ) : (
+                          <StatusBadge status="ยังไม่ลงเวลา" />
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </div>
+        </CardContent>
+      </Card>
+
+      <WorkHomePanel items={schoolWork} />
+      <details className="campus-disclosure">
+        <summary>ห้องที่ยังไม่เช็กชื่อและกิจกรรมวันนี้</summary>
+        <div className="campus-disclosure-body"><div className="grid gap-4 xl:grid-cols-[1.2fr_0.8fr]">
+        <section className="scroll-mt-24 space-y-4" aria-labelledby="missing-rooms-title">
+          <header>
+            <h2 className="flex items-center gap-2 text-lg font-semibold" id="missing-rooms-title">
+              <ClipboardCheck className="h-5 w-5" />
+              ห้องที่ยังไม่เช็คชื่อ
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">แสดงสูงสุด 8 ห้องแรกที่ยังไม่ส่งข้อมูลวันนี้</p>
+          </header>
+            {missingRoomRows.length ? (
+              <div className="grid gap-3 sm:grid-cols-2">
+                {missingRoomRows.map((room) => (
+                  <Link
+                    className="panel-surface interactive-lift rounded-md p-4 hover:bg-table-row-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    href={`/homeroom?classroomId=${room.classroom_id}&date=${today}`}
+                    key={room.classroom_id}
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <p className="font-semibold">{room.name}</p>
+                      <StatusBadge status="ยังไม่ยืนยัน" />
+                    </div>
+                    <p className="mt-1 text-sm text-muted-foreground">นักเรียน {Number(room.student_count)} คน</p>
+                  </Link>
+                ))}
+              </div>
+            ) : (
+              <EmptyState
+                icon={CheckCircle2}
+                title="ทุกห้องส่งข้อมูลแล้ว"
+                description="วันนี้ไม่มีห้องที่ค้างการเช็คชื่อ"
+              />
+            )}
+        </section>
+
+        <section className="space-y-4" aria-labelledby="today-events-title">
+          <header>
+            <h2 className="flex items-center gap-2 text-lg font-semibold" id="today-events-title">
+              <CalendarDays className="h-5 w-5" />
+              กิจกรรมวันนี้
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">ข้อมูลจากปฏิทินโรงเรียน</p>
+          </header>
+            {events.length ? (
+              <div className="panel-surface divide-y rounded-lg px-4">
+                {events.map((event, index) => (
+                  <div className="py-3" key={`${event.title}-${index}`}>
+                    <p className="font-medium">{event.title}</p>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      {event.start_time ?? "ทั้งวัน"} · {event.event_type}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <EmptyState
+                icon={CalendarDays}
+                title="ยังไม่มีกิจกรรมวันนี้"
+                description="เพิ่มกิจกรรมได้จากเมนูปฏิทินโรงเรียน"
+                action={<Button asChild variant="outline"><Link href="/calendar">เปิดปฏิทิน</Link></Button>}
+              />
+            )}
+        </section>
+      </div></div>
+      </details>
+      <details className="campus-disclosure">
+        <summary>เครื่องมือธุรการและลำดับงาน</summary>
+        <div className="campus-disclosure-body space-y-6"><section aria-labelledby="admin-inbox-title" className="space-y-3">
         <div>
           <h2 className="text-xl font-semibold" id="admin-inbox-title">กล่องงานธุรการ</h2>
           <p className="mt-1 text-sm text-muted-foreground">เริ่มจากงานค้าง ค้นหาคนที่ต้องแก้ แล้วจึงตรวจหรือนำเข้าข้อมูล</p>
@@ -386,153 +532,8 @@ export default async function AdminPage() {
             description={unverified ? `มี ${unverified} รายการที่รอธุรการตรวจสอบ` : "ไม่มีรายการลงเวลาที่รอการตรวจสอบ"}
           />
         </div>
-      </section>
-
-      <MetricStrip items={[
-        { href: "/reports/attendance", icon: ClipboardCheck, label: "ห้องที่ยังไม่เช็คชื่อ", tone: "warning", value: missingRooms.toLocaleString("th-TH") },
-        { href: "/reports/staff", icon: UsersRound, label: "บุคลากรยังไม่ลงเวลา", tone: "danger", value: missingCheckin.toLocaleString("th-TH") },
-        { href: "#staff-verification", icon: ShieldCheck, label: "รายการรอตรวจสอบ", tone: "info", value: unverified.toLocaleString("th-TH") },
-        { href: "/calendar", icon: CalendarDays, label: "กิจกรรมวันนี้", tone: "success", value: events.length.toLocaleString("th-TH") },
-      ]} />
-
-      <DailyOperationsOverview date={today} rooms={rooms} staff={staffOverview} />
-
-      <div className="grid gap-4 xl:grid-cols-[1.2fr_0.8fr]">
-        <section className="scroll-mt-24 space-y-4" aria-labelledby="missing-rooms-title">
-          <header>
-            <h2 className="flex items-center gap-2 text-lg font-semibold" id="missing-rooms-title">
-              <ClipboardCheck className="h-5 w-5" />
-              ห้องที่ยังไม่เช็คชื่อ
-            </h2>
-            <p className="mt-1 text-sm text-muted-foreground">แสดงสูงสุด 8 ห้องแรกที่ยังไม่ส่งข้อมูลวันนี้</p>
-          </header>
-            {missingRoomRows.length ? (
-              <div className="grid gap-3 sm:grid-cols-2">
-                {missingRoomRows.map((room) => (
-                  <Link
-                    className="panel-surface interactive-lift rounded-md p-4 hover:bg-table-row-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    href={`/homeroom?classroomId=${room.classroom_id}&date=${today}`}
-                    key={room.classroom_id}
-                  >
-                    <div className="flex items-center justify-between gap-3">
-                      <p className="font-semibold">{room.name}</p>
-                      <StatusBadge status="ยังไม่ยืนยัน" />
-                    </div>
-                    <p className="mt-1 text-sm text-muted-foreground">นักเรียน {Number(room.student_count)} คน</p>
-                  </Link>
-                ))}
-              </div>
-            ) : (
-              <EmptyState
-                icon={CheckCircle2}
-                title="ทุกห้องส่งข้อมูลแล้ว"
-                description="วันนี้ไม่มีห้องที่ค้างการเช็คชื่อ"
-              />
-            )}
-        </section>
-
-        <section className="space-y-4" aria-labelledby="today-events-title">
-          <header>
-            <h2 className="flex items-center gap-2 text-lg font-semibold" id="today-events-title">
-              <CalendarDays className="h-5 w-5" />
-              กิจกรรมวันนี้
-            </h2>
-            <p className="mt-1 text-sm text-muted-foreground">ข้อมูลจากปฏิทินโรงเรียน</p>
-          </header>
-            {events.length ? (
-              <div className="panel-surface divide-y rounded-lg px-4">
-                {events.map((event, index) => (
-                  <div className="py-3" key={`${event.title}-${index}`}>
-                    <p className="font-medium">{event.title}</p>
-                    <p className="mt-1 text-sm text-muted-foreground">
-                      {event.start_time ?? "ทั้งวัน"} · {event.event_type}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <EmptyState
-                icon={CalendarDays}
-                title="ยังไม่มีกิจกรรมวันนี้"
-                description="เพิ่มกิจกรรมได้จากเมนูปฏิทินโรงเรียน"
-                action={<Button asChild variant="outline"><Link href="/calendar">เปิดปฏิทิน</Link></Button>}
-              />
-            )}
-        </section>
-      </div>
-
-      <Card className="overflow-hidden" id="staff-verification">
-        <CardHeader className="border-b bg-surface-strong">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-            <CardTitle className="flex items-center gap-2 text-lg">
-              <UserRoundCheck className="h-5 w-5" aria-hidden="true" />
-              ข้อยกเว้นการลงเวลาที่ต้องตรวจ
-            </CardTitle>
-            <Button asChild size="sm" variant="outline">
-              <Link href={`/reports/staff?view=daily&date=${today}&filter=unverified#staff-list`}>ดูรายการรอตรวจทั้งหมด</Link>
-            </Button>
-          </div>
-          <CardDescription>
-            แสดงสูงสุด 8 คนที่ยังไม่ลงเวลาหรือยังไม่ผ่านการยืนยัน
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="pt-5 sm:pt-6">
-          <StaffVerificationMobileList teachers={verificationRows} />
-          <div className="hidden overflow-hidden rounded-md border lg:block">
-            <Table className="min-w-[760px]" scrollLabel="ข้อยกเว้นการลงเวลาบุคลากร">
-              <TableHeader>
-                <TableRow>
-                  <TableHead>ครู/บุคลากร</TableHead>
-                  <TableHead>เวลาเข้า</TableHead>
-                  <TableHead>เวลาออก</TableHead>
-                  <TableHead>สถานะ</TableHead>
-                  <TableHead className="text-right">การตรวจสอบ</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {verificationRows.length === 0 ? (
-                  <TableRow>
-                    <TableCell className="text-muted-foreground" colSpan={5}>
-                      ไม่มีรายการลงเวลาที่ต้องตรวจเพิ่มเติม
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  verificationRows.map((teacher) => (
-                    <TableRow key={teacher.user_id}>
-                      <TableCell>
-                        <p className="font-medium">
-                          {teacher.prefix}{teacher.firstname} {teacher.lastname}
-                        </p>
-                        <p className="text-xs text-muted-foreground">{teacher.username}</p>
-                      </TableCell>
-                      <TableCell>{teacher.time_in ?? "-"}</TableCell>
-                      <TableCell>{teacher.time_out ?? "-"}</TableCell>
-                      <TableCell><StatusBadge status={teacher.status} /></TableCell>
-                      <TableCell className="text-right">
-                        {teacher.is_verified ? (
-                          <span className="inline-flex items-center gap-2 text-sm font-medium text-emerald-700">
-                            <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                            ตรวจสอบแล้ว
-                          </span>
-                        ) : teacher.attendance_id ? (
-                          <InlineActionForm action={verifyTeacherAttendanceFromForm} successMessage="">
-                            <input name="attendanceId" type="hidden" value={teacher.attendance_id} />
-                            <SubmitButton pendingText="กำลังตรวจสอบ" size="sm">
-                              ตรวจสอบแล้ว
-                            </SubmitButton>
-                          </InlineActionForm>
-                        ) : (
-                          <StatusBadge status="ยังไม่ลงเวลา" />
-                        )}
-                      </TableCell>
-                    </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
-          </div>
-        </CardContent>
-      </Card>
+      </section></div>
+      </details>
     </div>
   );
 }

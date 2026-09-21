@@ -10,7 +10,9 @@ loadEnvConfig(process.cwd());
 
 if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is required");
 const configured = process.env.UPLOAD_ROOT?.trim()
-  || (process.env.NODE_ENV === "production" ? "/opt/ncss2026/shared/uploads" : ".local/uploads");
+  || (process.env.NODE_ENV === "production" && process.platform !== "win32"
+    ? "/opt/ncss2026/shared/uploads"
+    : ".local/uploads");
 const root = isAbsolute(configured) ? resolve(configured) : resolve(process.cwd(), configured);
 const connection = await mysql.createConnection(process.env.DATABASE_URL);
 

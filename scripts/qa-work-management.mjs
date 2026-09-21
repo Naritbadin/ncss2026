@@ -64,6 +64,11 @@ try {
   await page.goto(`${baseUrl}/work/${workItemId}`, { waitUntil: "networkidle" });
   await page.getByRole("heading", { name: title, level: 1 }).waitFor();
   await closePopup(page);
+  const workEditor = page.locator("details").filter({ hasText: "แก้ไขรายละเอียดและผู้รับผิดชอบ" });
+  if (await workEditor.evaluate((element) => element.open)) throw new Error("QA_WORK_EDITOR_OPEN_BY_DEFAULT");
+  await workEditor.locator("summary").click();
+  await workEditor.getByRole("button", { name: "บันทึกการแก้ไข" }).waitFor();
+  await workEditor.locator("summary").click();
   await page.getByRole("button", { name: "ทำเครื่องหมายว่าสำเร็จ" }).click();
   await page.getByText("ซ่อนจากหน้าแรกและปฏิทินแล้ว").waitFor();
   await page.goto(`${baseUrl}/work/archive?q=${encodeURIComponent(title)}`, { waitUntil: "networkidle" });

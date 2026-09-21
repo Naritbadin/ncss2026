@@ -2,10 +2,11 @@ import { mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, resolve } from "node:path";
 
 import { safeProfileImageStorageKey } from "./profile-image-policy.ts";
+import { defaultUploadRoot } from "./upload-root.ts";
 
 export function profileImageUploadRoot() {
   const configured = process.env.UPLOAD_ROOT?.trim()
-    || (process.env.NODE_ENV === "production" ? "/opt/ncss2026/shared/uploads" : ".local/uploads");
+    || defaultUploadRoot();
   return isAbsolute(configured) ? resolve(configured) : resolve(process.cwd(), configured);
 }
 

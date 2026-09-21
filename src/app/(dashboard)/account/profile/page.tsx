@@ -4,7 +4,6 @@ import {
   BadgeCheck,
   BriefcaseBusiness,
   GraduationCap,
-  Hash,
   Home,
   IdCard,
   Mail,
@@ -16,6 +15,7 @@ import {
 import { updateOwnStaffProfileAction } from "@/actions/people-results";
 import { ActionStateForm } from "@/components/action-state-form";
 import { DetailsToggleButton } from "@/components/details-toggle-button";
+import { ProfileDefinitionList as DefinitionList, ProfileSection, ProfileSummaryItem as SummaryItem } from "@/components/profile-display";
 import { ProfileEditPanel } from "@/components/profile-edit-panel";
 import { ProfileImageEditor } from "@/components/profile-image-editor";
 import { ProfilePhoto } from "@/components/profile-photo";
@@ -186,18 +186,17 @@ export default async function AccountProfilePage() {
       <PageHeader
         actions={<DetailsToggleButton targetId="profile-form">แก้ไขข้อมูล</DetailsToggleButton>}
         description="ตรวจสอบและอัปเดตข้อมูลบุคลากรของตนเอง ข้อมูลที่บันทึกจะใช้กับแฟ้มบุคลากรและประวัติการทำงานในระบบ"
-        eyebrow="บัญชีของฉัน"
         title="โปรไฟล์ของฉัน"
       />
 
       <Card>
-        <CardContent className="flex flex-col gap-6 pt-5 sm:flex-row sm:items-start sm:p-6">
+        <CardContent className="flex flex-col items-center gap-6 pt-5 sm:flex-row sm:items-start sm:p-6">
           {user.role === "executive" ? (
             <ProfilePhoto code={employeeCode} name={fullname} personType="staff" size="lg" fit="contain" priority />
           ) : (
             <ProfileImageEditor code={employeeCode} name={fullname} personId={profile.id} personType="staff" />
           )}
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0 w-full flex-1">
             <div className="flex flex-col gap-2 lg:flex-row lg:items-start lg:justify-between">
               <div>
                 <h3 className="text-xl font-semibold">{fullname}</h3>
@@ -389,18 +388,6 @@ export default async function AccountProfilePage() {
       </ProfileEditPanel>
     </div>
   );
-}
-
-function SummaryItem({ icon: Icon, label, value }: { icon: typeof Hash; label: string; value: string }) {
-  return <div className="flex min-w-0 gap-3"><Icon className="mt-0.5 h-5 w-5 shrink-0 text-brand" /><div className="min-w-0"><p className="text-sm text-muted-foreground">{label}</p><p className="truncate font-medium">{value}</p></div></div>;
-}
-
-function ProfileSection({ children, icon: Icon, id, title }: { children: React.ReactNode; icon: typeof Hash; id: string; title: string }) {
-  return <section className="scroll-mt-24 space-y-3" id={id}><h2 className="flex items-center gap-2 text-lg font-semibold"><Icon className="h-5 w-5 text-brand" />{title}</h2>{children}</section>;
-}
-
-function DefinitionList({ items }: { items: [string, string][] }) {
-  return <dl className="divide-y overflow-hidden rounded-md border bg-white">{items.map(([label, value]) => <div className="grid gap-1 px-4 py-4 sm:grid-cols-[220px_1fr] sm:gap-4" key={label}><dt className="text-sm text-muted-foreground">{label}</dt><dd className="break-words font-medium">{value}</dd></div>)}</dl>;
 }
 
 function FormGroup({ children, id, title }: { children: React.ReactNode; id: string; title: string }) {

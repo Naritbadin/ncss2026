@@ -157,7 +157,7 @@ export default async function SdqClassroomReportPage({ params, searchParams }: P
   const pagedStudents = filteredStudents.slice(pageOffset(page, PAGE_SIZE), pageOffset(page, PAGE_SIZE) + PAGE_SIZE);
 
   return (
-    <div className="space-y-6">
+    <div className="campus-report space-y-6">
       <ReportHeader
         actions={(
           <Button asChild variant="outline">
@@ -170,10 +170,10 @@ export default async function SdqClassroomReportPage({ params, searchParams }: P
 
       <MetricStrip
         items={[
-          { label: "นักเรียนทั้งหมด", value: total },
-          { label: "นักเรียนส่งแล้ว", value: Number(summary?.student_done ?? 0) },
-          { label: "ผู้ปกครองส่งแล้ว", value: Number(summary?.parent_done ?? 0) },
-          { label: "ครูส่งแล้ว", value: Number(summary?.teacher_done ?? 0) },
+          { label: "นักเรียนทั้งหมด", unit: "คน", value: total },
+          { label: "นักเรียนส่งแล้ว", unit: "คน", value: Number(summary?.student_done ?? 0) },
+          { label: "ผู้ปกครองส่งแล้ว", unit: "คน", value: Number(summary?.parent_done ?? 0) },
+          { label: "ครูส่งแล้ว", unit: "คน", value: Number(summary?.teacher_done ?? 0) },
         ]}
       />
 
