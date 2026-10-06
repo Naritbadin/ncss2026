@@ -14,8 +14,14 @@ try {
   const [created] = await db.execute(`INSERT INTO users(username,password_hash,firstname,lastname,role) VALUES(?,?,'ทดสอบระบบ','นักศึกษาฝึกสอน','trainee')`, ["qa_trainee_" + randomBytes(8).toString("hex"), "disabled-qa-password-" + randomBytes(32).toString("hex")]);
   id = created.insertId;
   await db.execute(`INSERT INTO teachers(user_id,firstname,lastname,position_name,training_starts_on,training_ends_on) VALUES(?,'ทดสอบระบบ','นักศึกษาฝึกสอน','นักศึกษาฝึกสอน',DATE_SUB(CURRENT_DATE(),INTERVAL 1 DAY),DATE_ADD(CURRENT_DATE(),INTERVAL 7 DAY))`, [id]);
-  const [rooms] = await db.query(`SELECT c.id FROM classrooms c INNER JOIN academic_years ay ON ay.id=c.academic_year_id AND ay.is_active=1 ORDER BY c.id LIMIT 1`);
-  if (rooms[0]) await db.execute(`INSERT INTO classroom_advisors(classroom_id,teacher_user_id) VALUES(?,?)`, [rooms[0].id, id]);
+  const [rooms] = await db.query(`SELECT c.id,
+    EXISTS(SELECT 1 FROM classroom_advisors ca WHERE ca.classroom_id=c.id AND ca.is_primary=TRUE) has_primary
+    FROM classrooms c INNER JOIN academic_years ay ON ay.id=c.academic_year_id AND ay.is_active=1
+    ORDER BY has_primary DESC,c.id LIMIT 1`);
+  if (rooms[0]) await db.execute(
+    `INSERT INTO classroom_advisors(classroom_id,teacher_user_id,is_primary) VALUES(?,?,?)`,
+    [rooms[0].id, id, !rooms[0].has_primary],
+  );
   const code = await new Promise((resolve, reject) => {
     const child = spawn(process.execPath, ["scripts/qa-ui-roles.mjs"], { stdio: "inherit", env: { ...process.env, QA_ROLE: "trainee", QA_TRAINEE_ID: String(id), QA_CAPTURE: "0", QA_RELEASE_MATRIX: "1" } });
     child.on("error", reject); child.on("exit", resolve);

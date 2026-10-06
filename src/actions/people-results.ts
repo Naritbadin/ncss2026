@@ -2,6 +2,7 @@
 
 import type { ActionResult } from "@/actions/attendance";
 import {
+  updateClassroomAdvisorsAdmin,
   updateAdvisorAssignmentAdmin,
   updateStudentEnrollmentAdmin,
 } from "@/actions/people-assignments";
@@ -12,38 +13,38 @@ import {
   updateStudentProfileDetailsAdmin,
   updateTeacherProfileAdmin,
 } from "@/actions/people";
+import { peopleErrorMessage } from "@/lib/people-error-message";
+import { admitStudentAction, updateStudentLifecycleAction } from "@/actions/registry";
+import { requireRole } from "@/lib/auth";
+import { staffProfileErrorTarget } from "@/lib/staff-profile-recovery";
 
-function peopleErrorMessage(error: unknown) {
-  const message = error instanceof Error ? error.message : String(error);
-  const messages: Record<string, string> = {
-    ACTIVE_YEAR_REQUIRED: "ยังไม่มีปีการศึกษาที่ใช้งานอยู่ กรุณาตั้งค่าปีการศึกษาก่อน",
-    CLASSROOM_NOT_FOUND: "ไม่พบห้องเรียนที่เลือกในปีการศึกษาปัจจุบัน",
-    CLASSROOM_REQUIRED_FOR_STUDENT_NUMBER: "หากระบุเลขที่ ต้องเลือกห้องเรียนด้วย",
-    DUPLICATE_STUDENT_NUMBER: "เลขที่นี้มีนักเรียนคนอื่นใช้แล้ว กรุณาตรวจสอบก่อนบันทึก",
-    INACTIVE_STUDENT_CLASSROOM_DENIED: "นักเรียนที่ไม่ได้กำลังศึกษาไม่สามารถกำหนดห้องหรือเลขที่ได้",
-    INACTIVE_ADVISOR_DENIED: "กำหนดห้องที่ปรึกษาได้เฉพาะบุคลากรที่มีสถานะปฏิบัติงาน",
-    INVALID_ADVISOR_ASSIGNMENT: "กรุณาระบุครูและเหตุผลในการเปลี่ยนที่ปรึกษา",
-    INVALID_OWN_PROFILE: "กรุณากรอกชื่อและนามสกุลให้ครบถ้วน",
-    INVALID_STAFF_PROFILE_DETAILS: "ข้อมูลบุคลากรไม่ครบถ้วน หรือยังไม่ได้กรอกเหตุผล",
-    INVALID_STAFF_ROLE: "สิทธิ์ผู้ใช้ไม่ถูกต้อง",
-    INVALID_STAFF_STATUS: "สถานะบุคลากรไม่ถูกต้อง",
-    LAST_ADMIN_REQUIRED: "ไม่สามารถเปลี่ยนบทบาทผู้ดูแลระบบคนสุดท้ายได้ กรุณาเพิ่มผู้ดูแลระบบอีกคนก่อน",
-    INVALID_STUDENT_ENROLLMENT: "ข้อมูลการจัดห้องนักเรียนไม่ครบถ้วน หรือยังไม่ได้กรอกเหตุผล",
-    INVALID_STUDENT_GENDER: "เพศที่เลือกไม่ถูกต้อง",
-    INVALID_STUDENT_PROFILE: "ข้อมูลนักเรียนไม่ครบถ้วน หรือยังไม่ได้กรอกเหตุผล",
-    INVALID_STUDENT_PROFILE_DETAILS: "ข้อมูลนักเรียนไม่ครบถ้วน หรือยังไม่ได้กรอกเหตุผล",
-    INVALID_TEACHER_PROFILE: "ข้อมูลบุคลากรไม่ครบถ้วน หรือยังไม่ได้กรอกเหตุผล",
-    MASTER_DATA_NOT_FOUND: "ไม่พบข้อมูลหลักที่เลือก กรุณาตรวจสอบข้อมูลหลัก",
-    PARENT_NAME_REQUIRED: "เมื่อระบุข้อมูลบิดา มารดา หรือผู้ปกครอง กรุณากรอกชื่อและนามสกุลด้วย",
-    REQUIRED_NUMBER: "กรุณาเลือกข้อมูลจากรายการให้ถูกต้อง",
-    STAFF_NOT_FOUND: "ไม่พบข้อมูลบุคลากรที่ต้องการแก้ไข",
-    STUDENT_NOT_FOUND: "ไม่พบข้อมูลนักเรียนที่ต้องการแก้ไข",
-    STUDENT_NUMBER_REQUIRED: "กรุณาระบุเลขที่นักเรียนเมื่อเลือกห้องเรียน",
-    TEACHER_NOT_FOUND: "ไม่พบข้อมูลบุคลากรที่ต้องการแก้ไข",
-    USER_NOT_FOUND: "ไม่พบบัญชีผู้ใช้",
-  };
+export type StaffProfileActionResult = ActionResult & {
+  fieldName?: string;
+  sectionId?: string;
+  sectionLabel?: string;
+};
 
-  return messages[message] ?? "บันทึกข้อมูลไม่สำเร็จ กรุณาตรวจสอบข้อมูลแล้วลองอีกครั้ง";
+export async function updateStudentLifecycleResult(_previousState: ActionResult, formData: FormData): Promise<ActionResult> {
+  await requireRole(["admin"]);
+  try {
+    await updateStudentLifecycleAction(formData);
+    return { ok: true, message: "ปรับสถานะนักเรียนเรียบร้อย" };
+  } catch (error) {
+    return { ok: false, message: peopleErrorMessage(error) };
+  }
+}
+
+export async function admitStudentResult(_previousState: ActionResult, formData: FormData): Promise<ActionResult> {
+  await requireRole(["admin"]);
+  try {
+    await admitStudentAction(formData);
+    return { ok: true, message: "รับนักเรียนเข้าเรียบร้อย" };
+  } catch (error) {
+    if (error && typeof error === "object" && "code" in error && error.code === "ER_DUP_ENTRY") {
+      return { ok: false, message: "รหัสนักเรียน เลขประจำตัวประชาชน หรือเลขที่ในห้องเรียนซ้ำ กรุณาตรวจสอบก่อนบันทึก" };
+    }
+    return { ok: false, message: peopleErrorMessage(error) };
+  }
 }
 
 export async function updateStudentProfileAdminAction(
@@ -99,15 +100,15 @@ export async function updateOwnStaffProfileAction(
 }
 
 export async function updateStaffProfileDetailsAdminAction(
-  previousState: ActionResult,
+  previousState: StaffProfileActionResult,
   formData: FormData,
-): Promise<ActionResult> {
+): Promise<StaffProfileActionResult> {
   void previousState;
   try {
     await updateStaffProfileDetailsAdmin(formData);
     return { ok: true, message: "บันทึกข้อมูลบุคลากรเรียบร้อยแล้ว" };
   } catch (error) {
-    return { ok: false, message: peopleErrorMessage(error) };
+    return { ok: false, message: peopleErrorMessage(error), ...staffProfileErrorTarget(error) };
   }
 }
 
@@ -119,6 +120,19 @@ export async function updateAdvisorAssignmentAdminAction(
   try {
     await updateAdvisorAssignmentAdmin(formData);
     return { ok: true, message: "บันทึกห้องที่ปรึกษาเรียบร้อยแล้ว" };
+  } catch (error) {
+    return { ok: false, message: peopleErrorMessage(error) };
+  }
+}
+
+export async function updateClassroomAdvisorsAdminAction(
+  previousState: ActionResult,
+  formData: FormData,
+): Promise<ActionResult> {
+  void previousState;
+  try {
+    await updateClassroomAdvisorsAdmin(formData);
+    return { ok: true, message: "บันทึกครูที่ปรึกษาของห้องเรียบร้อยแล้ว" };
   } catch (error) {
     return { ok: false, message: peopleErrorMessage(error) };
   }

@@ -112,6 +112,7 @@ export default async function SettingsPage() {
             action={updateSchoolProfile}
             className="grid gap-4 sm:grid-cols-3"
             feedbackClassName="sm:col-span-3"
+            refreshOnSuccess
             successMessage="บันทึกข้อมูลโรงเรียนเรียบร้อย"
           >
             <FormField label="รหัสโรงเรียน">
@@ -141,6 +142,7 @@ export default async function SettingsPage() {
               action={updateAttendanceSettings}
               className="grid gap-4 sm:grid-cols-2"
               feedbackClassName="sm:col-span-2"
+              refreshOnSuccess
               successMessage="บันทึกเวลาและกฎการบันทึกเรียบร้อย"
             >
               <FormField label="ปิดแก้ไขการมาเรียน">
@@ -164,6 +166,7 @@ export default async function SettingsPage() {
               action={saveSchoolCalendarDay}
               className="grid gap-3 sm:grid-cols-[1fr_160px]"
               feedbackClassName="sm:col-span-2"
+              refreshOnSuccess
               successMessage="บันทึกวันในปฏิทินเรียบร้อย"
             >
               <FormField label="วันที่" required>
@@ -195,6 +198,7 @@ export default async function SettingsPage() {
             className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6"
             errorMessage="ไม่สามารถสร้างบัญชีได้ กรุณาตรวจข้อมูลหรือชื่อผู้ใช้งานซ้ำ"
             feedbackClassName="sm:col-span-2 lg:col-span-6"
+            refreshOnSuccess
             successMessage="สร้างบัญชีผู้บริหารเรียบร้อย"
           >
             <FormField label="ชื่อผู้ใช้งาน" required>

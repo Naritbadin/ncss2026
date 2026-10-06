@@ -5,10 +5,167 @@ import type { RowDataPacket } from "mysql2";
 
 import { nullableNumber, requiredNumber } from "@/actions/people-form";
 import { requireRole } from "@/lib/auth";
+import { parseClassroomAdvisorSelection } from "@/lib/classroom-advisor-selection";
+import { promoteFirstAdvisorIfNeeded } from "@/lib/classroom-advisor-integrity";
 import { db } from "@/lib/db";
 import { requiredText as validatedRequiredText } from "@/lib/form-validation";
-import { BANGKOK_DATE_SQL } from "@/lib/school-time";
+import { reopenStudentEnrollment } from "@/lib/student-lifecycle-enrollment";
 import { isEligibleClassroomAdvisor, type StaffSystemRole } from "@/lib/staff-role";
+
+export async function updateClassroomAdvisorsAdmin(formData: FormData) {
+  const admin = await requireRole(["admin"]);
+  const selection = parseClassroomAdvisorSelection(formData);
+  const connection = await db.getConnection();
+
+  try {
+    await connection.beginTransaction();
+    const [classroomRows] = await connection.execute<RowDataPacket[]>(
+      `SELECT c.id,c.name,c.academic_year_id
+       FROM classrooms c
+       INNER JOIN academic_years ay ON ay.id=c.academic_year_id AND ay.is_active=TRUE
+       WHERE c.id=:classroomId
+       LIMIT 1 FOR UPDATE`,
+      { classroomId: selection.classroomId },
+    );
+    if (!classroomRows[0]) throw new Error("CLASSROOM_NOT_FOUND");
+
+    const [oldAssignments] = await connection.execute<RowDataPacket[]>(
+      `SELECT ca.teacher_user_id,ca.is_primary
+       FROM classroom_advisors ca
+       WHERE ca.classroom_id=:classroomId
+       ORDER BY ca.is_primary DESC,ca.id
+       FOR UPDATE`,
+      { classroomId: selection.classroomId },
+    );
+
+    let movedAssignments: RowDataPacket[] = [];
+    if (selection.advisorUserIds.length > 0) {
+      const placeholders = selection.advisorUserIds.map(() => "?").join(",");
+      const [staffRows] = await connection.query<RowDataPacket[]>(
+        `SELECT u.id,u.role,t.employment_status,
+                DATE_FORMAT(t.deleted_at,'%Y-%m-%d %H:%i:%s') teacher_deleted_at
+         FROM users u
+         INNER JOIN teachers t ON t.user_id=u.id
+         WHERE u.id IN (${placeholders})
+           AND u.role IN ('teacher','admin','executive','trainee')
+           AND u.deleted_at IS NULL
+         FOR UPDATE`,
+        selection.advisorUserIds,
+      );
+      if (staffRows.length !== selection.advisorUserIds.length) {
+        throw new Error("STAFF_NOT_FOUND");
+      }
+      if (staffRows.some((row) => !isEligibleClassroomAdvisor(
+        row.role as StaffSystemRole,
+        row.employment_status ? String(row.employment_status) : null,
+        Boolean(row.teacher_deleted_at),
+      ))) {
+        throw new Error("INACTIVE_ADVISOR_DENIED");
+      }
+
+      const [currentRoomRows] = await connection.query<RowDataPacket[]>(
+        `SELECT ca.classroom_id,ca.teacher_user_id,ca.is_primary,c.name classroom_name
+         FROM classroom_advisors ca
+         INNER JOIN classrooms c ON c.id=ca.classroom_id
+         WHERE c.academic_year_id=?
+           AND ca.classroom_id<>?
+           AND ca.teacher_user_id IN (${placeholders})
+         FOR UPDATE`,
+        [
+          classroomRows[0].academic_year_id,
+          selection.classroomId,
+          ...selection.advisorUserIds,
+        ],
+      );
+      movedAssignments = currentRoomRows;
+
+      const movedAssignmentCounts = new Map<number, number>();
+      for (const row of movedAssignments) {
+        const userId = Number(row.teacher_user_id);
+        movedAssignmentCounts.set(userId, (movedAssignmentCounts.get(userId) ?? 0) + 1);
+      }
+      if ([...movedAssignmentCounts.values()].some((count) => count > 1)) {
+        throw new Error("ADVISOR_MULTIPLE_ASSIGNMENTS_REVIEW_REQUIRED");
+      }
+      const acknowledgedMoveUserIds = new Set(selection.acknowledgedMoveUserIds);
+      if ([...movedAssignmentCounts.keys()].some((userId) => !acknowledgedMoveUserIds.has(userId))) {
+        throw new Error("ADVISOR_MOVE_CONFIRMATION_REQUIRED");
+      }
+
+      await connection.query(
+        `DELETE ca FROM classroom_advisors ca
+         INNER JOIN classrooms c ON c.id=ca.classroom_id
+         WHERE c.academic_year_id=?
+           AND ca.classroom_id<>?
+           AND ca.teacher_user_id IN (${placeholders})`,
+        [
+          classroomRows[0].academic_year_id,
+          selection.classroomId,
+          ...selection.advisorUserIds,
+        ],
+      );
+    }
+
+    await connection.execute(
+      "DELETE FROM classroom_advisors WHERE classroom_id=:classroomId",
+      { classroomId: selection.classroomId },
+    );
+
+    for (const teacherUserId of selection.advisorUserIds) {
+      await connection.execute(
+        `INSERT INTO classroom_advisors(classroom_id,teacher_user_id,is_primary)
+         VALUES(:classroomId,:teacherUserId,:isPrimary)`,
+        {
+          classroomId: selection.classroomId,
+          isPrimary: teacherUserId === selection.primaryAdvisorUserId,
+          teacherUserId,
+        },
+      );
+    }
+
+    const affectedRoomIds = [
+      ...new Set(
+        movedAssignments
+          .map((row) => Number(row.classroom_id))
+          .filter((id) => id > 0 && id !== selection.classroomId),
+      ),
+    ];
+    for (const affectedRoomId of affectedRoomIds) {
+      await promoteFirstAdvisorIfNeeded(connection, affectedRoomId);
+    }
+
+    await connection.execute(
+      `INSERT INTO audit_logs(actor_user_id,action,entity_table,entity_id,old_values,new_values,reason)
+       VALUES(:adminId,'update_classroom_advisors','classroom_advisors',:classroomId,:oldValues,:newValues,:reason)`,
+      {
+        adminId: admin.id,
+        classroomId: selection.classroomId,
+        newValues: JSON.stringify({
+          advisorUserIds: selection.advisorUserIds,
+          primaryAdvisorUserId: selection.primaryAdvisorUserId,
+        }),
+        oldValues: JSON.stringify({
+          advisors: oldAssignments,
+          movedFromOtherClassrooms: movedAssignments,
+        }),
+        reason: selection.reason,
+      },
+    );
+    await connection.commit();
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
+
+  revalidatePath("/admin/master-data");
+  revalidatePath("/admin/data-health");
+  revalidatePath("/people");
+  revalidatePath("/admin/people");
+  revalidatePath("/homeroom");
+  revalidatePath("/reports/attendance");
+}
 
 export async function updateAdvisorAssignmentAdmin(formData: FormData) {
   const admin = await requireRole(["admin"]);
@@ -45,18 +202,24 @@ export async function updateAdvisorAssignmentAdmin(formData: FormData) {
 
     if (classroomId) {
       const [classrooms] = await connection.execute<RowDataPacket[]>(
-        `SELECT id FROM classrooms WHERE id=:classroomId AND academic_year_id=:activeYearId LIMIT 1`,
+        `SELECT id FROM classrooms
+         WHERE id=:classroomId AND academic_year_id=:activeYearId
+         LIMIT 1 FOR UPDATE`,
         { activeYearId, classroomId },
       );
       if (!classrooms[0]) throw new Error("CLASSROOM_NOT_FOUND");
     }
 
     const [oldAssignments] = await connection.execute<RowDataPacket[]>(
-      `SELECT ca.classroom_id,c.name classroom_name
+      `SELECT ca.classroom_id,ca.is_primary,c.name classroom_name
        FROM classroom_advisors ca
        INNER JOIN classrooms c ON c.id=ca.classroom_id
-       WHERE ca.teacher_user_id=:teacherUserId AND c.academic_year_id=:activeYearId`,
+       WHERE ca.teacher_user_id=:teacherUserId AND c.academic_year_id=:activeYearId
+       FOR UPDATE`,
       { activeYearId, teacherUserId },
+    );
+    const wasPrimaryInTarget = classroomId !== null && oldAssignments.some(
+      (assignment) => Number(assignment.classroom_id) === classroomId && Boolean(assignment.is_primary),
     );
 
     await connection.execute(
@@ -66,15 +229,29 @@ export async function updateAdvisorAssignmentAdmin(formData: FormData) {
       { activeYearId, teacherUserId },
     );
 
+    for (const oldAssignment of oldAssignments) {
+      if (!oldAssignment.is_primary) continue;
+      const oldClassroomId = Number(oldAssignment.classroom_id);
+      if (oldClassroomId === classroomId) continue;
+      await promoteFirstAdvisorIfNeeded(connection, oldClassroomId);
+    }
+
     if (classroomId) {
-      await connection.execute(
-        `DELETE FROM classroom_advisors WHERE classroom_id=:classroomId AND is_primary=TRUE`,
+      const [primaryAdvisors] = await connection.execute<RowDataPacket[]>(
+        `SELECT id FROM classroom_advisors
+         WHERE classroom_id=:classroomId AND is_primary=TRUE
+         LIMIT 1
+         FOR UPDATE`,
         { classroomId },
       );
       await connection.execute(
         `INSERT INTO classroom_advisors(classroom_id,teacher_user_id,is_primary)
-         VALUES(:classroomId,:teacherUserId,TRUE)`,
-        { classroomId, teacherUserId },
+         VALUES(:classroomId,:teacherUserId,:isPrimary)`,
+        {
+          classroomId,
+          isPrimary: wasPrimaryInTarget || primaryAdvisors.length === 0,
+          teacherUserId,
+        },
       );
     }
 
@@ -109,8 +286,8 @@ export async function updateStudentEnrollmentAdmin(formData: FormData) {
   const classroomId = nullableNumber(formData.get("classroomId"), "CLASSROOM_ID");
   const studentNumber = nullableNumber(formData.get("studentNumber"), "STUDENT_NUMBER");
   const reason = validatedRequiredText(formData.get("reason"), "REASON", 255);
-  if (classroomId && !studentNumber) throw new Error("STUDENT_NUMBER_REQUIRED");
-  if (!classroomId && studentNumber) throw new Error("CLASSROOM_REQUIRED_FOR_STUDENT_NUMBER");
+  if (!classroomId) throw new Error("ENROLLMENT_REMOVAL_REQUIRES_STATUS_CHANGE");
+  if (!studentNumber) throw new Error("STUDENT_NUMBER_REQUIRED");
 
   const connection = await db.getConnection();
   try {
@@ -129,7 +306,7 @@ export async function updateStudentEnrollmentAdmin(formData: FormData) {
 
     const isStudying = students[0].current_status_code === "studying"
       || (!students[0].current_status_code && students[0].status === "กำลังศึกษา");
-    if (!isStudying && (classroomId || studentNumber)) throw new Error("INACTIVE_STUDENT_CLASSROOM_DENIED");
+    if (!isStudying) throw new Error("INACTIVE_STUDENT_CLASSROOM_DENIED");
 
     const [oldRows] = await connection.execute<RowDataPacket[]>(
       `SELECT se.classroom_id,se.student_number,se.status,c.class_level,c.room
@@ -140,43 +317,17 @@ export async function updateStudentEnrollmentAdmin(formData: FormData) {
       { activeYearId, studentId },
     );
 
-    if (!classroomId) {
-      await connection.execute(
-        `DELETE FROM student_enrollments WHERE student_id=:studentId AND academic_year_id=:activeYearId`,
-        { activeYearId, studentId },
-      );
-      await connection.execute(
-        `UPDATE students SET class_level='',room=0 WHERE id=:studentId`,
-        { studentId },
-      );
-    } else {
-      const [classrooms] = await connection.execute<RowDataPacket[]>(
-        `SELECT id,class_level,room FROM classrooms WHERE id=:classroomId AND academic_year_id=:activeYearId LIMIT 1`,
-        { activeYearId, classroomId },
-      );
-      const classroom = classrooms[0];
-      if (!classroom) throw new Error("CLASSROOM_NOT_FOUND");
-
-      const [duplicates] = await connection.execute<RowDataPacket[]>(
-        `SELECT student_id FROM student_enrollments
-         WHERE classroom_id=:classroomId AND student_number=:studentNumber AND student_id<>:studentId
-         LIMIT 1`,
-        { classroomId, studentId, studentNumber },
-      );
-      if (duplicates[0]) throw new Error("DUPLICATE_STUDENT_NUMBER");
-
-      await connection.execute(
-        `INSERT INTO student_enrollments(academic_year_id,student_id,classroom_id,student_number,status,enrolled_at)
-         VALUES(:activeYearId,:studentId,:classroomId,:studentNumber,'กำลังศึกษา',${BANGKOK_DATE_SQL})
-         ON DUPLICATE KEY UPDATE classroom_id=VALUES(classroom_id),
-           student_number=VALUES(student_number),status=VALUES(status)`,
-        { activeYearId, classroomId, studentId, studentNumber },
-      );
-      await connection.execute(
-        `UPDATE students SET class_level=:classLevel,room=:room WHERE id=:studentId`,
-        { classLevel: classroom.class_level, room: classroom.room, studentId },
-      );
-    }
+    const classroom = await reopenStudentEnrollment(
+      connection,
+      studentId,
+      activeYearId,
+      classroomId,
+      studentNumber,
+    );
+    await connection.execute(
+      `UPDATE students SET class_level=:classLevel,room=:room WHERE id=:studentId`,
+      { classLevel: classroom.classLevel, room: classroom.room, studentId },
+    );
 
     await connection.execute(
       `INSERT INTO audit_logs(actor_user_id,action,entity_table,entity_id,old_values,new_values,reason)
@@ -197,10 +348,6 @@ export async function updateStudentEnrollmentAdmin(formData: FormData) {
     connection.release();
   }
 
-  revalidatePath("/people");
-  revalidatePath(`/people/students/${studentId}`);
-  revalidatePath("/admin/people");
-  revalidatePath("/homeroom");
-  revalidatePath("/reports/attendance");
-  revalidatePath(`/reports/attendance/students/${studentId}`);
+  // The enrollment form refreshes after receiving its result. Revalidating its
+  // server tree here can strand the pending form before feedback is rendered.
 }

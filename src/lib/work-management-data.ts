@@ -9,6 +9,7 @@ import type { IncomingDocumentFilters, WorkDirectoryFilters } from "@/lib/work-d
 export type WorkGroupOption = RowDataPacket & {
   id: number;
   name: string;
+  is_active?: number;
 };
 
 export type StaffOption = RowDataPacket & {
@@ -31,6 +32,7 @@ export type WorkItemRow = RowDataPacket & {
   end_date: string | null;
   end_time: string | null;
   group_name: string;
+  work_group_id: number;
   id: number;
   incoming_document_id: number | null;
   is_hidden: number;
@@ -53,6 +55,7 @@ export type IncomingDocumentRow = RowDataPacket & {
   document_date: string | null;
   document_number: string | null;
   group_name: string;
+  work_group_id: number;
   id: number;
   note: string | null;
   receipt_number: number;
@@ -173,7 +176,7 @@ export async function getWorkItem(id: number, actorId: number, role: StaffSystem
     year: null,
   };
   const [row] = await db.execute<WorkItemRow[]>(
-    `SELECT w.id,w.incoming_document_id,w.title,w.details,
+    `SELECT w.id,w.incoming_document_id,w.work_group_id,w.title,w.details,
             DATE_FORMAT(w.starts_on,'%Y-%m-%d') start_date,
             DATE_FORMAT(w.ends_on,'%Y-%m-%d') end_date,
             TIME_FORMAT(w.start_time,'%H:%i') start_time,
@@ -258,7 +261,7 @@ export async function incomingDocumentPage(filters: IncomingDocumentFilters, act
 
 export async function getIncomingDocument(id: number, actorId: number, role: StaffSystemRole) {
   const [rows] = await db.execute<IncomingDocumentRow[]>(
-    `SELECT d.id,d.urgency,d.receipt_year_buddhist,d.receipt_number,
+    `SELECT d.id,d.work_group_id,d.urgency,d.receipt_year_buddhist,d.receipt_number,
             DATE_FORMAT(d.received_on,'%Y-%m-%d') received_on,d.document_number,
             DATE_FORMAT(d.document_date,'%Y-%m-%d') document_date,
             d.subject,d.sender,d.note,g.name_th group_name,COUNT(DISTINCT w.id) work_count,
@@ -296,6 +299,7 @@ export async function getIncomingDocumentAttachments(id: number) {
 export async function getWorkFormOptions(
   currentDocumentId?: number | null,
   currentAssigneeIds: readonly number[] = [],
+  currentWorkGroupId?: number | null,
 ): Promise<WorkFormOptions> {
   const savedIds = [...new Set(currentAssigneeIds.filter((id) => Number.isSafeInteger(id) && id > 0))];
   const savedAssigneeClause = savedIds.length
@@ -303,7 +307,9 @@ export async function getWorkFormOptions(
     : "";
   const [[workGroups], [assignees], [incomingDocuments]] = await Promise.all([
     db.execute<WorkGroupOption[]>(
-      `SELECT id,name_th name FROM work_groups WHERE is_active=1 ORDER BY sort_order,name_th`,
+      `SELECT id,name_th name,is_active FROM work_groups
+       WHERE is_active=1 OR id=:currentWorkGroupId ORDER BY sort_order,name_th`,
+      { currentWorkGroupId: currentWorkGroupId ?? 0 },
     ),
     db.execute<StaffOption[]>(
       `SELECT u.id,CONCAT(COALESCE(u.prefix,''),u.firstname,' ',u.lastname) label,
@@ -339,7 +345,7 @@ export async function getWorkFormOptions(
 
 export async function getWorkGroups() {
   const [workGroups] = await db.execute<WorkGroupOption[]>(
-    `SELECT id,name_th name FROM work_groups WHERE is_active=1 ORDER BY sort_order,name_th`,
+    `SELECT id,name_th name,is_active FROM work_groups ORDER BY is_active DESC,sort_order,name_th`,
   );
   return workGroups;
 }

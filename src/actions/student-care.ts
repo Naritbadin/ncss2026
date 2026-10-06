@@ -1,7 +1,6 @@
 "use server";
 
 import type { RowDataPacket } from "mysql2";
-import { revalidatePath } from "next/cache";
 
 import { auditJson } from "@/lib/audit-policy";
 import { requireRole } from "@/lib/auth";
@@ -116,9 +115,6 @@ export async function saveStudentHealthRecord(formData: FormData) {
     );
   });
 
-  revalidatePath("/student-care");
-  revalidatePath(`/student-care/students/${studentId}`);
-  revalidatePath(`/people/students/${studentId}`);
 }
 
 export async function createHomeVisitRecord(formData: FormData) {
@@ -184,8 +180,6 @@ export async function createHomeVisitRecord(formData: FormData) {
     );
   });
 
-  revalidatePath("/student-care");
-  revalidatePath(`/student-care/students/${studentId}`);
 }
 
 export async function createStudentSupportCase(formData: FormData) {
@@ -230,8 +224,6 @@ export async function createStudentSupportCase(formData: FormData) {
     );
   });
 
-  revalidatePath("/student-care");
-  revalidatePath(`/student-care/students/${studentId}`);
 }
 
 export async function updateStudentSupportCaseStatus(formData: FormData) {
@@ -240,7 +232,6 @@ export async function updateStudentSupportCaseStatus(formData: FormData) {
   const status = requiredText(formData.get("status"), "STATUS", 20);
   if (!caseStatuses.has(status)) throw new Error("INVALID_SUPPORT_CASE_STATUS");
 
-  let studentId = 0;
   await withTransaction(async (connection) => {
     const [rows] = await connection.execute<SupportCaseRow[]>(
       `SELECT student_id,academic_year_id,status
@@ -251,7 +242,7 @@ export async function updateStudentSupportCaseStatus(formData: FormData) {
     );
     const supportCase = rows[0];
     if (!supportCase) throw new Error("SUPPORT_CASE_NOT_FOUND");
-    studentId = Number(supportCase.student_id);
+    const studentId = Number(supportCase.student_id);
     await assertStudentCareAccess(
       connection,
       actor,
@@ -277,6 +268,4 @@ export async function updateStudentSupportCaseStatus(formData: FormData) {
     );
   });
 
-  revalidatePath("/student-care");
-  revalidatePath(`/student-care/students/${studentId}`);
 }

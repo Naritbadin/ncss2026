@@ -2,6 +2,8 @@ import type { RowDataPacket } from "mysql2";
 import { PDFDocument, type PDFFont, type PDFPage } from "pdf-lib";
 
 import { db } from "@/lib/db";
+import { nextCalendarDate } from "@/lib/calendar-event";
+import { studentAttendanceRoomSummaryQuery } from "@/lib/student-attendance-report-query";
 import { embedThaiFonts, loadPdfTemplate } from "@/lib/pdf/assets";
 import { drawTopLeftText } from "@/lib/pdf/coordinates";
 
@@ -80,33 +82,8 @@ async function getAcademicContext(date: string) {
 
 async function getStudentAttendanceRoomRows(date: string, academicYearId: number) {
   const [rows] = await db.execute<StudentAttendanceRoomRow[]>(
-    `SELECT
-        c.name AS classroom_name,
-        COUNT(DISTINCT se.student_id) AS student_count,
-        MAX(sas.id) AS session_id,
-        MAX(sas.status) AS session_status,
-        COUNT(DISTINCT sar.id) AS recorded_count,
-        COUNT(DISTINCT CASE WHEN sar.status IN ('มาเรียน', 'กิจกรรม', 'ขออนุญาตเข้าสาย') THEN sar.id END) AS present_count,
-        COUNT(DISTINCT CASE WHEN sar.status = 'กิจกรรม' THEN sar.id END) AS activity_count,
-        COUNT(DISTINCT CASE WHEN sar.status = 'ขออนุญาตเข้าสาย' THEN sar.id END) AS authorized_late_count,
-        COUNT(DISTINCT CASE WHEN sar.status = 'สาย' THEN sar.id END) AS late_count,
-        COUNT(DISTINCT CASE WHEN sar.status IN ('ลาป่วย', 'ลากิจ') THEN sar.id END) AS leave_count,
-        COUNT(DISTINCT CASE WHEN sar.status = 'ขาด' THEN sar.id END) AS absent_count
-     FROM classrooms c
-     LEFT JOIN student_enrollments se
-       ON se.classroom_id = c.id
-      AND se.academic_year_id = c.academic_year_id
-      AND se.status = 'กำลังศึกษา'
-     LEFT JOIN student_attendance_sessions sas
-       ON sas.classroom_id = c.id
-      AND sas.attendance_date = :date
-     LEFT JOIN student_attendance_records sar
-       ON sar.session_id = sas.id
-      AND sar.student_id = se.student_id
-     WHERE c.academic_year_id = :academicYearId
-     GROUP BY c.id, c.name, c.class_level, c.room
-     ORDER BY c.class_level, c.room`,
-    { academicYearId, date },
+    studentAttendanceRoomSummaryQuery(),
+    { academicYearId, classroomId: null, rangeStart: date, rangeEnd: nextCalendarDate(date) },
   );
 
   return rows;

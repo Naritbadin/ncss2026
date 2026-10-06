@@ -2,6 +2,8 @@ import type { RowDataPacket } from "mysql2";
 import { PDFDocument, type PDFFont, type PDFPage } from "pdf-lib";
 
 import { db } from "@/lib/db";
+import { nextCalendarDate } from "@/lib/calendar-event";
+import { studentAttendanceReportQuery } from "@/lib/student-attendance-report-query";
 import { embedThaiFonts, loadPdfTemplate } from "@/lib/pdf/assets";
 import { drawTopLeftText, pdfYFromTop } from "@/lib/pdf/coordinates";
 
@@ -89,23 +91,11 @@ async function getClassroomContext(classroomId: number, date: string, teacherUse
 
 async function getStudentAttendanceRows(classroomId: number, date: string) {
   const [rows] = await db.execute<StudentAttendanceRow[]>(
-    `SELECT
-        se.student_number,
-        CONCAT(COALESCE(s.prefix, ''), s.firstname, ' ', s.lastname) AS fullname,
-        sar.status AS attendance_status,
-        sar.note AS attendance_note
-     FROM student_enrollments se
-     INNER JOIN students s ON s.id = se.student_id AND s.deleted_at IS NULL
-     LEFT JOIN student_attendance_sessions sas
-       ON sas.classroom_id = se.classroom_id
-      AND sas.attendance_date = :date
-     LEFT JOIN student_attendance_records sar
-       ON sar.session_id = sas.id
-      AND sar.student_id = se.student_id
-     WHERE se.classroom_id = :classroomId
-       AND se.status = 'กำลังศึกษา'
-     ORDER BY se.student_number, s.firstname, s.lastname`,
-    { classroomId, date },
+    `SELECT report.student_number,report.fullname,
+       report.status attendance_status,report.note attendance_note
+     FROM (${studentAttendanceReportQuery("daily")}) report
+     ORDER BY report.student_number IS NULL,report.student_number,report.fullname`,
+    { classroomId, rangeStart: date, rangeEnd: nextCalendarDate(date) },
   );
 
   return rows;

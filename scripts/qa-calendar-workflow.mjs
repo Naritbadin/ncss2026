@@ -1,5 +1,5 @@
 import { chromium } from "@playwright/test";
-import { createHmac } from "node:crypto";
+import { createHmac, randomBytes } from "node:crypto";
 import nextEnv from "@next/env";
 import mysql from "mysql2/promise";
 
@@ -7,13 +7,13 @@ nextEnv.loadEnvConfig(process.cwd());
 const baseUrl = process.env.PLAYWRIGHT_BASE_URL?.trim() || "http://127.0.0.1:3000";
 if (!["127.0.0.1", "localhost"].includes(new URL(baseUrl).hostname)) throw new Error("QA_LOCALHOST_ONLY");
 if (!process.env.AUTH_SECRET) throw new Error("AUTH_SECRET_REQUIRED");
-const databaseUrl = new URL(process.env.DATABASE_URL);
-if (databaseUrl.pathname !== "/ncss2026_dev" || !["127.0.0.1", "localhost"].includes(databaseUrl.hostname)) {
-  throw new Error("QA_DEV_TUNNEL_ONLY");
-}
+const databaseUrl = new URL(process.env.INTEGRATION_DATABASE_URL);
+if (!/^\/ncss2026(?:_[a-z0-9]+)*_test$/.test(databaseUrl.pathname)
+  || !["127.0.0.1", "localhost"].includes(databaseUrl.hostname)) throw new Error("TEST_DATABASE_REQUIRED");
 databaseUrl.searchParams.delete("ssl-mode");
 const pool = mysql.createPool({ connectionLimit: 2, namedPlaceholders: true, uri: databaseUrl.toString() });
 const createdEventIds = [];
+const fixture = { adminId: null, classroomId: null, groupId: null, studentAccountId: null, studentId: null };
 let workItemId = null;
 let browser;
 
@@ -27,23 +27,45 @@ function sessionCookie(account, accountType) {
   return `${payload}.${createHmac("sha256", process.env.AUTH_SECRET).update(payload).digest("hex")}`;
 }
 
-async function first(sql) {
-  const [rows] = await pool.query(sql);
-  return rows[0] ?? null;
-}
-
 try {
-  const [admin, student, group] = await Promise.all([
-    first("SELECT id,session_version FROM users WHERE role='admin' AND deleted_at IS NULL ORDER BY id LIMIT 1"),
-    first(`SELECT sa.id,sa.session_version FROM student_accounts sa
-      INNER JOIN students s ON s.id=sa.student_id AND s.deleted_at IS NULL
-      INNER JOIN student_enrollments se ON se.student_id=s.id AND se.status='กำลังศึกษา'
-      INNER JOIN academic_years ay ON ay.id=se.academic_year_id AND ay.is_active=1
-      WHERE sa.locked_at IS NULL ORDER BY sa.id LIMIT 1`),
-    first("SELECT id FROM work_groups WHERE is_active=1 ORDER BY sort_order,id LIMIT 1"),
-  ]);
-  if (!admin || !student || !group) throw new Error("QA_CALENDAR_FIXTURE_REQUIREMENTS_MISSING");
-  const marker = Date.now();
+  const marker = randomBytes(5).toString("hex");
+  const [[year]] = await pool.query("SELECT id,starts_on FROM academic_years WHERE is_active=TRUE LIMIT 1");
+  if (!year) throw new Error("TEST_ACTIVE_YEAR_REQUIRED");
+  const [adminResult] = await pool.execute(
+    "INSERT INTO users(username,password_hash,prefix,firstname,lastname,role) VALUES(:username,:password,'นาย','QA','Calendar','admin')",
+    { password: `disabled-${randomBytes(24).toString("hex")}`, username: `qa_calendar_admin_${marker}` },
+  );
+  fixture.adminId = Number(adminResult.insertId);
+  const admin = { id: fixture.adminId, session_version: 0 };
+  const [roomResult] = await pool.execute(
+    "INSERT INTO classrooms(academic_year_id,class_level,room,name) VALUES(:yearId,'ม.1',96,'ม.1/96')",
+    { yearId: year.id },
+  );
+  fixture.classroomId = Number(roomResult.insertId);
+  const studentCode = `QC${marker}`.slice(0, 15);
+  const [studentResult] = await pool.execute(
+    `INSERT INTO students(student_code,prefix,firstname,lastname,class_level,room,advisor_id,status,current_status_code)
+     VALUES(:studentCode,'เด็กหญิง','QA','Calendar','ม.1',96,:adminId,'กำลังศึกษา','studying')`,
+    { adminId: fixture.adminId, studentCode },
+  );
+  fixture.studentId = Number(studentResult.insertId);
+  await pool.execute(
+    `INSERT INTO student_enrollments(student_id,academic_year_id,classroom_id,student_number,status,enrolled_at)
+     VALUES(:studentId,:yearId,:classroomId,96,'กำลังศึกษา',:startsOn)`,
+    { classroomId: fixture.classroomId, startsOn: year.starts_on, studentId: fixture.studentId, yearId: year.id },
+  );
+  const [studentAccountResult] = await pool.execute(
+    "INSERT INTO student_accounts(student_id,username,password_hash,force_password_change) VALUES(:studentId,:username,:password,FALSE)",
+    { password: `disabled-${randomBytes(24).toString("hex")}`, studentId: fixture.studentId, username: studentCode },
+  );
+  fixture.studentAccountId = Number(studentAccountResult.insertId);
+  const student = { id: fixture.studentAccountId, session_version: 0 };
+  const [groupResult] = await pool.execute(
+    "INSERT INTO work_groups(code,name_th,sort_order,is_active) VALUES(:code,:name,999,TRUE)",
+    { code: `QCAL${marker}`.slice(0, 30), name: `QA Calendar ${marker}` },
+  );
+  fixture.groupId = Number(groupResult.insertId);
+  const group = { id: fixture.groupId };
   const multiTitle = `QA ช่วงหลายวัน ${marker}`;
   const workTitle = `QA งานในปฏิทิน ${marker}`;
   for (const [index, title] of [multiTitle, ...Array.from({ length: 4 }, (_, i) => `QA กิจกรรม ${i + 1} ${marker}`)].entries()) {
@@ -124,7 +146,7 @@ try {
   await studentPage.getByRole("dialog", { name: /18 กันยายน 2569/ }).getByRole("button", { name: new RegExp(multiTitle) }).click();
   await studentPage.getByRole("dialog", { name: multiTitle }).getByText(/4 วัน/).waitFor();
   await studentContext.close();
-  console.log("calendar dense-day, multi-day, work-link, month navigation, and student-view QA passed");
+  console.log(JSON.stringify({ calendarWorkflow: "passed", fixtureDatabase: "isolated_test", viewports: [390, 1440] }));
 } finally {
   if (browser) await browser.close();
   if (workItemId) await pool.execute("DELETE FROM work_items WHERE id=:id", { id: workItemId });
@@ -132,5 +154,14 @@ try {
     await pool.execute("DELETE FROM calendar_event_daily_dismissals WHERE calendar_event_id=:id", { id });
     await pool.execute("DELETE FROM school_calendar_events WHERE id=:id", { id });
   }
+  if (fixture.studentAccountId) await pool.execute("DELETE FROM student_accounts WHERE id=:id", { id: fixture.studentAccountId });
+  if (fixture.studentId) {
+    await pool.execute("DELETE FROM student_enrollments WHERE student_id=:id", { id: fixture.studentId });
+    await pool.execute("DELETE FROM students WHERE id=:id", { id: fixture.studentId });
+  }
+  if (fixture.classroomId) await pool.execute("DELETE FROM classrooms WHERE id=:id", { id: fixture.classroomId });
+  if (fixture.groupId) await pool.execute("DELETE FROM work_groups WHERE id=:id", { id: fixture.groupId });
+  if (fixture.adminId) await pool.execute("DELETE FROM users WHERE id=:id", { id: fixture.adminId });
   await pool.end();
+  console.log(JSON.stringify({ calendarFixtureCleanup: "complete" }));
 }

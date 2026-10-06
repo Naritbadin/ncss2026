@@ -285,7 +285,7 @@ export async function resetStaffPasswordAction(formData: FormData) {
   const confirmation = String(formData.get("confirmPassword") ?? "");
 
   if (!Number.isSafeInteger(staffId) || staffId <= 0 || !validNewPassword(newPassword, confirmation)) {
-    redirect("/admin/passwords?error=invalid");
+    return { ok: false, message: "กรุณาเลือกบุคลากรและกำหนดรหัสผ่าน 8-128 ตัวอักษรให้ตรงกัน" };
   }
 
   const connection = await db.getConnection();
@@ -303,7 +303,8 @@ export async function resetStaffPasswordAction(formData: FormData) {
     );
 
     if (!("affectedRows" in result) || result.affectedRows !== 1) {
-      redirect("/admin/passwords?error=staff");
+      await connection.rollback();
+      return { ok: false, message: "ไม่พบบัญชีบุคลากรที่เลือก" };
     }
 
     await connection.execute(
@@ -320,7 +321,7 @@ export async function resetStaffPasswordAction(formData: FormData) {
     connection.release();
   }
 
-  redirect("/admin/passwords?success=reset");
+  return { ok: true, message: "รีเซ็ตรหัสผ่านบุคลากรเรียบร้อยแล้ว" };
 }
 
 export async function logoutAction() {

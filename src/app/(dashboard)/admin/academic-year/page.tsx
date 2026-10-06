@@ -68,6 +68,9 @@ type TargetEnrollmentRow = RowDataPacket & {
   student_id: number;
   classroom_name: string;
   student_number: number | null;
+  status: string;
+  class_level: string;
+  classroom_year_id: number;
 };
 
 const classOrder = ["ม.1", "ม.2", "ม.3", "ม.4", "ม.5", "ม.6"];
@@ -204,7 +207,8 @@ async function getWorkflowData() {
 
   const [targetEnrollmentRows] = preparedYear
     ? await db.execute<TargetEnrollmentRow[]>(
-        `SELECT se.student_id,c.name classroom_name,se.student_number
+        `SELECT se.student_id,c.name classroom_name,se.student_number,
+                se.status,c.class_level,c.academic_year_id classroom_year_id
          FROM student_enrollments se
          INNER JOIN classrooms c ON c.id=se.classroom_id
          WHERE se.academic_year_id=:targetYearId`,
@@ -217,22 +221,31 @@ async function getWorkflowData() {
     const nextLevel = nextClassLevel(row.class_level);
     const targetEnrollment = targetEnrollmentMap.get(Number(row.student_id));
     const targetClassroomName = targetEnrollment?.classroom_name ?? classroomName(nextLevel, row.room);
+    const targetValid = Boolean(
+      targetEnrollment
+      && targetEnrollment.status === "กำลังศึกษา"
+      && targetEnrollment.class_level === nextLevel
+      && Number(targetEnrollment.classroom_year_id) === Number(preparedYear?.id),
+    );
     const status = !nextLevel
       ? "จบการศึกษา"
       : targetEnrollment
-        ? "สร้างแล้ว"
+        ? targetValid ? "พร้อม" : "ต้องตรวจข้อมูลปลายทาง"
         : preparedYear && targetSet.has(`${nextLevel}:${row.room}`)
           ? "รอเลื่อนชั้น"
           : "ขาดห้องปลายทาง";
     return {
       ...row,
       status,
+      targetValid,
       targetClassroomName,
       targetStudentNumber: targetEnrollment?.student_number ?? row.student_number,
     };
   });
+  const readyStudentCount = previewRows.filter((row) => row.targetValid).length;
+  const incompleteStudentCount = previewRows.filter((row) => row.status !== "จบการศึกษา" && !row.targetValid).length;
 
-  return { activeYear, graduateCount, missingTargetCount, missingTargetRows, preparedYear, previewRows, promoteCount, promotionRows, years };
+  return { activeYear, graduateCount, incompleteStudentCount, missingTargetCount, missingTargetRows, preparedYear, previewRows, promoteCount, promotionRows, readyStudentCount };
 }
 
 export default async function AcademicYearWorkflowPage({ searchParams }: Props) {
@@ -241,7 +254,7 @@ export default async function AcademicYearWorkflowPage({ searchParams }: Props) 
   const activeStep: WorkflowStep = workflowSteps.some((item) => item.key === params.step)
     ? params.step as WorkflowStep
     : "1";
-  const { activeYear, graduateCount, missingTargetCount, missingTargetRows, preparedYear, previewRows, promoteCount, promotionRows, years } = await getWorkflowData();
+  const { activeYear, graduateCount, incompleteStudentCount, missingTargetCount, missingTargetRows, preparedYear, previewRows, promoteCount, promotionRows, readyStudentCount } = await getWorkflowData();
 
   const nextBuddhistYear = activeYear ? activeYear.buddhist_year + 1 : 0;
   const startsOn = activeYear ? addYear(activeYear.starts_on) : "";
@@ -316,8 +329,9 @@ export default async function AcademicYearWorkflowPage({ searchParams }: Props) 
           {activeYear ? (
             <InlineActionForm
               action={prepareNextAcademicYear}
+              refreshOnSuccess
               className="grid gap-3 md:grid-cols-4 xl:grid-cols-6"
-              errorMessage="ไม่สามารถเตรียมปีการศึกษาได้ กรุณาตรวจปีและช่วงวันที่ของปีและภาคเรียน"
+              errorMessage="ไม่สามารถเตรียมปีการศึกษาได้ กรุณาตรวจปี ช่วงวันที่ และครูที่ปรึกษาหลักของห้องเดิม"
               feedbackClassName="md:col-span-4 xl:col-span-6"
               successMessage="เตรียมปีการศึกษาเรียบร้อย"
             >
@@ -438,6 +452,7 @@ export default async function AcademicYearWorkflowPage({ searchParams }: Props) 
           {activeYear && preparedYear ? (
             <InlineActionForm
               action={promoteStudentsToAcademicYear}
+              refreshOnSuccess
               className="grid gap-3 md:grid-cols-[1fr_1fr_2fr_auto]"
               errorMessage="ไม่สามารถเลื่อนชั้นได้ กรุณาตรวจปีเป้าหมาย ห้องเรียน และเหตุผล"
               feedbackClassName="md:col-span-4"
@@ -473,16 +488,29 @@ export default async function AcademicYearWorkflowPage({ searchParams }: Props) 
         </CardHeader>
         <CardContent>
           {preparedYear ? (
+            <div className={`mb-4 rounded-md border p-4 text-sm ${incompleteStudentCount ? "border-amber-200 bg-amber-50 text-amber-900" : "border-emerald-200 bg-emerald-50 text-emerald-900"}`}>
+              <p className="font-semibold">
+                {incompleteStudentCount
+                  ? `ยังเปิดใช้ปีใหม่ไม่ได้: ต้องตรวจรายชื่อนักเรียนอีก ${incompleteStudentCount} คน`
+                  : `รายชื่อพร้อมเปิดใช้ปีใหม่ ${readyStudentCount} คน · จบการศึกษา ${graduateCount} คน`}
+              </p>
+              {incompleteStudentCount ? (
+                <p className="mt-1">กลับไปขั้นที่ 3 เพื่อเลื่อนชั้น แล้วตรวจห้องปลายทางรายคนในรายการด้านล่าง</p>
+              ) : null}
+            </div>
+          ) : null}
+          {preparedYear ? (
             <InlineActionForm
               action={activateAcademicYear}
+              refreshOnSuccess
               className="grid gap-3 md:grid-cols-[1fr_160px_2fr_auto]"
-              errorMessage="ไม่สามารถเปิดใช้ปีการศึกษาได้ กรุณาตรวจปี ภาคเรียน และเหตุผล"
+              errorMessage="ไม่สามารถเปิดใช้ปีการศึกษาได้ กรุณาตรวจปี ภาคเรียน เหตุผล และนักเรียนที่เปลี่ยนสถานะหลังเตรียมปี โดยระบบจะไม่คืนสถานะนักเรียนอัตโนมัติ"
               feedbackClassName="md:col-span-4"
               successMessage="เปิดใช้ปีการศึกษาเรียบร้อย"
             >
               <Field label="ปีที่จะใช้งาน">
                 <Select name="targetYearId" defaultValue={String(preparedYear.id)} required>
-                  {years.map((year) => <option key={year.id} value={year.id}>{year.name}</option>)}
+                  <option value={preparedYear.id}>{preparedYear.name}</option>
                 </Select>
               </Field>
               <Field label="เทอมที่ใช้งาน">
@@ -495,7 +523,7 @@ export default async function AcademicYearWorkflowPage({ searchParams }: Props) 
                 <Input name="reason" placeholder="เช่น เปิดปีการศึกษาใหม่อย่างเป็นทางการ" required />
               </Field>
               <div className="flex items-end">
-                <SubmitButton className="w-full" pendingText="กำลังสลับปี">สลับปีใช้งาน</SubmitButton>
+                <SubmitButton className="w-full" disabled={incompleteStudentCount > 0 || missingTargetCount > 0} pendingText="กำลังสลับปี">สลับปีใช้งาน</SubmitButton>
               </div>
             </InlineActionForm>
           ) : (
@@ -509,7 +537,7 @@ export default async function AcademicYearWorkflowPage({ searchParams }: Props) 
       <Card>
         <CardHeader>
           <CardTitle>Preview รายชื่อนักเรียนหลังเลื่อนชั้น</CardTitle>
-          <CardDescription>ตรวจรายชื่อและห้องปลายทางก่อนสลับปีใช้งานจริง ถ้าเลื่อนชั้นแล้วสถานะจะแสดงว่าสร้างแล้ว</CardDescription>
+          <CardDescription>ตรวจรายชื่อและห้องปลายทางก่อนสลับปีใช้งานจริง สถานะ “พร้อม” หมายถึงมีรายชื่อในระดับชั้นปีใหม่ถูกต้องแล้ว</CardDescription>
         </CardHeader>
         <CardContent>
           {previewRows.length ? (
@@ -611,6 +639,7 @@ export default async function AcademicYearWorkflowPage({ searchParams }: Props) 
           {preparedYear && !preparedYear.is_active ? (
             <InlineActionForm
               action={rollbackPreparedAcademicYear}
+              refreshOnSuccess
               className="grid gap-3 md:grid-cols-[1fr_2fr_auto]"
               errorMessage="ไม่สามารถย้อนกลับปีเตรียมได้ ปีนี้อาจถูกเปิดใช้หรือมีข้อมูลอ้างอิงแล้ว"
               feedbackClassName="md:col-span-3"

@@ -5,6 +5,7 @@ import type { ResultSetHeader, RowDataPacket } from "mysql2";
 
 import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { removeActiveYearAdvisorsAndPromote } from "@/lib/classroom-advisor-integrity";
 import {
   optionalCitizenId,
   optionalDate as validatedOptionalDate,
@@ -15,6 +16,7 @@ import {
 } from "@/lib/form-validation";
 import { hashPassword } from "@/lib/password";
 import { BANGKOK_DATE_SQL } from "@/lib/school-time";
+import { closeActiveStudentEnrollment, reopenStudentEnrollment } from "@/lib/student-lifecycle-enrollment";
 import { assertStaffAccessChangeKeepsAdmin, type StaffSystemRole } from "@/lib/staff-role";
 
 function nullableText(value: FormDataEntryValue | null, field = "TEXT", maxLength = 255) {
@@ -89,6 +91,7 @@ export async function admitStudentAction(formData: FormData) {
     const [duplicates] = await connection.execute<RowDataPacket[]>(
       `SELECT student_id FROM student_enrollments
        WHERE classroom_id=:classroomId AND student_number=:studentNumber
+         AND status='กำลังศึกษา'
        LIMIT 1`,
       { classroomId, studentNumber },
     );
@@ -147,17 +150,15 @@ export async function admitStudentAction(formData: FormData) {
     connection.release();
   }
 
-  revalidatePath("/admin/lifecycle");
-  revalidatePath("/admin/people");
-  revalidatePath("/people");
-  revalidatePath("/homeroom");
-  revalidatePath("/reports/attendance");
+  // The registry form refreshes uncached data after receiving the saved result.
 }
 
 export async function updateStudentLifecycleAction(formData: FormData) {
   const admin = await requireRole(["admin"]);
   const studentId = requiredNumber(formData.get("studentId"), "STUDENT");
   const statusCode = validatedRequiredText(formData.get("statusCode"), "STUDENT_STATUS", 40);
+  const classroomId = optionalPositiveInteger(formData.get("classroomId"), "CLASSROOM_ID");
+  const studentNumber = optionalPositiveInteger(formData.get("studentNumber"), "STUDENT_NUMBER");
   const exitReason = nullableText(formData.get("exitReason"), "STUDENT_EXIT_REASON", 255);
   const graduationDate = nullableDate(formData.get("graduationDate"), "STUDENT_GRADUATION_DATE");
   const reason = validatedRequiredText(formData.get("reason"), "REASON", 255);
@@ -180,6 +181,23 @@ export async function updateStudentLifecycleAction(formData: FormData) {
 
     const yearId = await activeYearId(connection);
     const previousStatusCode = String(rows[0].current_status_code ?? "studying");
+    const [activeEnrollments] = await connection.execute<RowDataPacket[]>(
+      `SELECT id,status FROM student_enrollments
+       WHERE student_id=:studentId AND academic_year_id=:yearId
+       LIMIT 1 FOR UPDATE`,
+      { studentId, yearId },
+    );
+    const needsReentry = statusCode === "studying"
+      && (previousStatusCode !== "studying" || activeEnrollments[0]?.status !== "กำลังศึกษา");
+    if (needsReentry && (!classroomId || !studentNumber)) {
+      throw new Error("RETURN_CLASSROOM_AND_NUMBER_REQUIRED");
+    }
+    if (!needsReentry && statusCode === "studying" && (classroomId || studentNumber)) {
+      throw new Error("STUDENT_ALREADY_STUDYING_USE_CLASSROOM_FORM");
+    }
+    const placement = needsReentry
+      ? await reopenStudentEnrollment(connection, studentId, yearId, classroomId!, studentNumber!)
+      : null;
     const status = legacyStudentStatus(statusCode);
     await connection.execute(
       `UPDATE students
@@ -197,11 +215,13 @@ export async function updateStudentLifecycleAction(formData: FormData) {
       { isStudying: statusCode === "studying" ? 1 : 0, studentId },
     );
 
-    if (statusCode !== "studying") {
+    if (placement) {
       await connection.execute(
-        `DELETE FROM student_enrollments WHERE student_id=:studentId AND academic_year_id=:yearId`,
-        { studentId, yearId },
+        `UPDATE students SET class_level=:classLevel,room=:room WHERE id=:studentId`,
+        { classLevel: placement.classLevel, room: placement.room, studentId },
       );
+    } else if (statusCode !== "studying") {
+      await closeActiveStudentEnrollment(connection, studentId, statusCode, graduationDate);
       await connection.execute(`UPDATE students SET class_level='',room=0 WHERE id=:studentId`, { studentId });
     }
 
@@ -210,10 +230,10 @@ export async function updateStudentLifecycleAction(formData: FormData) {
         `INSERT INTO student_status_history
            (student_id,academic_year_id,old_status_code,new_status_code,changed_on,reason,actor_user_id)
          VALUES(:studentId,:yearId,:previousStatusCode,:statusCode,
-                COALESCE(:graduationDate,${BANGKOK_DATE_SQL}),:reason,:adminId)`,
+                COALESCE(:changedOn,${BANGKOK_DATE_SQL}),:reason,:adminId)`,
         {
           adminId: admin.id,
-          graduationDate,
+          changedOn: statusCode === "studying" ? null : graduationDate,
           previousStatusCode,
           reason,
           statusCode,
@@ -228,7 +248,7 @@ export async function updateStudentLifecycleAction(formData: FormData) {
        VALUES(:adminId,'update_student_lifecycle','students',:studentId,:oldValues,:newValues,:reason)`,
       {
         adminId: admin.id,
-        newValues: JSON.stringify({ exitReason, graduationDate, statusCode }),
+        newValues: JSON.stringify({ classroomId: placement ? classroomId : null, exitReason, graduationDate, statusCode, studentNumber: placement ? studentNumber : null }),
         oldValues: JSON.stringify(rows[0]),
         reason,
         studentId,
@@ -242,12 +262,8 @@ export async function updateStudentLifecycleAction(formData: FormData) {
     connection.release();
   }
 
-  revalidatePath("/admin/lifecycle");
-  revalidatePath("/admin/people");
-  revalidatePath("/people");
-  revalidatePath(`/people/students/${studentId}`);
-  revalidatePath("/homeroom");
-  revalidatePath("/reports/attendance");
+  // These pages read uncached database data. The lifecycle form refreshes only
+  // after receiving this action's result, as the student profile workflow does.
 }
 
 export async function createStaffAction(formData: FormData) {
@@ -403,13 +419,7 @@ export async function updateStaffLifecycleAction(formData: FormData) {
     );
 
     if (employmentStatus !== "ปฏิบัติงาน") {
-      await connection.execute(
-        `DELETE ca FROM classroom_advisors ca
-         INNER JOIN classrooms c ON c.id=ca.classroom_id
-         INNER JOIN academic_years ay ON ay.id=c.academic_year_id AND ay.is_active=TRUE
-         WHERE ca.teacher_user_id=:userId`,
-        { userId },
-      );
+      await removeActiveYearAdvisorsAndPromote(connection, userId);
     }
 
     const previousEmploymentStatus = String(rows[0].employment_status ?? "ปฏิบัติงาน");

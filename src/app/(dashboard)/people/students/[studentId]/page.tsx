@@ -15,7 +15,8 @@ import {
   UsersRound,
 } from "lucide-react";
 
-import { updateStudentEnrollmentAdminAction, updateStudentProfileDetailsAdminAction } from "@/actions/people-results";
+import { updateStudentProfileDetailsAdminAction } from "@/actions/people-results";
+import { StudentEnrollmentForm } from "@/components/student-lifecycle-form";
 import { ActionStateForm } from "@/components/action-state-form";
 import { DashboardBreadcrumbs } from "@/components/dashboard-breadcrumbs";
 import { DetailsToggleButton } from "@/components/details-toggle-button";
@@ -157,7 +158,7 @@ export default async function StudentBasicProfilePage({ params, searchParams }: 
             c.name classroom_name,c.class_level,c.room,se.student_number
      FROM students s
      LEFT JOIN academic_years active_ay ON active_ay.is_active=TRUE
-     LEFT JOIN student_enrollments se ON se.student_id=s.id AND se.academic_year_id=active_ay.id
+     LEFT JOIN student_enrollments se ON se.student_id=s.id AND se.academic_year_id=active_ay.id AND se.status='กำลังศึกษา'
      LEFT JOIN classrooms c ON c.id=se.classroom_id
      WHERE s.id=:id AND s.deleted_at IS NULL
      LIMIT 1`,
@@ -189,7 +190,7 @@ export default async function StudentBasicProfilePage({ params, searchParams }: 
      LEFT JOIN ref_nationalities rn ON rn.id=s.nationality_id
      LEFT JOIN ref_religions rr ON rr.id=s.religion_id
      LEFT JOIN academic_years active_ay ON active_ay.is_active=TRUE
-     LEFT JOIN student_enrollments se ON se.student_id=s.id AND se.academic_year_id=active_ay.id
+     LEFT JOIN student_enrollments se ON se.student_id=s.id AND se.academic_year_id=active_ay.id AND se.status='กำลังศึกษา'
      LEFT JOIN classrooms c ON c.id=se.classroom_id
      LEFT JOIN terms active_term ON active_term.academic_year_id=active_ay.id AND active_term.is_active=TRUE
      LEFT JOIN student_health_records shr ON shr.student_id=s.id AND shr.term_id=active_term.id AND shr.deleted_at IS NULL
@@ -270,6 +271,8 @@ export default async function StudentBasicProfilePage({ params, searchParams }: 
   const statusName = statuses.find((status) => status.code === student.current_status_code)?.name_th
     ?? student.status
     ?? "กำลังศึกษา";
+  const isStudying = student.current_status_code === "studying"
+    || (!student.current_status_code && student.status === "กำลังศึกษา");
   const registeredAddress = addresses.find((item) => item.address_type === "ตามทะเบียนบ้าน") ?? null;
   const currentAddress = addresses.find((item) => item.address_type === "ปัจจุบัน") ?? null;
   const father = findParent(parents, "father", "บิดา");
@@ -449,7 +452,13 @@ export default async function StudentBasicProfilePage({ params, searchParams }: 
                 <Field label="เชื้อชาติ"><LookupSelect items={ethnicities} name="ethnicityId" value={student.ethnicity_id} /></Field>
                 <Field label="สัญชาติ"><LookupSelect items={nationalities} name="nationalityId" value={student.nationality_id} /></Field>
                 <Field label="ศาสนา"><LookupSelect items={religions} name="religionId" value={student.religion_id} /></Field>
-                <Field label="สถานะ"><Select defaultValue={student.current_status_code ?? "studying"} name="currentStatusCode">{statuses.map((status) => <option key={status.code} value={status.code}>{status.name_th}</option>)}</Select></Field>
+                <p className="self-end text-sm text-muted-foreground md:col-span-2">
+                  สถานะนักเรียนและการรับกลับเข้าเรียนจัดการใน{" "}
+                  <Link className="font-medium text-brand underline-offset-4 hover:underline" href={`/admin/lifecycle?task=status&target=students&studentQ=${encodeURIComponent(student.student_code)}`}>
+                    งานทะเบียนและสถานะ
+                  </Link>
+                  {" "}เพื่อให้ห้อง เลขที่ และประวัติเปลี่ยนพร้อมกัน
+                </p>
                 <Field label="วันที่เข้าเรียน"><ThaiDateInput defaultValue={student.admission_date} name="admissionDate" /></Field>
                 <Field label="ปีการศึกษาที่เข้าเรียน"><Select defaultValue={student.admission_academic_year_id ? String(student.admission_academic_year_id) : ""} name="admissionAcademicYearId"><option value="">ไม่ระบุ</option>{academicYears.map((year) => <option key={year.id} value={year.id}>{year.name}</option>)}</Select></Field>
                 <Field label="โรงเรียนเดิม"><Input defaultValue={student.previous_school_name ?? ""} name="previousSchoolName" /></Field>
@@ -498,19 +507,27 @@ export default async function StudentBasicProfilePage({ params, searchParams }: 
 
       {viewer.role === "admin" ? (
         <ProfileEditPanel
-          description="เปลี่ยนห้อง เลขที่ หรือถอดนักเรียนออกจากห้องปัจจุบัน"
+          description="เปลี่ยนห้องหรือเลขที่ของนักเรียนที่กำลังศึกษา โดยเก็บประวัติการเข้าเรียนไว้"
           id="student-classroom-form"
           sections={[{ id: "assignment", label: "ห้องเรียนปัจจุบัน" }]}
           title="จัดการห้องเรียนและเลขที่ปีปัจจุบัน"
         >
-            <ActionStateForm action={updateStudentEnrollmentAdminAction} className="grid gap-3 md:grid-cols-[1fr_160px_1fr_auto]" feedbackClassName="md:col-span-4">
-              <input name="studentId" type="hidden" value={student.id} />
-              <Field label="ระดับชั้น/ห้อง"><Select defaultValue={student.classroom_id ? String(student.classroom_id) : ""} name="classroomId"><option value="">ไม่มีระดับชั้น/ห้อง</option>{classrooms.map((classroom) => <option key={classroom.id} value={classroom.id}>{classroom.name}</option>)}</Select></Field>
-              <Field label="เลขที่"><Input defaultValue={student.student_number ?? ""} min={1} name="studentNumber" type="number" /></Field>
-              <Field label="เหตุผลที่แก้ไข"><Input name="reason" placeholder="เช่น ย้ายห้อง เปลี่ยนเลขที่ หรือพักการเรียน" required /></Field>
-              <div className="flex items-end"><SubmitButton pendingText="กำลังบันทึก">บันทึกห้อง/เลขที่</SubmitButton></div>
-            </ActionStateForm>
-            <p className="mt-3 text-sm text-muted-foreground">หากนักเรียนไม่ได้อยู่ในสถานะกำลังศึกษา ให้เลือกไม่มีระดับชั้น/ห้อง เพื่อไม่ให้แสดงในรายชื่อห้องปัจจุบัน</p>
+            {isStudying ? (
+              <StudentEnrollmentForm>
+                <input name="studentId" type="hidden" value={student.id} />
+                <Field label="ระดับชั้น/ห้อง"><Select defaultValue={student.classroom_id ? String(student.classroom_id) : ""} name="classroomId" required><option value="">เลือกห้องเรียน</option>{classrooms.map((classroom) => <option key={classroom.id} value={classroom.id}>{classroom.name}</option>)}</Select></Field>
+                <Field label="เลขที่"><Input defaultValue={student.student_number ?? ""} min={1} name="studentNumber" required type="number" /></Field>
+                <Field label="เหตุผลที่แก้ไข"><Input name="reason" placeholder="เช่น ย้ายห้องหรือเปลี่ยนเลขที่" required /></Field>
+                <div className="flex items-end"><SubmitButton pendingText="กำลังบันทึก">บันทึกห้อง/เลขที่</SubmitButton></div>
+              </StudentEnrollmentForm>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                นักเรียนไม่ได้อยู่ในสถานะกำลังศึกษา หากต้องการรับกลับเข้าเรียน ให้เลือกห้องและเลขที่ใหม่ใน{" "}
+                <Link className="font-medium text-brand underline-offset-4 hover:underline" href={`/admin/lifecycle?task=status&target=students&studentQ=${encodeURIComponent(student.student_code)}`}>
+                  งานทะเบียนและสถานะ
+                </Link>
+              </p>
+            )}
         </ProfileEditPanel>
       ) : null}
     </div>

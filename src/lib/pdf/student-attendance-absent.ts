@@ -2,6 +2,8 @@ import type { RowDataPacket } from "mysql2";
 import { PDFDocument, type PDFFont, type PDFPage } from "pdf-lib";
 
 import { db } from "@/lib/db";
+import { nextCalendarDate } from "@/lib/calendar-event";
+import { studentAttendanceReportQuery } from "@/lib/student-attendance-report-query";
 import { embedThaiFonts, loadPdfTemplate } from "@/lib/pdf/assets";
 import { drawTopLeftText, pdfYFromTop } from "@/lib/pdf/coordinates";
 
@@ -114,43 +116,26 @@ async function getAttendanceRows(
   statusFilter: StudentAbsentStatusFilter,
   teacherUserId?: number,
 ): Promise<StudentAttendanceExceptionRow[]> {
-  const teacherJoin = teacherUserId
-    ? `INNER JOIN classroom_advisors ca
-         ON ca.classroom_id = sas.classroom_id
-        AND ca.teacher_user_id = :teacherUserId`
-    : "";
-
   const statusWhere = {
-    all: "sar.status NOT IN ('มาเรียน', 'กิจกรรม')",
-    "authorized-late": "sar.status = 'ขออนุญาตเข้าสาย'",
-    late: "sar.status = 'สาย'",
-    leave: "sar.status IN ('ลาป่วย', 'ลากิจ')",
-    absent: "sar.status = 'ขาด'",
+    all: "report.status NOT IN ('มาเรียน', 'กิจกรรม')",
+    "authorized-late": "report.status = 'ขออนุญาตเข้าสาย'",
+    late: "report.status = 'สาย'",
+    leave: "report.status IN ('ลาป่วย', 'ลากิจ')",
+    absent: "report.status = 'ขาด'",
   }[statusFilter];
 
-  const params: Record<string, number | string> = { date };
+  const params: Record<string, number | string | null> = {
+    classroomId: null, rangeStart: date, rangeEnd: nextCalendarDate(date),
+  };
   if (teacherUserId) params.teacherUserId = teacherUserId;
 
   const [rows] = await db.execute<StudentAttendanceExceptionRow[]>(
-    `SELECT
-       CONCAT(COALESCE(s.prefix, ''), s.firstname, ' ', s.lastname) AS fullname,
-       c.name AS classroom_name,
-       sar.status AS attendance_status,
-       sar.note AS attendance_note
-     FROM student_attendance_records sar
-     INNER JOIN student_attendance_sessions sas
-       ON sas.id = sar.session_id
-      AND sas.attendance_date = :date
-     ${teacherJoin}
-     INNER JOIN students s ON s.id = sar.student_id
-     INNER JOIN student_enrollments se
-       ON se.student_id = s.id
-      AND se.classroom_id = sas.classroom_id
-      AND se.academic_year_id = sas.academic_year_id
-     INNER JOIN classrooms c ON c.id = sas.classroom_id
-     WHERE sas.status IN ('submitted', 'locked')
-       AND ${statusWhere}
-     ORDER BY c.class_level, c.room, se.student_number, s.firstname, s.lastname`,
+    `SELECT report.fullname,report.classroom_name,
+       report.status attendance_status,report.note attendance_note
+     FROM (${studentAttendanceReportQuery("daily", Boolean(teacherUserId))}) report
+     INNER JOIN classrooms c ON c.id=report.classroom_id
+     WHERE ${statusWhere}
+     ORDER BY c.class_level,c.room,report.student_number,report.fullname`,
     params,
   );
 

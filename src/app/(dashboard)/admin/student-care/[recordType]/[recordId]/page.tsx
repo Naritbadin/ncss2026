@@ -143,7 +143,7 @@ export default async function AdminStudentCareRecordPage({ params }: Props) {
         <Card>
           <CardHeader><CardTitle>รายการนี้อยู่ในถังขยะ</CardTitle><CardDescription>ลบเมื่อ {formatThaiDateTime(record.deleted_at)} · เหตุผล: {record.delete_reason ?? "-"}</CardDescription></CardHeader>
           <CardContent>
-            <InlineActionForm action={restoreStudentCareRecordAdmin} className="space-y-4" successMessage="กู้คืนรายการเรียบร้อยแล้ว">
+            <InlineActionForm action={restoreStudentCareRecordAdmin} className="space-y-4" refreshOnSuccess successMessage="กู้คืนรายการเรียบร้อยแล้ว">
               <input name="recordId" type="hidden" value={record.id} />
               <input name="recordType" type="hidden" value={route.recordType} />
               <Field label="เหตุผลที่กู้คืน" required><Input maxLength={255} name="restoreReason" required /></Field>
@@ -165,7 +165,7 @@ export default async function AdminStudentCareRecordPage({ params }: Props) {
           <section className="rounded-md border border-red-200 bg-red-50/50 p-5">
             <h3 className="font-semibold text-red-900">ลบรายการ</h3>
             <p className="mt-1 text-sm text-red-800">รายการจะไม่แสดงในหน้าทำงานทั่วไป แต่ Admin สามารถกู้คืนได้จากถังขยะ</p>
-            <InlineActionForm action={deleteStudentCareRecordAdmin} className="mt-4 grid gap-3 sm:grid-cols-[1fr_auto]" errorMessage="ไม่สามารถลบรายการได้ กรุณาตรวจสอบเหตุผลแล้วลองอีกครั้ง" successMessage="ย้ายรายการไปถังขยะแล้ว">
+            <InlineActionForm action={deleteStudentCareRecordAdmin} className="mt-4 grid gap-3 sm:grid-cols-[1fr_auto]" errorMessage="ไม่สามารถลบรายการได้ กรุณาตรวจสอบเหตุผลแล้วลองอีกครั้ง" refreshOnSuccess successMessage="ย้ายรายการไปถังขยะแล้ว">
               <input name="recordId" type="hidden" value={record.id} />
               <input name="recordType" type="hidden" value={route.recordType} />
               <Field label="เหตุผลที่ลบ" required>
@@ -192,7 +192,7 @@ export default async function AdminStudentCareRecordPage({ params }: Props) {
 
 function HealthForm({ record, terms }: { record: HealthRecord; terms: TermRow[] }) {
   return (
-    <InlineActionForm action={updateStudentHealthRecordAdmin} className="grid gap-4 sm:grid-cols-2" successMessage="แก้ไขบันทึกสุขภาพเรียบร้อยแล้ว">
+    <InlineActionForm action={updateStudentHealthRecordAdmin} className="grid gap-4 sm:grid-cols-2" refreshOnSuccess successMessage="แก้ไขบันทึกสุขภาพเรียบร้อยแล้ว">
       <input name="recordId" type="hidden" value={record.id} />
       <Field label="ภาคเรียน" required><Select defaultValue={record.term_id} name="termId" required>{terms.map((term) => <option key={term.id} value={term.id}>ภาคเรียนที่ {term.term_no}</option>)}</Select></Field>
               <Field label="วันที่บันทึก" required><ThaiDateInput defaultValue={record.recorded_at} name="recordedAt" required /></Field>
@@ -206,7 +206,7 @@ function HealthForm({ record, terms }: { record: HealthRecord; terms: TermRow[] 
 
 function HomeVisitForm({ record }: { record: HomeVisitRecord }) {
   return (
-    <InlineActionForm action={updateHomeVisitRecordAdmin} className="grid gap-4 sm:grid-cols-2" successMessage="แก้ไขบันทึกเยี่ยมบ้านเรียบร้อยแล้ว">
+    <InlineActionForm action={updateHomeVisitRecordAdmin} className="grid gap-4 sm:grid-cols-2" refreshOnSuccess successMessage="แก้ไขบันทึกเยี่ยมบ้านเรียบร้อยแล้ว">
       <input name="recordId" type="hidden" value={record.id} />
               <Field label="วันที่เยี่ยมบ้าน" required><ThaiDateInput defaultValue={record.visit_date} name="visitDate" required /></Field>
       <Field label="ระดับความเสี่ยง" required><Select defaultValue={record.risk_level} name="riskLevel" required><option value="none">ไม่พบความเสี่ยง</option><option value="low">ต่ำ</option><option value="medium">ปานกลาง</option><option value="high">สูง</option></Select></Field>
@@ -222,7 +222,7 @@ function HomeVisitForm({ record }: { record: HomeVisitRecord }) {
 
 function SupportCaseForm({ record, users }: { record: SupportCaseRecord; users: UserRow[] }) {
   return (
-    <InlineActionForm action={updateStudentSupportCaseAdmin} className="grid gap-4 sm:grid-cols-2" successMessage="แก้ไขเคสช่วยเหลือเรียบร้อยแล้ว">
+    <InlineActionForm action={updateStudentSupportCaseAdmin} className="grid gap-4 sm:grid-cols-2" refreshOnSuccess successMessage="แก้ไขเคสช่วยเหลือเรียบร้อยแล้ว">
       <input name="recordId" type="hidden" value={record.id} />
       <Field label="ประเภทเคส" required><Input defaultValue={record.case_type} maxLength={80} name="caseType" required /></Field>
       <Field label="ผู้รับผิดชอบ"><Select defaultValue={record.assigned_to_user_id ?? ""} name="assignedToUserId"><option value="">ยังไม่มอบหมาย</option>{users.map((user) => <option key={user.id} value={user.id}>{user.prefix}{user.firstname} {user.lastname}</option>)}</Select></Field>

@@ -94,6 +94,7 @@ sudo -u "${APP_USER}" ln -s \
 mv -Tf "${next_link}" "${current_link}"
 chown -h "${APP_USER}:${APP_GROUP}" "${current_link}"
 
+systemctl daemon-reload
 systemctl restart "${SERVICE_NAME}"
 
 if wait_for_health; then
@@ -109,6 +110,7 @@ if [[ -n "${previous_release}" && -d "${previous_release}" ]]; then
   sudo -u "${APP_USER}" ln -s "${previous_release}" "${next_link}"
   mv -Tf "${next_link}" "${current_link}"
   chown -h "${APP_USER}:${APP_GROUP}" "${current_link}"
+  systemctl daemon-reload
   systemctl restart "${SERVICE_NAME}"
   if wait_for_health; then
     echo "Rollback is healthy. Failed release kept at ${release_dir} for inspection." >&2

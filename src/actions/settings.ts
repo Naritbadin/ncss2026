@@ -1,7 +1,6 @@
 "use server";
 
 import type { ResultSetHeader, RowDataPacket } from "mysql2";
-import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/auth";
 import { withTransaction } from "@/lib/db-transaction";
 import { hashPassword } from "@/lib/password";
@@ -47,8 +46,6 @@ export async function updateSchoolProfile(formData: FormData) {
     );
   });
 
-  revalidatePath("/", "layout");
-  revalidatePath("/admin/settings");
 }
 
 export async function updateAttendanceSettings(formData: FormData) {
@@ -60,18 +57,15 @@ export async function updateAttendanceSettings(formData: FormData) {
     await connection.execute(`INSERT INTO system_settings(setting_key,setting_value,updated_by_user_id) VALUES ('student_attendance_edit_cutoff',:cutoff,:adminId),('teacher_late_after',:lateAfter,:adminId) ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value),updated_by_user_id=VALUES(updated_by_user_id)`,{cutoff,lateAfter,adminId:admin.id});
     await connection.execute(`INSERT INTO audit_logs(actor_user_id,action,entity_table,new_values) VALUES(:adminId,'update_attendance_settings','system_settings',JSON_OBJECT('cutoff',:cutoff,'late_after',:lateAfter))`,{adminId:admin.id,cutoff,lateAfter});
   });
-  revalidatePath("/admin/settings");
 }
 
 export async function saveSchoolCalendarDay(formData: FormData) {
   const actor=await requireRole(["admin","executive"]); const date=normalizeDateInput(String(formData.get("date")??"")); const dayType=String(formData.get("dayType")??""); const title=String(formData.get("title")??"").trim();
-  if(!date||!["school_day","holiday"].includes(dayType)||title.length>180)throw new Error("INVALID_CALENDAR_DAY");
+  if(!date||!["school_day","holiday"].includes(dayType)||title.length>150)throw new Error("INVALID_CALENDAR_DAY");
   await withTransaction(async (connection) => {
     await connection.execute(`INSERT INTO school_calendar(calendar_date,day_type,title,created_by_user_id) VALUES(:date,:dayType,:title,:actorId) ON DUPLICATE KEY UPDATE day_type=VALUES(day_type),title=VALUES(title),created_by_user_id=VALUES(created_by_user_id)`,{date,dayType,title:title||null,actorId:actor.id});
     await connection.execute(`INSERT INTO audit_logs(actor_user_id,action,entity_table,new_values) VALUES(:actorId,'update_school_calendar','school_calendar',JSON_OBJECT('date',:date,'day_type',:dayType,'title',:title))`,{actorId:actor.id,date,dayType,title});
   });
-  revalidatePath("/admin/settings");
-  revalidatePath("/calendar");
 }
 
 export async function createExecutiveAccount(formData: FormData) {
@@ -83,5 +77,4 @@ export async function createExecutiveAccount(formData: FormData) {
     const id="insertId" in result?Number(result.insertId):null;
     await connection.execute(`INSERT INTO audit_logs(actor_user_id,action,entity_table,entity_id,new_values) VALUES(:adminId,'create_executive_account','users',:id,JSON_OBJECT('username',:username,'role','executive'))`,{adminId:admin.id,id,username});
   });
-  revalidatePath("/admin/settings");
 }

@@ -1,10 +1,15 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import type { ResultSetHeader, RowDataPacket } from "mysql2";
 
 import { requireRole } from "@/lib/auth";
 import { isAcademicPreparationRangeValid } from "@/lib/academic-calendar";
+import {
+  assertPreparedNextYear,
+  assertTransitionReadyForActivation,
+  copyActiveAdvisorsToPreparedRooms,
+  promoteStudentEnrollments,
+} from "@/lib/academic-year-transition";
 import { db } from "@/lib/db";
 import {
   optionalDate,
@@ -14,7 +19,8 @@ import {
 } from "@/lib/form-validation";
 import { BANGKOK_DATE_SQL } from "@/lib/school-time";
 
-const workflowPath = "/admin/academic-year";
+// The caller refreshes after the action settles. Revalidating this form's RSC
+// tree inside the action can leave its client useActionState wrapper pending.
 
 function requiredId(value: FormDataEntryValue | null, field: string) {
   return requiredPositiveInteger(value, field);
@@ -34,18 +40,6 @@ function dateValue(value: FormDataEntryValue | null, field: string) {
 
 function checked(formData: FormData, name: string) {
   return formData.get(name) === "on";
-}
-
-function nextClassLevel(classLevel: string) {
-  const levels: Record<string, string | null> = {
-    "ม.1": "ม.2",
-    "ม.2": "ม.3",
-    "ม.3": "ม.4",
-    "ม.4": "ม.5",
-    "ม.5": "ม.6",
-    "ม.6": null,
-  };
-  return levels[classLevel] ?? null;
 }
 
 async function audit(
@@ -92,10 +86,14 @@ export async function prepareNextAcademicYear(formData: FormData) {
   try {
     await connection.beginTransaction();
     const [sourceYears] = await connection.execute<RowDataPacket[]>(
-      `SELECT id FROM academic_years WHERE id=:sourceYearId FOR UPDATE`,
+      `SELECT id,buddhist_year,is_active FROM academic_years WHERE id=:sourceYearId FOR UPDATE`,
       { sourceYearId },
     );
     if (!sourceYears[0]) throw new Error("SOURCE_YEAR_NOT_FOUND");
+    assertPreparedNextYear(
+      { buddhistYear: Number(sourceYears[0].buddhist_year), isActive: Boolean(Number(sourceYears[0].is_active)) },
+      { buddhistYear, isActive: false },
+    );
 
     const [targetYears] = await connection.execute<RowDataPacket[]>(
       `SELECT id,is_active FROM academic_years WHERE buddhist_year=:buddhistYear FOR UPDATE`,
@@ -169,28 +167,7 @@ export async function prepareNextAcademicYear(formData: FormData) {
     );
 
     if (copyAdvisors) {
-      await connection.execute(
-        `DELETE ca FROM classroom_advisors ca
-         INNER JOIN classrooms c ON c.id=ca.classroom_id
-         WHERE c.academic_year_id=:targetYearId`,
-        { targetYearId },
-      );
-      await connection.execute(
-        `INSERT INTO classroom_advisors(classroom_id,teacher_user_id,is_primary)
-         SELECT target_c.id,ca.teacher_user_id,ca.is_primary
-         FROM classroom_advisors ca
-         INNER JOIN classrooms source_c ON source_c.id=ca.classroom_id
-         INNER JOIN users advisor_user ON advisor_user.id=ca.teacher_user_id
-           AND advisor_user.deleted_at IS NULL
-         LEFT JOIN teachers advisor_teacher ON advisor_teacher.user_id=ca.teacher_user_id
-         INNER JOIN classrooms target_c ON target_c.academic_year_id=:targetYearId
-           AND target_c.class_level=source_c.class_level
-           AND target_c.room=source_c.room
-         WHERE source_c.academic_year_id=:sourceYearId
-           AND advisor_teacher.deleted_at IS NULL
-           AND COALESCE(advisor_teacher.employment_status,'ปฏิบัติงาน')='ปฏิบัติงาน'`,
-        { sourceYearId, targetYearId },
-      );
+      await copyActiveAdvisorsToPreparedRooms(connection, sourceYearId, targetYearId);
     }
 
     await audit(connection, admin.id, "prepare_next_academic_year", targetYearId, {
@@ -210,8 +187,6 @@ export async function prepareNextAcademicYear(formData: FormData) {
     connection.release();
   }
 
-  revalidatePath(workflowPath);
-  revalidatePath("/admin/master-data");
 }
 
 export async function promoteStudentsToAcademicYear(formData: FormData) {
@@ -225,67 +200,32 @@ export async function promoteStudentsToAcademicYear(formData: FormData) {
   try {
     await connection.beginTransaction();
     const [sourceYears] = await connection.execute<RowDataPacket[]>(
-      `SELECT id,DATE_FORMAT(ends_on,'%Y-%m-%d') ends_on FROM academic_years WHERE id=:sourceYearId FOR UPDATE`,
+      `SELECT id,buddhist_year,is_active,DATE_FORMAT(ends_on,'%Y-%m-%d') ends_on
+       FROM academic_years WHERE id=:sourceYearId FOR UPDATE`,
       { sourceYearId },
     );
     const [targetYears] = await connection.execute<RowDataPacket[]>(
-      `SELECT id FROM academic_years WHERE id=:targetYearId FOR UPDATE`,
+      `SELECT id,buddhist_year,is_active FROM academic_years WHERE id=:targetYearId FOR UPDATE`,
       { targetYearId },
     );
     const sourceYear = sourceYears[0];
     if (!sourceYear || !targetYears[0]) throw new Error("ACADEMIC_YEAR_NOT_FOUND");
-
-    const [enrollments] = await connection.execute<RowDataPacket[]>(
-      `SELECT se.student_id,se.student_number,c.class_level,c.room
-       FROM student_enrollments se
-       INNER JOIN students s ON s.id=se.student_id AND s.deleted_at IS NULL
-       INNER JOIN classrooms c ON c.id=se.classroom_id
-       WHERE se.academic_year_id=:sourceYearId
-         AND se.status='กำลังศึกษา'
-         AND (s.current_status_code='studying' OR (s.current_status_code IS NULL AND s.status='กำลังศึกษา'))
-       ORDER BY c.class_level,c.room,se.student_number`,
-      { sourceYearId },
+    assertPreparedNextYear(
+      { buddhistYear: Number(sourceYear.buddhist_year), isActive: Boolean(Number(sourceYear.is_active)) },
+      { buddhistYear: Number(targetYears[0].buddhist_year), isActive: Boolean(Number(targetYears[0].is_active)) },
     );
 
-    let promotedCount = 0;
-    let graduatedCount = 0;
-
-    for (const enrollment of enrollments) {
-      const nextLevel = nextClassLevel(String(enrollment.class_level));
-      const studentId = Number(enrollment.student_id);
-      const studentNumber = Number(enrollment.student_number) || null;
-      const room = Number(enrollment.room);
-
-      if (!nextLevel) {
-        graduatedCount += 1;
-        continue;
-      }
-
-      const [targetClassrooms] = await connection.execute<RowDataPacket[]>(
-        `SELECT id,class_level,room
-         FROM classrooms
-         WHERE academic_year_id=:targetYearId AND class_level=:classLevel AND room=:room
-         LIMIT 1`,
-        { classLevel: nextLevel, room, targetYearId },
-      );
-      const targetClassroom = targetClassrooms[0];
-      if (!targetClassroom) {
-        throw new Error(`TARGET_CLASSROOM_MISSING_${nextLevel}_${room}`);
-      }
-
-      await connection.execute(
-        `INSERT INTO student_enrollments(academic_year_id,student_id,classroom_id,student_number,status,enrolled_at)
-         VALUES(:targetYearId,:studentId,:classroomId,:studentNumber,'กำลังศึกษา',${BANGKOK_DATE_SQL})
-         ON DUPLICATE KEY UPDATE classroom_id=VALUES(classroom_id),
-           student_number=VALUES(student_number),status=VALUES(status),exited_at=NULL`,
-        { classroomId: targetClassroom.id, studentId, studentNumber, targetYearId },
-      );
-      promotedCount += 1;
-    }
+    const { createdCount, graduatedCount, preservedCount } = await promoteStudentEnrollments(
+      connection,
+      sourceYearId,
+      targetYearId,
+    );
 
     await audit(connection, admin.id, "promote_students_to_academic_year", targetYearId, {
       graduatedCount,
-      promotedCount,
+      promotedCount: createdCount + preservedCount,
+      createdCount,
+      preservedCount,
       sourceYearId,
       targetYearId,
     }, reason);
@@ -297,11 +237,6 @@ export async function promoteStudentsToAcademicYear(formData: FormData) {
     connection.release();
   }
 
-  revalidatePath(workflowPath);
-  revalidatePath("/admin/people");
-  revalidatePath("/people");
-  revalidatePath("/homeroom");
-  revalidatePath("/reports/attendance");
 }
 
 export async function rollbackPreparedAcademicYear(formData: FormData) {
@@ -313,12 +248,19 @@ export async function rollbackPreparedAcademicYear(formData: FormData) {
   try {
     await connection.beginTransaction();
     const [years] = await connection.execute<RowDataPacket[]>(
-      `SELECT id,name,is_active FROM academic_years WHERE id=:targetYearId FOR UPDATE`,
+      `SELECT id,name,buddhist_year,is_active FROM academic_years WHERE id=:targetYearId FOR UPDATE`,
       { targetYearId },
     );
     const year = years[0];
     if (!year) throw new Error("TARGET_YEAR_NOT_FOUND");
-    if (Boolean(year.is_active)) throw new Error("CANNOT_ROLLBACK_ACTIVE_YEAR");
+    const [activeYears] = await connection.execute<RowDataPacket[]>(
+      `SELECT id,buddhist_year FROM academic_years WHERE is_active=TRUE FOR UPDATE`,
+    );
+    if (!activeYears[0]) throw new Error("ACTIVE_YEAR_NOT_FOUND");
+    assertPreparedNextYear(
+      { buddhistYear: Number(activeYears[0].buddhist_year), isActive: true },
+      { buddhistYear: Number(year.buddhist_year), isActive: Boolean(Number(year.is_active)) },
+    );
 
     const [attendanceRows] = await connection.execute<RowDataPacket[]>(
       `SELECT COUNT(*) count FROM student_attendance_sessions WHERE academic_year_id=:targetYearId`,
@@ -331,6 +273,12 @@ export async function rollbackPreparedAcademicYear(formData: FormData) {
       { targetYearId },
     );
     if (Number(healthRows[0]?.count ?? 0) > 0) throw new Error("ROLLBACK_YEAR_HAS_HEALTH_RECORDS");
+
+    const [enrollmentHistoryRows] = await connection.execute<RowDataPacket[]>(
+      `SELECT COUNT(*) count FROM student_enrollment_history WHERE academic_year_id=:targetYearId`,
+      { targetYearId },
+    );
+    if (Number(enrollmentHistoryRows[0]?.count ?? 0) > 0) throw new Error("ROLLBACK_YEAR_HAS_ENROLLMENT_HISTORY");
 
     const [summaryRows] = await connection.execute<RowDataPacket[]>(
       `SELECT
@@ -366,25 +314,19 @@ export async function rollbackPreparedAcademicYear(formData: FormData) {
     connection.release();
   }
 
-  revalidatePath(workflowPath);
-  revalidatePath("/admin/master-data");
-  revalidatePath("/admin/people");
-  revalidatePath("/people");
-  revalidatePath("/homeroom");
-  revalidatePath("/reports/attendance");
 }
 
 export async function activateAcademicYear(formData: FormData) {
   const admin = await requireRole(["admin"]);
   const targetYearId = requiredId(formData.get("targetYearId"), "TARGET_YEAR");
-  const activeTermNo = requiredInt(formData.get("activeTermNo"), "ACTIVE_TERM", 1, 3);
+  const activeTermNo = requiredInt(formData.get("activeTermNo"), "ACTIVE_TERM", 1, 2);
   const reason = requiredText(formData.get("reason"), "REASON", 255);
 
   const connection = await db.getConnection();
   try {
     await connection.beginTransaction();
     const [currentYears] = await connection.execute<RowDataPacket[]>(
-      `SELECT id,DATE_FORMAT(ends_on,'%Y-%m-%d') ends_on
+      `SELECT id,buddhist_year,DATE_FORMAT(ends_on,'%Y-%m-%d') ends_on
        FROM academic_years
        WHERE is_active=TRUE
        ORDER BY id DESC
@@ -392,10 +334,15 @@ export async function activateAcademicYear(formData: FormData) {
     );
     const currentYear = currentYears[0] ?? null;
     const [years] = await connection.execute<RowDataPacket[]>(
-      `SELECT id FROM academic_years WHERE id=:targetYearId FOR UPDATE`,
+      `SELECT id,buddhist_year,is_active FROM academic_years WHERE id=:targetYearId FOR UPDATE`,
       { targetYearId },
     );
     if (!years[0]) throw new Error("TARGET_YEAR_NOT_FOUND");
+    if (!currentYear) throw new Error("ACTIVE_YEAR_NOT_FOUND");
+    assertPreparedNextYear(
+      { buddhistYear: Number(currentYear.buddhist_year), isActive: true },
+      { buddhistYear: Number(years[0].buddhist_year), isActive: Boolean(Number(years[0].is_active)) },
+    );
     await connection.execute(`SELECT id FROM terms WHERE is_active=TRUE FOR UPDATE`);
     const [terms] = await connection.execute<RowDataPacket[]>(
       `SELECT id FROM terms
@@ -404,6 +351,7 @@ export async function activateAcademicYear(formData: FormData) {
       { activeTermNo, targetYearId },
     );
     if (!terms[0]) throw new Error("ACTIVE_TERM_NOT_FOUND");
+    await assertTransitionReadyForActivation(connection, Number(currentYear.id), targetYearId);
 
     await connection.execute(
       `INSERT INTO student_status_history
@@ -513,10 +461,4 @@ export async function activateAcademicYear(formData: FormData) {
     connection.release();
   }
 
-  revalidatePath(workflowPath);
-  revalidatePath("/admin/master-data");
-  revalidatePath("/admin/people");
-  revalidatePath("/people");
-  revalidatePath("/homeroom");
-  revalidatePath("/reports/attendance");
 }

@@ -204,14 +204,45 @@ async function upsertClassroom(connection, classInfo) {
 
 async function upsertAdvisor(connection, classroomId, userId) {
   await connection.execute(
-    `INSERT INTO classroom_advisors (classroom_id, teacher_user_id, is_primary)
-     VALUES (?, ?, TRUE)
-     ON DUPLICATE KEY UPDATE is_primary = VALUES(is_primary)`,
+    `SELECT id FROM classrooms WHERE id=? FOR UPDATE`,
+    [classroomId],
+  );
+  const [existing] = await connection.execute(
+    `SELECT id FROM classroom_advisors WHERE classroom_id=? AND teacher_user_id=? LIMIT 1`,
     [classroomId, userId],
+  );
+  if (existing[0]) return;
+  const [primary] = await connection.execute(
+    `SELECT id FROM classroom_advisors WHERE classroom_id=? AND is_primary=TRUE LIMIT 1`,
+    [classroomId],
+  );
+  await connection.execute(
+    `INSERT INTO classroom_advisors (classroom_id, teacher_user_id, is_primary)
+     VALUES (?, ?, ?)`,
+    [classroomId, userId, primary.length === 0],
   );
 }
 
 async function upsertStudent(connection, student, classroomId) {
+  const [existing] = await connection.execute(
+    `SELECT s.deleted_at,s.status,s.current_status_code,
+       se.id enrollment_id,se.classroom_id,se.student_number,se.status enrollment_status
+     FROM students s
+     LEFT JOIN student_enrollments se ON se.student_id=s.id AND se.academic_year_id=?
+     WHERE s.student_code=? FOR UPDATE`,
+    [DEFAULT_YEAR_ID, student.studentCode],
+  );
+  const previous = existing[0];
+  if (previous && (
+    previous.deleted_at
+    || (previous.current_status_code ? previous.current_status_code !== "studying" : previous.status !== "กำลังศึกษา")
+    || (previous.enrollment_id && (
+      previous.enrollment_status !== "กำลังศึกษา"
+      || Number(previous.classroom_id) !== Number(classroomId)
+      || Number(previous.student_number) !== student.studentNumber
+    ))
+  )) throw new Error("SETUP_IMPORT_REQUIRES_LIFECYCLE_OR_CLASSROOM_WORKFLOW");
+
   await connection.execute(
     `INSERT INTO students
       (student_code, citizen_id, prefix, firstname, lastname, class_level, room, advisor_id, status, deleted_at)
@@ -242,13 +273,14 @@ async function upsertStudent(connection, student, classroomId) {
   );
   const studentId = studentRows[0].id;
 
-  await connection.execute(
-    `DELETE FROM student_enrollments
+  const [conflictingNumbers] = await connection.execute(
+    `SELECT id FROM student_enrollments
      WHERE classroom_id = ?
       AND student_number = ?
-      AND student_id <> ?`,
+      AND student_id <> ? AND status='กำลังศึกษา' FOR UPDATE`,
     [classroomId, student.studentNumber, studentId],
   );
+  if (conflictingNumbers.length) throw new Error("DUPLICATE_STUDENT_NUMBER");
 
   await connection.execute(
     `INSERT INTO student_enrollments

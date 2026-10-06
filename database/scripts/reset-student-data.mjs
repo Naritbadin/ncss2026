@@ -73,6 +73,7 @@ async function main() {
     "student_attendance",
     "student_attendance_records",
     "student_attendance_sessions",
+    "student_enrollment_history",
     "student_enrollments",
     "parents",
     "students",

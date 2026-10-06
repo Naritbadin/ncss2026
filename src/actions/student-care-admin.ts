@@ -1,7 +1,6 @@
 "use server";
 
 import type { RowDataPacket } from "mysql2";
-import { revalidatePath } from "next/cache";
 
 import { auditJson } from "@/lib/audit-policy";
 import { requireRole } from "@/lib/auth";
@@ -58,14 +57,6 @@ async function lockedRecord(
   return record;
 }
 
-function revalidateStudentCare(type: StudentCareRecordType, recordId: number, studentId: number) {
-  revalidatePath("/admin/student-care");
-  revalidatePath(`/admin/student-care/${type}/${recordId}`);
-  revalidatePath("/student-care");
-  revalidatePath(`/student-care/students/${studentId}`);
-  revalidatePath(`/people/students/${studentId}`);
-}
-
 async function writeAudit(
   connection: Parameters<Parameters<typeof withTransaction>[0]>[0],
   values: {
@@ -107,11 +98,9 @@ export async function updateStudentHealthRecordAdmin(formData: FormData) {
   const reason = requiredText(formData.get("editReason"), "EDIT_REASON", 255);
   if (!recordedAt || (weightKg === null && heightCm === null)) throw new Error("INVALID_HEALTH_RECORD");
 
-  let studentId = 0;
   await withTransaction(async (connection) => {
     const oldRecord = await lockedRecord(connection, "health", recordId);
     if (oldRecord.deleted_at) throw new Error("STUDENT_CARE_RECORD_DELETED");
-    studentId = Number(oldRecord.student_id);
     const [termRows] = await connection.execute<RowDataPacket[]>(
       `SELECT id FROM terms WHERE id=:termId AND academic_year_id=:academicYearId LIMIT 1`,
       { academicYearId: oldRecord.academic_year_id, termId },
@@ -133,7 +122,6 @@ export async function updateStudentHealthRecordAdmin(formData: FormData) {
       oldValues: oldRecord,
     });
   });
-  revalidateStudentCare("health", recordId, studentId);
 }
 
 export async function updateHomeVisitRecordAdmin(formData: FormData) {
@@ -148,11 +136,9 @@ export async function updateHomeVisitRecordAdmin(formData: FormData) {
   const reason = requiredText(formData.get("editReason"), "EDIT_REASON", 255);
   if (!visitDate || !riskLevels.has(riskLevel)) throw new Error("INVALID_HOME_VISIT");
 
-  let studentId = 0;
   await withTransaction(async (connection) => {
     const oldRecord = await lockedRecord(connection, "home-visit", recordId);
     if (oldRecord.deleted_at) throw new Error("STUDENT_CARE_RECORD_DELETED");
-    studentId = Number(oldRecord.student_id);
     const next = { familyNote, latitude, livingCondition, longitude, reason, riskLevel, visitDate };
     await connection.execute(
       `UPDATE home_visit_records
@@ -170,7 +156,6 @@ export async function updateHomeVisitRecordAdmin(formData: FormData) {
       oldValues: oldRecord,
     });
   });
-  revalidateStudentCare("home-visit", recordId, studentId);
 }
 
 export async function updateStudentSupportCaseAdmin(formData: FormData) {
@@ -185,11 +170,9 @@ export async function updateStudentSupportCaseAdmin(formData: FormData) {
   const reason = requiredText(formData.get("editReason"), "EDIT_REASON", 255);
   if (!priorities.has(priority) || !caseStatuses.has(status)) throw new Error("INVALID_SUPPORT_CASE");
 
-  let studentId = 0;
   await withTransaction(async (connection) => {
     const oldRecord = await lockedRecord(connection, "case", recordId);
     if (oldRecord.deleted_at) throw new Error("STUDENT_CARE_RECORD_DELETED");
-    studentId = Number(oldRecord.student_id);
     if (assignedToUserId) {
       const [assigneeRows] = await connection.execute<RowDataPacket[]>(
         `SELECT id FROM users WHERE id=:assignedToUserId AND deleted_at IS NULL LIMIT 1`,
@@ -217,19 +200,15 @@ export async function updateStudentSupportCaseAdmin(formData: FormData) {
       oldValues: oldRecord,
     });
   });
-  revalidateStudentCare("case", recordId, studentId);
 }
 
 export async function deleteStudentCareRecordAdmin(formData: FormData) {
   const actor = await requireRole(["admin"]);
   const { recordId, type } = recordIdentity(formData);
   const reason = requiredText(formData.get("deleteReason"), "DELETE_REASON", 255);
-  let studentId = 0;
-
   await withTransaction(async (connection) => {
     const oldRecord = await lockedRecord(connection, type, recordId);
     if (oldRecord.deleted_at) throw new Error("STUDENT_CARE_RECORD_ALREADY_DELETED");
-    studentId = Number(oldRecord.student_id);
     await connection.execute(
       `UPDATE ${recordTables[type]}
        SET deleted_at=UTC_TIMESTAMP() + INTERVAL 7 HOUR,
@@ -246,19 +225,15 @@ export async function deleteStudentCareRecordAdmin(formData: FormData) {
       oldValues: oldRecord,
     });
   });
-  revalidateStudentCare(type, recordId, studentId);
 }
 
 export async function restoreStudentCareRecordAdmin(formData: FormData) {
   const actor = await requireRole(["admin"]);
   const { recordId, type } = recordIdentity(formData);
   const reason = requiredText(formData.get("restoreReason"), "RESTORE_REASON", 255);
-  let studentId = 0;
-
   await withTransaction(async (connection) => {
     const oldRecord = await lockedRecord(connection, type, recordId);
     if (!oldRecord.deleted_at) throw new Error("STUDENT_CARE_RECORD_NOT_DELETED");
-    studentId = Number(oldRecord.student_id);
     await connection.execute(
       `UPDATE ${recordTables[type]}
        SET deleted_at=NULL,deleted_by_user_id=NULL,delete_reason=NULL
@@ -274,5 +249,4 @@ export async function restoreStudentCareRecordAdmin(formData: FormData) {
       oldValues: oldRecord,
     });
   });
-  revalidateStudentCare(type, recordId, studentId);
 }

@@ -1,6 +1,6 @@
 // M5 foundation: local read-only checks; never submit business actions.
 import assert from "node:assert/strict";
-import { createHmac } from "node:crypto";
+import { createHmac, randomBytes } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -10,10 +10,12 @@ import nextEnv from "@next/env";
 import mysql from "mysql2/promise";
 
 nextEnv.loadEnvConfig(process.cwd());
-const base = "http://127.0.0.1:3000";
-const database = new URL(process.env.DATABASE_URL);
-assert.equal(database.hostname, "127.0.0.1");
-assert.equal(database.pathname, "/ncss2026_dev");
+const base = process.env.PLAYWRIGHT_BASE_URL?.trim() || "http://127.0.0.1:3102";
+assert.ok(["127.0.0.1", "localhost"].includes(new URL(base).hostname), "LOCALHOST_ONLY");
+const database = new URL(process.env.INTEGRATION_DATABASE_URL);
+assert.ok(["127.0.0.1", "localhost"].includes(database.hostname), "TEST_TUNNEL_REQUIRED");
+assert.match(database.pathname, /^\/ncss2026(?:_[a-z0-9]+)*_test$/, "TEST_DATABASE_REQUIRED");
+database.searchParams.delete("ssl-mode");
 assert.ok(process.env.AUTH_SECRET);
 const pool = mysql.createPool({ uri: database.toString(), connectionLimit: 1 });
 const directory = join(tmpdir(), "ncss-campus-m5", new Date().toISOString().replace(/[:.]/g, "-"));
@@ -22,6 +24,8 @@ console.log(`EVIDENCE=${directory}`);
 const browser = await chromium.launch();
 const results = [];
 let page;
+const fixture = { classroomId: null, sessionId: null, studentId: null, userIds: [] };
+const accountsByRole = new Map();
 
 function evidenceMask(targetPage) {
   return [
@@ -34,19 +38,66 @@ function evidenceMask(targetPage) {
 }
 
 try {
-  const [sessions] = await pool.query("SELECT classroom_id,DATE_FORMAT(attendance_date,'%Y-%m-%d') date FROM student_attendance_sessions ORDER BY attendance_date DESC LIMIT 1");
-  assert.ok(sessions[0], "Need a development attendance session");
-  const { classroom_id: classroomId, date } = sessions[0];
-  const [staffDates] = await pool.query("SELECT DATE_FORMAT(MAX(attendance_date),'%Y-%m-%d') date FROM teacher_attendance");
-  const staffDate = staffDates[0].date ?? date;
-  const [students] = await pool.query("SELECT student_id id FROM student_enrollments WHERE classroom_id=? ORDER BY student_number,id LIMIT 1", [classroomId]);
-  const [staffPeople] = await pool.query("SELECT u.id FROM users u WHERE u.role IN ('teacher','admin','trainee') AND u.deleted_at IS NULL ORDER BY u.id LIMIT 1");
-  assert.ok(students[0] && staffPeople[0], "Need representative development people");
+  const token = randomBytes(5).toString("hex");
+  const [[year]] = await pool.query("SELECT id,starts_on FROM academic_years WHERE is_active=TRUE LIMIT 1");
+  assert.ok(year, "TEST_ACTIVE_YEAR_REQUIRED");
+  const [[term]] = await pool.query("SELECT id,starts_on FROM terms WHERE academic_year_id=? ORDER BY is_active DESC,term_no LIMIT 1", [year.id]);
+  assert.ok(term, "TEST_TERM_REQUIRED");
+  for (const [index, role] of ["admin", "executive", "teacher"].entries()) {
+    const [created] = await pool.execute(
+      "INSERT INTO users(username,password_hash,prefix,firstname,lastname,role) VALUES(?,?,'นาย',?,?,?)",
+      [`qa_reports_${role}_${token}`, `disabled-${randomBytes(24).toString("hex")}`, `QA${index}`, `Reports ${token}`, role],
+    );
+    const userId = Number(created.insertId);
+    fixture.userIds.push(userId);
+    await pool.execute(
+      "INSERT INTO teachers(user_id,employee_code,prefix,firstname,lastname,position_name,employment_status) VALUES(?,?,'นาย',?,?,'ครู','ปฏิบัติงาน')",
+      [userId, `QRP${index}${token}`, `QA${index}`, `Reports ${token}`],
+    );
+    accountsByRole.set(role, { id: userId, session_version: 0 });
+  }
+  const [room] = await pool.execute(
+    "INSERT INTO classrooms(academic_year_id,class_level,room,name) VALUES(?,'ม.1',94,'ม.1/94')",
+    [year.id],
+  );
+  fixture.classroomId = Number(room.insertId);
+  await pool.execute(
+    "INSERT INTO classroom_advisors(classroom_id,teacher_user_id,is_primary) VALUES(?,?,TRUE)",
+    [fixture.classroomId, accountsByRole.get("teacher").id],
+  );
+  const [student] = await pool.execute(
+    `INSERT INTO students(student_code,prefix,firstname,lastname,class_level,room,advisor_id,status,current_status_code)
+     VALUES(?,'เด็กชาย','QA','Reports','ม.1',94,?,'กำลังศึกษา','studying')`,
+    [`QR${token}`.slice(0, 15), accountsByRole.get("teacher").id],
+  );
+  fixture.studentId = Number(student.insertId);
+  await pool.execute(
+    "INSERT INTO student_enrollments(student_id,academic_year_id,classroom_id,student_number,status,enrolled_at) VALUES(?,?,?,?, 'กำลังศึกษา',?)",
+    [fixture.studentId, year.id, fixture.classroomId, 94, year.starts_on],
+  );
+  const date = new Date(`${term.starts_on.toISOString ? term.starts_on.toISOString().slice(0, 10) : term.starts_on}T00:00:00Z`).toISOString().slice(0, 10);
+  const [session] = await pool.execute(
+    "INSERT INTO student_attendance_sessions(attendance_date,academic_year_id,term_id,classroom_id,homeroom_teacher_id,status) VALUES(?,?,?,?,?,'submitted')",
+    [date, year.id, term.id, fixture.classroomId, accountsByRole.get("teacher").id],
+  );
+  fixture.sessionId = Number(session.insertId);
+  await pool.execute(
+    "INSERT INTO student_attendance_records(session_id,student_id,status,note,recorded_by_teacher_id) VALUES(?,?,'มาเรียน',NULL,?)",
+    [fixture.sessionId, fixture.studentId, accountsByRole.get("teacher").id],
+  );
+  await pool.execute(
+    "INSERT INTO teacher_attendance(attendance_date,teacher_id,time_in,status,is_verified) VALUES(?,?,'07:30:00','มาปฏิบัติงาน',TRUE)",
+    [date, accountsByRole.get("teacher").id],
+  );
+  const classroomId = fixture.classroomId;
+  const staffDate = date;
+  const students = [{ id: fixture.studentId }];
+  const staffPeople = [{ id: accountsByRole.get("teacher").id }];
 
   for (const role of ["admin", "executive"].filter((value) => !process.env.CAMPUS_REPORT_QA_ROLE || value === process.env.CAMPUS_REPORT_QA_ROLE)) {
-    const [accounts] = await pool.query("SELECT id,session_version FROM users WHERE role=? AND deleted_at IS NULL ORDER BY id LIMIT 1", [role]);
-    assert.ok(accounts[0]);
-    const payload = Buffer.from(JSON.stringify({ accountType: "staff", issuedAt: Date.now(), sessionVersion: Number(accounts[0].session_version), userId: Number(accounts[0].id) })).toString("base64url");
+    const account = accountsByRole.get(role);
+    assert.ok(account);
+    const payload = Buffer.from(JSON.stringify({ accountType: "staff", issuedAt: Date.now(), sessionVersion: Number(account.session_version), userId: Number(account.id) })).toString("base64url");
     const signature = createHmac("sha256", process.env.AUTH_SECRET).update(payload).digest("hex");
 
     for (const width of [390, 1440, 768, 360].filter((value) => !process.env.CAMPUS_REPORT_QA_WIDTH || value === Number(process.env.CAMPUS_REPORT_QA_WIDTH))) {
@@ -131,9 +182,7 @@ try {
           `/reports/attendance/absent?date=${date}`,
           `/reports/attendance/students/${students[0].id}?classroomId=${classroomId}&month=${date.slice(0, 7)}`,
           `/reports/staff/people/${staffPeople[0].id}?month=${staffDate.slice(0, 7)}`,
-          "/reports/sdq",
-          `/reports/sdq/classrooms/${classroomId}`,
-          `/reports/sdq/students/${students[0].id}`,
+          // SDQ report layout and role scope are covered by test:ux:sdq-workflow.
         ];
         for (const routePath of secondaryRoutes) {
           if (page && !page.isClosed()) await page.close();
@@ -163,5 +212,23 @@ try {
 } finally {
   writeFileSync(join(directory, "results.json"), JSON.stringify(results, null, 2));
   await browser.close();
+  if (fixture.sessionId) {
+    await pool.execute("DELETE FROM student_attendance_records WHERE session_id=?", [fixture.sessionId]);
+    await pool.execute("DELETE FROM student_attendance_sessions WHERE id=?", [fixture.sessionId]);
+  }
+  if (fixture.userIds.length) await pool.query("DELETE FROM teacher_attendance WHERE teacher_id IN (?)", [fixture.userIds]);
+  if (fixture.studentId) {
+    await pool.execute("DELETE FROM student_enrollments WHERE student_id=?", [fixture.studentId]);
+    await pool.execute("DELETE FROM students WHERE id=?", [fixture.studentId]);
+  }
+  if (fixture.classroomId) {
+    await pool.execute("DELETE FROM classroom_advisors WHERE classroom_id=?", [fixture.classroomId]);
+    await pool.execute("DELETE FROM classrooms WHERE id=?", [fixture.classroomId]);
+  }
+  if (fixture.userIds.length) {
+    await pool.query("DELETE FROM teachers WHERE user_id IN (?)", [fixture.userIds]);
+    await pool.query("DELETE FROM users WHERE id IN (?)", [fixture.userIds]);
+  }
   await pool.end();
+  console.log(JSON.stringify({ campusReportsFixtureCleanup: "complete", fixtureDatabase: "isolated_test" }));
 }

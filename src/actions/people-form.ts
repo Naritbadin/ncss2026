@@ -57,6 +57,47 @@ export async function lookupName(
   return name;
 }
 
+export async function lookupStaffPositionName(
+  connection: Awaited<ReturnType<typeof db.getConnection>>,
+  id: number,
+  userId: number,
+) {
+  const [rows] = await connection.execute<RowDataPacket[]>(
+    `SELECT sp.name_th
+     FROM staff_positions sp
+     WHERE sp.id=:id
+       AND (sp.is_active=TRUE OR EXISTS (
+         SELECT 1 FROM teachers t
+         WHERE t.user_id=:userId AND t.position_id=sp.id AND t.deleted_at IS NULL
+       ))
+     LIMIT 1`,
+    { id, userId },
+  );
+  const name = rows[0]?.name_th ? String(rows[0].name_th) : "";
+  if (!name) throw new Error("MASTER_DATA_NOT_FOUND");
+  return name;
+}
+
+export async function assertSelectableDepartment(
+  connection: Awaited<ReturnType<typeof db.getConnection>>,
+  id: number | null,
+  userId: number,
+) {
+  if (!id) return;
+  const [rows] = await connection.execute<RowDataPacket[]>(
+    `SELECT sd.id
+     FROM staff_departments sd
+     WHERE sd.id=:id
+       AND (sd.is_active=TRUE OR EXISTS (
+         SELECT 1 FROM teachers t
+         WHERE t.user_id=:userId AND t.primary_department_id=sd.id AND t.deleted_at IS NULL
+       ))
+     LIMIT 1`,
+    { id, userId },
+  );
+  if (!rows[0]) throw new Error("MASTER_DATA_NOT_FOUND");
+}
+
 export function legacyStudentStatus(statusCode: string | null) {
   if (statusCode === "graduated") return "จบการศึกษา";
   if (statusCode && statusCode !== "studying") return "จำหน่าย";

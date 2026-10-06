@@ -91,8 +91,8 @@ type Profile = RowDataPacket & {
   mother_name: string | null;
 };
 type Prefix = RowDataPacket & { id: number; name_th: string };
-type Position = RowDataPacket & { id: number; name_th: string };
-type Department = RowDataPacket & { id: number; name_th: string };
+type Position = RowDataPacket & { id: number; name_th: string; is_active: number };
+type Department = RowDataPacket & { id: number; name_th: string; is_active: number };
 type Lookup = RowDataPacket & { id: number; name_th: string };
 type BloodType = RowDataPacket & { code: string };
 type AdvisorAssignment = RowDataPacket & {
@@ -159,8 +159,8 @@ export default async function AccountProfilePage() {
     [advisorAssignments],
   ] = await Promise.all([
     db.execute<Prefix[]>(`SELECT id,name_th FROM ref_prefixes WHERE is_active=TRUE AND person_type IN ('staff','all') ORDER BY sort_order,name_th`),
-    db.execute<Position[]>(`SELECT id,name_th FROM staff_positions WHERE is_active=TRUE ORDER BY sort_order,name_th`),
-    db.execute<Department[]>(`SELECT id,name_th FROM staff_departments WHERE is_active=TRUE ORDER BY sort_order,name_th`),
+    db.execute<Position[]>(`SELECT id,name_th,is_active FROM staff_positions WHERE is_active=TRUE OR id=:currentId ORDER BY sort_order,name_th`, { currentId: profile.position_id ?? 0 }),
+    db.execute<Department[]>(`SELECT id,name_th,is_active FROM staff_departments WHERE is_active=TRUE OR id=:currentId ORDER BY sort_order,name_th`, { currentId: profile.primary_department_id ?? 0 }),
     db.execute<Lookup[]>(`SELECT id,name_th FROM ref_nationalities ORDER BY name_th`),
     db.execute<Lookup[]>(`SELECT id,name_th FROM ref_ethnicities ORDER BY name_th`),
     db.execute<Lookup[]>(`SELECT id,name_th FROM ref_religions ORDER BY name_th`),
@@ -170,7 +170,8 @@ export default async function AccountProfilePage() {
        FROM classroom_advisors ca
        INNER JOIN classrooms c ON c.id=ca.classroom_id
        INNER JOIN academic_years ay ON ay.id=c.academic_year_id AND ay.is_active=TRUE
-       WHERE ca.teacher_user_id=:userId AND ca.is_primary=TRUE
+       WHERE ca.teacher_user_id=:userId
+       ORDER BY ca.is_primary DESC,ca.id
        LIMIT 1`,
       { userId: user.id },
     ),
@@ -341,12 +342,12 @@ export default async function AccountProfilePage() {
               <Field label="เลขประจำตำแหน่ง"><Input defaultValue={profile.position_number ?? ""} name="positionNumber" /></Field>
               <Field label="ประเภทบุคลากร"><Input defaultValue={profile.personnel_type ?? ""} name="personnelType" /></Field>
               <Field label="ประเภทการจ้าง"><Select defaultValue={profile.employment_type ?? ""} name="employmentType"><option value="">ไม่ระบุ</option>{Object.entries(employmentTypeLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</Select></Field>
-              <Field label="ตำแหน่ง"><Select defaultValue={profile.position_id ? String(profile.position_id) : ""} name="positionId"><option value="">ไม่ระบุ</option>{positions.map((position) => <option key={position.id} value={position.id}>{position.name_th}</option>)}</Select></Field>
+              <Field label="ตำแหน่ง"><Select defaultValue={profile.position_id ? String(profile.position_id) : ""} name="positionId"><option value="">ไม่ระบุ</option>{positions.map((position) => <option key={position.id} value={position.id}>{position.name_th}{position.is_active ? "" : " (ปิดใช้ · คงค่าเดิม)"}</option>)}</Select></Field>
               <Field label="ระดับวิทยฐานะ"><Input defaultValue={profile.academic_standing ?? ""} name="academicStanding" /></Field>
               <Field label="วันบรรจุแต่งตั้ง"><ThaiDateInput defaultValue={profile.appointed_date} name="appointedDate" /></Field>
               <Field label="วันเข้าทำงานที่นี่"><ThaiDateInput defaultValue={profile.school_start_date ?? profile.hire_date} name="schoolStartDate" /></Field>
               <Field label="วันที่ได้รับแต่งตั้งตำแหน่ง/วิทยฐานะปัจจุบัน"><ThaiDateInput defaultValue={profile.current_position_appointed_date} name="currentPositionAppointedDate" /></Field>
-              <Field label="กลุ่มสาระ/หน่วยงาน"><Select defaultValue={profile.primary_department_id ? String(profile.primary_department_id) : ""} name="primaryDepartmentId"><option value="">ไม่ระบุ</option>{departments.map((department) => <option key={department.id} value={department.id}>{department.name_th}</option>)}</Select></Field>
+              <Field label="กลุ่มสาระ/หน่วยงาน"><Select defaultValue={profile.primary_department_id ? String(profile.primary_department_id) : ""} name="primaryDepartmentId"><option value="">ไม่ระบุ</option>{departments.map((department) => <option key={department.id} value={department.id}>{department.name_th}{department.is_active ? "" : " (ปิดใช้ · คงค่าเดิม)"}</option>)}</Select></Field>
               <Field label="เงินเดือน"><Input defaultValue={profile.salary ?? ""} min={0} name="salary" step="0.01" type="number" /></Field>
               <Field label="เลขที่ใบประกอบวิชาชีพ"><Input defaultValue={profile.teacher_license_no ?? ""} name="teacherLicenseNo" /></Field>
               <Field label="วันหมดอายุใบประกอบวิชาชีพ"><ThaiDateInput defaultValue={profile.teacher_license_expires_on} name="teacherLicenseExpiresOn" /></Field>

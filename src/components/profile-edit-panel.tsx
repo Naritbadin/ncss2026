@@ -29,9 +29,27 @@ export function ProfileEditPanel({
   title: string;
 }) {
   const panelRef = useRef<HTMLElement>(null);
+  const pendingFocusField = useRef<string | null>(null);
   const [activeSection, setActiveSection] = useState(sections[0]?.id ?? "");
   const [dirty, setDirty] = useState(false);
+  const [focusRequest, setFocusRequest] = useState(0);
   const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    function openFromHash() {
+      const fragment = decodeURIComponent(window.location.hash.slice(1));
+      if (fragment !== id && !fragment.startsWith(`${id}:`)) return;
+      const requestedSection = fragment.slice(id.length + 1);
+      if (sections.some((section) => section.id === requestedSection)) {
+        setActiveSection(requestedSection);
+      }
+      setOpen(true);
+      requestAnimationFrame(() => panelRef.current?.scrollIntoView({ block: "start" }));
+    }
+    openFromHash();
+    window.addEventListener("hashchange", openFromHash);
+    return () => window.removeEventListener("hashchange", openFromHash);
+  }, [id, sections]);
 
   useEffect(() => {
     function handleOpen(event: Event) {
@@ -47,6 +65,10 @@ export function ProfileEditPanel({
     function handleSection(event: Event) {
       if (!(event instanceof CustomEvent) || event.detail?.panelId !== id) return;
       if (!sections.some((section) => section.id === event.detail.sectionId)) return;
+      pendingFocusField.current = typeof event.detail.focusFieldName === "string"
+        ? event.detail.focusFieldName
+        : null;
+      if (pendingFocusField.current) setFocusRequest((count) => count + 1);
       setOpen(true);
       setActiveSection(event.detail.sectionId);
     }
@@ -69,7 +91,19 @@ export function ProfileEditPanel({
     for (const section of panel.querySelectorAll<HTMLElement>("[data-editor-section]")) {
       section.hidden = section.dataset.editorSection !== activeSection;
     }
-  }, [activeSection, open]);
+    const focusFieldName = pendingFocusField.current;
+    if (focusFieldName) {
+      pendingFocusField.current = null;
+      const field = Array.from(panel.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>("[name]"))
+        .find((control) => control.name === focusFieldName);
+      if (field) {
+        field.setAttribute("aria-invalid", "true");
+        field.setAttribute("aria-describedby", "staff-profile-feedback");
+        field.focus({ preventScroll: true });
+        field.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+    }
+  }, [activeSection, focusRequest, open]);
 
   useEffect(() => {
     if (!dirty) return;

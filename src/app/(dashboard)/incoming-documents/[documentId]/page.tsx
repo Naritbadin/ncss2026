@@ -46,7 +46,7 @@ export default async function IncomingDocumentDetailPage({ params }: Props) {
       incomingDocumentId: id,
       role: user.role,
     }),
-    canManage ? getWorkFormOptions(null, document.assigneeIdList) : Promise.resolve(null),
+    canManage ? getWorkFormOptions(null, document.assigneeIdList, document.work_group_id) : Promise.resolve(null),
   ]);
   const responsibleNames = (document.assignee_names ?? "").split("||").filter(Boolean);
   const backHref = "/incoming-documents";

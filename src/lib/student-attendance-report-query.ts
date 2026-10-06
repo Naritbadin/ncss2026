@@ -1,10 +1,31 @@
 /** Shared roster and confirmed-result policy for screen, CSV, print and PDF. */
 export function studentAttendanceReportQuery(view: "daily" | "monthly", teacherScoped = false) {
-  return `SELECT s.id,s.student_code,se.student_number,c.id classroom_id,c.name classroom_name,
+  const expectedCount = view === "daily" ? "COUNT(DISTINCT sas.id)" : `COUNT(DISTINCT CASE WHEN
+    sar.id IS NOT NULL
+    OR EXISTS (
+      SELECT 1 FROM student_enrollments current_enrollment
+      WHERE current_enrollment.student_id=s.id AND current_enrollment.classroom_id=c.id
+        AND current_enrollment.academic_year_id=c.academic_year_id
+        AND sas.attendance_date>=COALESCE(current_enrollment.enrolled_at,ay.starts_on)
+        AND (current_enrollment.exited_at IS NULL OR sas.attendance_date<current_enrollment.exited_at)
+    )
+    OR EXISTS (
+      SELECT 1 FROM student_enrollment_history history
+      WHERE history.student_id=s.id AND history.classroom_id=c.id
+        AND sas.attendance_date>=history.enrolled_at AND sas.attendance_date<history.exited_at
+    ) THEN sas.id END)`;
+  return `SELECT s.id,s.student_code,
+      COALESCE(se.student_number,(
+        SELECT history_number.student_number FROM student_enrollment_history history_number
+        WHERE history_number.student_id=s.id AND history_number.classroom_id=c.id
+          AND history_number.enrolled_at<:rangeEnd AND history_number.exited_at>=:rangeStart
+        ORDER BY history_number.enrolled_at DESC,history_number.id DESC LIMIT 1
+      )) student_number,
+      c.id classroom_id,c.name classroom_name,
       CONCAT(COALESCE(s.prefix,''),s.firstname,' ',s.lastname) fullname,
       ${view === "daily" ? "MAX(sar.status)" : "NULL"} status,
       ${view === "daily" ? "MAX(sar.note)" : "NULL"} note,
-      COUNT(DISTINCT sas.id) expected_count,COUNT(sar.id) total_count,
+      ${expectedCount} expected_count,COUNT(sar.id) total_count,
       COALESCE(SUM(sar.status='มาเรียน'),0) present_count,
       COALESCE(SUM(sar.status='กิจกรรม'),0) activity_count,
       COALESCE(SUM(sar.status='ขออนุญาตเข้าสาย'),0) authorized_late_count,
@@ -16,14 +37,35 @@ export function studentAttendanceReportQuery(view: "daily" | "monthly", teacherS
     INNER JOIN (
       SELECT se.classroom_id,se.student_id FROM student_enrollments se
       INNER JOIN academic_years enrolled_year ON enrolled_year.id=se.academic_year_id
-      WHERE (se.status='กำลังศึกษา' OR enrolled_year.is_active=FALSE OR se.exited_at>=:rangeStart)
+      WHERE (se.status='กำลังศึกษา' OR enrolled_year.is_active=FALSE OR se.exited_at>:rangeStart)
         AND (se.enrolled_at IS NULL OR se.enrolled_at<:rangeEnd)
-        AND (se.exited_at IS NULL OR se.exited_at>=:rangeStart)
-        ${view === "daily" ? `AND NOT EXISTS (
+        AND (se.exited_at IS NULL OR se.exited_at>:rangeStart)
+      ${view === "daily" ? `AND NOT EXISTS (
           SELECT 1 FROM student_attendance_sessions confirmed
           WHERE confirmed.classroom_id=se.classroom_id
             AND confirmed.status IN ('submitted','locked')
             AND confirmed.attendance_date>=:rangeStart AND confirmed.attendance_date<:rangeEnd
+        ) AND NOT EXISTS (
+          SELECT 1 FROM student_attendance_sessions saved_elsewhere
+          INNER JOIN student_attendance_records saved_record ON saved_record.session_id=saved_elsewhere.id
+          WHERE saved_elsewhere.status IN ('submitted','locked')
+            AND saved_elsewhere.attendance_date>=:rangeStart AND saved_elsewhere.attendance_date<:rangeEnd
+            AND saved_record.student_id=se.student_id
+        )` : ""}
+      UNION
+      SELECT history.classroom_id,history.student_id FROM student_enrollment_history history
+      WHERE history.enrolled_at<:rangeEnd AND history.exited_at>:rangeStart
+        ${view === "daily" ? `AND NOT EXISTS (
+          SELECT 1 FROM student_attendance_sessions confirmed
+          WHERE confirmed.classroom_id=history.classroom_id
+            AND confirmed.status IN ('submitted','locked')
+            AND confirmed.attendance_date>=:rangeStart AND confirmed.attendance_date<:rangeEnd
+        ) AND NOT EXISTS (
+          SELECT 1 FROM student_attendance_sessions saved_elsewhere
+          INNER JOIN student_attendance_records saved_record ON saved_record.session_id=saved_elsewhere.id
+          WHERE saved_elsewhere.status IN ('submitted','locked')
+            AND saved_elsewhere.attendance_date>=:rangeStart AND saved_elsewhere.attendance_date<:rangeEnd
+            AND saved_record.student_id=history.student_id
         )` : ""}
       UNION
       SELECT saved.classroom_id,record.student_id FROM student_attendance_sessions saved
@@ -43,5 +85,25 @@ export function studentAttendanceReportQuery(view: "daily" | "monthly", teacherS
       AND ay.starts_on<:rangeEnd AND ay.ends_on>=:rangeStart
       ${teacherScoped ? "AND EXISTS (SELECT 1 FROM classroom_advisors ca WHERE ca.classroom_id=c.id AND ca.teacher_user_id=:teacherUserId)" : ""}
     GROUP BY s.id,s.student_code,se.student_number,s.prefix,s.firstname,s.lastname,c.id,c.name,c.class_level,c.room
-    ORDER BY c.class_level,c.room,se.student_number IS NULL,se.student_number,s.student_code`;
+    ORDER BY c.class_level,c.room,student_number IS NULL,student_number,s.student_code`;
+}
+
+/** Daily room totals use the same date-qualified membership as individual reports. */
+export function studentAttendanceRoomSummaryQuery() {
+  return `SELECT c.id classroom_id,c.name classroom_name,
+      COUNT(report.id) student_count,MAX(sas.id) session_id,MAX(sas.status) session_status,
+      COALESCE(SUM(report.total_count),0) recorded_count,
+      COALESCE(SUM(report.present_count+report.activity_count+report.authorized_late_count),0) present_count,
+      COALESCE(SUM(report.activity_count),0) activity_count,
+      COALESCE(SUM(report.authorized_late_count),0) authorized_late_count,
+      COALESCE(SUM(report.late_count),0) late_count,
+      COALESCE(SUM(report.leave_count),0) leave_count,
+      COALESCE(SUM(report.absent_count),0) absent_count
+    FROM classrooms c
+    LEFT JOIN (${studentAttendanceReportQuery("daily")}) report ON report.classroom_id=c.id
+    LEFT JOIN student_attendance_sessions sas ON sas.classroom_id=c.id
+      AND sas.academic_year_id=c.academic_year_id AND sas.attendance_date=:rangeStart
+    WHERE c.academic_year_id=:academicYearId
+    GROUP BY c.id,c.name,c.class_level,c.room
+    ORDER BY c.class_level,c.room`;
 }

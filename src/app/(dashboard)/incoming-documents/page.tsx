@@ -13,7 +13,7 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { requireRole } from "@/lib/auth";
 import { canManageIncomingDocuments } from "@/lib/work-management";
 import { formatIncomingReceipt } from "@/lib/incoming-document-receipts";
-import { incomingDocumentPage, getWorkFormOptions, getWorkGroups } from "@/lib/work-management-data";
+import { incomingDocumentPage, getWorkGroups } from "@/lib/work-management-data";
 import { directorySearchParams, parseIncomingDocumentFilters } from "@/lib/work-directory";
 import { PaginationControls, pageParam } from "@/components/pagination-controls";
 import { incomingDocumentUrgencies } from "@/lib/incoming-document-urgency";
@@ -30,8 +30,8 @@ export default async function IncomingDocumentsPage({ searchParams }: Props) {
   const params = directorySearchParams((await searchParams) ?? {});
   const filters = parseIncomingDocumentFilters(params);
   const canManage = canManageIncomingDocuments(user.role);
-  const [{ workGroups }, result] = await Promise.all([
-    canManage ? getWorkFormOptions() : getWorkGroups().then((workGroups) => ({ workGroups })),
+  const [workGroups, result] = await Promise.all([
+    getWorkGroups(),
     incomingDocumentPage(filters, user.id, user.role, pageParam(params.page)),
   ]);
   const documents = result.items;
@@ -42,7 +42,7 @@ export default async function IncomingDocumentsPage({ searchParams }: Props) {
     <FilterToolbar><form className="grid gap-3 md:grid-cols-[minmax(14rem,2fr)_minmax(9rem,1fr)_minmax(9rem,1fr)_auto]">
       <FormField label="ค้นหา"><Input defaultValue={filters.q} name="q" placeholder="เลขรับ เลขที่หนังสือ เรื่อง หรือผู้ส่ง" /></FormField>
       <FormField label="ปีเลขรับ (พ.ศ.)"><Input defaultValue={filters.year ?? ""} inputMode="numeric" max="3000" min="2400" name="year" type="number" /></FormField>
-      <FormField label="กลุ่มงาน"><Select defaultValue={filters.groupId ?? ""} name="groupId"><option value="">ทุกกลุ่มงาน</option>{workGroups.map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}</Select></FormField>
+      <FormField label="กลุ่มงาน"><Select defaultValue={filters.groupId ?? ""} name="groupId"><option value="">ทุกกลุ่มงาน</option>{workGroups.map((group) => <option key={group.id} value={group.id}>{group.name}{group.is_active === 0 ? " (ปิดใช้)" : ""}</option>)}</Select></FormField>
       <div className="flex items-end gap-2"><SubmitButton pendingText="กำลังค้นหา..."><Search className="h-4 w-4" />ค้นหา</SubmitButton><Button asChild variant="ghost"><Link href="/incoming-documents">ล้าง</Link></Button></div>
     </form></FilterToolbar>
     <p className="text-sm text-muted-foreground">พบ {result.total.toLocaleString("th-TH")} รายการ</p>

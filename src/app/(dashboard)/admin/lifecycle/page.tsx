@@ -3,11 +3,10 @@ import type { RowDataPacket } from "mysql2";
 import { GraduationCap, History, Search, UserPlus, UserRound, UsersRound } from "lucide-react";
 
 import {
-  admitStudentAction,
   createStaffAction,
   updateStaffLifecycleAction,
-  updateStudentLifecycleAction,
 } from "@/actions/registry";
+import { StudentAdmissionForm, StudentLifecycleForm } from "@/components/student-lifecycle-form";
 import { InlineActionForm } from "@/components/inline-action-form";
 import { pageParam, PaginationControls } from "@/components/pagination-controls";
 import { Button } from "@/components/ui/button";
@@ -207,13 +206,7 @@ export default async function LifecyclePage({ searchParams }: Props) {
             <CardDescription>เพิ่มนักเรียนเข้าสู่ปีการศึกษาปัจจุบัน พร้อมสร้าง enrollment ห้องและเลขที่ทันที</CardDescription>
           </CardHeader>
           <CardContent>
-            <InlineActionForm
-              action={admitStudentAction}
-              className="grid gap-3 md:grid-cols-2"
-              errorMessage="ไม่สามารถรับนักเรียนเข้าได้ กรุณาตรวจรหัส ชั้น ห้อง เลขที่ และข้อมูลซ้ำ"
-              feedbackClassName="md:col-span-2"
-              successMessage="รับนักเรียนเข้าเรียบร้อย"
-            >
+            <StudentAdmissionForm>
               <Field label="รหัสนักเรียน"><Input autoComplete="off" name="studentCode" required /></Field>
               <Field label="เลขบัตรประชาชน"><Input autoComplete="off" inputMode="numeric" maxLength={13} name="citizenId" /></Field>
               <Field label="คำนำหน้า">
@@ -234,7 +227,7 @@ export default async function LifecyclePage({ searchParams }: Props) {
               <Field label="เลขที่"><Input min={1} name="studentNumber" required type="number" /></Field>
               <Field className="md:col-span-2" label="เหตุผล"><Input name="reason" placeholder="เช่น รับเข้าใหม่ปีการศึกษาปัจจุบัน" required /></Field>
               <div className="md:col-span-2"><SubmitButton className="w-full sm:w-auto" pendingText="กำลังบันทึก">บันทึกรับเข้า</SubmitButton></div>
-            </InlineActionForm>
+            </StudentAdmissionForm>
           </CardContent>
         </Card>
       ) : null}
@@ -331,7 +324,7 @@ export default async function LifecyclePage({ searchParams }: Props) {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2"><UsersRound className="h-5 w-5" />เปลี่ยนสถานะนักเรียน</CardTitle>
-            <CardDescription>ค้นหาจากนักเรียน {studentTotal.toLocaleString("th-TH")} คน สถานะที่ไม่ใช่กำลังศึกษาจะเอาออกจากห้องปัจจุบันอัตโนมัติ</CardDescription>
+            <CardDescription>ค้นหาจากนักเรียน {studentTotal.toLocaleString("th-TH")} คน เมื่อย้ายออกหรือพักการเรียน ระบบจะเก็บทะเบียนห้องเดิมเป็นประวัติและนำออกจากรายชื่อปัจจุบัน</CardDescription>
           </CardHeader>
           <CardContent>
             <form className="mb-4 flex flex-col gap-2 sm:flex-row">
@@ -347,12 +340,7 @@ export default async function LifecyclePage({ searchParams }: Props) {
                 <Search className="h-4 w-4" />ค้นหา
               </SubmitButton>
             </form>
-            <InlineActionForm
-              action={updateStudentLifecycleAction}
-              className="grid gap-3"
-              errorMessage="ไม่สามารถปรับสถานะนักเรียนได้ กรุณาตรวจสถานะ วันที่ และเหตุผล"
-              successMessage="ปรับสถานะนักเรียนเรียบร้อย"
-            >
+            <StudentLifecycleForm>
               <Field label="นักเรียน">
                 <Select disabled={!students.length} name="studentId" required>
                   <option value="">เลือกนักเรียน</option>
@@ -372,9 +360,21 @@ export default async function LifecyclePage({ searchParams }: Props) {
                 <Field label="วันที่จบ/จำหน่าย"><ThaiDateInput name="graduationDate" /></Field>
                 <Field label="เหตุผลจำหน่าย"><Input name="exitReason" /></Field>
               </div>
+              <div className="grid gap-3 md:grid-cols-2">
+                <Field label="ห้องใหม่เมื่อกลับเข้าเรียน">
+                  <Select name="classroomId">
+                    <option value="">เลือกเมื่อเปลี่ยนจากสถานะอื่นเป็นกำลังศึกษา</option>
+                    {classrooms.map((classroom) => <option key={classroom.id} value={classroom.id}>{classroom.name}</option>)}
+                  </Select>
+                </Field>
+                <Field label="เลขที่ใหม่เมื่อกลับเข้าเรียน">
+                  <Input min={1} name="studentNumber" placeholder="ระบุเมื่อรับกลับเข้าเรียน" type="number" />
+                </Field>
+              </div>
+              <p className="text-sm text-muted-foreground">สองช่องนี้ใช้เฉพาะการรับนักเรียนกลับเข้าเรียน ไม่คืนห้องหรือเลขที่เดิมอัตโนมัติ</p>
               <Field label="เหตุผลการแก้ไข"><Input name="reason" required /></Field>
               <SubmitButton className="w-full sm:w-auto" disabled={!students.length} pendingText="กำลังปรับสถานะ">ปรับสถานะนักเรียน</SubmitButton>
-            </InlineActionForm>
+            </StudentLifecycleForm>
             <div className="-mx-6 mt-5 -mb-6">
               <PaginationControls
                 currentPage={studentPage}

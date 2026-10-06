@@ -100,7 +100,6 @@ export async function saveStaffDepartment(formData: FormData) {
     }
   });
 
-  revalidatePath(masterDataPath);
 }
 
 export async function saveWorkGroup(formData: FormData) {
@@ -145,7 +144,6 @@ export async function saveWorkGroup(formData: FormData) {
     }
   });
 
-  revalidatePath(masterDataPath);
 }
 
 export async function saveStaffPosition(formData: FormData) {
@@ -179,7 +177,6 @@ export async function saveStaffPosition(formData: FormData) {
     }
   });
 
-  revalidatePath(masterDataPath);
 }
 
 export async function saveAcademicYear(formData: FormData) {
@@ -233,6 +230,9 @@ export async function saveAcademicYear(formData: FormData) {
     await connection.commit();
   } catch (error) {
     await connection.rollback();
+    if (error instanceof Error && error.message === "TERM_OUTSIDE_ACADEMIC_YEAR") {
+      return { ok: false, message: "ไม่สามารถย่อช่วงปีการศึกษาได้ เพราะมีภาคเรียนอยู่นอกช่วงวันที่ใหม่" };
+    }
     throw error;
   } finally {
     connection.release();

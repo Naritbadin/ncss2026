@@ -12,6 +12,7 @@ import { importErrorMessage } from "@/lib/import-error-message";
 import { staffImportColumns, studentImportColumns } from "@/lib/import-columns";
 import { hashPassword } from "@/lib/password";
 import { bangkokNow, normalizeDateInput } from "@/lib/school-time";
+import { reopenStudentEnrollment } from "@/lib/student-lifecycle-enrollment";
 import type { StaffSystemRole } from "@/lib/staff-role";
 import { traineePlacementDatesForRole } from "@/lib/trainee-access";
 
@@ -125,6 +126,7 @@ type StudentPlan = {
   classroom: RowDataPacket;
   currentStatusCode: string | null;
   existingStudentId: number;
+  prefixId: number | null;
   row: StudentImportRow;
 };
 
@@ -134,6 +136,7 @@ type StaffPlan = {
   departmentId: number | null;
   existingUserId: number;
   position: { id: number; name: string };
+  prefixId: number | null;
   restoresActiveStatus: boolean;
   row: StaffImportRow;
 };
@@ -340,11 +343,16 @@ function normalizeStudentRows(csv: string) {
   });
 
   const seenCodes = new Set<string>();
+  const seenCitizenIds = new Set<string>();
   const seenClassNumbers = new Set<string>();
   for (const row of rows) {
     if (row.studentCode) {
       if (seenCodes.has(row.studentCode)) errors.push({ row: row.row, message: `แถวที่ ${row.row}: รหัสนักเรียนซ้ำในไฟล์เดียวกัน` });
       seenCodes.add(row.studentCode);
+    }
+    if (row.citizenId) {
+      if (seenCitizenIds.has(row.citizenId)) errors.push({ row: row.row, message: `แถวที่ ${row.row}: เลขประจำตัวประชาชนซ้ำในไฟล์เดียวกัน` });
+      seenCitizenIds.add(row.citizenId);
     }
     if (row.classroomName && Number.isInteger(row.studentNumber)) {
       const key = `${row.classroomName}:${row.studentNumber}`;
@@ -380,6 +388,15 @@ async function planStudentImport(
     [studentCodes],
   );
   const studentByCode = new Map(existingStudents.map((student) => [String(student.student_code), student]));
+  const prefixIdByName = await importPrefixIds(connection, "student");
+  const citizenIds = rows.flatMap((row) => row.citizenId ? [row.citizenId] : []);
+  const [citizenOwners] = citizenIds.length
+    ? await connection.query<RowDataPacket[]>(
+        `SELECT citizen_id,student_code FROM students WHERE citizen_id IN (?) ${lockRows ? "FOR UPDATE" : ""}`,
+        [citizenIds],
+      )
+    : [[] as RowDataPacket[], []];
+  const citizenOwnerById = new Map(citizenOwners.map((student) => [String(student.citizen_id), String(student.student_code)]));
   const classroomIds = [...new Set(classrooms.map((classroom) => Number(classroom.id)))];
   const studentNumbers = [...new Set(rows.map((row) => row.studentNumber))];
   const [usedNumbers] = classroomIds.length && studentNumbers.length
@@ -388,6 +405,7 @@ async function planStudentImport(
          FROM student_enrollments se
          INNER JOIN students s ON s.id=se.student_id
          WHERE se.academic_year_id=?
+          AND se.status='กำลังศึกษา'
           AND se.classroom_id IN (?)
           AND se.student_number IN (?)
          ${lockRows ? "FOR UPDATE" : ""}`,
@@ -402,6 +420,10 @@ async function planStudentImport(
   );
 
   for (const row of rows) {
+    if (row.citizenId && citizenOwnerById.has(row.citizenId) && citizenOwnerById.get(row.citizenId) !== row.studentCode) {
+      errors.push({ row: row.row, message: `แถวที่ ${row.row}: เลขประจำตัวประชาชนซ้ำกับนักเรียนรหัสอื่น กรุณาตรวจสอบรหัสนักเรียนและเลขบัตรก่อนนำเข้า` });
+      continue;
+    }
     const classroom = classroomByName.get(row.classroomName);
     if (!classroom) {
       errors.push({ row: row.row, message: `แถวที่ ${row.row}: ไม่พบห้อง ${row.classroomName} ในปีการศึกษาปัจจุบัน` });
@@ -413,7 +435,7 @@ async function planStudentImport(
     const existingStatusCode = existingStudent?.current_status_code
       ? String(existingStudent.current_status_code)
       : (String(existingStudent?.status) === "กำลังศึกษา" ? "studying" : "inactive");
-    if (existingStudentId && !existingStudent?.deleted_at && existingStatusCode !== "studying") {
+    if (existingStudentId && (existingStudent?.deleted_at || existingStatusCode !== "studying")) {
       errors.push({
         row: row.row,
         message: `แถวที่ ${row.row}: นักเรียนรหัส ${row.studentCode} มีสถานะ ${String(existingStudent?.status ?? existingStatusCode)} กรุณาคืนสถานะผ่านเมนูวงจรชีวิตก่อนจัดเข้าห้อง`,
@@ -435,6 +457,7 @@ async function planStudentImport(
       classroom,
       currentStatusCode: existingStudent ? existingStatusCode : null,
       existingStudentId,
+      prefixId: prefixIdByName.get(row.prefix) ?? null,
       row,
     });
     previewRows.push({
@@ -543,6 +566,7 @@ function normalizeStaffRows(csv: string) {
 
   const seenUsernames = new Set<string>();
   const seenCodes = new Set<string>();
+  const seenCitizenIds = new Set<string>();
   for (const row of rows) {
     if (row.username) {
       if (seenUsernames.has(row.username)) errors.push({ row: row.row, message: `แถวที่ ${row.row}: username ซ้ำในไฟล์เดียวกัน` });
@@ -552,9 +576,26 @@ function normalizeStaffRows(csv: string) {
       if (seenCodes.has(row.employeeCode)) errors.push({ row: row.row, message: `แถวที่ ${row.row}: employee_code ซ้ำในไฟล์เดียวกัน` });
       seenCodes.add(row.employeeCode);
     }
+    if (row.citizenId) {
+      if (seenCitizenIds.has(row.citizenId)) errors.push({ row: row.row, message: `แถวที่ ${row.row}: เลขประจำตัวประชาชนซ้ำในไฟล์เดียวกัน` });
+      seenCitizenIds.add(row.citizenId);
+    }
   }
 
   return { errors, rows };
+}
+
+async function importPrefixIds(
+  connection: Awaited<ReturnType<typeof db.getConnection>>,
+  personType: "staff" | "student",
+) {
+  const [prefixRows] = await connection.query<RowDataPacket[]>(
+    `SELECT name_th,MIN(id) id FROM ref_prefixes
+     WHERE is_active=TRUE AND person_type IN (?,'all')
+     GROUP BY name_th HAVING COUNT(*)=1`,
+    [personType],
+  );
+  return new Map(prefixRows.map((prefix) => [String(prefix.name_th), Number(prefix.id)]));
 }
 
 async function prepareStaffCatalogs(
@@ -619,7 +660,9 @@ async function prepareStaffCatalogs(
     }
   }
 
-  return { departmentByName, positionByName };
+  const prefixIdByName = await importPrefixIds(connection, "staff");
+
+  return { departmentByName, positionByName, prefixIdByName };
 }
 
 async function planStaffImport(
@@ -649,7 +692,16 @@ async function planStaffImport(
       .filter((item) => item.employee_code)
       .map((item) => [String(item.employee_code), item]),
   );
-  const { departmentByName, positionByName } = await prepareStaffCatalogs(connection, rows, dryRun);
+  const citizenIds = rows.map((row) => row.citizenId).filter(Boolean);
+  const [citizenOwners] = citizenIds.length
+    ? await connection.query<RowDataPacket[]>(
+        `SELECT user_id,citizen_id FROM teachers WHERE citizen_id IN (?) ${dryRun ? "" : "FOR UPDATE"}`,
+        [citizenIds],
+      )
+    : [[] as RowDataPacket[], []];
+  const userIdByCitizenId = new Map(citizenOwners.map((item) => [String(item.citizen_id), Number(item.user_id)]));
+  const { departmentByName, positionByName, prefixIdByName } = await prepareStaffCatalogs(connection, rows, dryRun);
+  const seenExistingUserIds = new Set<number>();
 
   for (const row of rows) {
     const usernameMatch = userByUsername.get(row.username);
@@ -667,6 +719,20 @@ async function planStaffImport(
     const existing = usernameMatch ?? employeeCodeMatch;
     const existingUserId = Number(existing?.user_id);
 
+    if (existingUserId) {
+      if (seenExistingUserIds.has(existingUserId)) {
+        errors.push({ row: row.row, message: `แถวที่ ${row.row}: หลายแถวตรงกับบัญชีบุคลากรเดียวกัน กรุณาตรวจสอบ username และ employee_code` });
+        continue;
+      }
+      seenExistingUserIds.add(existingUserId);
+    }
+
+    if (row.citizenId && userIdByCitizenId.has(row.citizenId)
+      && userIdByCitizenId.get(row.citizenId) !== existingUserId) {
+      errors.push({ row: row.row, message: `แถวที่ ${row.row}: เลขประจำตัวประชาชนซ้ำกับบุคลากรอีกบัญชี กรุณาตรวจสอบก่อนนำเข้า` });
+      continue;
+    }
+
     const position = positionByName.get(row.positionName);
     if (!position) {
       errors.push({ row: row.row, message: `แถวที่ ${row.row}: ไม่พบตำแหน่ง ${row.positionName}` });
@@ -680,6 +746,7 @@ async function planStaffImport(
       departmentId,
       existingUserId,
       position,
+      prefixId: prefixIdByName.get(row.prefix) ?? null,
       restoresActiveStatus: Boolean(existing?.user_deleted_at || existing?.teacher_deleted_at),
       row,
     });
@@ -766,7 +833,7 @@ async function commitStudentImport(
 
   await connection.query(
     `INSERT INTO students
-      (student_code,citizen_id,prefix,firstname,lastname,class_level,room,advisor_id,
+      (student_code,citizen_id,prefix_id,prefix,firstname,lastname,class_level,room,advisor_id,
        status,current_status_code,admission_academic_year_id,deleted_at,
        prefix_en,firstname_en,lastname_en,nickname,gender,birth_date,blood_type,admission_date,
        previous_school_name,primary_phone_number,email,line_id,talent,older_brother_count,
@@ -774,15 +841,16 @@ async function commitStudentImport(
        sibling_order,family_monthly_income,parents_marital_status,disadvantage_status)
      VALUES ?
      ON DUPLICATE KEY UPDATE
-      prefix=VALUES(prefix),firstname=VALUES(firstname),
+      prefix_id=VALUES(prefix_id),prefix=VALUES(prefix),firstname=VALUES(firstname),
       lastname=VALUES(lastname),class_level=VALUES(class_level),room=VALUES(room),
       status='กำลังศึกษา',current_status_code='studying',
       graduation_date=IF(deleted_at IS NOT NULL,NULL,graduation_date),
       exit_reason=IF(deleted_at IS NOT NULL,NULL,exit_reason)
       ${optionalUpdateSql},deleted_at=NULL`,
-    [plans.map(({ classroom, row }) => [
+    [plans.map(({ classroom, prefixId, row }) => [
       row.studentCode,
       row.citizenId,
+      prefixId,
       row.prefix,
       row.firstname,
       row.lastname,
@@ -848,21 +916,16 @@ async function commitStudentImport(
     );
   }
 
-  await connection.query(
-    `INSERT INTO student_enrollments
-      (academic_year_id,student_id,classroom_id,student_number,status,enrolled_at)
-     VALUES ?
-     ON DUPLICATE KEY UPDATE classroom_id=VALUES(classroom_id),
-      student_number=VALUES(student_number),status='กำลังศึกษา',exited_at=NULL`,
-    [plans.map(({ classroom, row }) => [
+  for (const { classroom, row } of plans) {
+    const studentId = studentIdByCode.get(row.studentCode)!;
+    await reopenStudentEnrollment(
+      connection,
+      studentId,
       yearId,
-      studentIdByCode.get(row.studentCode),
-      classroom.id,
+      Number(classroom.id),
       row.studentNumber,
-      "กำลังศึกษา",
-      importedOn,
-    ])],
-  );
+    );
+  }
 
   const studentIds = [...studentIdByCode.values()];
   const placeholderHash = hashPassword(randomBytes(32).toString("hex"));
@@ -994,7 +1057,7 @@ async function commitStaffImport(
 
   await connection.query(
     `INSERT INTO teachers
-      (user_id,employee_code,citizen_id,prefix,firstname,lastname,position_id,position_name,
+      (user_id,employee_code,citizen_id,prefix_id,prefix,firstname,lastname,position_id,position_name,
        primary_department_id,employment_type,employment_status,phone_number,email,line_id,nickname,
        birth_date,gender,hire_date,training_starts_on,training_ends_on,position_number,personnel_type,academic_standing,appointed_date,
        school_start_date,current_position_appointed_date,salary,teacher_license_no,
@@ -1003,13 +1066,13 @@ async function commitStaffImport(
        spouse_occupation,child_count,father_name,mother_name,deleted_at)
      VALUES ?
      ON DUPLICATE KEY UPDATE
-      employee_code=VALUES(employee_code),prefix=VALUES(prefix),firstname=VALUES(firstname),
+      employee_code=VALUES(employee_code),prefix_id=VALUES(prefix_id),prefix=VALUES(prefix),firstname=VALUES(firstname),
       lastname=VALUES(lastname),position_id=VALUES(position_id),position_name=VALUES(position_name),
       primary_department_id=VALUES(primary_department_id),employment_type=VALUES(employment_type),
       employment_status=IF(deleted_at IS NOT NULL,'ปฏิบัติงาน',employment_status),
       training_starts_on=VALUES(training_starts_on),training_ends_on=VALUES(training_ends_on)
       ${optionalUpdateSql},deleted_at=NULL`,
-    [plans.map(({ departmentId, position, row }) => {
+    [plans.map(({ departmentId, position, prefixId, row }) => {
       const placement = traineePlacementDatesForRole(
         row.role,
         row.trainingStartsOn,
@@ -1019,6 +1082,7 @@ async function commitStaffImport(
       userIdByUsername.get(row.username),
       row.employeeCode,
       row.citizenId,
+      prefixId,
       row.prefix,
       row.firstname,
       row.lastname,

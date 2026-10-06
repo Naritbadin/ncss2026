@@ -50,6 +50,10 @@ async function main() {
         [demoStudentIds],
       );
       await connection.query(
+        "DELETE FROM student_enrollment_history WHERE student_id IN (?)",
+        [demoStudentIds],
+      );
+      await connection.query(
         "DELETE FROM student_enrollments WHERE student_id IN (?)",
         [demoStudentIds],
       );

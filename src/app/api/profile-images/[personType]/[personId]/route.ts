@@ -15,6 +15,7 @@ import {
 } from "@/lib/profile-image-policy";
 import { deleteProfileImage, writeProfileImage } from "@/lib/profile-image-storage";
 import { bangkokNow } from "@/lib/school-time";
+import { assertUploadStorageCapacity } from "@/lib/storage-health";
 import { traineePlacementState } from "@/lib/trainee-access";
 
 type Params = { personId: string; personType: string };
@@ -147,7 +148,13 @@ export async function POST(request: Request, { params }: { params: Promise<Param
 
   const descriptor = targetDescriptor(target.personType);
   const storageKey = `${descriptor.folder}/${target.personId}-${randomBytes(16).toString("hex")}.webp`;
-  await writeProfileImage(storageKey, output);
+  try {
+    await assertUploadStorageCapacity(output.length);
+    await writeProfileImage(storageKey, output);
+  } catch (cause) {
+    console.error("Profile image storage is unavailable", cause);
+    return error("พื้นที่จัดเก็บรูปไม่พร้อมใช้งาน กรุณาลองใหม่ภายหลัง", 503);
+  }
 
   let connection: PoolConnection | null = null;
   let previousKey = access.oldKey;

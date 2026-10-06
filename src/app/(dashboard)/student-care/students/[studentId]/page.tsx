@@ -48,6 +48,7 @@ type StudentRow = RowDataPacket & {
   student_number: number | null;
   year_id: number;
   year_name: string;
+  year_is_active: number;
 };
 type TermRow = RowDataPacket & { id: number; term_no: number };
 type HealthRow = RowDataPacket & {
@@ -118,20 +119,28 @@ export default async function StudentCareDetailPage({ params, searchParams }: Pr
   const [studentRows] = await db.execute<StudentRow[]>(
     `SELECT s.id,s.student_code,s.prefix,s.firstname,s.lastname,
             se.student_number,c.name classroom_name,
-            ay.id year_id,ay.name year_name,
+            ay.id year_id,ay.name year_name,ay.is_active year_is_active,
             EXISTS(
               SELECT 1 FROM classroom_advisors ca
               WHERE ca.classroom_id=se.classroom_id
                 AND ca.teacher_user_id=:viewerId
             ) is_advisee
      FROM students s
-     INNER JOIN academic_years ay ON ay.is_active=TRUE
+     INNER JOIN academic_years ay ON ay.id=(
+       SELECT enrollment.academic_year_id
+       FROM student_enrollments enrollment
+       INNER JOIN academic_years enrollment_year ON enrollment_year.id=enrollment.academic_year_id
+       WHERE enrollment.student_id=s.id
+         AND (enrollment_year.is_active=TRUE OR :canViewHistorical=TRUE)
+       ORDER BY enrollment_year.is_active DESC,enrollment_year.buddhist_year DESC
+       LIMIT 1
+     )
      INNER JOIN student_enrollments se
        ON se.student_id=s.id AND se.academic_year_id=ay.id
      INNER JOIN classrooms c ON c.id=se.classroom_id
      WHERE s.id=:studentId AND s.deleted_at IS NULL
      LIMIT 1`,
-    { studentId, viewerId: viewer.id },
+    { studentId, viewerId: viewer.id, canViewHistorical: viewer.role === "admin" || viewer.role === "executive" },
   );
   const student = studentRows[0];
   if (!student) notFound();
@@ -231,7 +240,8 @@ export default async function StudentCareDetailPage({ params, searchParams }: Pr
   const activeTerm = terms[0];
   const latestHealth = healthRows[0];
   const latestVisit = visitRows[0];
-  const canWrite = canWriteStudentCare(viewer.role, Boolean(student.is_advisee));
+  const canWrite = Boolean(Number(student.year_is_active))
+    && canWriteStudentCare(viewer.role, Boolean(student.is_advisee));
   const view = canWrite && query?.view === "record" ? "record" : "history";
 
   return (
@@ -280,6 +290,12 @@ export default async function StudentCareDetailPage({ params, searchParams }: Pr
         },
       ]} />
 
+      {!Number(student.year_is_active) ? (
+        <div className="rounded-md border bg-muted px-4 py-3 text-sm text-muted-foreground" role="status">
+          แฟ้มย้อนหลังปีการศึกษา {student.year_name} เปิดให้อ่านประวัติเท่านั้น
+        </div>
+      ) : null}
+
       {hasTeacherPermissions(viewer.role) && !student.is_advisee ? (
         <div className="flex items-start gap-3 rounded-md border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-950">
           <ShieldCheck aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-sky-700" />
@@ -307,6 +323,7 @@ export default async function StudentCareDetailPage({ params, searchParams }: Pr
               {activeTerm ? (
                 <InlineActionForm
                   action={saveStudentHealthRecord}
+                  refreshOnSuccess
                   className="grid gap-3"
                   errorMessage="บันทึกสุขภาพไม่สำเร็จ กรุณาตรวจสอบน้ำหนัก ส่วนสูง และวันที่บันทึก"
                   successMessage="บันทึกข้อมูลสุขภาพเรียบร้อย"
@@ -341,6 +358,7 @@ export default async function StudentCareDetailPage({ params, searchParams }: Pr
             <CardContent>
               <InlineActionForm
                 action={createHomeVisitRecord}
+                refreshOnSuccess
                 className="grid gap-3"
                 errorMessage="บันทึกเยี่ยมบ้านไม่สำเร็จ กรุณาตรวจสอบวันที่และพิกัดละติจูด/ลองจิจูด"
                 successMessage="บันทึกการเยี่ยมบ้านเรียบร้อย"
@@ -386,6 +404,7 @@ export default async function StudentCareDetailPage({ params, searchParams }: Pr
             <CardContent>
               <InlineActionForm
                 action={createStudentSupportCase}
+                refreshOnSuccess
                 className="grid gap-3"
                 errorMessage="เปิดเคสไม่สำเร็จ กรุณากรอกประเภทเคส หัวข้อ และระดับความสำคัญให้ครบ"
                 successMessage="เปิดเคสช่วยเหลือเรียบร้อย"
@@ -445,6 +464,7 @@ export default async function StudentCareDetailPage({ params, searchParams }: Pr
                     {canWrite && event.event_type === "support_case" ? (
                       <InlineActionForm
                         action={updateStudentSupportCaseStatus}
+                        refreshOnSuccess
                         className="mt-3 flex flex-wrap gap-2"
                         feedbackClassName="w-full"
                         successMessage="อัปเดตสถานะเคสเรียบร้อย"

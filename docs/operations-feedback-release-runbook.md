@@ -2,6 +2,14 @@
 
 Prepared 2026-09-03. This is a procedure, not evidence of VPS execution. Release tag and production migration baseline must be confirmed at release approval. No Google Drive automation is included.
 
+## v2.8.0 candidate update — 2026-10-07
+
+Production is still v2.7.0 with migration 028. The proposed v2.8.0 candidate and migrations 029–034 are local-only; no tag or deployment has been approved. The post-advisor-repair coordinated snapshot `snapshot-f1Tjn0yy` passed archive checks, an isolated SQL restore, a populated 028→034 migration rehearsal, table checks, and a byte-for-byte SHA-256 comparison of the restored upload against its archive member. See the release checklist for exact evidence and remaining gates. The historical v2.6.x preparation notes below do not describe the current production baseline.
+
+The installed `/usr/local/sbin/ncss-deploy` is a separately installed copy of the repository script; verify its contents on the VPS before use. The repository script builds and activates the tag, restarts the service, and checks `/api/health` but **does not run migrations**. That health endpoint checks DB reachability (`SELECT 1`) and upload storage, not schema version. For v2.8.0, keep the public maintenance page enabled throughout deployment and migration. After the deploy command returns, stop the candidate service before running `npm run db:migrate`; require migrations through 034 and a second run with `completed: []` before restarting and doing authenticated smoke checks. Do not interpret the deploy script's "healthy" message as migration or feature acceptance. If the tag's schema needs to be migrated before the candidate can start, stop and prepare a reviewed stage/build-before-activation procedure instead of opening the site or bypassing the failure.
+
+Before the release window, verify the effective Nginx upload limit and `UPLOAD_ROOT` without printing secrets, finish manual Local acceptance and final diff review, and obtain separate commit/tag/deploy approval. Keep the isolated restored database and upload directory until the release decision; clean up only their exact validated targets after preserving the coordinated snapshot. The candidate migration rehearsal used the Windows/local runner through a tunnel against the isolated VPS database, so the Linux runtime migration step remains a deployment gate.
+
 ## Operator-specific preparation update — 2026-09-07
 
 The operator requested that the website stay available during preparation. Online InnoDB SQL backup integrity, isolated restore of all 53 original tables, and the populated upgrade from 021 through 028 have passed. Release v2.6.1 includes migration 028 for student attendance activity status and compatible dependency security updates. The previously absent persistent uploads directory is now initialized; there were no existing persistent files to restore. Both Nginx limits are now 60m. See the release checklist for evidence paths.
@@ -28,7 +36,7 @@ Do not run the stopped-app snapshot procedure below unchanged for this online pr
 ## Deploy and validate
 
 1. Deploy only the approved immutable tag using the existing deployment procedure. If that deploy script restarts the app, stop it again before migrating; keep public maintenance enabled.
-2. With the candidate selected, run `sudo -u ncss bash -lc 'cd /opt/ncss2026/current && npm run db:migrate'`. Require success through 028, then rerun to confirm no pending migrations.
+2. With the candidate selected and the public maintenance page still enabled, stop the candidate service before running `sudo -u ncss bash -lc 'cd /opt/ncss2026/current && npm run db:migrate'`. For the v2.8.0 candidate, require success through 034, then rerun to confirm no pending migrations. The earlier v2.6.x baseline was 028.
 3. Start the app, check local health and MySQL health, confirm release symlink, persistent upload root, timers, and storage health. Test a private upload/download and a forbidden-role denial before opening to users.
 4. Disable maintenance only after these pass. Check public health and user flows. Record backup path, tag/commit, migrations and acceptance results in the release record.
 

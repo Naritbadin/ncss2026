@@ -2,6 +2,7 @@ import type { RowDataPacket } from "mysql2";
 import { UserRoundCog } from "lucide-react";
 
 import { resetStaffPasswordAction } from "@/actions/auth";
+import { InlineActionForm } from "@/components/inline-action-form";
 import {
   Card,
   CardContent,
@@ -63,7 +64,12 @@ export default async function AdminPasswordsPage({
           <CardDescription>การดำเนินการนี้จะถูกบันทึกใน Audit log</CardDescription>
         </CardHeader>
         <CardContent>
-          <form action={resetStaffPasswordAction} className="space-y-4">
+          <InlineActionForm
+            action={resetStaffPasswordAction}
+            className="space-y-4"
+            refreshOnSuccess
+            successMessage="รีเซ็ตรหัสผ่านบุคลากรเรียบร้อยแล้ว"
+          >
             <div className="space-y-2">
               <label className="text-sm font-medium" htmlFor="staffId">
                 บัญชีผู้ใช้งาน
@@ -121,7 +127,7 @@ export default async function AdminPasswordsPage({
             <SubmitButton pendingText="กำลังรีเซ็ตรหัสผ่าน">
               รีเซ็ตรหัสผ่าน
             </SubmitButton>
-          </form>
+          </InlineActionForm>
         </CardContent>
       </Card>
     </div>

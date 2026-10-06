@@ -4,8 +4,9 @@ import { revalidatePath } from "next/cache";
 import type { ResultSetHeader, RowDataPacket } from "mysql2";
 
 import {
-  legacyStudentStatus,
+  assertSelectableDepartment,
   lookupName,
+  lookupStaffPositionName,
   nullableDate,
   nullableDecimal,
   nullableNumber,
@@ -18,6 +19,7 @@ import {
 import { auditJson } from "@/lib/audit-policy";
 import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { removeActiveYearAdvisorsAndPromote } from "@/lib/classroom-advisor-integrity";
 import {
   optionalCitizenId,
   optionalEmail,
@@ -65,7 +67,7 @@ export async function updateStudentProfileDetailsAdmin(formData: FormData) {
   const ethnicityId = nullableNumber(formData.get("ethnicityId"), "ETHNICITY_ID");
   const nationalityId = nullableNumber(formData.get("nationalityId"), "NATIONALITY_ID");
   const religionId = nullableNumber(formData.get("religionId"), "RELIGION_ID");
-  const currentStatusCode = nullableText(formData.get("currentStatusCode"), "STUDENT_STATUS", 40) ?? "studying";
+  const requestedStatusCode = nullableText(formData.get("currentStatusCode"), "STUDENT_STATUS", 40);
   const admissionDate = nullableDate(formData.get("admissionDate"), "STUDENT_ADMISSION_DATE");
   const admissionAcademicYearId = nullableNumber(formData.get("admissionAcademicYearId"), "ADMISSION_YEAR_ID");
   const previousSchoolName = nullableText(formData.get("previousSchoolName"), "PREVIOUS_SCHOOL", 200);
@@ -89,11 +91,9 @@ export async function updateStudentProfileDetailsAdmin(formData: FormData) {
   const reason = validatedRequiredText(formData.get("reason"), "REASON", 255);
 
   if (gender && !["M", "F"].includes(gender)) throw new Error("INVALID_STUDENT_GENDER");
-  if (!["studying", "transferred", "dropped_out", "suspended", "graduated"].includes(currentStatusCode)) {
+  if (requestedStatusCode && !["studying", "transferred", "dropped_out", "suspended", "graduated"].includes(requestedStatusCode)) {
     throw new Error("INVALID_STUDENT_STATUS");
   }
-
-  const status = legacyStudentStatus(currentStatusCode);
 
   const connection = await db.getConnection();
   try {
@@ -105,7 +105,6 @@ export async function updateStudentProfileDetailsAdmin(formData: FormData) {
       birthDate,
       bloodType,
       citizenId,
-      currentStatusCode,
       disadvantageStatus,
       email,
       exitReason,
@@ -131,7 +130,6 @@ export async function updateStudentProfileDetailsAdmin(formData: FormData) {
       religionId,
       siblingOrder,
       siblingsStudyingCount,
-      status,
       studentCode,
       talent,
       ethnicityId,
@@ -157,14 +155,16 @@ export async function updateStudentProfileDetailsAdmin(formData: FormData) {
     const previousStatusCode = String(
       rows[0].current_status_code ?? (rows[0].status === "กำลังศึกษา" ? "studying" : "inactive"),
     );
-
+    if (requestedStatusCode && requestedStatusCode !== previousStatusCode) {
+      throw new Error("STUDENT_STATUS_CHANGE_USE_LIFECYCLE");
+    }
     await connection.execute(
       `UPDATE students
        SET student_code=:studentCode,citizen_id=:citizenId,prefix_id=:prefixId,prefix=:prefix,
            firstname=:firstname,lastname=:lastname,prefix_en=:prefixEn,firstname_en=:firstnameEn,
            lastname_en=:lastnameEn,nickname=:nickname,gender=:gender,birth_date=:birthDate,
            blood_type=:bloodType,ethnicity_id=:ethnicityId,nationality_id=:nationalityId,religion_id=:religionId,
-           status=:status,current_status_code=:currentStatusCode,admission_date=:admissionDate,
+           admission_date=:admissionDate,
            admission_academic_year_id=:admissionAcademicYearId,previous_school_name=:previousSchoolName,
            graduation_date=:graduationDate,exit_reason=:exitReason,
            primary_phone_number=:primaryPhoneNumber,email=:email,line_id=:lineId,talent=:talent,
@@ -180,7 +180,6 @@ export async function updateStudentProfileDetailsAdmin(formData: FormData) {
         birthDate,
         bloodType,
         citizenId,
-        currentStatusCode,
         disadvantageStatus,
         email,
         ethnicityId,
@@ -207,7 +206,6 @@ export async function updateStudentProfileDetailsAdmin(formData: FormData) {
         religionId,
         siblingOrder,
         siblingsStudyingCount,
-        status,
         studentCode,
         talent,
         youngerBrotherCount,
@@ -242,37 +240,12 @@ export async function updateStudentProfileDetailsAdmin(formData: FormData) {
       );
     }
 
-    if (previousStatusCode !== currentStatusCode) {
-      await connection.execute(
-        `INSERT INTO student_status_history
-          (student_id,academic_year_id,old_status_code,new_status_code,changed_on,reason,actor_user_id)
-         VALUES(:id,:academicYearId,:oldStatusCode,:newStatusCode,${BANGKOK_DATE_SQL},:reason,:adminId)`,
-        {
-          academicYearId: admissionAcademicYearId ?? activeTerms[0]?.academic_year_id ?? null,
-          adminId: admin.id,
-          id,
-          newStatusCode: currentStatusCode,
-          oldStatusCode: previousStatusCode,
-          reason,
-        },
-      );
-    }
-
     const registeredAddress = await upsertStudentAddress(connection, formData, id, "ตามทะเบียนบ้าน", "registered");
     const currentAddress = await upsertStudentAddress(connection, formData, id, "ปัจจุบัน", "current");
     const father = await upsertStudentParent(connection, formData, id, "father", "บิดา");
     const mother = await upsertStudentParent(connection, formData, id, "mother", "มารดา");
     const guardian = await upsertStudentParent(connection, formData, id, "guardian", "ผู้ปกครอง");
 
-    if (currentStatusCode !== "studying") {
-      await connection.execute(
-        `DELETE se FROM student_enrollments se
-         INNER JOIN academic_years ay ON ay.id=se.academic_year_id AND ay.is_active=TRUE
-         WHERE se.student_id=:id`,
-        { id },
-      );
-      await connection.execute(`UPDATE students SET class_level='',room=0 WHERE id=:id`, { id });
-    }
     await connection.execute(
       `INSERT INTO audit_logs(actor_user_id,action,entity_table,entity_id,old_values,new_values,reason)
        VALUES(:adminId,'edit_student_profile_details','students',:id,:oldValues,:newValues,:reason)`,
@@ -380,11 +353,12 @@ export async function updateOwnStaffProfile(formData: FormData) {
   try {
     await connection.beginTransaction();
     const prefix = await lookupName(connection, "ref_prefixes", prefixId);
-    const positionName = positionId ? await lookupName(connection, "staff_positions", positionId) : null;
+    const positionName = positionId ? await lookupStaffPositionName(connection, positionId, user.id) : null;
+    await assertSelectableDepartment(connection, primaryDepartmentId, user.id);
     if (user.role === "trainee") {
       if (!positionId) throw new Error("TRAINEE_PROFILE_POLICY");
       const [positions] = await connection.execute<RowDataPacket[]>(
-        `SELECT code FROM staff_positions WHERE id=:positionId AND is_active=TRUE LIMIT 1`,
+        `SELECT code FROM staff_positions WHERE id=:positionId LIMIT 1`,
         { positionId },
       );
       if (String(positions[0]?.code ?? "") !== "trainee" || employmentType !== "temporary_employee") {
@@ -547,9 +521,6 @@ export async function updateOwnStaffProfile(formData: FormData) {
     connection.release();
   }
 
-  revalidatePath("/account/profile");
-  revalidatePath("/people");
-  revalidatePath(`/people/staff/${user.id}`);
 }
 
 export async function updateStaffProfileDetailsAdmin(formData: FormData) {
@@ -630,9 +601,10 @@ export async function updateStaffProfileDetailsAdmin(formData: FormData) {
   try {
     await connection.beginTransaction();
     const prefix = await lookupName(connection, "ref_prefixes", prefixId);
-    const positionName = await lookupName(connection, "staff_positions", positionId);
+    const positionName = await lookupStaffPositionName(connection, positionId, userId);
+    await assertSelectableDepartment(connection, primaryDepartmentId, userId);
     const [positions] = await connection.execute<RowDataPacket[]>(
-      `SELECT code FROM staff_positions WHERE id=:positionId AND is_active=TRUE LIMIT 1`,
+      `SELECT code FROM staff_positions WHERE id=:positionId LIMIT 1`,
       { positionId },
     );
     if ((role === "trainee") !== (String(positions[0]?.code ?? "") === "trainee")) {
@@ -910,13 +882,7 @@ export async function updateStaffProfileDetailsAdmin(formData: FormData) {
     }
 
     if (employmentStatus !== "ปฏิบัติงาน") {
-      await connection.execute(
-        `DELETE ca FROM classroom_advisors ca
-         INNER JOIN classrooms c ON c.id=ca.classroom_id
-         INNER JOIN academic_years ay ON ay.id=c.academic_year_id AND ay.is_active=TRUE
-         WHERE ca.teacher_user_id=:userId`,
-        { userId },
-      );
+      await removeActiveYearAdvisorsAndPromote(connection, userId);
     }
 
     await connection.execute(
@@ -932,8 +898,4 @@ export async function updateStaffProfileDetailsAdmin(formData: FormData) {
     connection.release();
   }
 
-  revalidatePath("/people");
-  revalidatePath(`/people/staff/${userId}`);
-  revalidatePath("/reports/staff");
-  revalidatePath(`/reports/staff/people/${userId}`);
 }

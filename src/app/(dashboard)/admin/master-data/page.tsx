@@ -20,6 +20,7 @@ import {
   saveTerm,
   saveWorkGroup,
 } from "@/actions/master-data";
+import { ClassroomAdvisorManager } from "@/components/classroom-advisor-manager";
 import { InlineActionForm } from "@/components/inline-action-form";
 import { pageParam, PaginationControls } from "@/components/pagination-controls";
 import { Button } from "@/components/ui/button";
@@ -100,6 +101,7 @@ type Classroom = RowDataPacket & {
 };
 
 type SearchParams = {
+  classroomId?: string;
   create?: string;
   edit?: string;
   page?: string;
@@ -447,7 +449,7 @@ function ClassroomForm({
 
 function DepartmentForm({ value }: { value?: StaffDepartment }) {
   return (
-    <InlineActionForm action={saveStaffDepartment} className="grid gap-4">
+    <InlineActionForm action={saveStaffDepartment} className="grid gap-4" refreshOnSuccess>
       {value ? <input name="id" type="hidden" value={value.id} /> : null}
       <FormField label="รหัสหน่วยงาน">
         <Input defaultValue={value?.code ?? ""} name="code" placeholder="เช่น ACAD" />
@@ -479,7 +481,7 @@ function DepartmentForm({ value }: { value?: StaffDepartment }) {
 
 function PositionForm({ value }: { value?: StaffPosition }) {
   return (
-    <InlineActionForm action={saveStaffPosition} className="grid gap-4">
+    <InlineActionForm action={saveStaffPosition} className="grid gap-4" refreshOnSuccess>
       {value ? <input name="id" type="hidden" value={value.id} /> : null}
       <FormField label="รหัสตำแหน่ง">
         <Input defaultValue={value?.code ?? ""} name="code" />
@@ -521,7 +523,7 @@ function PositionForm({ value }: { value?: StaffPosition }) {
 
 function WorkGroupForm({ value }: { value?: WorkGroup }) {
   return (
-    <InlineActionForm action={saveWorkGroup} className="grid gap-4">
+    <InlineActionForm action={saveWorkGroup} className="grid gap-4" refreshOnSuccess>
       {value ? <input name="id" type="hidden" value={value.id} /> : null}
       <FormField label="รหัสกลุ่มงาน" required>
         <Input
@@ -621,6 +623,7 @@ export default async function MasterDataPage({ searchParams }: Props) {
   const requestedPage = pageParam(params.page);
   const editId = positiveId(params.edit);
   const isCreating = params.create === "1";
+  const initialClassroomId = positiveId(params.classroomId);
   const { academicYears, classrooms, departments, positions, terms, workGroups } =
     await getMasterData();
 
@@ -747,7 +750,14 @@ export default async function MasterDataPage({ searchParams }: Props) {
         label="หมวดข้อมูลหลัก"
       />
 
-      <section aria-labelledby="master-data-list-title" className="space-y-4">
+      {activeTab === "classrooms" ? (
+        <ClassroomAdvisorManager initialClassroomId={initialClassroomId} />
+      ) : null}
+
+      <section
+        aria-labelledby="master-data-list-title"
+        className="space-y-4"
+      >
         <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h2 className="text-lg font-semibold" id="master-data-list-title">

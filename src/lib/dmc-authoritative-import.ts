@@ -3,6 +3,20 @@ export type DmcImportClassification = {
   moved: boolean;
 };
 
+export function dmcStudentNeedsReentry({
+  currentStatusCode,
+  legacyStatus,
+  deleted,
+}: {
+  currentStatusCode: string | null;
+  legacyStatus: string | null;
+  deleted: boolean;
+}) {
+  return deleted || (currentStatusCode
+    ? currentStatusCode !== "studying"
+    : legacyStatus !== "กำลังศึกษา");
+}
+
 export function classifyDmcStudentImport({
   existingStudentId,
   currentClassroomId,

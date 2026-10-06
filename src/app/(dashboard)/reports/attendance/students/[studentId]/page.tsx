@@ -108,8 +108,16 @@ export default async function StudentAttendancePage({ params, searchParams }: Pr
      INNER JOIN classrooms c ON c.id=:classroomId
      LEFT JOIN student_enrollments se ON se.student_id=s.id
        AND se.classroom_id=c.id AND se.academic_year_id=c.academic_year_id
+       AND (se.enrolled_at IS NULL OR se.enrolled_at<:monthEnd)
+       AND (se.exited_at IS NULL OR se.exited_at>:monthStart)
      WHERE s.id=:id
        AND (se.id IS NOT NULL OR EXISTS (
+         SELECT 1 FROM student_enrollment_history enrollment_history
+         WHERE enrollment_history.student_id=s.id AND enrollment_history.classroom_id=c.id
+           AND enrollment_history.academic_year_id=c.academic_year_id
+           AND enrollment_history.enrolled_at<:monthEnd
+           AND enrollment_history.exited_at>:monthStart
+       ) OR EXISTS (
          SELECT 1
          FROM student_attendance_records historical_sar
          INNER JOIN student_attendance_sessions historical_sas ON historical_sas.id=historical_sar.session_id

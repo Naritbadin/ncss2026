@@ -244,9 +244,11 @@ export async function submitStudentSdqAction(formData: FormData) {
     connection.release();
   }
 
-  revalidatePath("/student/sdq");
-  revalidatePath("/student/sdq/results");
-  redirect("/student/sdq/results?success=submitted");
+  return {
+    message: "ส่งแบบประเมินเรียบร้อยแล้ว",
+    ok: true,
+    redirectTo: "/student/sdq/results?success=submitted",
+  };
 }
 
 export async function submitTeacherSdqAction(formData: FormData) {
@@ -510,9 +512,11 @@ export async function createSdqRoundAction(formData: FormData) {
     connection.release();
   }
 
-  revalidatePath("/admin/sdq");
-  revalidatePath("/admin/sdq/rounds");
-  redirect("/admin/sdq/rounds?success=created");
+  return {
+    message: "สร้างรอบประเมินเรียบร้อยแล้ว",
+    ok: true,
+    redirectTo: "/admin/sdq/rounds?success=created",
+  };
 }
 
 export async function updateSdqRoundStatusAction(formData: FormData) {
@@ -614,9 +618,11 @@ export async function updateSdqRoundStatusAction(formData: FormData) {
     connection.release();
   }
 
-  revalidatePath("/admin/sdq");
-  revalidatePath("/admin/sdq/rounds");
-  redirect("/admin/sdq/rounds?success=updated");
+  return {
+    message: "บันทึกสถานะรอบประเมินเรียบร้อยแล้ว",
+    ok: true,
+    redirectTo: "/admin/sdq/rounds?success=updated",
+  };
 }
 
 export async function voidSdqAssessmentAction(formData: FormData) {
@@ -662,6 +668,9 @@ export async function voidSdqAssessmentAction(formData: FormData) {
     connection.release();
   }
 
-  revalidatePath("/admin/sdq");
-  redirect("/admin/sdq?success=voided");
+  return {
+    message: "เปิดให้ประเมินใหม่เรียบร้อยแล้ว",
+    ok: true,
+    redirectTo: "/admin/sdq?success=voided",
+  };
 }

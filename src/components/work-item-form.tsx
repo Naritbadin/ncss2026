@@ -38,9 +38,9 @@ export function WorkItemForm({
         <Input defaultValue={item?.title ?? ""} maxLength={255} name="title" required />
       </FormField>
       <FormField label="กลุ่มงาน" required>
-        <Select defaultValue={item ? String(options.workGroups.find((group) => group.name === item.group_name)?.id ?? "") : ""} name="workGroupId" required>
+        <Select defaultValue={item ? String(item.work_group_id) : ""} name="workGroupId" required>
           <option disabled value="">เลือกกลุ่มงาน</option>
-          {options.workGroups.map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}
+          {options.workGroups.map((group) => <option key={group.id} value={group.id}>{group.name}{group.is_active === 0 ? " (ปิดใช้ · คงค่าเดิม)" : ""}</option>)}
         </Select>
       </FormField>
       <FormField label="เชื่อมกับหนังสือเข้า">

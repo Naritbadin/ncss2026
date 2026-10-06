@@ -41,4 +41,10 @@ export const migrations = [
   migration("026", "incoming_document_assignees_attachments", "apply-incoming-document-assignees-attachments.mjs"),
   migration("027", "operations_release_hardening", "apply-operations-release-hardening.mjs"),
   migration("028", "student_attendance_activity_status", "apply-student-attendance-activity-status.mjs"),
+  migration("029", "staff_prefix_backfill", "apply-staff-prefix-backfill.mjs"),
+  migration("030", "advisor_integrity", "apply-advisor-integrity.mjs"),
+  migration("031", "student_prefix_backfill", "apply-student-prefix-backfill.mjs"),
+  migration("032", "student_enrollment_suspension", "apply-student-enrollment-suspension.mjs"),
+  migration("033", "active_student_number", "apply-active-student-number.mjs"),
+  migration("034", "student_enrollment_history", "apply-student-enrollment-history.mjs"),
 ];

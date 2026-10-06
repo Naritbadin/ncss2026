@@ -45,10 +45,13 @@ CREATE TABLE IF NOT EXISTS `classroom_advisors` (
   `id` bigint NOT NULL AUTO_INCREMENT,
   `classroom_id` bigint NOT NULL,
   `teacher_user_id` bigint NOT NULL,
-  `is_primary` tinyint(1) DEFAULT '1',
+  `is_primary` tinyint(1) NOT NULL DEFAULT '1',
+  `primary_classroom_id` bigint GENERATED ALWAYS AS ((case when (`is_primary` = 1) then `classroom_id` else NULL end)) STORED,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_classroom_teacher` (`classroom_id`,`teacher_user_id`),
+  UNIQUE KEY `uq_classroom_advisors_one_primary` (`primary_classroom_id`),
   KEY `fk_classroom_advisors_teacher_user` (`teacher_user_id`),
+  CONSTRAINT `chk_classroom_advisors_primary` CHECK ((`is_primary` in (0,1))),
   CONSTRAINT `fk_classroom_advisors_classroom` FOREIGN KEY (`classroom_id`) REFERENCES `classrooms` (`id`),
   CONSTRAINT `fk_classroom_advisors_teacher_user` FOREIGN KEY (`teacher_user_id`) REFERENCES `users` (`id`)
 );
@@ -498,6 +501,7 @@ CREATE TABLE IF NOT EXISTS `student_emergency_contacts` (
   CONSTRAINT `fk_student_emergency_contacts_student` FOREIGN KEY (`student_id`) REFERENCES `students` (`id`)
 );
 
+DROP TABLE IF EXISTS `student_enrollment_history`;
 DROP TABLE IF EXISTS `student_enrollments`;
 CREATE TABLE IF NOT EXISTS `student_enrollments` (
   `id` bigint NOT NULL AUTO_INCREMENT,
@@ -505,18 +509,38 @@ CREATE TABLE IF NOT EXISTS `student_enrollments` (
   `academic_year_id` bigint NOT NULL,
   `classroom_id` bigint NOT NULL,
   `student_number` int DEFAULT NULL,
-  `status` enum('กำลังศึกษา','ย้ายออก','ออกกลางคัน','สำเร็จการศึกษา') COLLATE utf8mb4_unicode_ci DEFAULT 'กำลังศึกษา',
+  `active_student_number` int GENERATED ALWAYS AS ((case when (`status` = 'กำลังศึกษา') then `student_number` else NULL end)) STORED,
+  `status` enum('กำลังศึกษา','ย้ายออก','ออกกลางคัน','พักการเรียน','สำเร็จการศึกษา') COLLATE utf8mb4_unicode_ci DEFAULT 'กำลังศึกษา',
   `enrolled_at` date DEFAULT NULL,
   `exited_at` date DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_student_enrollments_year_student` (`academic_year_id`,`student_id`),
-  UNIQUE KEY `uq_student_enrollments_class_number` (`classroom_id`,`student_number`),
+  UNIQUE KEY `uq_student_enrollments_class_active_number` (`classroom_id`,`active_student_number`),
   KEY `idx_student_enrollments_year_class_status` (`academic_year_id`,`classroom_id`,`status`),
   KEY `idx_student_enrollments_student_year` (`student_id`,`academic_year_id`),
   CONSTRAINT `fk_student_enrollments_academic_year` FOREIGN KEY (`academic_year_id`) REFERENCES `academic_years` (`id`),
   CONSTRAINT `fk_student_enrollments_classroom` FOREIGN KEY (`classroom_id`) REFERENCES `classrooms` (`id`),
   CONSTRAINT `fk_student_enrollments_student` FOREIGN KEY (`student_id`) REFERENCES `students` (`id`)
+);
+
+CREATE TABLE IF NOT EXISTS `student_enrollment_history` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `student_id` bigint NOT NULL,
+  `academic_year_id` bigint NOT NULL,
+  `classroom_id` bigint NOT NULL,
+  `student_number` int DEFAULT NULL,
+  `enrolled_at` date NOT NULL,
+  `exited_at` date NOT NULL,
+  `exit_reason` varchar(40) NOT NULL,
+  `created_at` timestamp NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_enrollment_history_student_year` (`student_id`,`academic_year_id`,`enrolled_at`,`exited_at`),
+  KEY `idx_enrollment_history_class_dates` (`classroom_id`,`enrolled_at`,`exited_at`),
+  CONSTRAINT `fk_enrollment_history_student` FOREIGN KEY (`student_id`) REFERENCES `students` (`id`),
+  CONSTRAINT `fk_enrollment_history_year` FOREIGN KEY (`academic_year_id`) REFERENCES `academic_years` (`id`),
+  CONSTRAINT `fk_enrollment_history_classroom` FOREIGN KEY (`classroom_id`) REFERENCES `classrooms` (`id`),
+  CONSTRAINT `chk_enrollment_history_dates` CHECK (`exited_at` >= `enrolled_at`)
 );
 
 DROP TABLE IF EXISTS `student_health_records`;

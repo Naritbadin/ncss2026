@@ -22,6 +22,7 @@ const schema = readFileSync(join(projectRoot, "database", "schema.sql"), "utf8")
 const requiredTables = [
   "schema_migrations",
   "student_accounts",
+  "student_enrollment_history",
   "login_rate_limits",
   "announcements",
   "announcement_daily_dismissals",
@@ -51,6 +52,9 @@ for (const table of requiredTables) {
 
 const requiredSchemaFragments = [
   "`contact_identity_key` varchar(255)",
+  "`primary_classroom_id` bigint GENERATED ALWAYS AS",
+  "UNIQUE KEY `uq_classroom_advisors_one_primary` (`primary_classroom_id`)",
+  "CONSTRAINT `chk_classroom_advisors_primary`",
   "UNIQUE KEY `uq_parents_contact_identity` (`contact_identity_key`)",
   "UNIQUE KEY `uq_student_parent_relationship_type` (`student_id`,`relationship_type`)",
   "UNIQUE KEY `uq_student_parent_relationship_code` (`student_id`,`relationship_code`)",
@@ -58,6 +62,9 @@ const requiredSchemaFragments = [
   "KEY `idx_home_visit_deleted_year` (`deleted_at`,`academic_year_id`)",
   "KEY `idx_student_support_deleted_year` (`deleted_at`,`academic_year_id`)",
   "`disadvantage_status` varchar(255)",
+  "`active_student_number` int GENERATED ALWAYS AS",
+  "`status` enum('กำลังศึกษา','ย้ายออก','ออกกลางคัน','พักการเรียน','สำเร็จการศึกษา')",
+  "UNIQUE KEY `uq_student_enrollments_class_active_number` (`classroom_id`,`active_student_number`)",
   "`relationship_detail` varchar(80)",
   "enum('มาเรียน','กิจกรรม','ขออนุญาตเข้าสาย','สาย','ลาป่วย','ลากิจ','ขาด')",
   "enum('admin','teacher','executive','trainee')",

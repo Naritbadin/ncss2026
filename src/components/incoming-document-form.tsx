@@ -28,9 +28,9 @@ export function IncomingDocumentForm({
       {document ? <input name="id" type="hidden" value={document.id} /> : null}
       <FormField hint="รูปแบบ วว/ดด/พ.ศ." label="วันที่รับ" required><ThaiDateInput defaultValue={document?.received_on ?? defaultReceivedOn ?? ""} name="receivedOn" required /></FormField>
       <FormField label="กลุ่มงาน" required>
-        <Select defaultValue={document ? String(workGroups.find((group) => group.name === document.group_name)?.id ?? "") : ""} name="workGroupId" required>
+        <Select defaultValue={document ? String(document.work_group_id) : ""} name="workGroupId" required>
           <option disabled value="">เลือกกลุ่มงาน</option>
-          {workGroups.map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}
+          {workGroups.map((group) => <option key={group.id} value={group.id}>{group.name}{group.is_active === 0 ? " (ปิดใช้ · คงค่าเดิม)" : ""}</option>)}
         </Select>
       </FormField>
       <FormField className="lg:col-span-2" label="เรื่อง" required><Input defaultValue={document?.subject ?? ""} maxLength={255} name="subject" required /></FormField>

@@ -1,7 +1,17 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { classifyDmcPlannedAction, classifyDmcStudentImport } from "./dmc-authoritative-import.ts";
+import { classifyDmcPlannedAction, classifyDmcStudentImport, dmcStudentNeedsReentry } from "./dmc-authoritative-import.ts";
+
+test("DMC cannot reactivate a suspended, transferred, graduated, or deleted student", () => {
+  for (const currentStatusCode of ["suspended", "transferred", "dropped_out", "graduated"]) {
+    assert.equal(dmcStudentNeedsReentry({ currentStatusCode, legacyStatus: "กำลังศึกษา", deleted: false }), true);
+  }
+  assert.equal(dmcStudentNeedsReentry({ currentStatusCode: "studying", legacyStatus: "กำลังศึกษา", deleted: true }), true);
+  assert.equal(dmcStudentNeedsReentry({ currentStatusCode: "studying", legacyStatus: "กำลังศึกษา", deleted: false }), false);
+  assert.equal(dmcStudentNeedsReentry({ currentStatusCode: null, legacyStatus: "ย้ายออก", deleted: false }), true);
+  assert.equal(dmcStudentNeedsReentry({ currentStatusCode: null, legacyStatus: "กำลังศึกษา", deleted: false }), false);
+});
 
 test("classifies a student absent from the system as a create", () => {
   assert.deepEqual(

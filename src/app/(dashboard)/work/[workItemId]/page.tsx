@@ -34,7 +34,7 @@ export default async function WorkDetailPage({ params }: Props) {
   const canManage = canManageWorkItems(user.role);
   const names = (item.assignee_names ?? "").split("||").filter(Boolean);
   const currentAssigneeIds = (item.assignee_ids ?? "").split(",").filter(Boolean).map(Number);
-  const options = canManage ? await getWorkFormOptions(item.incoming_document_id, currentAssigneeIds) : null;
+  const options = canManage ? await getWorkFormOptions(item.incoming_document_id, currentAssigneeIds, item.work_group_id) : null;
   return <div className="space-y-6">
     <WorkSectionNav activeHref={Boolean(item.is_hidden) ? "/work/archive" : "/work"} role={user.role} />
     <PageHeader title={item.title} description={`${item.group_name} · ${workStatusLabel(item.status)}`} actions={<Button asChild variant="outline"><Link href={Boolean(item.is_hidden) ? "/work/archive" : "/work"}><ArrowLeft className="h-4 w-4" />กลับรายการ</Link></Button>} />

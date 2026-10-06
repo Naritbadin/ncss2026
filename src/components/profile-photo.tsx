@@ -40,7 +40,7 @@ export function ProfilePhoto({ code, name, personType, size = "sm", fit = "cover
     >
       <Image
         alt={`รูปภาพ ${name}`}
-        className={imageClassName}
+        className={`pointer-events-none select-none ${imageClassName}`}
         fill
         unoptimized
         priority={priority}

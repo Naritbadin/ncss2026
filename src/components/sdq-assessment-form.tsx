@@ -15,7 +15,7 @@ type Question = {
 };
 
 type SdqAssessmentFormProps = {
-  action: (formData: FormData) => Promise<void>;
+  action: (formData: FormData) => Promise<unknown>;
   evaluatorRole: "student" | "parent" | "teacher";
   questions: Question[];
   studentId?: number;

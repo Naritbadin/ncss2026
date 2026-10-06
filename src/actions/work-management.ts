@@ -168,10 +168,11 @@ function workItemData(formData: FormData) {
   };
 }
 
-async function assertActiveWorkGroup(connection: PoolConnection, workGroupId: number) {
+async function assertActiveWorkGroup(connection: PoolConnection, workGroupId: number, currentWorkGroupId = 0) {
   const [rows] = await connection.execute<RowDataPacket[]>(
-    `SELECT id FROM work_groups WHERE id=:workGroupId AND is_active=1 LIMIT 1`,
-    { workGroupId },
+    `SELECT id FROM work_groups
+     WHERE id=:workGroupId AND (is_active=1 OR id=:currentWorkGroupId) LIMIT 1`,
+    { currentWorkGroupId, workGroupId },
   );
   if (!rows[0]) throw new Error("ACTIVE_WORK_GROUP_REQUIRED");
 }
@@ -373,7 +374,6 @@ async function updateIncomingDocumentRecord(formData: FormData) {
 
   try {
     await withTransaction(async (connection) => {
-      await assertActiveWorkGroup(connection, data.workGroupId);
       const [rows] = await connection.execute<RowDataPacket[]>(
         `SELECT receipt_year_buddhist,received_on,document_number,document_date,subject,sender,work_group_id,note,urgency,
                 (SELECT GROUP_CONCAT(user_id ORDER BY user_id SEPARATOR ',') FROM incoming_document_assignees WHERE incoming_document_id=:id) assignee_ids
@@ -381,6 +381,7 @@ async function updateIncomingDocumentRecord(formData: FormData) {
         { id },
       );
       if (!rows[0]) throw new Error("INCOMING_DOCUMENT_NOT_FOUND");
+      await assertActiveWorkGroup(connection, data.workGroupId, Number(rows[0].work_group_id));
       const previousAssigneeIds = String(rows[0].assignee_ids ?? "").split(",").filter(Boolean).map(Number);
       await assertActiveAssignees(connection, data.assigneeIds.filter((assigneeId) => !previousAssigneeIds.includes(assigneeId)));
       if (Number(rows[0].receipt_year_buddhist) !== buddhistReceiptYearForDate(data.receivedOn)) {
@@ -545,7 +546,6 @@ async function updateWorkItemRecord(formData: FormData) {
   const data = workItemData(formData);
 
   await withTransaction(async (connection) => {
-    await assertActiveWorkGroup(connection, data.workGroupId);
     await assertIncomingDocument(connection, data.incomingDocumentId);
     const [rows] = await connection.execute<RowDataPacket[]>(
       `SELECT incoming_document_id,work_group_id,title,details,starts_on,ends_on,start_time,end_time,
@@ -554,6 +554,7 @@ async function updateWorkItemRecord(formData: FormData) {
       { id },
     );
     if (!rows[0]) throw new Error("WORK_ITEM_NOT_FOUND");
+    await assertActiveWorkGroup(connection, data.workGroupId, Number(rows[0].work_group_id));
     const assigneeIds = data.assigneeIds.length
       ? data.assigneeIds
       : await incomingDocumentAssigneeIds(connection, data.incomingDocumentId);

@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import {
   ArrowLeft,
   BriefcaseBusiness,
+  CircleAlert,
   FileText,
   GraduationCap,
   Hash,
@@ -15,8 +16,9 @@ import {
   UsersRound,
 } from "lucide-react";
 
-import { updateAdvisorAssignmentAdminAction, updateStaffProfileDetailsAdminAction } from "@/actions/people-results";
+import { updateAdvisorAssignmentAdminAction } from "@/actions/people-results";
 import { ActionStateForm } from "@/components/action-state-form";
+import { StaffProfileForm } from "@/components/staff-profile-form";
 import { DashboardBreadcrumbs } from "@/components/dashboard-breadcrumbs";
 import { DetailsToggleButton } from "@/components/details-toggle-button";
 import { ProfileDefinitionList as DefinitionList, ProfileSection, ProfileSummaryItem as SummaryItem } from "@/components/profile-display";
@@ -104,8 +106,8 @@ type Staff = RowDataPacket & {
   mother_name: string | null;
 };
 type Prefix = RowDataPacket & { id: number; name_th: string };
-type Position = RowDataPacket & { id: number; name_th: string };
-type Department = RowDataPacket & { id: number; name_th: string };
+type Position = RowDataPacket & { id: number; name_th: string; is_active: number };
+type Department = RowDataPacket & { id: number; name_th: string; is_active: number };
 type Classroom = RowDataPacket & { id: number; name: string };
 type Lookup = RowDataPacket & { id: number; name_th: string };
 type BloodType = RowDataPacket & { code: string };
@@ -190,8 +192,8 @@ export default async function StaffBasicProfilePage({ params, searchParams }: Pr
     [advisorAssignments],
   ] = await Promise.all([
     db.execute<Prefix[]>(`SELECT id,name_th FROM ref_prefixes WHERE is_active=TRUE AND person_type IN ('staff','all') ORDER BY sort_order,name_th`),
-    db.execute<Position[]>(`SELECT id,name_th FROM staff_positions WHERE is_active=TRUE ORDER BY sort_order,name_th`),
-    db.execute<Department[]>(`SELECT id,name_th FROM staff_departments WHERE is_active=TRUE ORDER BY sort_order,name_th`),
+    db.execute<Position[]>(`SELECT id,name_th,is_active FROM staff_positions WHERE is_active=TRUE OR id=:currentId ORDER BY sort_order,name_th`, { currentId: person.position_id ?? 0 }),
+    db.execute<Department[]>(`SELECT id,name_th,is_active FROM staff_departments WHERE is_active=TRUE OR id=:currentId ORDER BY sort_order,name_th`, { currentId: person.primary_department_id ?? 0 }),
     db.execute<Classroom[]>(`SELECT c.id,c.name FROM classrooms c INNER JOIN academic_years ay ON ay.id=c.academic_year_id AND ay.is_active=TRUE ORDER BY c.class_level,c.room`),
     db.execute<Lookup[]>(`SELECT id,name_th FROM ref_nationalities ORDER BY name_th`),
     db.execute<Lookup[]>(`SELECT id,name_th FROM ref_ethnicities ORDER BY name_th`),
@@ -202,12 +204,17 @@ export default async function StaffBasicProfilePage({ params, searchParams }: Pr
        FROM classroom_advisors ca
        INNER JOIN classrooms c ON c.id=ca.classroom_id
        INNER JOIN academic_years ay ON ay.id=c.academic_year_id AND ay.is_active=TRUE
-       WHERE ca.teacher_user_id=:id AND ca.is_primary=TRUE
+       WHERE ca.teacher_user_id=:id
+       ORDER BY ca.is_primary DESC,ca.id
        LIMIT 1`,
       { id },
     ),
   ]);
   const advisorAssignment = advisorAssignments[0] ?? null;
+  const resolvedPrefixId = person.prefix_id
+    ?? prefixes.find((prefix) => prefix.name_th === person.prefix)?.id
+    ?? null;
+  const incompleteRequiredCatalog = !resolvedPrefixId || !person.position_id;
   const fullname = `${person.prefix ?? ""}${person.firstname} ${person.lastname}`;
   const employeeCode = person.employee_code ?? person.username;
   const employmentType = person.employment_type ? employmentTypeLabels[person.employment_type] ?? person.employment_type : "-";
@@ -467,7 +474,16 @@ export default async function StaffBasicProfilePage({ params, searchParams }: Pr
           ]}
           title="แก้ไขแฟ้มบุคลากร"
         >
-            <ActionStateForm action={updateStaffProfileDetailsAdminAction} className="grid gap-6">
+            {incompleteRequiredCatalog ? (
+              <div className="flex items-start gap-3 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950" role="note">
+                <CircleAlert aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" />
+                <div>
+                  <p className="font-medium">แฟ้มเดิมยังขาดข้อมูลที่จำเป็น</p>
+                  <p className="mt-1">กรุณาเลือก{!resolvedPrefixId ? "คำนำหน้าชื่อ" : ""}{!resolvedPrefixId && !person.position_id ? "และ" : ""}{!person.position_id ? "ตำแหน่ง" : ""}ก่อนบันทึก</p>
+                </div>
+              </div>
+            ) : null}
+            <StaffProfileForm>
               <input name="userId" type="hidden" value={person.id} />
               <input name="teacherId" type="hidden" value={person.teacher_id ?? ""} />
 
@@ -476,7 +492,7 @@ export default async function StaffBasicProfilePage({ params, searchParams }: Pr
                 <Field label="บทบาทในระบบ"><Select defaultValue={person.role} name="role" required><option value="teacher">ครู</option><option value="admin">ผู้ดูแลระบบ</option><option value="executive">ผู้บริหาร</option><option value="trainee">นักศึกษาฝึกสอน</option></Select></Field>
                 <Field label="รหัสบุคลากร"><Input defaultValue={employeeCode} name="employeeCode" /></Field>
                 <Field label="เลขประจำตัวประชาชน"><Input defaultValue={person.citizen_id ?? ""} maxLength={13} name="citizenId" /></Field>
-                <Field label="คำนำหน้าชื่อ"><Select defaultValue={person.prefix_id ? String(person.prefix_id) : ""} name="prefixId" required><option value="">เลือกจากข้อมูลหลัก</option>{prefixes.map((prefix) => <option key={prefix.id} value={prefix.id}>{prefix.name_th}</option>)}</Select></Field>
+                <Field label="คำนำหน้าชื่อ"><Select defaultValue={resolvedPrefixId ? String(resolvedPrefixId) : ""} name="prefixId" required><option value="">เลือกจากข้อมูลหลัก</option>{prefixes.map((prefix) => <option key={prefix.id} value={prefix.id}>{prefix.name_th}</option>)}</Select></Field>
                 <Field label="ชื่อ"><Input defaultValue={person.firstname} name="firstname" required /></Field>
                 <Field label="นามสกุล"><Input defaultValue={person.lastname} name="lastname" required /></Field>
                 <Field label="ชื่อเล่น"><Input defaultValue={person.nickname ?? ""} name="nickname" /></Field>
@@ -492,12 +508,12 @@ export default async function StaffBasicProfilePage({ params, searchParams }: Pr
                 <Field label="เลขประจำตำแหน่ง"><Input defaultValue={person.position_number ?? ""} name="positionNumber" /></Field>
                 <Field label="ประเภทบุคลากร"><Input defaultValue={person.personnel_type ?? ""} name="personnelType" placeholder="เช่น ครูผู้สอน ผู้บริหาร เจ้าหน้าที่" /></Field>
                 <Field label="ประเภทการจ้าง"><Select defaultValue={person.employment_type ?? ""} name="employmentType"><option value="">ไม่ระบุ</option>{Object.entries(employmentTypeLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</Select></Field>
-                <Field label="ตำแหน่ง"><Select defaultValue={person.position_id ? String(person.position_id) : ""} name="positionId" required><option value="">เลือกตำแหน่ง</option>{positions.map((position) => <option key={position.id} value={position.id}>{position.name_th}</option>)}</Select></Field>
+                <Field label="ตำแหน่ง"><Select defaultValue={person.position_id ? String(person.position_id) : ""} name="positionId" required><option value="">เลือกตำแหน่ง</option>{positions.map((position) => <option key={position.id} value={position.id}>{position.name_th}{position.is_active ? "" : " (ปิดใช้ · คงค่าเดิม)"}</option>)}</Select></Field>
                 <Field label="ระดับวิทยฐานะ"><Input defaultValue={person.academic_standing ?? ""} name="academicStanding" /></Field>
                 <Field label="วันบรรจุแต่งตั้ง"><ThaiDateInput defaultValue={person.appointed_date} name="appointedDate" /></Field>
                 <Field label="วันเข้าทำงานที่นี่"><ThaiDateInput defaultValue={person.school_start_date ?? person.hire_date} name="schoolStartDate" /></Field>
                 <Field label="วันที่ได้รับแต่งตั้งตำแหน่ง/วิทยฐานะปัจจุบัน"><ThaiDateInput defaultValue={person.current_position_appointed_date} name="currentPositionAppointedDate" /></Field>
-                <Field label="กลุ่มสาระ"><Select defaultValue={person.primary_department_id ? String(person.primary_department_id) : ""} name="primaryDepartmentId"><option value="">เลือกกลุ่มสาระ/หน่วยงาน</option>{departments.map((department) => <option key={department.id} value={department.id}>{department.name_th}</option>)}</Select></Field>
+                <Field label="กลุ่มสาระ"><Select defaultValue={person.primary_department_id ? String(person.primary_department_id) : ""} name="primaryDepartmentId"><option value="">เลือกกลุ่มสาระ/หน่วยงาน</option>{departments.map((department) => <option key={department.id} value={department.id}>{department.name_th}{department.is_active ? "" : " (ปิดใช้ · คงค่าเดิม)"}</option>)}</Select></Field>
                 <Field label="เงินเดือน"><Input defaultValue={person.salary ?? ""} min={0} name="salary" step="0.01" type="number" /></Field>
                 <Field label="สถานการปฏิบัติงาน"><Select defaultValue={person.employment_status ?? "ปฏิบัติงาน"} name="employmentStatus">{employmentStatuses.map((status) => <option key={status} value={status}>{status}</option>)}</Select></Field>
                 <Field label="เลขที่ใบประกอบวิชาชีพ"><Input defaultValue={person.teacher_license_no ?? ""} name="teacherLicenseNo" /></Field>
@@ -539,13 +555,13 @@ export default async function StaffBasicProfilePage({ params, searchParams }: Pr
                 <Field label="เหตุผลที่แก้ไข"><Input name="reason" placeholder="เช่น ปรับข้อมูลตามทะเบียนบุคลากร" required /></Field>
                 <div className="flex items-end"><SubmitButton pendingText="กำลังบันทึก">บันทึกแฟ้มบุคลากร</SubmitButton></div>
               </div>
-            </ActionStateForm>
+            </StaffProfileForm>
         </ProfileEditPanel>
       ) : null}
 
       {isAdmin ? (
         <ProfileEditPanel
-          description="เปลี่ยนหรือถอดห้องที่ปรึกษาในปีการศึกษาปัจจุบัน"
+          description="กำหนดหรือถอดห้องที่ปรึกษาในปีการศึกษาปัจจุบัน ห้องเดียวกันมีครูที่ปรึกษาร่วมได้หลายคน"
           id="staff-advisor-form"
           sections={[{ id: "advisor", label: "ห้องที่ปรึกษา" }]}
           title="จัดการห้องที่ปรึกษา"

@@ -7,12 +7,13 @@ import type { PoolConnection, RowDataPacket } from "mysql2/promise";
 import { auditJson } from "@/lib/audit-policy";
 import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { classifyDmcPlannedAction, classifyDmcStudentImport } from "@/lib/dmc-authoritative-import";
+import { classifyDmcPlannedAction, classifyDmcStudentImport, dmcStudentNeedsReentry } from "@/lib/dmc-authoritative-import";
 import { DMC_MAX_XLSX_BYTES } from "@/lib/dmc-import-policy";
 import { parseDmcStudentWorkbook, type DmcImportIssue, type DmcStudentRow } from "@/lib/dmc-student-import";
 import { createImportPreviewToken, verifyImportPreviewToken } from "@/lib/import-preview-token";
 import { hashPassword } from "@/lib/password";
 import { bangkokNow } from "@/lib/school-time";
+import { reopenStudentEnrollment } from "@/lib/student-lifecycle-enrollment";
 
 export type DmcImportPreviewRow = {
   action: "create" | "update" | "skip";
@@ -50,6 +51,7 @@ type DmcPlan = {
   refs: ReferenceIds;
   row: DmcStudentRow;
   studentId: number | null;
+  studentNumber: number | null;
 };
 
 function emptyState(): DmcImportState {
@@ -237,6 +239,14 @@ async function planDmcImport(connection: PoolConnection, rows: DmcStudentRow[], 
 
   for (const row of rows) {
     const existing = studentByCode.get(row.studentCode);
+    if (existing && dmcStudentNeedsReentry({
+      currentStatusCode: String(existing.current_status_code ?? "") || null,
+      legacyStatus: String(existing.status ?? "") || null,
+      deleted: Boolean(existing.deleted_at),
+    })) {
+      errors.push({ row: row.rowNumber, message: `แถวที่ ${row.rowNumber}: นักเรียนรหัส ${row.studentCode} ไม่ได้กำลังศึกษา กรุณารับกลับผ่านงานทะเบียนและเลือกห้อง/เลขที่ใหม่ก่อนนำเข้า DMC` });
+      continue;
+    }
     const classroom = classroomByKey.get(`${lookupKey(row.classLevel)}:${row.room}`);
     if (!classroom) {
       errors.push({ row: row.rowNumber, message: `แถวที่ ${row.rowNumber}: ไม่พบห้อง ${row.classLevel}/${row.room} ในปีการศึกษาปัจจุบัน` });
@@ -359,6 +369,8 @@ async function planDmcImport(connection: PoolConnection, rows: DmcStudentRow[], 
       refs: { districtId, ethnicityId: ethnicityId ?? 0, nationalityId: nationalityId ?? 0, provinceId, religionId: religionId ?? 0, subdistrictId, zipcode },
       row,
       studentId,
+      studentNumber: existing && !classification.moved && existing.student_number != null
+        ? Number(existing.student_number) : null,
     });
     previewRows.push({
       action: plannedAction,
@@ -458,15 +470,7 @@ async function commitPlans(connection: PoolConnection, plans: DmcPlan[], actorUs
         );
       }
     }
-    await connection.execute(
-      `INSERT INTO student_enrollments
-        (academic_year_id,student_id,classroom_id,student_number,status,enrolled_at)
-       VALUES(:academicYearId,:studentId,:classroomId,NULL,'กำลังศึกษา',:importedOn)
-       ON DUPLICATE KEY UPDATE
-        student_number=IF(classroom_id=VALUES(classroom_id),student_number,NULL),
-        classroom_id=VALUES(classroom_id),status='กำลังศึกษา',exited_at=NULL`,
-      { academicYearId, classroomId: plan.classroomId, importedOn, studentId },
-    );
+    await reopenStudentEnrollment(connection, studentId, academicYearId, plan.classroomId, plan.studentNumber);
     await connection.execute(
       `INSERT INTO student_accounts(student_id,username,password_hash,force_password_change,locked_at)
        VALUES(:studentId,:studentCode,:passwordHash,FALSE,NULL)
