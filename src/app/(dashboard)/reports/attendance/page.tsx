@@ -510,6 +510,7 @@ export default async function AttendanceReportPage({ searchParams }: Props) {
           <div>
             <h2 className="flex items-center gap-2 font-semibold" id="attendance-people-title"><Users className="h-5 w-5" />รายบุคคล</h2>
             <p className="mt-1 text-sm text-muted-foreground">นักเรียน {peopleTotal.toLocaleString("th-TH")} คน แสดงหน้าละ {PAGE_SIZE} รายการ</p>
+            {view === "monthly" ? <p className="mt-1 text-xs text-muted-foreground">เลขที่ในสรุปรายเดือนแสดงตามสิ้นเดือนที่เลือก; รายงานรายวันคงเลขที่ ณ วันที่เช็กชื่อ</p> : null}
           </div>
           {manageMode && view === "daily" ? <Button asChild className="self-start sm:self-auto" variant="outline"><Link href={`/homeroom?classroomId=${classroomId}&date=${date}`}>แก้ไขข้อมูล</Link></Button> : null}
         </header>

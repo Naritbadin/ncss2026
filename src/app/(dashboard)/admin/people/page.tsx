@@ -331,6 +331,8 @@ export default async function AdminPeoplePage({ searchParams }: Props) {
                 Import/Export
               </Link>
             </Button>
+            <Button asChild variant="outline"><Link href="/admin/student-numbers">จัดเลขที่</Link></Button>
+            <Button asChild variant="outline"><Link href="/admin/student-prefixes">จัดการคำนำหน้า</Link></Button>
           </>
         }
         description="ค้นหา กรอง และจัดการข้อมูลนักเรียนหรือบุคลากรทุกสถานะ รวมถึงข้อมูลย้อนหลัง"

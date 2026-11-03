@@ -1,6 +1,7 @@
 import type { Connection, RowDataPacket } from "mysql2/promise";
 
 import { BANGKOK_DATE_SQL } from "./school-time.ts";
+import { recordStudentNumberChange } from "./student-number-history.ts";
 
 async function archiveEnrollment(
   connection: Connection,
@@ -73,6 +74,7 @@ export async function reopenStudentEnrollment(
   yearId: number,
   classroomId: number,
   studentNumber: number | null,
+  change?: { actorUserId?: number; reason?: string },
 ) {
   const [classrooms] = await connection.execute<RowDataPacket[]>(
     `SELECT c.class_level,c.room
@@ -102,6 +104,17 @@ export async function reopenStudentEnrollment(
   );
   if (existingRows[0]) {
     const existing = existingRows[0];
+    if (Number(existing.classroom_id) === classroomId && existing.status === "กำลังศึกษา") {
+      await recordStudentNumberChange(connection, {
+        studentId,
+        academicYearId: yearId,
+        classroomId,
+        oldNumber: existing.student_number == null ? null : Number(existing.student_number),
+        newNumber: studentNumber,
+        actorUserId: change?.actorUserId,
+        reason: change?.reason,
+      });
+    }
     const placementChanged = Number(existing.classroom_id) !== classroomId
       || (existing.student_number == null ? null : Number(existing.student_number)) !== studentNumber;
     const returning = existing.status !== "กำลังศึกษา";

@@ -78,7 +78,7 @@ export default async function StudentAttendancePrintPage({ searchParams }: Props
             <TableHeader>
               <TableRow>
                 <TableHead>ห้อง</TableHead>
-                <TableHead>เลขที่</TableHead>
+                <TableHead>{view === "daily" ? "เลขที่" : "เลขที่ ณ สิ้นเดือน"}</TableHead>
                 <TableHead>รหัส</TableHead>
                 <TableHead>ชื่อ-สกุล</TableHead>
                 {view === "daily" ? <><TableHead>สถานะ</TableHead><TableHead>หมายเหตุ</TableHead></> : <><TableHead>มาเรียน</TableHead><TableHead>กิจกรรม</TableHead><TableHead>ขอเข้าสาย</TableHead><TableHead>สาย</TableHead><TableHead>ลา</TableHead><TableHead>ขาด</TableHead><TableHead>รวม</TableHead></>}

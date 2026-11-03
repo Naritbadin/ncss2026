@@ -101,6 +101,8 @@ const routeMeta = [
   { href: "/admin/lifecycle", section: "จัดการข้อมูล", title: "รับเข้า/ย้ายออก/จบ" },
   { href: "/admin/import-export", section: "จัดการข้อมูล", title: "นำเข้า/ส่งออกข้อมูล" },
   { href: "/admin/people", section: "จัดการข้อมูล", title: "จัดการข้อมูลรายบุคคล" },
+  { href: "/admin/student-numbers", section: "จัดการข้อมูล", title: "จัดเลขที่นักเรียน" },
+  { href: "/admin/student-prefixes", section: "จัดการข้อมูล", title: "จัดการคำนำหน้านักเรียน" },
   { href: "/admin/sdq", section: "ระบบ", title: "จัดการ SDQ" },
   { href: "/admin/data-health", section: "ระบบ", title: "ตรวจความพร้อมข้อมูล" },
   { href: "/admin/master-data", section: "ระบบ", title: "ข้อมูลหลัก" },

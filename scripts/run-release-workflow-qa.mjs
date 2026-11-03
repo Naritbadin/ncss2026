@@ -37,6 +37,7 @@ const workflowScripts = [
   "test:ux:data-health",
   "test:ux:admin-password-audit",
   "test:ux:admin-master-data",
+  "test:ux:student-roster",
   "test:ux:sdq-workflow",
   "test:ux:student-csv-import",
   "test:ux:student-dmc-import",

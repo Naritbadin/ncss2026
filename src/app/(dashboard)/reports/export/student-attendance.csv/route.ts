@@ -51,7 +51,7 @@ export async function GET(request: Request) {
   );
   const header = view === "daily"
     ? ["classroom", "student_number", "student_code", "fullname", "status", "note"]
-    : ["classroom", "student_number", "student_code", "fullname", "present", "activity", "authorized_late", "late", "leave", "absent", "total"];
+    : ["classroom", "student_number_at_month_end", "student_code", "fullname", "present", "activity", "authorized_late", "late", "leave", "absent", "total"];
   const body = rows.map((row) => (
     view === "daily"
       ? [row.classroom_name, row.student_number, row.student_code, row.fullname, row.status ?? "ยังไม่ยืนยัน", row.note ?? ""]

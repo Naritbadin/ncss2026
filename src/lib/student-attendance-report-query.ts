@@ -15,12 +15,24 @@ export function studentAttendanceReportQuery(view: "daily" | "monthly", teacherS
         AND sas.attendance_date>=history.enrolled_at AND sas.attendance_date<history.exited_at
     ) THEN sas.id END)`;
   return `SELECT s.id,s.student_code,
-      COALESCE(se.student_number,(
+      ${view === "daily" ? "CASE WHEN MAX(sar.student_number_at_check) IS NOT NULL THEN MAX(sar.student_number_at_check) ELSE" : ""}
+      CASE WHEN EXISTS (SELECT 1 FROM student_number_changes any_change
+        WHERE any_change.student_id=s.id AND any_change.classroom_id=c.id)
+      THEN COALESCE((
+        SELECT latest_number.new_number FROM student_number_changes latest_number
+        WHERE latest_number.student_id=s.id AND latest_number.classroom_id=c.id
+          AND DATE(latest_number.changed_at + INTERVAL 7 HOUR)<:rangeEnd
+        ORDER BY latest_number.changed_at DESC,latest_number.id DESC LIMIT 1
+      ),(
+        SELECT initial_number.old_number FROM student_number_changes initial_number
+        WHERE initial_number.student_id=s.id AND initial_number.classroom_id=c.id
+        ORDER BY initial_number.changed_at,initial_number.id LIMIT 1
+      )) ELSE COALESCE((
         SELECT history_number.student_number FROM student_enrollment_history history_number
         WHERE history_number.student_id=s.id AND history_number.classroom_id=c.id
           AND history_number.enrolled_at<:rangeEnd AND history_number.exited_at>=:rangeStart
         ORDER BY history_number.enrolled_at DESC,history_number.id DESC LIMIT 1
-      )) student_number,
+      ),se.student_number) END${view === "daily" ? " END" : ""} student_number,
       c.id classroom_id,c.name classroom_name,
       CONCAT(COALESCE(s.prefix,''),s.firstname,' ',s.lastname) fullname,
       ${view === "daily" ? "MAX(sar.status)" : "NULL"} status,

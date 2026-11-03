@@ -8,8 +8,21 @@ export function homeroomClassroomQuery() {
 
 /** Existing historical sessions keep their saved membership, including transfers. */
 export function homeroomRosterQuery() {
+  const numberExpression = `CASE WHEN sar.student_number_at_check IS NOT NULL THEN sar.student_number_at_check
+    WHEN EXISTS (SELECT 1 FROM student_number_changes any_change
+      WHERE any_change.student_id=s.id AND any_change.classroom_id=c.id)
+    THEN COALESCE((
+        SELECT change_number.new_number FROM student_number_changes change_number
+        WHERE change_number.student_id=s.id AND change_number.classroom_id=c.id
+          AND DATE(change_number.changed_at + INTERVAL 7 HOUR)<=:attendanceDate
+        ORDER BY change_number.changed_at DESC,change_number.id DESC LIMIT 1
+      ),(
+        SELECT initial_number.old_number FROM student_number_changes initial_number
+        WHERE initial_number.student_id=s.id AND initial_number.classroom_id=c.id
+        ORDER BY initial_number.changed_at,initial_number.id LIMIT 1
+      )) ELSE COALESCE(history.student_number,se.student_number) END`;
   return `SELECT s.id,s.id student_id,s.student_code,s.prefix,s.firstname,s.lastname,
-      COALESCE(se.student_number,history.student_number) student_number,
+      ${numberExpression} student_number,
       COALESCE(sar.status,'มาเรียน') attendance_status,sar.note attendance_note
     FROM classrooms c
     INNER JOIN academic_years ay ON ay.id=c.academic_year_id
@@ -39,6 +52,5 @@ export function homeroomRosterQuery() {
               AND saved_record.student_id=s.id
           ))
       )
-    ORDER BY COALESCE(se.student_number,history.student_number) IS NULL,
-      COALESCE(se.student_number,history.student_number),s.student_code`;
+    ORDER BY ${numberExpression} IS NULL,${numberExpression},s.student_code`;
 }

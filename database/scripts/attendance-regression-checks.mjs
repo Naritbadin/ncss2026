@@ -52,7 +52,26 @@ export async function checkAttendanceRegressions(connection) {
     assert.equal(dates.starts_on,start);
     assert.equal(dates.ends_on,end);
     assert.ok(date>=dates.starts_on && date<=dates.ends_on);
-    console.log(JSON.stringify({attendanceRegressions:'passed',checks:['driver dates','transferred student','future enrollment','confirmed-only','inactive-year edit roster','teacher scope','academic-year boundary']}));
+    await connection.execute('UPDATE student_enrollments SET student_number=9 WHERE student_id=? AND classroom_id=?', [students[0],classroom]);
+    await connection.execute('INSERT INTO student_number_changes(student_id,academic_year_id,classroom_id,old_number,new_number,changed_at,actor_user_id,reason) VALUES(?,?,?,?,?,?,?,?)', [students[0],yearId,classroom,1,9,`${year}-02-05 12:00:00`,actor,'regression']);
+    await connection.execute('UPDATE student_attendance_records SET student_number_at_check=2 WHERE session_id=? AND student_id=?', [session,students[1]]);
+    await connection.execute('UPDATE student_enrollments SET student_number=10 WHERE student_id=? AND classroom_id=?', [students[1],classroom]);
+    await connection.execute('INSERT INTO student_number_changes(student_id,academic_year_id,classroom_id,old_number,new_number,changed_at,actor_user_id,reason) VALUES(?,?,?,?,?,?,?,?)', [students[1],yearId,classroom,2,10,`${year}-02-05 12:00:00`,actor,'regression']);
+    const [historicalNumbers]=await connection.execute(studentAttendanceReportQuery('daily'),params);
+    assert.equal(Number(historicalNumbers.find(row=>Number(row.id)===students[0]).student_number),1,'legacy report uses number before later reorder');
+    assert.equal(Number(historicalNumbers.find(row=>Number(row.id)===students[1]).student_number),2,'saved snapshot wins over latest enrollment');
+    const [monthlyNumbers]=await connection.execute(studentAttendanceReportQuery('monthly'),{...params,rangeStart:`${year}-02-01`,rangeEnd:`${year}-03-01`});
+    assert.equal(Number(monthlyNumbers.find(row=>Number(row.id)===students[0]).student_number),9,'monthly report uses month-end number');
+    const [historicalEditor]=await connection.execute(homeroomRosterQuery()+' FOR UPDATE',{classroomId:classroom,attendanceDate:date,today:`${year+1}-03-01`});
+    assert.equal(Number(historicalEditor.find(row=>Number(row.id)===students[0]).student_number),1);
+    const unnumbered=await insert("INSERT INTO students(student_code,prefix,firstname,lastname,class_level,room,advisor_id) VALUES(?,'','Missing','Number','ม.1',1,?)", [`r${Date.now().toString().slice(-10)}N`,actor]);
+    await connection.execute("INSERT INTO student_enrollments(student_id,academic_year_id,classroom_id,student_number,status,enrolled_at) VALUES(?,?,?,NULL,'กำลังศึกษา',?)", [unnumbered,yearId,classroom,start]);
+    await connection.execute("INSERT INTO student_attendance_records(session_id,student_id,status,recorded_by_teacher_id) VALUES(?,?,'มาเรียน',?)", [session,unnumbered,actor]);
+    await connection.execute('UPDATE student_enrollments SET student_number=11 WHERE student_id=?', [unnumbered]);
+    await connection.execute('INSERT INTO student_number_changes(student_id,academic_year_id,classroom_id,old_number,new_number,changed_at,actor_user_id,reason) VALUES(?,?,?,?,?,?,?,?)', [unnumbered,yearId,classroom,null,11,`${year}-02-05 12:00:00`,actor,'regression']);
+    const [oldMissingNumber]=await connection.execute(studentAttendanceReportQuery('daily'),params);
+    assert.equal(oldMissingNumber.find(row=>Number(row.id)===unnumbered).student_number,null,'missing historical number must stay missing');
+    console.log(JSON.stringify({attendanceRegressions:'passed',checks:['driver dates','transferred student','future enrollment','confirmed-only','inactive-year edit roster','teacher scope','academic-year boundary','historical student number']}));
   } finally {
     await connection.rollback();
   }

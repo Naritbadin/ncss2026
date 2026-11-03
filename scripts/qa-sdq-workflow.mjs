@@ -55,11 +55,13 @@ try {
             DATE_FORMAT(t.starts_on,'%Y-%m-%d') term_starts_on,
             DATE_FORMAT(t.ends_on,'%Y-%m-%d') term_ends_on
      FROM academic_years ay
-     INNER JOIN terms t ON t.academic_year_id=ay.id AND t.is_active=TRUE
-     WHERE ay.is_active=TRUE LIMIT 1`,
+     INNER JOIN terms t ON t.academic_year_id=ay.id
+       AND t.starts_on<=DATE(UTC_TIMESTAMP() + INTERVAL 7 HOUR)
+       AND t.ends_on>=DATE(UTC_TIMESTAMP() + INTERVAL 7 HOUR)
+     WHERE ay.is_active=TRUE ORDER BY t.starts_on DESC LIMIT 1`,
   );
-  assert.ok(configuration, "ACTIVE_YEAR_AND_TERM_REQUIRED");
-  assert.ok(configuration.today >= configuration.term_starts_on && configuration.today <= configuration.term_ends_on, "TODAY_MUST_BE_IN_ACTIVE_TERM");
+  assert.ok(configuration, "CURRENT_YEAR_TERM_REQUIRED");
+  assert.ok(configuration.today >= configuration.term_starts_on && configuration.today <= configuration.term_ends_on, "TODAY_MUST_BE_IN_SELECTED_TERM");
   const [[openRound]] = await db.query(
     `SELECT id FROM sdq_rounds
      WHERE status='open' AND starts_on<=? AND ends_on>=? LIMIT 1`,

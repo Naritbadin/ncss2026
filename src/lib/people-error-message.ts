@@ -4,6 +4,7 @@ type DatabaseError = Error & {
 
 const messages: Record<string, string> = {
   ACTIVE_YEAR_REQUIRED: "ยังไม่มีปีการศึกษาที่ใช้งานอยู่ กรุณาตั้งค่าปีการศึกษาก่อน",
+  ADULT_PREFIX_UNAVAILABLE: "ไม่พบคำนำหน้า นาย หรือ นางสาว ที่เปิดใช้งานในข้อมูลหลัก",
   ADVISOR_MOVE_CONFIRMATION_REQUIRED: "รายชื่อนี้มีครูที่ปรึกษาของห้องอื่น กรุณาตรวจสอบคำเตือนและยืนยันการย้ายอีกครั้ง",
   ADVISOR_MULTIPLE_ASSIGNMENTS_REVIEW_REQUIRED: "พบบุคลากรที่เป็นที่ปรึกษาหลายห้องในปีเดียวกัน กรุณาตรวจสอบและแก้ข้อมูลเดิมก่อนย้าย",
   CLASSROOM_NOT_FOUND: "ไม่พบห้องเรียนที่เลือกในปีการศึกษาปัจจุบัน",
@@ -14,6 +15,8 @@ const messages: Record<string, string> = {
   INACTIVE_STUDENT_CLASSROOM_DENIED: "นักเรียนที่ไม่ได้กำลังศึกษาไม่สามารถกำหนดห้องหรือเลขที่ได้",
   INACTIVE_ADVISOR_DENIED: "กำหนดห้องที่ปรึกษาได้เฉพาะบุคลากรที่มีสถานะปฏิบัติงาน",
   INVALID_ADVISOR_ASSIGNMENT: "กรุณาระบุครูและเหตุผลในการเปลี่ยนที่ปรึกษา",
+  INVALID_PREFIX_SELECTION: "กรุณาเลือกนักเรียนและระบุเหตุผลก่อนยืนยัน",
+  INVALID_ROSTER_SELECTION: "กรุณาเลือกห้องเรียนและระบุเหตุผลก่อนบันทึก",
   INVALID_CHILD_COUNT: "จำนวนบุตรต้องเป็นจำนวนเต็มตั้งแต่ 0 ถึง 255",
   INVALID_EMPLOYMENT_TYPE: "กรุณาเลือกประเภทการจ้างจากรายการ",
   INVALID_OWN_PROFILE: "กรุณากรอกชื่อและนามสกุลให้ครบถ้วน",
@@ -40,6 +43,7 @@ const messages: Record<string, string> = {
   MASTER_DATA_NOT_FOUND: "ข้อมูลหลักที่เลือกถูกปิดใช้งานหรือไม่พบ กรุณาเลือกใหม่จากรายการ",
   PRIMARY_ADVISOR_NOT_SELECTED: "ครูที่ปรึกษาหลักต้องอยู่ในรายชื่อครูที่ปรึกษาของห้อง",
   PRIMARY_ADVISOR_REQUIRED: "กรุณาเลือกครูที่ปรึกษาหลัก 1 คน",
+  PREFIX_CANDIDATES_CHANGED: "ข้อมูลนักเรียนหรืออายุเปลี่ยนไป กรุณาโหลดรายการใหม่แล้วตรวจสอบอีกครั้ง",
   PARENT_NAME_REQUIRED: "เมื่อระบุข้อมูลบิดา มารดา หรือผู้ปกครอง กรุณากรอกชื่อและนามสกุลด้วย",
   REQUIRED_NUMBER: "กรุณาเลือกข้อมูลจากรายการให้ถูกต้อง",
   STAFF_NOT_FOUND: "ไม่พบข้อมูลบุคลากรที่ต้องการแก้ไข",
@@ -48,6 +52,7 @@ const messages: Record<string, string> = {
   STUDENT_STATUS_CHANGE_USE_LIFECYCLE: "การเปลี่ยนสถานะต้องทำในงานทะเบียนและสถานะ เพื่อเก็บประวัติและจัดห้องให้ครบ",
   STUDENT_EXIT_DATE_OUTSIDE_ENROLLMENT: "วันที่จบหรือจำหน่ายต้องไม่ก่อนวันเริ่มเรียนในห้องนี้ และไม่เกินวันนี้",
   RETURN_CLASSROOM_AND_NUMBER_REQUIRED: "การรับกลับเข้าเรียนต้องเลือกห้องและระบุเลขที่ใหม่",
+  ROSTER_CHANGED_RELOAD: "รายชื่อหรือเลขที่ในห้องเปลี่ยนไป กรุณาโหลดรายการใหม่ก่อนจัดเลขที่",
   STUDENT_NUMBER_REQUIRED: "กรุณาระบุเลขที่นักเรียนเมื่อเลือกห้องเรียน",
   TEACHER_NOT_FOUND: "ไม่พบข้อมูลบุคลากรที่ต้องการแก้ไข",
   TRAINEE_EMPLOYMENT_TYPE_REQUIRED: "นักศึกษาฝึกสอนต้องใช้ประเภทการจ้าง “ลูกจ้างชั่วคราว”",

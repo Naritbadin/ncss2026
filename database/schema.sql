@@ -425,6 +425,7 @@ CREATE TABLE IF NOT EXISTS `student_attendance_records` (
   `id` bigint NOT NULL AUTO_INCREMENT,
   `session_id` bigint NOT NULL,
   `student_id` bigint NOT NULL,
+  `student_number_at_check` int DEFAULT NULL,
   `status` enum('มาเรียน','กิจกรรม','ขออนุญาตเข้าสาย','สาย','ลาป่วย','ลากิจ','ขาด') COLLATE utf8mb4_unicode_ci DEFAULT 'มาเรียน',
   `note` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `recorded_by_teacher_id` bigint NOT NULL,
@@ -541,6 +542,29 @@ CREATE TABLE IF NOT EXISTS `student_enrollment_history` (
   CONSTRAINT `fk_enrollment_history_year` FOREIGN KEY (`academic_year_id`) REFERENCES `academic_years` (`id`),
   CONSTRAINT `fk_enrollment_history_classroom` FOREIGN KEY (`classroom_id`) REFERENCES `classrooms` (`id`),
   CONSTRAINT `chk_enrollment_history_dates` CHECK (`exited_at` >= `enrolled_at`)
+);
+
+DROP TABLE IF EXISTS `student_number_changes`;
+CREATE TABLE IF NOT EXISTS `student_number_changes` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `student_id` bigint NOT NULL,
+  `academic_year_id` bigint NOT NULL,
+  `classroom_id` bigint NOT NULL,
+  `old_number` int DEFAULT NULL,
+  `new_number` int NOT NULL,
+  `changed_at` datetime(6) NOT NULL,
+  `actor_user_id` bigint DEFAULT NULL,
+  `reason` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_student_number_changes_student_room_time` (`student_id`,`classroom_id`,`changed_at`,`id`),
+  KEY `fk_student_number_changes_year` (`academic_year_id`),
+  KEY `fk_student_number_changes_classroom` (`classroom_id`),
+  KEY `fk_student_number_changes_actor` (`actor_user_id`),
+  CONSTRAINT `fk_student_number_changes_student` FOREIGN KEY (`student_id`) REFERENCES `students` (`id`),
+  CONSTRAINT `fk_student_number_changes_year` FOREIGN KEY (`academic_year_id`) REFERENCES `academic_years` (`id`),
+  CONSTRAINT `fk_student_number_changes_classroom` FOREIGN KEY (`classroom_id`) REFERENCES `classrooms` (`id`),
+  CONSTRAINT `fk_student_number_changes_actor` FOREIGN KEY (`actor_user_id`) REFERENCES `users` (`id`),
+  CONSTRAINT `chk_student_number_changes_different` CHECK ((`old_number` IS NULL OR `old_number` <> `new_number`))
 );
 
 DROP TABLE IF EXISTS `student_health_records`;

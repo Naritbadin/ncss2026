@@ -370,13 +370,14 @@ export async function saveHomeroomAttendance(input: StudentAttendanceInput[] | F
       `SELECT LAST_INSERT_ID() sessionId`,
     );
     const sessionId = sessionRows[0].sessionId;
+    const numberByStudent = new Map(members.map((member) => [Number(member.student_id), member.student_number ?? null]));
     await connection.query(
       `INSERT INTO student_attendance_records
-        (session_id, student_id, status, note, recorded_by_teacher_id) VALUES ?
+        (session_id, student_id, student_number_at_check, status, note, recorded_by_teacher_id) VALUES ?
        ON DUPLICATE KEY UPDATE status = VALUES(status),
         note = VALUES(note), recorded_by_teacher_id = VALUES(recorded_by_teacher_id),
         updated_at = CURRENT_TIMESTAMP`,
-      [rows.map((row) => [sessionId, row.studentId, row.status, row.note ?? null, user.id])],
+      [rows.map((row) => [sessionId, row.studentId, numberByStudent.get(row.studentId), row.status, row.note ?? null, user.id])],
     );
     await connection.execute(
       `INSERT INTO audit_logs

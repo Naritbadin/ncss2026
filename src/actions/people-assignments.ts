@@ -323,6 +323,7 @@ export async function updateStudentEnrollmentAdmin(formData: FormData) {
       activeYearId,
       classroomId,
       studentNumber,
+      { actorUserId: admin.id, reason },
     );
     await connection.execute(
       `UPDATE students SET class_level=:classLevel,room=:room WHERE id=:studentId`,

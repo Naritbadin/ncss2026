@@ -183,6 +183,20 @@ const navItems: NavItem[] = [
   },
   {
     group: "จัดการข้อมูล",
+    href: "/admin/student-numbers",
+    label: "จัดเลขที่นักเรียน",
+    icon: "clipboard-list",
+    roles: ["admin"],
+  },
+  {
+    group: "จัดการข้อมูล",
+    href: "/admin/student-prefixes",
+    label: "จัดการคำนำหน้านักเรียน",
+    icon: "users",
+    roles: ["admin"],
+  },
+  {
+    group: "จัดการข้อมูล",
     href: "/student-access",
     label: "จัดการวันเกิดนักเรียน",
     mobileLabel: "วันเกิดนักเรียน",

@@ -63,6 +63,7 @@
     "test:ux:incoming-documents": "node scripts/qa-incoming-document-files.mjs",
     "test:ux:operations": "node scripts/qa-operations-hardening.mjs",
     "test:ux:people": "node scripts/qa-people-admin.mjs",
+    "test:ux:student-roster": "node scripts/qa-student-roster.mjs",
     "test:ux:data-health": "node scripts/qa-data-health.mjs",
     "test:ux:admin-password-audit": "node scripts/qa-admin-password-audit.mjs",
     "test:ux:admin-master-data": "node scripts/qa-admin-master-data.mjs",
@@ -93,19 +94,22 @@
     "test:release-config": "node scripts/check-release-config.mjs"
   },
   "dependencies": {
+    "@dnd-kit/core": "^6.3.1",
+    "@dnd-kit/sortable": "^10.0.0",
+    "@dnd-kit/utilities": "^3.2.2",
     "@pdf-lib/fontkit": "^1.1.1",
     "@radix-ui/react-slot": "^1.2.5",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "lucide-react": "^1.17.0",
     "mysql2": "3.24.3",
-    "next": "15.5.25",
+    "next": "15.5.28",
     "pdf-lib": "^1.17.1",
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "read-excel-file": "^9.3.4",
     "recharts": "^3.8.1",
-    "sharp": "0.35.3",
+    "sharp": "0.35.5",
     "sonner": "^2.0.7",
     "tailwind-merge": "^3.6.0"
   },
@@ -113,7 +117,8 @@
     "next": {
       "postcss": "8.5.28"
     },
-    "sharp": "$sharp"
+    "sharp": "$sharp",
+    "source-map-js": "1.2.2"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.12.1",
@@ -123,7 +128,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
-    "eslint-config-next": "15.5.25",
+    "eslint-config-next": "15.5.28",
     "tailwindcss": "^4",
     "typescript": "^5"
   }
