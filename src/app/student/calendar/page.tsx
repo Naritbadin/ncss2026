@@ -1,11 +1,11 @@
-import { CalendarDays, MapPin } from "lucide-react";
+import { Bell, CalendarDays, MapPin } from "lucide-react";
+import Link from "next/link";
 
-import { AnnouncementFeed } from "@/components/announcement-feed";
 import { CalendarMonthNavigation } from "@/components/calendar-month-navigation";
 import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { SchoolCalendarGrid } from "@/components/school-calendar-grid";
-import { getCalendarAnnouncements } from "@/lib/announcement-data";
 import { requireStudent } from "@/lib/auth";
 import { getCalendarMonthData } from "@/lib/calendar-data";
 import { formatCalendarEventDateRange } from "@/lib/calendar-event";
@@ -13,7 +13,7 @@ import { bangkokNow, monthRange } from "@/lib/school-time";
 
 export const dynamic = "force-dynamic";
 
-type Props = { searchParams?: Promise<{ announcementPage?: string; announcementQ?: string; month?: string }> };
+type Props = { searchParams?: Promise<{ month?: string }> };
 
 export default async function StudentCalendarPage({ searchParams }: Props) {
   const student = await requireStudent();
@@ -23,26 +23,17 @@ export default async function StudentCalendarPage({ searchParams }: Props) {
   const month = selectedRange ? String(params?.month) : current;
   const range = selectedRange ?? monthRange(current);
   if (!range) throw new Error("INVALID_CURRENT_MONTH");
-  const announcementPage = Math.max(1, Math.min(1000, Math.trunc(Number(params?.announcementPage ?? 1)) || 1));
-  const announcementQuery = String(params?.announcementQ ?? "").trim().slice(0, 100);
-
-  const [calendar, announcements] = await Promise.all([
-    getCalendarMonthData({ month, range, viewer: student }),
-    getCalendarAnnouncements(student, { page: announcementPage, query: announcementQuery }),
-  ]);
+  const calendar = await getCalendarMonthData({ month, range, viewer: student });
   const { calendarDays, calendarEvents, calendarWorkItems, cells, events } = calendar;
   const monthLabel = new Intl.DateTimeFormat("th-TH", { month: "long", year: "numeric", timeZone: "Asia/Bangkok" }).format(new Date(`${month}-01T00:00:00+07:00`));
-  const now = bangkokNow();
-
   return (
     <div className="space-y-6">
       <PageHeader
-        description={`${monthLabel} · ข่าวสาร กิจกรรม วันเรียน และวันหยุดของโรงเรียน`}
-        title="ข่าวสารและปฏิทิน"
+        actions={<Button asChild variant="outline"><Link href="/student/notifications#announcements"><Bell className="h-4 w-4" />ข่าวสารและประกาศ</Link></Button>}
+        description={`${monthLabel} · กิจกรรม วันเรียน และวันหยุดของโรงเรียน`}
+        title="ปฏิทินโรงเรียน"
       />
       <CalendarMonthNavigation month={month} pathname="/student/calendar" />
-
-      <AnnouncementFeed announcements={announcements.items} canManage={false} defaultStartsAt={`${now.date}T${now.time.slice(0, 5)}`} hasMore={announcements.hasMore} month={month} page={announcements.page} query={announcements.query} />
 
       <Card>
         <CardContent className="p-3 sm:p-4"><SchoolCalendarGrid cells={cells} days={calendarDays} events={calendarEvents} /></CardContent>

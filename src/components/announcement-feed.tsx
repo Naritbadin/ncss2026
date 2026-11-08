@@ -19,7 +19,6 @@ export function AnnouncementFeed({
   canManage,
   defaultStartsAt,
   hasMore,
-  month,
   page,
   query,
 }: {
@@ -27,13 +26,11 @@ export function AnnouncementFeed({
   canManage: boolean;
   defaultStartsAt: string;
   hasMore: boolean;
-  month?: string;
   page: number;
   query: string;
 }) {
   const pageHref = (nextPage: number, search = query) => {
     const params = new URLSearchParams();
-    if (month) params.set("month", month);
     if (search) params.set("announcementQ", search);
     if (nextPage > 1) params.set("announcementPage", String(nextPage));
     return `?${params.toString()}#announcements`;
@@ -48,7 +45,6 @@ export function AnnouncementFeed({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <form className="flex min-w-0 flex-1 gap-2 sm:flex-none" method="get">
-            {month ? <input name="month" type="hidden" value={month} /> : null}
             <input name="announcementQ" type="search" defaultValue={query} className="min-h-11 min-w-0 flex-1 rounded-md border bg-card px-3 text-sm outline-none focus:ring-2 focus:ring-ring/35 sm:w-56" placeholder="ค้นหาประกาศ" aria-label="ค้นหาประกาศ" />
             <button className="min-h-11 rounded-md border px-3 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" type="submit">ค้นหา</button>
           </form>

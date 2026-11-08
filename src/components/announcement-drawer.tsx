@@ -70,6 +70,10 @@ export function AnnouncementDrawer({ announcement, defaultStartsAt, iconOnly = f
                 <FormField label="เริ่มแสดง" required><Input defaultValue={dateTimeInput(announcement?.startsAt ?? defaultStartsAt)} name="startsAt" required type="datetime-local" /></FormField>
                 <FormField hint="เว้นว่างได้ หากต้องการแสดงต่อไป" label="สิ้นสุดการแสดง"><Input defaultValue={dateTimeInput(announcement?.endsAt)} name="endsAt" type="datetime-local" /></FormField>
                 <FormField className="sm:col-span-2" hint="ฉบับร่างจะไม่แสดงต่อผู้ใช้ ส่วนประกาศที่เผยแพร่จะแสดงตามช่วงเวลาที่กำหนด" label="สถานะ" required><Select defaultValue={announcement?.status === "published" ? "published" : "draft"} name="status"><option value="published">เผยแพร่</option><option value="draft">บันทึกเป็นฉบับร่าง</option></Select></FormField>
+                <label className="sm:col-span-2 flex items-start gap-3 rounded-lg border bg-card px-4 py-3 text-sm">
+                  <input className="mt-0.5 h-4 w-4 accent-brand" defaultChecked={announcement?.pushEnabled ?? false} name="pushEnabled" type="checkbox" />
+                  <span><span className="block font-medium">ส่งแจ้งเตือนเมื่อเริ่มเผยแพร่</span><span className="mt-1 block text-muted-foreground">ส่งครั้งเดียวให้กลุ่มผู้รับที่เลือก ทั้งในเว็บและ Push ของผู้ที่เปิดรับบนอุปกรณ์</span></span>
+                </label>
                 <div className="sticky bottom-0 col-span-full -mx-4 mt-2 flex flex-col-reverse gap-2 border-t bg-surface px-4 py-4 sm:-mx-6 sm:flex-row sm:justify-end sm:px-6">
                   <Button onClick={() => setOpen(false)} type="button" variant="outline">ยกเลิก</Button>
                   <SubmitButton pendingText="กำลังบันทึก">{editing ? "บันทึกการแก้ไข" : "บันทึกประกาศ"}</SubmitButton>

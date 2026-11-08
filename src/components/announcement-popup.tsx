@@ -42,11 +42,13 @@ export function AnnouncementPopup({
   announcements,
   calendarEvents,
   calendarHref,
+  notificationHref,
   dismissalKey,
 }: {
   announcements: AnnouncementItem[];
   calendarEvents: PopupCalendarEvent[];
   calendarHref: string;
+  notificationHref: string;
   dismissalKey: string;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -174,10 +176,8 @@ export function AnnouncementPopup({
           </div>
 
           <footer className="flex flex-col-reverse gap-2 border-t bg-surface px-5 py-4 sm:flex-row sm:justify-end sm:px-6">
-            <Button onClick={() => dismiss(calendarHref)} type="button" variant="outline">
-              <CalendarDays className="h-4 w-4" aria-hidden="true" />
-              ดูข่าวและปฏิทิน
-            </Button>
+            {announcements.length ? <Button onClick={() => dismiss(notificationHref)} type="button" variant="outline"><BellRing className="h-4 w-4" aria-hidden="true" />ดูประกาศ</Button> : null}
+            {calendarEvents.length ? <Button onClick={() => dismiss(calendarHref)} type="button" variant="outline"><CalendarDays className="h-4 w-4" aria-hidden="true" />ดูปฏิทิน</Button> : null}
             <Button onClick={() => dismiss()} type="button">
               {pending ? "กำลังปิด" : "ปิดสำหรับวันนี้"}
             </Button>

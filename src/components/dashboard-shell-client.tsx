@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
   BarChart3,
+  Bell,
   BriefcaseBusiness,
   CalendarDays,
   ChevronRight,
@@ -53,6 +54,7 @@ type MobileNavigationGroup = {
 
 export type IconName =
   | "bar-chart"
+  | "bell"
   | "briefcase"
   | "calendar"
   | "clipboard-check"
@@ -71,6 +73,7 @@ export type IconName =
 
 const icons: Record<IconName, LucideIcon> = {
   "bar-chart": BarChart3,
+  bell: Bell,
   briefcase: BriefcaseBusiness,
   calendar: CalendarDays,
   "clipboard-check": ClipboardCheck,
@@ -121,6 +124,7 @@ const routeMeta = [
   { href: "/help", section: "ช่วยเหลือ", title: "เริ่มใช้งาน" },
   { href: "/account/profile", section: "บัญชีของฉัน", title: "โปรไฟล์ของฉัน" },
   { href: "/account/password", section: "บัญชีของฉัน", title: "เปลี่ยนรหัสผ่าน" },
+  { href: "/notifications", section: "บัญชีของฉัน", title: "การแจ้งเตือน" },
 ];
 
 function isActive(pathname: string, href: string) {

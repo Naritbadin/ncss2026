@@ -28,6 +28,7 @@ function announcementData(formData: FormData) {
   const kind = String(formData.get("kind") ?? "news") as AnnouncementKind;
   const audience = String(formData.get("audience") ?? "all") as AnnouncementAudience;
   const status = String(formData.get("status") ?? "draft") as typeof announcementStatuses[number];
+  const pushEnabled = formData.get("pushEnabled") === "on";
   const startsAt = normalizeAnnouncementDateTime(String(formData.get("startsAt") ?? ""));
   const rawEndsAt = String(formData.get("endsAt") ?? "");
   const endsAt = rawEndsAt ? normalizeAnnouncementDateTime(rawEndsAt) : null;
@@ -45,10 +46,12 @@ function announcementData(formData: FormData) {
     throw new Error("INVALID_ANNOUNCEMENT");
   }
 
-  return { audience, body, endsAt, kind, startsAt, status, title };
+  return { audience, body, endsAt, kind, pushEnabled, startsAt, status, title };
 }
 
 function revalidateAnnouncementPages() {
+  revalidatePath("/notifications");
+  revalidatePath("/student/notifications");
   revalidatePath("/calendar");
   revalidatePath("/student/calendar");
 }
@@ -59,8 +62,8 @@ export async function createAnnouncement(formData: FormData) {
   await withTransaction(async (connection) => {
     const [result] = await connection.execute(
       `INSERT INTO announcements
-        (title,body,kind,audience,status,starts_at,ends_at,created_by_user_id,updated_by_user_id)
-       VALUES(:title,:body,:kind,:audience,:status,:startsAt,:endsAt,:actorId,:actorId)`,
+        (title,body,kind,audience,status,push_enabled,starts_at,ends_at,created_by_user_id,updated_by_user_id)
+       VALUES(:title,:body,:kind,:audience,:status,:pushEnabled,:startsAt,:endsAt,:actorId,:actorId)`,
       { ...data, actorId: actor.id },
     );
     await connection.execute(
@@ -77,7 +80,7 @@ export async function createAnnouncement(formData: FormData) {
     );
   });
   revalidateAnnouncementPages();
-  redirect("/calendar#announcements");
+  redirect("/notifications#announcements");
 }
 
 export async function updateAnnouncement(formData: FormData) {
@@ -86,13 +89,13 @@ export async function updateAnnouncement(formData: FormData) {
   const data = announcementData(formData);
   await withTransaction(async (connection) => {
     const [rows] = await connection.execute<RowDataPacket[]>(
-      `SELECT title,audience,status FROM announcements WHERE id=:id FOR UPDATE`,
+      `SELECT title,audience,status,push_enabled FROM announcements WHERE id=:id FOR UPDATE`,
       { id },
     );
     if (!rows[0]) throw new Error("ANNOUNCEMENT_NOT_FOUND");
     await connection.execute(
       `UPDATE announcements
-       SET title=:title,body=:body,kind=:kind,audience=:audience,status=:status,
+       SET title=:title,body=:body,kind=:kind,audience=:audience,status=:status,push_enabled=:pushEnabled,
            starts_at=:startsAt,ends_at=:endsAt,updated_by_user_id=:actorId
        WHERE id=:id`,
       { ...data, actorId: actor.id, id },
@@ -115,7 +118,7 @@ export async function updateAnnouncement(formData: FormData) {
     );
   });
   revalidateAnnouncementPages();
-  redirect("/calendar#announcements");
+  redirect("/notifications#announcements");
 }
 
 export async function archiveAnnouncement(formData: FormData) {
@@ -191,5 +194,5 @@ export async function deleteAnnouncement(formData: FormData) {
   });
 
   revalidateAnnouncementPages();
-  redirect("/calendar#announcements");
+  redirect("/notifications#announcements");
 }

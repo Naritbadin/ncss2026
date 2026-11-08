@@ -3,6 +3,8 @@ import { KeyRound, UserRound } from "lucide-react";
 
 import { logoutAction } from "@/actions/auth";
 import { AnnouncementPopup } from "@/components/announcement-popup";
+import { NotificationBell } from "@/components/notification-bell";
+import { PushPermissionPrompt } from "@/components/push-permission-prompt";
 import {
   DashboardRouteHeader,
   DashboardNavigation,
@@ -14,6 +16,7 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { requireRole, type StaffRole } from "@/lib/auth";
 import { getPopupAnnouncements } from "@/lib/announcement-data";
 import { getPopupCalendarEvents } from "@/lib/daily-popup-data";
+import { getUnreadNotificationCount, notificationAccount } from "@/lib/notifications";
 import { bangkokNow } from "@/lib/school-time";
 import { getSchoolProfile, schoolShortName } from "@/lib/school-profile";
 import { staffHomePathForRole } from "@/lib/staff-home";
@@ -168,6 +171,13 @@ const navItems: NavItem[] = [
     roles: ["admin", "executive", "teacher", "trainee"],
   },
   {
+    group: "บัญชีของฉัน",
+    href: "/notifications",
+    label: "การแจ้งเตือน",
+    icon: "bell",
+    roles: ["admin", "executive", "teacher", "trainee"],
+  },
+  {
     group: "ระบบ",
     href: "/admin/settings",
     label: "ตั้งค่าระบบ",
@@ -269,10 +279,11 @@ export default async function DashboardLayout({
   children: React.ReactNode;
 }>) {
   const user = await requireRole(["admin", "teacher", "executive", "trainee"]);
-  const [school, popupAnnouncements, popupCalendarEvents] = await Promise.all([
+  const [school, popupAnnouncements, popupCalendarEvents, unreadNotificationCount] = await Promise.all([
     getSchoolProfile(),
     getPopupAnnouncements(user),
     getPopupCalendarEvents(user),
+    getUnreadNotificationCount(notificationAccount(user)),
   ]);
   const homeHref = staffHomePathForRole(user.role);
   const visibleNavItems = navItems.filter((item) => item.roles.includes(user.role));
@@ -298,6 +309,7 @@ export default async function DashboardLayout({
               <div className="hidden xl:block"><DashboardRouteHeader /></div>
             </div>
             <div className="flex items-center gap-2">
+              <NotificationBell count={unreadNotificationCount} href="/notifications" />
               <div className="flex items-center gap-1">
                 <Link
                   className="inline-flex h-11 min-w-11 items-center justify-center gap-2 rounded-md border border-input bg-card px-2 text-sm font-medium shadow-sm transition-colors hover:border-brand-border-strong hover:bg-brand-soft sm:px-3"
@@ -332,9 +344,11 @@ export default async function DashboardLayout({
           </div>
           <div className="campus-container"><DashboardNavigation groups={navGroups} primaryItems={mobileNavItems} /></div>
         </header>
+        <PushPermissionPrompt>
+          <AnnouncementPopup announcements={popupAnnouncements} calendarEvents={popupCalendarEvents} calendarHref="/calendar" notificationHref="/notifications#announcements" dismissalKey={`staff:${user.id}:${bangkokNow().date}`} />
+        </PushPermissionPrompt>
         <main id="main-content" tabIndex={-1} className="campus-container campus-main text-card-foreground outline-none">{children}</main>
       </div>
-      <AnnouncementPopup announcements={popupAnnouncements} calendarEvents={popupCalendarEvents} calendarHref="/calendar#announcements" dismissalKey={`staff:${user.id}:${bangkokNow().date}`} />
     </div>
   );
 }

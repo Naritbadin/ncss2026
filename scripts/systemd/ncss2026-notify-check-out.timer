@@ -1,0 +1,10 @@
+[Unit]
+Description=Remind NCSS 2026 staff to check out at 18:00
+
+[Timer]
+OnCalendar=*-*-* 18:00:00 Asia/Bangkok
+AccuracySec=1s
+Unit=ncss2026-maintenance@notify-check-out.service
+
+[Install]
+WantedBy=timers.target

@@ -14,12 +14,13 @@ export type AnnouncementItem = {
   kind: AnnouncementKind;
   audience: AnnouncementAudience;
   status: AnnouncementStatus;
+  pushEnabled: boolean;
   startsAt: string;
   endsAt: string | null;
   creatorName: string;
 };
 
-export type CalendarAnnouncementFeed = {
+export type AnnouncementFeedData = {
   hasMore: boolean;
   items: AnnouncementItem[];
   page: number;
@@ -35,6 +36,7 @@ type AnnouncementRow = RowDataPacket & {
   kind: AnnouncementKind;
   audience: AnnouncementAudience;
   status: AnnouncementStatus;
+  push_enabled: number;
   starts_at: string;
   ends_at: string | null;
   creator_name: string;
@@ -54,12 +56,13 @@ function mapAnnouncement(row: AnnouncementRow): AnnouncementItem {
     kind: row.kind,
     startsAt: row.starts_at,
     status: row.status,
+    pushEnabled: Boolean(row.push_enabled),
     title: row.title,
   };
 }
 
 const announcementSelect = `
-  SELECT a.id,a.title,a.body,a.kind,a.audience,a.status,
+  SELECT a.id,a.title,a.body,a.kind,a.audience,a.status,a.push_enabled,
          DATE_FORMAT(a.starts_at,'%Y-%m-%d %H:%i:%s') starts_at,
          DATE_FORMAT(a.ends_at,'%Y-%m-%d %H:%i:%s') ends_at,
          CONCAT(COALESCE(u.prefix,''),u.firstname,' ',u.lastname) creator_name
@@ -87,10 +90,10 @@ export async function getPopupAnnouncements(user: CurrentSessionUser) {
   return rows.map(mapAnnouncement);
 }
 
-export async function getCalendarAnnouncements(
+export async function getAnnouncements(
   user: CurrentSessionUser,
   options: { page?: number; query?: string } = {},
-): Promise<CalendarAnnouncementFeed> {
+): Promise<AnnouncementFeedData> {
   const manager = user.accountType === "staff" && canManageAnnouncements(user.role);
   const page = Math.max(1, Math.min(1000, Math.trunc(Number(options.page ?? 1)) || 1));
   const query = String(options.query ?? "").trim().slice(0, 100);

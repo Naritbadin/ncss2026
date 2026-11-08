@@ -10,6 +10,7 @@ Group=ncss
 WorkingDirectory=/opt/ncss2026/current
 EnvironmentFile=/opt/ncss2026/shared/.env.production
 ExecStart=/usr/bin/node /opt/ncss2026/current/scripts/run-maintenance-task.mjs %i
+TimeoutStartSec=3min
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectHome=true

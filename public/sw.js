@@ -1,4 +1,4 @@
-const CACHE_VERSION = "ncss-pwa-v3";
+const CACHE_VERSION = "ncss-pwa-v5";
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const OFFLINE_URL = "/offline.html";
 const PRECACHE_URLS = [
@@ -68,6 +68,12 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
+  // Next dev reuses chunk URLs across rebuilds; cached chunks can break the new page.
+  if (
+    (self.location.hostname === "localhost" || self.location.hostname === "127.0.0.1") &&
+    url.pathname.startsWith("/_next/static/")
+  ) return;
+
   if (request.mode === "navigate") {
     event.respondWith(
       fetch(request).catch(async () => {
@@ -81,4 +87,42 @@ self.addEventListener("fetch", (event) => {
   if (isSafeStaticAsset(url)) {
     event.respondWith(cacheFirst(request));
   }
+});
+
+self.addEventListener("push", (event) => {
+  let message;
+  try {
+    message = event.data?.json();
+  } catch {
+    message = null;
+  }
+  const href = typeof message?.href === "string" && message.href.startsWith("/") && !message.href.startsWith("//")
+    ? message.href : "/notifications";
+  event.waitUntil(self.registration.showNotification(
+    typeof message?.title === "string" ? message.title : "NCSS 2026",
+    {
+      body: typeof message?.body === "string" ? message.body : "มีรายการใหม่ให้ตรวจสอบ",
+      icon: "/ncss-logo.png",
+      badge: "/ncss-logo.png",
+      data: { href },
+      tag: typeof message?.id === "number" ? `ncss-${message.id}` : undefined,
+    },
+  ));
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const href = event.notification.data?.href ?? "/notifications";
+  const destination = new URL(href, self.location.origin);
+  if (destination.origin !== self.location.origin) return;
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    const existing = windows.find((client) => new URL(client.url).origin === self.location.origin);
+    if (existing) {
+      await existing.navigate(destination.href);
+      await existing.focus();
+    } else {
+      await self.clients.openWindow(destination.href);
+    }
+  })());
 });

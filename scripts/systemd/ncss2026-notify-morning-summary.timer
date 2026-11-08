@@ -1,0 +1,10 @@
+[Unit]
+Description=Send NCSS 2026 morning summary at 09:00
+
+[Timer]
+OnCalendar=*-*-* 09:00:00 Asia/Bangkok
+AccuracySec=1s
+Unit=ncss2026-maintenance@notify-morning-summary.service
+
+[Install]
+WantedBy=timers.target

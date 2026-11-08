@@ -1,14 +1,14 @@
-import { CalendarDays, MapPin, Trash2 } from "lucide-react";
+import { Bell, CalendarDays, MapPin, Trash2 } from "lucide-react";
 import Link from "next/link";
 
 import { deleteCalendarEvent, deleteSchoolCalendarDay } from "@/actions/calendar";
 import { saveSchoolCalendarDay } from "@/actions/settings";
-import { AnnouncementFeed } from "@/components/announcement-feed";
 import { CalendarEventDrawer } from "@/components/calendar-event-drawer";
 import { CalendarMonthNavigation } from "@/components/calendar-month-navigation";
 import { ConfirmSubmitButton } from "@/components/ui/confirm-submit-button";
 import { InlineActionForm } from "@/components/inline-action-form";
 import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
@@ -18,8 +18,6 @@ import { Select } from "@/components/ui/select";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { WorkSectionNav } from "@/components/work-section-nav";
 import { requireRole } from "@/lib/auth";
-import { getCalendarAnnouncements } from "@/lib/announcement-data";
-import { canManageAnnouncements } from "@/lib/announcements";
 import { canManageCalendarEvent, canManageSchoolCalendar } from "@/lib/calendar-access";
 import { getCalendarMonthData } from "@/lib/calendar-data";
 import { formatCalendarEventDateRange } from "@/lib/calendar-event";
@@ -27,7 +25,7 @@ import { bangkokNow, monthRange } from "@/lib/school-time";
 
 export const dynamic = "force-dynamic";
 
-type Props = { searchParams?: Promise<{ announcementPage?: string; announcementQ?: string; month?: string }> };
+type Props = { searchParams?: Promise<{ month?: string }> };
 
 export default async function CalendarPage({ searchParams }: Props) {
   const user = await requireRole(["admin", "teacher", "executive", "trainee"]);
@@ -38,19 +36,14 @@ export default async function CalendarPage({ searchParams }: Props) {
   const range = selectedRange ?? monthRange(current);
   if (!range) throw new Error("INVALID_CURRENT_MONTH");
   const month = selectedMonth;
-  const announcementPage = Math.max(1, Math.min(1000, Math.trunc(Number(params?.announcementPage ?? 1)) || 1));
-  const announcementQuery = String(params?.announcementQ ?? "").trim().slice(0, 100);
   const canManageDays = canManageSchoolCalendar(user.role);
 
-  const [calendar, announcements] = await Promise.all([
-    getCalendarMonthData({
+  const calendar = await getCalendarMonthData({
       canEditEvent: (creatorId) => canManageCalendarEvent(user.role, user.id, creatorId),
       month,
       range,
       viewer: user,
-    }),
-    getCalendarAnnouncements(user, { page: announcementPage, query: announcementQuery }),
-  ]);
+    });
   const { calendarDays, calendarEvents, calendarWorkItems, cells, days, events } = calendar;
   const monthLabel = new Intl.DateTimeFormat("th-TH", {
     month: "long",
@@ -58,28 +51,15 @@ export default async function CalendarPage({ searchParams }: Props) {
     timeZone: "Asia/Bangkok",
   }).format(new Date(`${month}-01T00:00:00+07:00`));
   const defaultEventDate = month === current ? bangkokNow().date : `${month}-01`;
-  const now = bangkokNow();
-  const defaultAnnouncementStartsAt = `${now.date}T${now.time.slice(0, 5)}`;
-
   return (
     <div className="space-y-6">
       <WorkSectionNav activeHref="/calendar" role={user.role} />
       <PageHeader
-        actions={<CalendarEventDrawer defaultDate={defaultEventDate} />}
+        actions={<><Button asChild variant="outline"><Link href="/notifications#announcements"><Bell className="h-4 w-4" />ข่าวสารและประกาศ</Link></Button><CalendarEventDrawer defaultDate={defaultEventDate} /></>}
         description={`${monthLabel} · กิจกรรม งาน วันเรียน และวันหยุดของโรงเรียน`}
         title="ปฏิทินโรงเรียน"
       />
       <CalendarMonthNavigation month={month} pathname="/calendar" />
-
-      <AnnouncementFeed
-        announcements={announcements.items}
-        canManage={canManageAnnouncements(user.role)}
-        defaultStartsAt={defaultAnnouncementStartsAt}
-        hasMore={announcements.hasMore}
-        month={month}
-        page={announcements.page}
-        query={announcements.query}
-      />
 
       <Card>
         <CardContent className="p-3 sm:p-4">

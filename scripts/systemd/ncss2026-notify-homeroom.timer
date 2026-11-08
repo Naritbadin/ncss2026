@@ -1,0 +1,10 @@
+[Unit]
+Description=Remind NCSS 2026 advisors about homeroom at 08:30
+
+[Timer]
+OnCalendar=*-*-* 08:30:00 Asia/Bangkok
+AccuracySec=1s
+Unit=ncss2026-maintenance@notify-homeroom.service
+
+[Install]
+WantedBy=timers.target

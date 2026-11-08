@@ -1,0 +1,10 @@
+[Unit]
+Description=Deliver pending NCSS 2026 PWA push notifications
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=1min
+Unit=ncss2026-maintenance@notify-deliver.service
+
+[Install]
+WantedBy=timers.target

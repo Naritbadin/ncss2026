@@ -48,4 +48,5 @@ export const migrations = [
   migration("033", "active_student_number", "apply-active-student-number.mjs"),
   migration("034", "student_enrollment_history", "apply-student-enrollment-history.mjs"),
   migration("035", "student_number_history", "apply-student-number-history.mjs"),
+  migration("036", "notifications", "apply-notifications.mjs"),
 ];

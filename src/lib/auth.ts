@@ -180,6 +180,11 @@ export async function setSession(
 ) {
   const cookieStore = await cookies();
   const currentSession = readSessionToken(cookieStore.get(SESSION_COOKIE)?.value, sessionSecret());
+  const pushDeviceToken = cookieStore.get("ncss_push_device")?.value;
+  if (pushDeviceToken && (currentSession?.userId !== userId || currentSession?.accountType !== accountType)) {
+    await db.execute(`UPDATE push_subscriptions SET disabled_at=NOW() WHERE device_token=:token`, { token: pushDeviceToken });
+    cookieStore.delete("ncss_push_device");
+  }
   const session = createSessionToken({
     accountType,
     remember: remember ?? currentSession?.remember ?? false,
@@ -198,7 +203,15 @@ export async function setSession(
 
 export async function clearSession() {
   const cookieStore = await cookies();
-  cookieStore.delete(SESSION_COOKIE);
+  const pushDeviceToken = cookieStore.get("ncss_push_device")?.value;
+  try {
+    if (pushDeviceToken) {
+      await db.execute(`UPDATE push_subscriptions SET disabled_at=NOW() WHERE device_token=:token`, { token: pushDeviceToken });
+    }
+  } finally {
+    cookieStore.delete("ncss_push_device");
+    cookieStore.delete(SESSION_COOKIE);
+  }
 }
 
 export async function requireUser() {

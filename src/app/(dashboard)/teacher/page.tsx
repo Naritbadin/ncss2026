@@ -135,7 +135,7 @@ export default async function TeacherPage() {
       </section>
 
       <div className="grid gap-4 lg:grid-cols-3">
-        <Card className="overflow-hidden">
+        <Card className="scroll-mt-24 overflow-hidden" id="teacher-check-in">
           <CardHeader className="border-b bg-sky-50">
             <TaskHeading done={checkInDone || Boolean(holiday)} icon={Clock3} title="1. ลงเวลามาทำงาน" />
           </CardHeader>
@@ -183,7 +183,7 @@ export default async function TeacherPage() {
             )}
           </CardContent>
         </Card>
-        <Card className="overflow-hidden">
+        <Card className="scroll-mt-24 overflow-hidden" id="teacher-check-out">
           <CardHeader className="border-b bg-indigo-50">
             <TaskHeading done={checkOutDone || Boolean(holiday)} icon={LogOut} title="3. ลงเวลากลับ" />
           </CardHeader>

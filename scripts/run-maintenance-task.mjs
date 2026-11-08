@@ -1,16 +1,22 @@
-const tasks = new Set(["audit-retention", "health-check"]);
+const tasks = new Set([
+  "audit-retention", "health-check", "notify-check-in", "notify-homeroom",
+  "notify-morning-summary", "notify-check-out", "notify-deliver",
+]);
 const task = process.argv[2];
 
 if (!tasks.has(task)) {
-  throw new Error("Usage: node scripts/run-maintenance-task.mjs <audit-retention|health-check>");
+  throw new Error("Unknown maintenance task");
 }
 
 const cronSecret = process.env.CRON_SECRET?.trim();
 if (!cronSecret) throw new Error("CRON_SECRET is required");
 
-const response = await fetch(`http://127.0.0.1:3000/api/maintenance/${task}`, {
+const path = task.startsWith("notify-")
+  ? `/api/maintenance/notifications?slot=${task.slice("notify-".length)}`
+  : `/api/maintenance/${task}`;
+const response = await fetch(`http://127.0.0.1:3000${path}`, {
   headers: { Authorization: `Bearer ${cronSecret}` },
-  signal: AbortSignal.timeout(30_000),
+  signal: AbortSignal.timeout(task === "notify-deliver" ? 120_000 : 30_000),
 });
 
 if (!response.ok) {
