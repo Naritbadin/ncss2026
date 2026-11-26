@@ -1,11 +1,13 @@
-import { Bell, Check, Settings2 } from "lucide-react";
+import { Bell, Check, CheckCheck, Settings2, Trash2 } from "lucide-react";
 
-import { markNotificationRead, openNotification, updateNotificationPreferences } from "@/actions/notifications";
+import { deleteAllReadNotifications, deleteReadNotification, markAllNotificationsRead, markNotificationRead, openNotification, updateNotificationPreferences } from "@/actions/notifications";
 import { PushNotificationControl } from "@/components/push-notification-control";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ConfirmSubmitButton } from "@/components/ui/confirm-submit-button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
+import { SubmitButton } from "@/components/ui/submit-button";
 import type { InboxNotification } from "@/lib/notifications";
 import { formatThaiDateTime } from "@/lib/school-time";
 
@@ -42,7 +44,19 @@ export function NotificationInbox({
       <PageHeader title="การแจ้งเตือน" description="เรื่องที่ต้องติดตามและข่าวสำคัญ อ่านย้อนหลังได้จากหน้านี้" />
       {announcementFeed}
       <section aria-labelledby="notification-list-title">
-        <h2 className="mb-3 text-lg font-semibold" id="notification-list-title">รายการล่าสุด</h2>
+        <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <h2 className="text-lg font-semibold" id="notification-list-title">รายการล่าสุด</h2>
+          {items.length ? <div className="flex flex-wrap gap-2">
+            <form action={markAllNotificationsRead}>
+              <SubmitButton pendingText="กำลังทำเครื่องหมาย" variant="outline"><CheckCheck className="h-4 w-4" aria-hidden="true" />อ่านแล้วทั้งหมด</SubmitButton>
+            </form>
+            <form action={deleteAllReadNotifications}>
+              <input name="announcementQ" type="hidden" value={announcementQuery} />
+              <input name="announcementPage" type="hidden" value={announcementPage} />
+              <ConfirmSubmitButton confirmMessage="ลบการแจ้งเตือนที่อ่านแล้วทั้งหมดของบัญชีนี้หรือไม่? รายการที่ลบจะกู้คืนไม่ได้ แต่ประกาศต้นทางยังอยู่" pendingText="กำลังลบ" variant="outline"><Trash2 className="h-4 w-4" aria-hidden="true" />ลบรายการที่อ่านแล้ว</ConfirmSubmitButton>
+            </form>
+          </div> : null}
+        </div>
         {items.length ? (
           <div className="overflow-hidden rounded-lg border bg-card">
             {items.map((item) => (
@@ -61,7 +75,12 @@ export function NotificationInbox({
                       <input name="notificationId" type="hidden" value={item.id} />
                       <Button size="sm" type="submit" variant="outline"><Check className="h-4 w-4" />อ่านแล้ว</Button>
                     </form>
-                  ) : null}
+                  ) : (
+                    <form action={deleteReadNotification}>
+                      <input name="notificationId" type="hidden" value={item.id} />
+                      <ConfirmSubmitButton aria-label={`ลบการแจ้งเตือน ${item.title}`} confirmMessage="ลบการแจ้งเตือนที่อ่านแล้วรายการนี้หรือไม่? รายการที่ลบจะกู้คืนไม่ได้" pendingText="กำลังลบ" size="sm" variant="outline"><Trash2 className="h-4 w-4" aria-hidden="true" />ลบ</ConfirmSubmitButton>
+                    </form>
+                  )}
                   <form action={openNotification}>
                     <input name="notificationId" type="hidden" value={item.id} />
                     <Button size="sm" type="submit">เปิดรายการ</Button>

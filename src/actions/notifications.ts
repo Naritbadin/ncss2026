@@ -24,6 +24,49 @@ export async function markNotificationRead(formData: FormData) {
   revalidatePath(notificationPath(user.accountType));
 }
 
+export async function markAllNotificationsRead() {
+  const user = await requireUser();
+  await db.execute<ResultSetHeader>(
+    `UPDATE notifications SET read_at=NOW()
+     WHERE account_type=:accountType AND account_id=:accountId AND read_at IS NULL`,
+    notificationAccount(user),
+  );
+  revalidatePath(notificationPath(user.accountType));
+}
+
+export async function deleteReadNotification(formData: FormData) {
+  const user = await requireUser();
+  const id = Number(formData.get("notificationId"));
+  if (!Number.isSafeInteger(id) || id < 1) return;
+  await db.execute<ResultSetHeader>(
+    `DELETE FROM notifications
+     WHERE id=:id AND account_type=:accountType AND account_id=:accountId AND read_at IS NOT NULL`,
+    { ...notificationAccount(user), id },
+  );
+  revalidatePath(notificationPath(user.accountType));
+}
+
+export async function deleteAllReadNotifications(formData: FormData) {
+  const user = await requireUser();
+  await db.execute<ResultSetHeader>(
+    `DELETE FROM notifications
+     WHERE account_type=:accountType AND account_id=:accountId AND read_at IS NOT NULL`,
+    notificationAccount(user),
+  );
+  revalidatePath(notificationPath(user.accountType));
+  const params = new URLSearchParams();
+  const announcementQuery = formData.get("announcementQ");
+  const announcementPage = Number(formData.get("announcementPage"));
+  if (typeof announcementQuery === "string" && announcementQuery.length <= 100 && announcementQuery) {
+    params.set("announcementQ", announcementQuery);
+  }
+  if (Number.isSafeInteger(announcementPage) && announcementPage > 1 && announcementPage <= 1000) {
+    params.set("announcementPage", String(announcementPage));
+  }
+  const query = params.toString();
+  redirect(`${notificationPath(user.accountType)}${query ? `?${query}` : ""}#notification-list-title`);
+}
+
 export async function openNotification(formData: FormData) {
   const user = await requireUser();
   const id = Number(formData.get("notificationId"));
