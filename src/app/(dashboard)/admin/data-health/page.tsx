@@ -17,6 +17,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { EmptyState } from "@/components/ui/empty-state";
 import { MetricStrip } from "@/components/ui/metric-strip";
 import { PageHeader } from "@/components/ui/page-header";
+import { SectionNav } from "@/components/ui/section-nav";
 import {
   Table,
   TableBody,
@@ -39,8 +40,11 @@ export const dynamic = "force-dynamic";
 
 type Metric = {
   count: number;
+  href?: string;
   label: string;
+  severityFilter?: "danger" | "warning";
   tone: "ok" | "warning" | "danger";
+  unit: string;
 };
 
 type Issue = RowDataPacket & {
@@ -415,13 +419,13 @@ function SeverityBadge({ severity }: { severity: Issue["severity"] }) {
   return (
     <span
       className={cn(
-        "inline-flex min-h-7 items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium ring-1 ring-inset",
+        "inline-flex min-h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium ring-1 ring-inset",
         severity === "danger"
           ? "bg-red-50 text-red-700 ring-red-100"
           : "bg-amber-50 text-amber-700 ring-amber-100",
       )}
     >
-      {severity === "danger" ? <ShieldAlert className="h-3.5 w-3.5" /> : <AlertTriangle className="h-3.5 w-3.5" />}
+      {severity === "danger" ? <ShieldAlert aria-hidden="true" className="h-3.5 w-3.5 shrink-0" /> : <AlertTriangle aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />}
       {severity === "danger" ? "ต้องแก้ก่อนใช้งาน" : "ควรตรวจสอบ"}
     </span>
   );
@@ -446,17 +450,19 @@ function StaffDataHealthQueue({
   const staffTotal = summaryCount(summaries, (summary) => summary.category === "บุคลากร");
 
   return (
-    <Card id="staff-data-health">
-      <CardHeader className="border-b">
+    <Card className="scroll-mt-28 overflow-hidden" id="staff-data-health">
+      <CardHeader className="border-b bg-surface-strong/70">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <div>
-            <CardTitle className="flex items-center gap-2">
-              <UserRoundCheck className="h-5 w-5" />
-              ความพร้อมข้อมูลบุคลากร
-            </CardTitle>
-            <CardDescription className="mt-2">
+          <div className="flex items-start gap-3">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand-foreground">
+              <UserRoundCheck className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <div>
+            <CardTitle>ความพร้อมข้อมูลบุคลากร</CardTitle>
+            <CardDescription className="mt-1">
               แยกรายการที่ทำให้แฟ้มบุคลากรบันทึกไม่ครบ กดแต่ละหัวข้อเพื่อเปิดคิวแก้ไข
             </CardDescription>
+            </div>
           </div>
           <span
             className={cn(
@@ -484,7 +490,7 @@ function StaffDataHealthQueue({
                   <div className="min-w-0">
                     <p className="font-medium">{issue.label}</p>
                     <p className="mt-1 text-sm text-muted-foreground">
-                      {count ? `พบบุคลากร ${count} รายการ` : "ไม่พบรายการที่ต้องแก้"}
+                      <span className="tabular-nums">{count ? `พบบุคลากร ${count.toLocaleString("th-TH")} รายการ` : "ไม่พบรายการที่ต้องแก้"}</span>
                     </p>
                   </div>
                   <Button
@@ -533,17 +539,19 @@ function StudentDataHealthQueue({
   );
 
   return (
-    <Card id="student-data-health">
-      <CardHeader className="border-b">
+    <Card className="scroll-mt-28 overflow-hidden" id="student-data-health">
+      <CardHeader className="border-b bg-surface-strong/70">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <div>
-            <CardTitle className="flex items-center gap-2">
-              <GraduationCap className="h-5 w-5" />
-              ความพร้อมข้อมูลนักเรียน
-            </CardTitle>
-            <CardDescription className="mt-2">
+          <div className="flex items-start gap-3">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand-foreground">
+              <GraduationCap className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <div>
+            <CardTitle>ความพร้อมข้อมูลนักเรียน</CardTitle>
+            <CardDescription className="mt-1">
               ตรวจทะเบียนเรียน ตัวตน และข้อมูลติดต่อของนักเรียนที่กำลังศึกษา · หนึ่งคนอาจมีหลายรายการ
             </CardDescription>
+            </div>
           </div>
           <span
             className={cn(
@@ -571,7 +579,7 @@ function StudentDataHealthQueue({
                 >
                   <div className="min-w-0">
                     <p className="break-words text-sm font-medium">{issue.label}</p>
-                    <p className="mt-0.5 text-xs text-muted-foreground">{count} รายการ</p>
+                    <p className="mt-0.5 text-xs tabular-nums text-muted-foreground">{count.toLocaleString("th-TH")} รายการ</p>
                   </div>
                   <Button asChild className="shrink-0" size="sm" variant={selected ? "default" : "outline"}>
                     <Link href={dataHealthHref(params, {
@@ -615,7 +623,7 @@ function HealthIssueFilters({
   const hasFilters = Boolean(params?.category || params?.issueType || params?.severity);
 
   return (
-    <div className="space-y-3 border-b bg-muted/30 px-4 py-4 sm:px-6">
+    <div className="space-y-3 border-b bg-surface-strong px-4 py-4 sm:px-6">
       <div className="flex flex-wrap items-center gap-2">
         <span className="mr-1 text-sm font-medium">กลุ่มข้อมูล</span>
         <Button asChild size="sm" variant={!params?.category && !params?.issueType ? "default" : "outline"}>
@@ -637,7 +645,7 @@ function HealthIssueFilters({
                 page: null,
               })}
             >
-              {category.label} {category.count}
+              <span>{category.label}</span> <span className="tabular-nums opacity-80">{category.count.toLocaleString("th-TH")}</span>
             </Link>
           </Button>
         ))}
@@ -720,36 +728,60 @@ function StorageHealthCard({ health }: { health: UploadStorageHealth }) {
     : health.status === "low_space"
       ? "bg-amber-50 text-amber-700 ring-amber-100"
       : "bg-red-50 text-red-700 ring-red-100";
+  const barClass = health.status === "ready"
+    ? "bg-emerald-600"
+    : health.status === "low_space"
+      ? "bg-amber-500"
+      : "bg-destructive";
+  const usedPercent = health.totalBytes && health.freeBytes !== null && health.totalBytes > 0
+    ? Math.min(100, Math.max(0, Math.round(((health.totalBytes - health.freeBytes) / health.totalBytes) * 100)))
+    : null;
 
   return (
-    <Card>
-      <CardHeader className="border-b">
-        <CardTitle className="flex items-center gap-2">
-          <HardDrive className="h-5 w-5" />
-          พื้นที่จัดเก็บไฟล์
-        </CardTitle>
-        <CardDescription>
-          ใช้สำหรับรูปประจำตัวและไฟล์แนบหนังสือเข้า ระบบจะหยุดรับไฟล์ใหม่เมื่อพื้นที่ว่างต่ำกว่า 30 GB
-        </CardDescription>
+    <Card className="scroll-mt-28 overflow-hidden" id="storage-health">
+      <CardHeader className="border-b bg-surface-strong/70">
+        <div className="flex items-start gap-3">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand-foreground">
+            <HardDrive className="h-5 w-5" aria-hidden="true" />
+          </span>
+          <div>
+            <CardTitle>พื้นที่จัดเก็บไฟล์</CardTitle>
+            <CardDescription className="mt-1">
+              ใช้สำหรับรูปประจำตัวและไฟล์แนบหนังสือเข้า ระบบจะหยุดรับไฟล์ใหม่เมื่อพื้นที่ว่างต่ำกว่า 30 GB
+            </CardDescription>
+          </div>
+        </div>
       </CardHeader>
-      <CardContent className="grid gap-4 pt-5 sm:grid-cols-3 sm:items-center">
+      <CardContent className="space-y-4 pt-5">
         <div>
           <p className="text-xs text-muted-foreground">สถานะ</p>
-          <span className={cn("mt-2 inline-flex rounded-full px-2.5 py-1 text-xs font-medium ring-1 ring-inset", statusClass)}>
-            {health.status === "ready" ? <CheckCircle2 className="mr-1 h-3.5 w-3.5" /> : <AlertTriangle className="mr-1 h-3.5 w-3.5" />}
+          <span className={cn("mt-2 inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium ring-1 ring-inset", statusClass)}>
+            {health.status === "ready" ? <CheckCircle2 className="mr-1 h-3.5 w-3.5" aria-hidden="true" /> : <AlertTriangle className="mr-1 h-3.5 w-3.5" aria-hidden="true" />}
             {statusLabel}
           </span>
         </div>
-        <div>
-          <p className="text-xs text-muted-foreground">พื้นที่ว่าง</p>
-          <p className="mt-1 text-lg font-semibold">{formatStorageBytes(health.freeBytes)}</p>
+        <div className="grid grid-cols-2 gap-4">
+          <div>
+            <p className="text-xs text-muted-foreground">พื้นที่ว่าง</p>
+            <p className="mt-1 text-lg font-semibold tabular-nums">{formatStorageBytes(health.freeBytes)}</p>
+          </div>
+          <div>
+            <p className="text-xs text-muted-foreground">พื้นที่ทั้งหมด</p>
+            <p className="mt-1 text-lg font-semibold tabular-nums">{formatStorageBytes(health.totalBytes)}</p>
+          </div>
         </div>
-        <div>
-          <p className="text-xs text-muted-foreground">พื้นที่ทั้งหมด</p>
-          <p className="mt-1 text-lg font-semibold">{formatStorageBytes(health.totalBytes)}</p>
-        </div>
+        {usedPercent !== null ? (
+          <div className="space-y-1.5">
+            <div aria-label={`ใช้งานแล้ว ${usedPercent} เปอร์เซ็นต์`} className="h-2 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuemax={100} aria-valuemin={0} aria-valuenow={usedPercent}>
+              <div className={cn("h-full rounded-full transition-[width]", barClass)} style={{ width: `${usedPercent}%` }} />
+            </div>
+            <p className="text-xs tabular-nums text-muted-foreground">
+              ใช้งานแล้ว {usedPercent}% · ว่าง {formatStorageBytes(health.freeBytes)}
+            </p>
+          </div>
+        ) : null}
         {health.status !== "ready" ? (
-          <p className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 sm:col-span-3">
+          <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
             ตรวจสอบพื้นที่จัดเก็บบนเครื่อง VPS และสำรองไฟล์ก่อนลบข้อมูล หากสถานะนี้คงอยู่ การอัปโหลดไฟล์ใหม่จะถูกปฏิเสธเพื่อป้องกันระบบเต็ม
           </p>
         ) : null}
@@ -836,11 +868,25 @@ async function getHealthData(page: number, filters: HealthFilters) {
     } as Issue];
   }
   const metrics: Metric[] = [
-    { count: Number(metricsRows[0]?.active_students ?? 0), label: "นักเรียนกำลังศึกษา", tone: "ok" },
-    { count: Number(metricsRows[0]?.active_staff ?? 0), label: "บุคลากรปฏิบัติงาน", tone: "ok" },
-    { count: Number(metricsRows[0]?.classrooms ?? 0), label: "ห้องเรียนปีปัจจุบัน", tone: "ok" },
-    { count: dangerCount, label: "เรื่องที่ต้องแก้ก่อนใช้งาน", tone: dangerCount ? "danger" : "ok" },
-    { count: warningCount, label: "เรื่องที่ควรตรวจสอบ", tone: warningCount ? "warning" : "ok" },
+    { count: Number(metricsRows[0]?.active_students ?? 0), label: "นักเรียนกำลังศึกษา", tone: "ok", unit: "คน" },
+    { count: Number(metricsRows[0]?.active_staff ?? 0), label: "บุคลากรปฏิบัติงาน", tone: "ok", unit: "คน" },
+    { count: Number(metricsRows[0]?.classrooms ?? 0), label: "ห้องเรียนปีปัจจุบัน", tone: "ok", unit: "ห้อง" },
+    {
+      count: dangerCount,
+      href: dangerCount ? "/admin/data-health?severity=danger#health-issues" : undefined,
+      label: "เรื่องที่ต้องแก้ก่อนใช้งาน",
+      severityFilter: "danger",
+      tone: dangerCount ? "danger" : "ok",
+      unit: "รายการ",
+    },
+    {
+      count: warningCount,
+      href: warningCount ? "/admin/data-health?severity=warning#health-issues" : undefined,
+      label: "เรื่องที่ควรตรวจสอบ",
+      severityFilter: "warning",
+      tone: warningCount ? "warning" : "ok",
+      unit: "รายการ",
+    },
   ];
 
   return {
@@ -885,16 +931,31 @@ export default async function DataHealthPage({ searchParams }: DataHealthPagePro
       <MetricStrip
         className="lg:grid-cols-5"
         items={metrics.map((metric) => ({
+          active: Boolean(metric.severityFilter && filters.severity === metric.severityFilter),
+          href: metric.href,
           icon: metric.tone === "danger" ? ShieldAlert : metric.tone === "warning" ? AlertTriangle : CheckCircle2,
           label: metric.label,
-          value: metric.count,
+          tone: metric.tone === "danger" ? "danger" : metric.tone === "warning" ? "warning" : "success",
+          unit: metric.unit,
+          value: metric.count.toLocaleString("th-TH"),
         }))}
       />
 
-      <StaffDataHealthQueue params={params} summaries={issueSummaries} />
-      <StudentDataHealthQueue params={params} summaries={issueSummaries} />
+      <SectionNav
+        items={[
+          { href: "#staff-data-health", label: "บุคลากร" },
+          { href: "#student-data-health", label: "นักเรียน" },
+          { href: "#storage-health", label: "พื้นที่จัดเก็บ" },
+          { href: "#health-issues", label: "รายการตรวจสอบ" },
+        ]}
+        label="หมวดตรวจสุขภาพข้อมูล"
+      />
 
-      <StorageHealthCard health={storageHealth} />
+      <div className="grid gap-5 xl:grid-cols-[1.25fr_0.75fr] xl:items-start">
+        <StaffDataHealthQueue params={params} summaries={issueSummaries} />
+        <StorageHealthCard health={storageHealth} />
+      </div>
+      <StudentDataHealthQueue params={params} summaries={issueSummaries} />
       {pendingCleanup > 0 ? (
         <section className="rounded-xl border border-amber-200 bg-amber-50 p-5 text-amber-950">
           <h2 className="font-semibold">ไฟล์รอลบถาวร {pendingCleanup} รายการ</h2>
@@ -909,15 +970,19 @@ export default async function DataHealthPage({ searchParams }: DataHealthPagePro
         </section>
       ) : null}
 
-      <Card>
-        <CardHeader className="border-b">
-          <CardTitle className="flex items-center gap-2">
-            <DatabaseZap className="h-5 w-5" />
-            รายการที่ควรตรวจสอบ
-          </CardTitle>
-          <CardDescription>
-            ระบบแสดงเฉพาะรายการที่มีผลต่อการใช้งานจริง เช่น เช็คชื่อไม่ได้ รายงานผิด หรือข้อมูลผู้ใช้ไม่ครบ
-          </CardDescription>
+      <Card className="scroll-mt-28 overflow-hidden" id="health-issues">
+        <CardHeader className="border-b bg-surface-strong/70">
+          <div className="flex items-start gap-3">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand-foreground">
+              <DatabaseZap className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <div>
+              <CardTitle>รายการที่ควรตรวจสอบ</CardTitle>
+              <CardDescription className="mt-1">
+                ระบบแสดงเฉพาะรายการที่มีผลต่อการใช้งานจริง เช่น เช็คชื่อไม่ได้ รายงานผิด หรือข้อมูลผู้ใช้ไม่ครบ
+              </CardDescription>
+            </div>
+          </div>
         </CardHeader>
         <HealthIssueFilters params={params} summaries={issueSummaries} />
         <CardContent className="p-0 sm:p-0">
@@ -947,7 +1012,7 @@ export default async function DataHealthPage({ searchParams }: DataHealthPagePro
                     <TableCell>
                       <span
                         className={cn(
-                          "inline-flex rounded-full px-2.5 py-1 text-xs font-medium ring-1 ring-inset",
+                          "inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium ring-1 ring-inset",
                           issue.severity === "danger"
                             ? "bg-red-50 text-red-700 ring-red-100"
                             : "bg-amber-50 text-amber-700 ring-amber-100",

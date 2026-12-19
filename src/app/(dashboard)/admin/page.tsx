@@ -464,9 +464,9 @@ export default async function AdminPage() {
             <Button asChild className="mt-4 w-full" variant="outline"><Link href="#today-work-title">เปิดลำดับงานวันนี้</Link></Button>
           </article>
 
-          <article className="rounded-xl border border-sky-200 bg-sky-50 p-5 sm:p-6">
+          <article className="rounded-xl border border-brand-border bg-brand-soft/60 p-5 sm:p-6">
             <div className="flex items-start gap-3">
-              <Search aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-sky-700" />
+              <Search aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-brand" />
               <div>
                 <h3 className="font-semibold">ค้นหาแล้วเปิดงานแก้ไข</h3>
                 <p className="mt-1 text-sm text-muted-foreground">ค้นหานักเรียนหรือบุคลากรจากชื่อ รหัส เลขบัตร หรือ username</p>

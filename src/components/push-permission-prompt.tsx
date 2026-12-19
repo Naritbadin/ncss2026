@@ -75,14 +75,14 @@ export function PushPermissionPrompt({ children }: { children: React.ReactNode }
         </div>
       </dialog>
       {dismissed && needsPrompt ? (
-        <div className="campus-container pt-3">
+        <aside aria-label="สถานะการแจ้งเตือน" className="campus-container pt-3">
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-brand-border bg-brand-soft/50 px-4 py-2 text-sm">
             <p>เครื่องนี้ยังไม่ได้เปิดรับการแจ้งเตือน</p>
             <Button onClick={() => setDismissed(false)} size="sm" type="button" variant="outline">
               {state === "blocked" ? "ดูวิธีเปิดสิทธิ์" : "เปิดรับการแจ้งเตือน"}
             </Button>
           </div>
-        </div>
+        </aside>
       ) : null}
       {state !== "loading" && !open ? children : null}
     </>

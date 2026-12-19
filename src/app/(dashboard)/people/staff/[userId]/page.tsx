@@ -316,8 +316,8 @@ export default async function StaffBasicProfilePage({ params, searchParams }: Pr
       />
 
       {!isAdmin ? (
-        <div className="flex items-start gap-3 rounded-md border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-950">
-          <ShieldCheck aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-sky-700" />
+        <div className="flex items-start gap-3 rounded-md border border-brand-border bg-brand-soft/60 px-4 py-3 text-sm text-foreground">
+          <ShieldCheck aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-brand" />
           <p>
             ทะเบียนบุคลากรทั่วไปซ่อนเลขประจำตัวประชาชน เงินเดือน ที่อยู่ และข้อมูลครอบครัว
             {viewer.id === person.id ? (

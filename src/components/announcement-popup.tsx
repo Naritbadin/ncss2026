@@ -154,15 +154,15 @@ export function AnnouncementPopup({
             {calendarEvents.length ? (
               <section aria-labelledby="today-calendar-events-title" className="space-y-2">
                 <h3 className="flex items-center gap-2 text-sm font-semibold" id="today-calendar-events-title">
-                  <CalendarDays className="h-4 w-4 text-sky-700" aria-hidden="true" />
+                  <CalendarDays className="h-4 w-4 text-brand" aria-hidden="true" />
                   กิจกรรมวันนี้
                 </h3>
                 <div className="divide-y overflow-hidden rounded-lg border bg-card">
                 {calendarEvents.map((event) => (
                   <article className="min-w-0 p-4" key={event.id}>
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                      <span className="font-medium text-sky-800">{calendarEventTypeLabels[event.eventType]}</span>
-                      {calendarEventProgress(event) ? <span className="rounded-full bg-sky-100 px-2 py-0.5 font-medium text-sky-900">{calendarEventProgress(event)}</span> : null}
+                      <span className="font-medium text-brand-foreground">{calendarEventTypeLabels[event.eventType]}</span>
+                      {calendarEventProgress(event) ? <span className="rounded-full bg-brand-soft px-2 py-0.5 font-medium text-brand-foreground">{calendarEventProgress(event)}</span> : null}
                       {calendarEventTime(event) ? <span className="inline-flex items-center gap-1"><Clock3 className="h-3.5 w-3.5" aria-hidden="true" />{calendarEventTime(event)}</span> : null}
                       {event.location ? <span className="inline-flex min-w-0 items-center gap-1"><MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /><span className="break-words">{event.location}</span></span> : null}
                     </div>

@@ -12,13 +12,14 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
+import { SectionNav } from "@/components/ui/section-nav";
 import { Select } from "@/components/ui/select";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { ThaiDateInput } from "@/components/thai-date-input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { requireRole } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { BANGKOK_DATE_SQL } from "@/lib/school-time";
+import { BANGKOK_DATE_SQL, formatThaiDate } from "@/lib/school-time";
 
 type SettingRow = RowDataPacket & {
   setting_key: string;
@@ -48,16 +49,22 @@ function dayTypeLabel(dayType: CalendarDayRow["day_type"]) {
   return dayType === "holiday" ? "วันหยุด" : "วันเรียน";
 }
 
+function dayTypeBadgeClass(dayType: CalendarDayRow["day_type"]) {
+  return dayType === "holiday"
+    ? "bg-amber-50 text-amber-900 ring-amber-200"
+    : "bg-brand-soft text-brand-foreground ring-brand-border";
+}
+
 function CalendarDayMobileList({ days }: { days: CalendarDayRow[] }) {
   return (
     <div className="divide-y md:hidden">
       {days.map((day) => (
         <div className="flex items-start justify-between gap-3 py-3" key={String(day.calendar_date)}>
           <div>
-            <p className="font-medium">{String(day.calendar_date).slice(0, 10)}</p>
+            <p className="font-medium tabular-nums">{formatThaiDate(String(day.calendar_date).slice(0, 10))}</p>
             <p className="mt-1 text-sm text-muted-foreground">{day.title ?? "-"}</p>
           </div>
-          <span className="shrink-0 rounded-full bg-muted px-2 py-1 text-xs font-medium text-muted-foreground">
+          <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset ${dayTypeBadgeClass(day.day_type)}`}>
             {dayTypeLabel(day.day_type)}
           </span>
         </div>
@@ -97,17 +104,31 @@ export default async function SettingsPage() {
         title="ตั้งค่าระบบ"
       />
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <School className="h-5 w-5" aria-hidden="true" />
-            ข้อมูลโรงเรียน
-          </CardTitle>
-          <CardDescription>
-            ชื่อนี้ใช้ร่วมกันในหน้าเข้าสู่ระบบ เมนู บัตรนักเรียน และรายงานของระบบ
-          </CardDescription>
+      <SectionNav
+        items={[
+          { href: "#school-profile", label: "ข้อมูลโรงเรียน" },
+          { href: "#attendance-rules", label: "เวลาและกฎการบันทึก" },
+          { href: "#calendar-days", label: "วันหยุดและปฏิทิน" },
+          { href: "#executive-accounts", label: "บัญชีผู้บริหาร" },
+        ]}
+        label="หมวดการตั้งค่า"
+      />
+
+      <Card className="scroll-mt-28 overflow-hidden" id="school-profile">
+        <CardHeader className="border-b bg-surface-strong/70">
+          <div className="flex items-start gap-3">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand-foreground">
+              <School className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <div>
+              <CardTitle>ข้อมูลโรงเรียน</CardTitle>
+              <CardDescription className="mt-1">
+                ชื่อนี้ใช้ร่วมกันในหน้าเข้าสู่ระบบ เมนู บัตรนักเรียน และรายงานของระบบ
+              </CardDescription>
+            </div>
+          </div>
         </CardHeader>
-        <CardContent>
+        <CardContent className="pt-5 sm:pt-6">
           <InlineActionForm
             action={updateSchoolProfile}
             className="grid gap-4 sm:grid-cols-3"
@@ -132,12 +153,19 @@ export default async function SettingsPage() {
       </Card>
 
       <div className="grid gap-5 lg:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2"><Clock3 className="h-5 w-5" />เวลาและกฎการบันทึก</CardTitle>
-            <CardDescription>ใช้ควบคุมรอบแก้ไขเช็คชื่อนักเรียนและเกณฑ์การมาปฏิบัติงานสายของบุคลากร</CardDescription>
+        <Card className="scroll-mt-28 overflow-hidden" id="attendance-rules">
+          <CardHeader className="border-b bg-surface-strong/70">
+            <div className="flex items-start gap-3">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand-foreground">
+                <Clock3 className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <div>
+                <CardTitle>เวลาและกฎการบันทึก</CardTitle>
+                <CardDescription className="mt-1">ใช้ควบคุมรอบแก้ไขเช็คชื่อนักเรียนและเกณฑ์การมาปฏิบัติงานสายของบุคลากร</CardDescription>
+              </div>
+            </div>
           </CardHeader>
-          <CardContent>
+          <CardContent className="pt-5 sm:pt-6">
             <InlineActionForm
               action={updateAttendanceSettings}
               className="grid gap-4 sm:grid-cols-2"
@@ -156,12 +184,19 @@ export default async function SettingsPage() {
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2"><CalendarDays className="h-5 w-5" />วันหยุดและวันเรียนชดเชย</CardTitle>
-            <CardDescription>เสาร์-อาทิตย์หยุดอัตโนมัติ ใช้ส่วนนี้สำหรับวันหยุดพิเศษหรือวันที่เปิดเรียนชดเชย</CardDescription>
+        <Card className="scroll-mt-28 overflow-hidden" id="calendar-days">
+          <CardHeader className="border-b bg-surface-strong/70">
+            <div className="flex items-start gap-3">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand-foreground">
+                <CalendarDays className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <div>
+                <CardTitle>วันหยุดและวันเรียนชดเชย</CardTitle>
+                <CardDescription className="mt-1">เสาร์-อาทิตย์หยุดอัตโนมัติ ใช้ส่วนนี้สำหรับวันหยุดพิเศษหรือวันที่เปิดเรียนชดเชย</CardDescription>
+              </div>
+            </div>
           </CardHeader>
-          <CardContent>
+          <CardContent className="pt-5 sm:pt-6">
             <InlineActionForm
               action={saveSchoolCalendarDay}
               className="grid gap-3 sm:grid-cols-[1fr_160px]"
@@ -187,12 +222,19 @@ export default async function SettingsPage() {
         </Card>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2"><UserRound className="h-5 w-5" />บัญชีผู้บริหารแบบอ่านอย่างเดียว</CardTitle>
-          <CardDescription>บัญชีผู้บริหารสามารถเข้าสู่ระบบเพื่อดู dashboard และรายงาน แต่ไม่สามารถแก้ไขข้อมูลหลักได้</CardDescription>
+      <Card className="scroll-mt-28 overflow-hidden" id="executive-accounts">
+        <CardHeader className="border-b bg-surface-strong/70">
+          <div className="flex items-start gap-3">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand-foreground">
+              <UserRound className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <div>
+              <CardTitle>บัญชีผู้บริหารแบบอ่านอย่างเดียว</CardTitle>
+              <CardDescription className="mt-1">บัญชีผู้บริหารสามารถเข้าสู่ระบบเพื่อดู dashboard และรายงาน แต่ไม่สามารถแก้ไขข้อมูลหลักได้</CardDescription>
+            </div>
+          </div>
         </CardHeader>
-        <CardContent className="space-y-5">
+        <CardContent className="space-y-5 pt-5 sm:pt-6">
           <InlineActionForm
             action={createExecutiveAccount}
             className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6"
@@ -218,12 +260,17 @@ export default async function SettingsPage() {
             </FormField>
             <SubmitButton className="w-full lg:self-end" pendingText="กำลังสร้าง">สร้างบัญชี</SubmitButton>
           </InlineActionForm>
-          <div className="rounded-md border bg-muted/40 p-4 text-sm">
-            <p className="font-medium">บัญชีผู้บริหารปัจจุบัน: {executives.length} บัญชี</p>
+          <div className="rounded-xl border border-border bg-surface-strong p-4 text-sm">
+            <p className="font-medium tabular-nums">บัญชีผู้บริหารปัจจุบัน: {executives.length} บัญชี</p>
             {executives.length ? (
-              <p className="mt-1 text-muted-foreground">
-                {executives.map((person) => `${person.prefix ?? ""}${person.firstname} ${person.lastname}`).join(", ")}
-              </p>
+              <ul className="mt-3 flex flex-wrap gap-2">
+                {executives.map((person) => (
+                  <li className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1 text-xs" key={person.username}>
+                    <span className="font-medium text-foreground">{person.prefix ?? ""}{person.firstname} {person.lastname}</span>
+                    <span className="text-muted-foreground">({person.username})</span>
+                  </li>
+                ))}
+              </ul>
             ) : (
               <p className="mt-1 text-muted-foreground">ยังไม่มีบัญชีผู้บริหาร</p>
             )}
@@ -232,12 +279,12 @@ export default async function SettingsPage() {
       </Card>
 
       {days.length ? (
-        <Card>
-          <CardHeader>
+        <Card className="overflow-hidden">
+          <CardHeader className="border-b bg-surface-strong/70">
             <CardTitle>ปฏิทินที่กำหนดไว้</CardTitle>
             <CardDescription>แสดง 20 รายการถัดไปที่ admin กำหนดเป็นวันหยุดหรือวันเรียนชดเชย</CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="pt-5 sm:pt-6">
             <CalendarDayMobileList days={days} />
             <div className="hidden md:block">
               <Table scrollLabel="รายการวันหยุดและวันเรียนชดเชย">
@@ -251,8 +298,8 @@ export default async function SettingsPage() {
                 <TableBody>
                   {days.map((day) => (
                     <TableRow key={String(day.calendar_date)}>
-                      <TableCell>{String(day.calendar_date).slice(0, 10)}</TableCell>
-                      <TableCell>{dayTypeLabel(day.day_type)}</TableCell>
+                      <TableCell className="tabular-nums">{formatThaiDate(String(day.calendar_date).slice(0, 10))}</TableCell>
+                      <TableCell><span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset ${dayTypeBadgeClass(day.day_type)}`}>{dayTypeLabel(day.day_type)}</span></TableCell>
                       <TableCell>{day.title ?? "-"}</TableCell>
                     </TableRow>
                   ))}

@@ -21,7 +21,7 @@ export function ReportHeader({
       {views?.length ? (
         <SectionNav
           activeHref={activeView}
-          className="border-0 bg-slate-100/80 shadow-none"
+          className="border-0 bg-muted shadow-none"
           items={views}
           label="มุมมองรายงาน"
         />

@@ -121,10 +121,10 @@ export default async function TeacherPage() {
               ลงเวลาเข้า เช็กชื่อห้องที่ปรึกษา และลงเวลากลับ · เสร็จแล้ว {completedTasks}/{totalTasks} รายการ
             </p>
             <div className="mt-3 flex max-w-sm items-center gap-3" aria-label={`ทำเสร็จแล้ว ${completedTasks} จาก ${totalTasks} รายการ`}>
-              <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-200">
+              <div className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
                 <div className="h-full rounded-full bg-emerald-500 transition-[width]" style={{ width: `${(completedTasks / totalTasks) * 100}%` }} />
               </div>
-              <span className="shrink-0 text-sm font-semibold tabular-nums text-slate-700">{completedTasks}/{totalTasks}</span>
+              <span className="shrink-0 text-sm font-semibold tabular-nums text-foreground">{completedTasks}/{totalTasks}</span>
             </div>
           </div>
           {nextAction ? (
@@ -136,7 +136,7 @@ export default async function TeacherPage() {
 
       <div className="grid gap-4 lg:grid-cols-3">
         <Card className="scroll-mt-24 overflow-hidden" id="teacher-check-in">
-          <CardHeader className="border-b bg-sky-50">
+          <CardHeader className="border-b bg-brand-soft/60">
             <TaskHeading done={checkInDone || Boolean(holiday)} icon={Clock3} title="1. ลงเวลามาทำงาน" />
           </CardHeader>
           <CardContent className="pt-5 sm:pt-6">
@@ -220,7 +220,7 @@ export default async function TeacherPage() {
         <summary>ประวัติลงเวลา 10 วันล่าสุด</summary>
         <div className="campus-disclosure-body">
       <Card className="overflow-hidden">
-        <CardHeader className="border-b bg-slate-50"><CardTitle>ประวัติ 10 วันล่าสุด</CardTitle></CardHeader>
+        <CardHeader className="border-b bg-surface-strong"><CardTitle>ประวัติ 10 วันล่าสุด</CardTitle></CardHeader>
         <CardContent className="pt-5 sm:pt-6">
           {history.length ? (
             <>
@@ -309,7 +309,7 @@ function QuickAction({ href, icon: Icon, label }: { href: string; icon: React.El
   return (
     <Button asChild className="interactive-lift h-14 justify-start bg-card" variant="outline">
       <Link href={href}>
-        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-100 text-sky-700">
+        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-soft text-brand-foreground">
           <Icon className="h-4 w-4" />
         </span>
         {label}

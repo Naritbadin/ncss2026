@@ -7,6 +7,8 @@ import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, DatabaseZap, Fi
 import { ProfilePhoto } from "@/components/profile-photo";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { FilterToolbar } from "@/components/ui/filter-toolbar";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
 import { Select } from "@/components/ui/select";
@@ -339,46 +341,33 @@ export default async function AdminPeoplePage({ searchParams }: Props) {
         title="ทะเบียนกลาง"
       />
 
-      <section
-        aria-label="แนวทางใช้ทะเบียนกลาง"
-        className="grid gap-3 rounded-lg border border-brand-border bg-brand-soft p-4 md:grid-cols-3"
-      >
-          <RegistryGuide
-            icon={ShieldCheck}
-            title="ใช้เมื่อต้องจัดการข้อมูล"
-            description="หน้านี้รวมข้อมูลทุกสถานะ เช่น กำลังศึกษา ย้ายออก จบการศึกษา ปฏิบัติงาน หรือเกษียณ"
-          />
-          <RegistryGuide
-            icon={Search}
-            title="กรองก่อนแก้ไข"
-            description="เลือกปี ห้อง สถานะ หรือหน่วยงานก่อนเปิดรายการ เพื่อลดโอกาสแก้ไขผิดคน"
-          />
-          <RegistryGuide
-            icon={DatabaseZap}
-            title="ข้อมูลปัจจุบันแยกต่างหาก"
-            description="ถ้าต้องการดูเฉพาะคนที่ยังอยู่ในระบบปัจจุบัน ให้ใช้ปุ่มข้อมูลปัจจุบันด้านบน"
-          />
-      </section>
+      <FilterToolbar className="panel-surface space-y-4 border-0 bg-card p-4 sm:p-5" label="ค้นหาและกรองทะเบียนกลาง">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="inline-flex w-fit rounded-lg border border-border bg-surface-strong p-1">
+            <Button asChild size="sm" variant={type === "students" ? "default" : "ghost"}>
+              <Link href="/admin/people?type=students"><GraduationCap className="h-4 w-4" aria-hidden="true" />นักเรียน</Link>
+            </Button>
+            <Button asChild size="sm" variant={type === "staff" ? "default" : "ghost"}>
+              <Link href="/admin/people?type=staff"><UserRound className="h-4 w-4" aria-hidden="true" />บุคลากร</Link>
+            </Button>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+            {q ? (
+              <span className="rounded-full bg-brand-soft px-3 py-1 text-xs font-medium text-brand-foreground">
+                ค้นหา: {q}
+              </span>
+            ) : null}
+            <span>
+              พบทั้งหมด <span className="font-semibold tabular-nums text-foreground">{result.total.toLocaleString("th-TH")}</span> รายการ
+            </span>
+          </div>
+        </div>
 
-      <div className="inline-flex rounded-md border bg-white p-1">
-        <Button asChild size="sm" variant={type === "students" ? "default" : "ghost"}>
-          <Link href="/admin/people?type=students"><GraduationCap className="h-4 w-4" />นักเรียน</Link>
-        </Button>
-        <Button asChild size="sm" variant={type === "staff" ? "default" : "ghost"}>
-          <Link href="/admin/people?type=staff"><UserRound className="h-4 w-4" />บุคลากร</Link>
-        </Button>
-      </div>
+        {type === "students" ? (
+          <StatusChipBar params={params} statuses={studentStatuses} />
+        ) : null}
 
-      {type === "students" ? (
-        <StatusChipBar params={params} statuses={studentStatuses} />
-      ) : null}
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2"><Search className="h-5 w-5" />ตัวกรองสำหรับค้นหาข้อมูลทั้งหมด</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <form className="grid gap-3 sm:grid-cols-2 xl:grid-cols-6">
+        <form className="grid gap-3 border-t border-border pt-4 sm:grid-cols-2 xl:grid-cols-6">
             <input name="type" type="hidden" value={type} />
             <input name="page" type="hidden" value="1" />
             <label className="space-y-1.5 text-sm font-medium sm:col-span-2 xl:col-span-2">
@@ -456,28 +445,20 @@ export default async function AdminPeoplePage({ searchParams }: Props) {
             </label>
 
             <div className="flex items-end gap-2 sm:col-span-2 xl:col-span-1">
-              <Button className="flex-1" type="submit" variant="outline"><Search className="h-4 w-4" />ค้นหา</Button>
+              <Button className="flex-1" type="submit"><Search aria-hidden="true" className="h-4 w-4" />ค้นหา</Button>
               <Button asChild variant="ghost">
                 <Link href={`/admin/people?type=${type}`}>ล้าง</Link>
               </Button>
             </div>
           </form>
-        </CardContent>
-      </Card>
+      </FilterToolbar>
 
-      <ActiveFilterSummary
-        pageSize={pageSize}
-        q={q}
-        total={result.total}
-        type={type}
-      />
-
-      <Card>
-        <CardHeader className="border-b">
+      <Card className="overflow-hidden">
+        <CardHeader className="border-b bg-surface-strong/70">
           <div className="flex items-center justify-between gap-4">
             <div>
               <CardTitle>{type === "students" ? "ผลการค้นหา: นักเรียน" : "ผลการค้นหา: บุคลากร"}</CardTitle>
-              <p className="mt-1 text-sm text-muted-foreground">
+              <p className="mt-1 text-sm tabular-nums text-muted-foreground">
                 แสดง {rangeStart.toLocaleString("th-TH")}-{rangeEnd.toLocaleString("th-TH")} จากทั้งหมด {result.total.toLocaleString("th-TH")} รายการ
               </p>
             </div>
@@ -493,6 +474,27 @@ export default async function AdminPeoplePage({ searchParams }: Props) {
         </CardContent>
         <PaginationBar currentPage={currentPage} params={params} totalPages={totalPages} />
       </Card>
+
+      <details className="campus-disclosure">
+        <summary>แนวทางใช้ทะเบียนกลาง</summary>
+        <div className="campus-disclosure-body grid gap-4 md:grid-cols-3">
+          <RegistryGuide
+            icon={ShieldCheck}
+            title="ใช้เมื่อต้องจัดการข้อมูล"
+            description="หน้านี้รวมข้อมูลทุกสถานะ เช่น กำลังศึกษา ย้ายออก จบการศึกษา ปฏิบัติงาน หรือเกษียณ"
+          />
+          <RegistryGuide
+            icon={Search}
+            title="กรองก่อนแก้ไข"
+            description="เลือกปี ห้อง สถานะ หรือหน่วยงานก่อนเปิดรายการ เพื่อลดโอกาสแก้ไขผิดคน"
+          />
+          <RegistryGuide
+            icon={DatabaseZap}
+            title="ข้อมูลปัจจุบันแยกต่างหาก"
+            description="ถ้าต้องการดูเฉพาะคนที่ยังอยู่ในระบบปัจจุบัน ให้ใช้ปุ่มข้อมูลปัจจุบันด้านบน"
+          />
+        </div>
+      </details>
     </div>
   );
 }
@@ -508,46 +510,13 @@ function RegistryGuide({
 }) {
   return (
     <div className="flex gap-3 p-2">
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-white text-brand shadow-sm">
-        <Icon className="h-4 w-4" />
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand-foreground">
+        <Icon className="h-4 w-4" aria-hidden="true" />
       </span>
       <div>
         <p className="text-sm font-semibold">{title}</p>
         <p className="mt-1 text-sm text-muted-foreground">{description}</p>
       </div>
-    </div>
-  );
-}
-
-function ActiveFilterSummary({
-  pageSize,
-  q,
-  total,
-  type,
-}: {
-  pageSize: number;
-  q: string;
-  total: number;
-  type: "students" | "staff";
-}) {
-  const chips = [
-    type === "students" ? "ทะเบียนนักเรียน" : "ทะเบียนบุคลากร",
-    q ? `ค้นหา: ${q}` : "ยังไม่ใส่คำค้นหา",
-    `แสดงหน้าละ ${pageSize.toLocaleString("th-TH")} รายการ`,
-  ];
-
-  return (
-    <div className="flex flex-col gap-3 rounded-md border bg-white p-3 sm:flex-row sm:items-center sm:justify-between">
-      <div className="flex flex-wrap gap-2">
-        {chips.map((chip) => (
-          <span className="rounded-full border bg-muted px-3 py-1 text-xs font-medium" key={chip}>
-            {chip}
-          </span>
-        ))}
-      </div>
-      <p className="text-sm text-muted-foreground">
-        พบทั้งหมด <span className="font-semibold text-foreground">{total.toLocaleString("th-TH")}</span> รายการ
-      </p>
     </div>
   );
 }
@@ -626,7 +595,7 @@ function StatusChipBar({
   const visibleStatuses = statuses.filter((status) => ["studying", "transferred", "graduated", "suspended"].includes(status.code));
 
   return (
-    <div className="flex flex-wrap gap-2 rounded-md border bg-white p-3">
+    <div className="flex flex-wrap items-center gap-2">
       <Button asChild size="sm" variant={!selected ? "default" : "outline"}>
         <Link href={peopleHref(params, { page: 1, studentStatus: null })}>ทุกสถานะ</Link>
       </Button>
@@ -640,7 +609,7 @@ function StatusChipBar({
 }
 
 function StudentTable({ returnTo, rows }: { returnTo: string; rows: StudentRow[] }) {
-  if (!rows.length) return <EmptyState />;
+  if (!rows.length) return <EmptyState className="border-0" icon={Search} title="ไม่พบข้อมูล" description="ลองปรับตัวกรองหรือคำค้นหาอีกครั้ง" />;
   return (
     <>
       <StudentMobileList returnTo={returnTo} rows={rows} />
@@ -664,16 +633,16 @@ function StudentTable({ returnTo, rows }: { returnTo: string; rows: StudentRow[]
                     <ProfilePhoto code={student.student_code} name={student.fullname} personType="students" size="list" />
                     <div>
                       <p className="font-medium">{student.fullname}</p>
-                      <p className="text-xs text-muted-foreground">รหัส {student.student_code}</p>
+                      <p className="text-xs tabular-nums text-muted-foreground">รหัส {student.student_code}</p>
                     </div>
                   </div>
                 </TableCell>
-                <TableCell>{student.citizen_id ?? "-"}</TableCell>
-                <TableCell>{student.academic_year_name ?? "-"} · {student.classroom_name ?? "-"} · เลขที่ {student.student_number ?? "-"}</TableCell>
+                <TableCell className="tabular-nums">{student.citizen_id ?? "-"}</TableCell>
+                <TableCell className="tabular-nums">{student.academic_year_name ?? "-"} · {student.classroom_name ?? "-"} · เลขที่ {student.student_number ?? "-"}</TableCell>
                 <TableCell><StatusBadge status={student.status_label} /></TableCell>
                 <TableCell><DataQualityBadge issues={studentDataIssues(student)} /></TableCell>
                 <TableCell>
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex flex-wrap gap-1.5">
                     <Button asChild size="sm" variant="outline">
                       <Link href={personDetailHref(`/people/students/${student.id}`, returnTo)}>เปิดข้อมูล</Link>
                     </Button>
@@ -695,7 +664,7 @@ function StudentTable({ returnTo, rows }: { returnTo: string; rows: StudentRow[]
 }
 
 function StaffTable({ returnTo, rows }: { returnTo: string; rows: StaffRow[] }) {
-  if (!rows.length) return <EmptyState />;
+  if (!rows.length) return <EmptyState className="border-0" icon={Search} title="ไม่พบข้อมูล" description="ลองปรับตัวกรองหรือคำค้นหาอีกครั้ง" />;
   return (
     <>
       <StaffMobileList returnTo={returnTo} rows={rows} />
@@ -719,7 +688,7 @@ function StaffTable({ returnTo, rows }: { returnTo: string; rows: StaffRow[] }) 
                     <ProfilePhoto code={person.employee_code} name={person.fullname} personType="staff" size="list" />
                     <div>
                       <p className="font-medium">{person.fullname}</p>
-                      <p className="text-xs text-muted-foreground">{person.employee_code} · {person.username}</p>
+                      <p className="text-xs tabular-nums text-muted-foreground">{person.employee_code} · {person.username}</p>
                     </div>
                   </div>
                 </TableCell>
@@ -728,7 +697,7 @@ function StaffTable({ returnTo, rows }: { returnTo: string; rows: StaffRow[] }) 
                 <TableCell><StatusBadge status={person.employment_status} /></TableCell>
                 <TableCell><DataQualityBadge issues={staffDataIssues(person)} /></TableCell>
                 <TableCell>
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex flex-wrap gap-1.5">
                     <Button asChild size="sm" variant="outline">
                       <Link href={personDetailHref(`/people/staff/${person.id}`, returnTo)}>เปิดข้อมูล</Link>
                     </Button>
@@ -748,10 +717,10 @@ function StaffTable({ returnTo, rows }: { returnTo: string; rows: StaffRow[] }) 
 
 function StudentMobileList({ returnTo, rows }: { returnTo: string; rows: StudentRow[] }) {
   return (
-    <div className="grid gap-3 p-4 lg:hidden">
+    <div className="divide-y lg:hidden">
       {rows.map((student) => (
         <article
-          className="flex items-start gap-3 rounded-md border bg-white p-4"
+          className="flex items-start gap-3 p-4 transition-colors odd:bg-card even:bg-table-row-stripe"
           key={student.id}
         >
           <ProfilePhoto code={student.student_code} name={student.fullname} personType="students" size="list" />
@@ -786,10 +755,10 @@ function StudentMobileList({ returnTo, rows }: { returnTo: string; rows: Student
 
 function StaffMobileList({ returnTo, rows }: { returnTo: string; rows: StaffRow[] }) {
   return (
-    <div className="grid gap-3 p-4 lg:hidden">
+    <div className="divide-y lg:hidden">
       {rows.map((person) => (
         <article
-          className="flex items-start gap-3 rounded-md border bg-white p-4"
+          className="flex items-start gap-3 p-4 transition-colors odd:bg-card even:bg-table-row-stripe"
           key={person.id}
         >
           <ProfilePhoto code={person.employee_code} name={person.fullname} personType="staff" size="list" />
@@ -814,16 +783,6 @@ function StaffMobileList({ returnTo, rows }: { returnTo: string; rows: StaffRow[
           </div>
         </article>
       ))}
-    </div>
-  );
-}
-
-function EmptyState() {
-  return (
-    <div className="flex min-h-32 flex-col items-center justify-center gap-2 p-6 text-center">
-      <Search className="h-6 w-6 text-muted-foreground" />
-      <p className="font-medium">ไม่พบข้อมูล</p>
-      <p className="text-sm text-muted-foreground">ลองปรับตัวกรองหรือคำค้นหาอีกครั้ง</p>
     </div>
   );
 }

@@ -133,7 +133,7 @@ function OverviewPanel({
       <header className="border-b bg-surface-strong p-4 sm:p-5">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-sky-100 text-sky-800">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand-foreground">
               <Icon aria-hidden="true" className="h-5 w-5" />
             </span>
             <div>

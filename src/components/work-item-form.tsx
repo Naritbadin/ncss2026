@@ -69,7 +69,7 @@ export function WorkItemForm({
       <FormField label="เวลาสิ้นสุด (ไม่บังคับ)">
         <Input defaultValue={item?.end_time ?? ""} name="endTime" type="time" />
       </FormField>
-      <label className="flex min-h-11 items-start gap-3 rounded-md border bg-slate-50 px-4 py-3 lg:col-span-2">
+      <label className="flex min-h-11 items-start gap-3 rounded-md border bg-surface-strong px-4 py-3 lg:col-span-2">
         <input defaultChecked={Boolean(item?.show_on_calendar)} className="mt-0.5 h-4 w-4 accent-primary" name="showOnCalendar" type="checkbox" />
         <span><span className="block text-sm font-medium">แสดงงานนี้ในปฏิทินโรงเรียน</span><span className="mt-0.5 block text-xs text-muted-foreground">ต้องระบุวันที่เริ่ม จึงจะแสดงในปฏิทินได้</span></span>
       </label>

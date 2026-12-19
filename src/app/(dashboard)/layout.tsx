@@ -1,18 +1,17 @@
-import Link from "next/link";
-import { KeyRound, UserRound } from "lucide-react";
-
 import { logoutAction } from "@/actions/auth";
+import { AccountMenu } from "@/components/account-menu";
 import { AnnouncementPopup } from "@/components/announcement-popup";
 import { NotificationBell } from "@/components/notification-bell";
 import { PushPermissionPrompt } from "@/components/push-permission-prompt";
+import { QuickJump, type QuickJumpItem } from "@/components/quick-jump";
 import {
+  DashboardBreadcrumb,
   DashboardRouteHeader,
   DashboardNavigation,
   type IconName,
 } from "@/components/dashboard-shell-client";
 import { SchoolHomeLink } from "@/components/school-home-link";
 import { WorkspaceHeaderMetrics } from "@/components/workspace-header-metrics";
-import { SubmitButton } from "@/components/ui/submit-button";
 import { requireRole, type StaffRole } from "@/lib/auth";
 import { getPopupAnnouncements } from "@/lib/announcement-data";
 import { getPopupCalendarEvents } from "@/lib/daily-popup-data";
@@ -25,6 +24,7 @@ type NavItem = {
   group: string;
   href: string;
   icon: IconName;
+  keywords?: string;
   label: string;
   mobileLabel?: string;
   roles: StaffRole[];
@@ -67,6 +67,7 @@ const navItems: NavItem[] = [
     href: "/reports/attendance",
     label: "รายงานการมาเรียน",
     mobileLabel: "มาเรียน",
+    keywords: "pdf csv ขาด สาย เช็กชื่อ",
     icon: "bar-chart",
     roles: ["admin", "executive"],
   },
@@ -75,6 +76,7 @@ const navItems: NavItem[] = [
     href: "/reports/staff",
     label: "รายงานบุคลากร",
     mobileLabel: "บุคลากร",
+    keywords: "pdf csv ลงเวลา ครู",
     icon: "briefcase",
     roles: ["admin", "executive"],
   },
@@ -146,6 +148,7 @@ const navItems: NavItem[] = [
     group: "งานและเอกสาร",
     href: "/work",
     label: "งาน",
+    keywords: "กลุ่มงาน งานติดตาม มอบหมาย",
     icon: "briefcase",
     roles: ["admin", "executive", "teacher", "trainee"],
   },
@@ -153,6 +156,7 @@ const navItems: NavItem[] = [
     group: "งานและเอกสาร",
     href: "/incoming-documents",
     label: "หนังสือเข้า",
+    keywords: "เลขรับ สารบรรณ เอกสาร",
     icon: "clipboard-list",
     roles: ["admin", "executive"],
   },
@@ -188,6 +192,8 @@ const navItems: NavItem[] = [
     group: "จัดการข้อมูล",
     href: "/admin/people",
     label: "จัดการข้อมูลรายบุคคล",
+    mobileLabel: "จัดการบุคคล",
+    keywords: "นักเรียน ครู บุคลากร เพิ่ม แก้ไข",
     icon: "users",
     roles: ["admin"],
   },
@@ -195,6 +201,7 @@ const navItems: NavItem[] = [
     group: "จัดการข้อมูล",
     href: "/admin/student-numbers",
     label: "จัดเลขที่นักเรียน",
+    keywords: "เลขที่ เรียงลำดับ รายชื่อห้อง",
     icon: "clipboard-list",
     roles: ["admin"],
   },
@@ -202,6 +209,7 @@ const navItems: NavItem[] = [
     group: "จัดการข้อมูล",
     href: "/admin/student-prefixes",
     label: "จัดการคำนำหน้านักเรียน",
+    keywords: "คำนำหน้า อายุ 15 เด็กชาย เด็กหญิง นาย นางสาว",
     icon: "users",
     roles: ["admin"],
   },
@@ -210,6 +218,7 @@ const navItems: NavItem[] = [
     href: "/student-access",
     label: "จัดการวันเกิดนักเรียน",
     mobileLabel: "วันเกิดนักเรียน",
+    keywords: "วันเกิด รหัสผ่านนักเรียน เข้าระบบ",
     icon: "clipboard-list",
     roles: ["admin"],
   },
@@ -253,6 +262,7 @@ const navItems: NavItem[] = [
     group: "ระบบ",
     href: "/admin/import-export",
     label: "นำเข้า/ส่งออกข้อมูล",
+    keywords: "dmc excel csv import export",
     icon: "upload",
     roles: ["admin"],
   },
@@ -260,6 +270,7 @@ const navItems: NavItem[] = [
     group: "ระบบ",
     href: "/admin/audit",
     label: "ประวัติการแก้ไข",
+    keywords: "audit log ตรวจสอบย้อนหลัง",
     icon: "clipboard-list",
     roles: ["admin"],
   },
@@ -267,10 +278,18 @@ const navItems: NavItem[] = [
     group: "ระบบ",
     href: "/admin/master-data",
     label: "ข้อมูลหลัก",
+    keywords: "แผนก ตำแหน่ง กลุ่มงาน",
     icon: "database",
     roles: ["admin"],
   },
-  { group: "ระบบ", href: "/admin/passwords", label: "รีเซ็ตรหัสผ่านครู", icon: "shield", roles: ["admin"] },
+  {
+    group: "ระบบ",
+    href: "/admin/passwords",
+    label: "รีเซ็ตรหัสผ่านครู",
+    keywords: "รหัสผ่าน บัญชีผู้ใช้",
+    icon: "shield",
+    roles: ["admin"],
+  },
 ];
 
 export default async function DashboardLayout({
@@ -292,11 +311,43 @@ export default async function DashboardLayout({
     : user.role === "teacher" || user.role === "trainee"
       ? ["/teacher", "/homeroom", "/work", "/calendar"]
       : ["/executive", "/reports/attendance", "/reports/staff", "/calendar"];
+  const desktopExtraHrefs = user.role === "admin"
+    ? ["/admin/people", "/reports/attendance"]
+    : user.role === "teacher" || user.role === "trainee"
+      ? ["/information", "/people"]
+      : ["/work", "/incoming-documents"];
   const mobileNavItems = mobileHrefs.flatMap((href) => visibleNavItems.filter((item) => item.href === href));
+  const desktopExtraNavItems = desktopExtraHrefs
+    .filter((href) => !mobileHrefs.includes(href))
+    .flatMap((href) => visibleNavItems.filter((item) => item.href === href));
   const navGroups = Array.from(new Set(visibleNavItems.map((item) => item.group))).map((group) => ({
     group,
     items: visibleNavItems.filter((item) => item.group === group),
   }));
+  const quickJumpItems: QuickJumpItem[] = [
+    ...visibleNavItems.map((item) => ({
+      group: item.group,
+      href: item.href,
+      icon: item.icon,
+      keywords: item.keywords,
+      label: item.label,
+    })),
+    {
+      group: "บัญชีของฉัน",
+      href: "/account/profile",
+      icon: "users",
+      keywords: "โปรไฟล์ รูปภาพ ข้อมูลส่วนตัว",
+      label: "โปรไฟล์ของฉัน",
+    },
+    {
+      group: "บัญชีของฉัน",
+      href: "/account/password",
+      icon: "key",
+      keywords: "รหัสผ่าน ความปลอดภัย",
+      label: "เปลี่ยนรหัสผ่าน",
+    },
+  ];
+  const fullName = `${user.prefix ?? ""}${user.firstname} ${user.lastname}`.trim();
 
   return (
     <div className="campus-workspace">
@@ -309,45 +360,36 @@ export default async function DashboardLayout({
               <div className="hidden xl:block"><DashboardRouteHeader /></div>
             </div>
             <div className="flex items-center gap-2">
+              <QuickJump
+                items={quickJumpItems}
+                peopleSearchHref={user.role === "admin" ? "/admin/people" : "/people"}
+              />
               <NotificationBell count={unreadNotificationCount} href="/notifications" />
-              <div className="flex items-center gap-1">
-                <Link
-                  className="inline-flex h-11 min-w-11 items-center justify-center gap-2 rounded-md border border-input bg-card px-2 text-sm font-medium shadow-sm transition-colors hover:border-brand-border-strong hover:bg-brand-soft sm:px-3"
-                  href="/account/profile"
-                  title="โปรไฟล์ของฉัน"
-                >
-                  <UserRound className="h-4 w-4" aria-hidden="true" />
-                  <span className="hidden xl:inline">โปรไฟล์ของฉัน</span>
-                </Link>
-                <Link
-                  className="inline-flex h-11 min-w-11 items-center justify-center gap-2 rounded-md border border-input bg-card px-2 text-sm font-medium shadow-sm transition-colors hover:border-brand-border-strong hover:bg-brand-soft sm:px-3"
-                  href="/account/password"
-                  title="รหัสผ่าน"
-                >
-                  <KeyRound className="h-4 w-4" aria-hidden="true" />
-                  <span className="hidden xl:inline">รหัสผ่าน</span>
-                </Link>
-              </div>
-              <div className="hidden px-2 text-right text-sm sm:block">
-                <p className="font-medium">
-                  {user.prefix}
-                  {user.firstname} {user.lastname}
-                </p>
-                <p className="text-xs text-muted-foreground">{user.username}</p>
-              </div>
-              <form action={logoutAction}>
-                <SubmitButton pendingText="กำลังออก" size="sm" variant="outline">
-                  ออก
-                </SubmitButton>
-              </form>
+              <AccountMenu
+                firstname={user.firstname}
+                fullName={fullName}
+                lastname={user.lastname}
+                logoutAction={logoutAction}
+                role={user.role}
+                username={user.username}
+              />
             </div>
           </div>
-          <div className="campus-container"><DashboardNavigation groups={navGroups} primaryItems={mobileNavItems} /></div>
+          <div className="campus-container">
+            <DashboardNavigation
+              desktopExtraItems={desktopExtraNavItems}
+              groups={navGroups}
+              primaryItems={mobileNavItems}
+            />
+          </div>
         </header>
         <PushPermissionPrompt>
           <AnnouncementPopup announcements={popupAnnouncements} calendarEvents={popupCalendarEvents} calendarHref="/calendar" notificationHref="/notifications#announcements" dismissalKey={`staff:${user.id}:${bangkokNow().date}`} />
         </PushPermissionPrompt>
-        <main id="main-content" tabIndex={-1} className="campus-container campus-main text-card-foreground outline-none">{children}</main>
+        <main id="main-content" tabIndex={-1} className="campus-container campus-main text-card-foreground outline-none">
+          <DashboardBreadcrumb homeHref={homeHref} />
+          {children}
+        </main>
       </div>
     </div>
   );

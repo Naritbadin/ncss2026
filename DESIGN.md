@@ -1,6 +1,6 @@
 ---
 name: NCSS 2026
-description: NCSS 2026 — Campus Workspace B for the authenticated shell, role home pages and Milestone 5 screen reports; legacy red defaults remain outside that scope.
+description: NCSS 2026 — Campus Workspace B for login, PWA shell/offline fallback, the authenticated shell, role home pages, screen reports, and Milestone 6 operational workflows.
 colors:
   campus-background: "#eef1fc"
   campus-foreground: "#182238"
@@ -118,10 +118,11 @@ The user approved direction B and the Milestone 3 catalog. Milestones 4–5 impl
 
 ### Scope and authority
 
-- `src/app/campus-workspace.css` scopes B overrides to `.campus-workspace`; `src/app/globals.css` retains the legacy `:root` defaults and maps semantic utilities through `@theme inline`.
+- `src/app/campus-workspace.css` scopes B overrides to `.campus-workspace`; `src/app/globals.css` retains the legacy `:root` defaults and maps semantic utilities through `@theme inline`, including `--destructive-hover` (`#8f1830` under B, `#7d0b04` legacy), `--success` (`#2f855a`), and `caret-color: var(--brand)` on inputs and textareas.
 - Frontmatter keys prefixed `campus-` describe that scoped implementation. Unprefixed tokens and the legacy sections below describe the retained defaults, not the blue authenticated shell. White cards/surfaces and Kanit remain shared.
-- Login and routes outside the authenticated shell retain the legacy red identity. Print has its own white-background/hidden-navigation rules; it has not received a full redesign.
-- Screen reports now use the B report header, filter, summary, table and chart foundations. Print/PDF remains separately governed. Tasks, profiles and operational forms inherit B tokens and navigation, but their detailed redesign is deferred to Milestone 6.
+- `/login` (using `.campus-workspace.campus-workspace-auth`), the PWA manifest (`#3454cf` / `#eef1fc`), viewport `themeColor`, and `public/offline.html` now share the Campus Workspace B identity. Print keeps its own white-background/hidden-navigation rules.
+- Screen reports use the B report header, filter, summary, table and chart foundations; operational forms, home panels, notices, and info banners use semantic B tokens (`brand-soft`, `brand-border`, `surface-strong`, `muted`) instead of ad-hoc `sky-*`/`slate-*` classes. Default `Card` radius is `12px` (`rounded-xl`), while home panels use `16px`. Print/PDF and the approved student ID card remain separately governed.
+- High-traffic admin operational pages (`/admin/people`, `/admin/data-health`, `/admin/settings`) now follow the same Campus Workspace B patterns: unified `FilterToolbar` with flat non-nested `divide-y` mobile lists, solid `SectionNav` (`min-h-11`, `rounded-xl`), `CardHeader` icon chips on `bg-surface-strong/70`, `MetricStrip` with semantic tones/units and drill-down links, and Thai Buddhist date formatting.
 - `prototypes/campus-workspace/DESIGN.md` records the approved prototype. Production CSS is authoritative for implemented values: for example, production active tint is `campus-accent`, rather than assuming every prototype value was copied unchanged.
 
 ### Visual rules
@@ -140,7 +141,7 @@ PWA updates activate in the background without showing a technical update prompt
 
 ### Shell and responsive behavior
 
-The white header is sticky. At 1024px and above, navigation is horizontal in the header; below that breakpoint it is fixed to the bottom with safe-area padding and an all-menu dialog. This production breakpoint differs from the prototype's 900px breakpoint. The container is capped at 90rem with fluid 1rem–2.5rem side padding. Summary cells change from two to four columns at 640px.
+The white header is sticky. On staff desktop (`≥1024px`), the utility cluster groups `QuickJump` (`Ctrl+K` / `⌘K` command palette with multi-token Thai/English menu search and people-search shortcut), `NotificationBell`, and `AccountMenu` (profile, password, notifications, and sign-out in one popover with `data-sensitive-identity` markers). Navigation shows 6 role-tailored links plus the searchable all-menu drawer on desktop, while preserving the 5-slot fixed bottom bar with safe-area padding below `1024px`. Nested staff routes render clickable `DashboardBreadcrumb` links above page content with zero added height on top-level/home pages. The container is capped at 90rem with fluid 1rem–2.5rem side padding. Summary cells change from two to four columns at 640px.
 
 `WorkspaceHeaderMetrics` measures the actual header height with `ResizeObserver` and shares `--campus-header-height` with sticky consumers; CSS heights are fallbacks, not fixed assumptions for enlarged text. Sticky submenus/editors sit below the measured shell. Mobile page-bottom actions and content reserve space above navigation; dialog footers keep their own top-layer bottom edge. Home daily-operation lists use normal page scrolling rather than a nested scroll region.
 

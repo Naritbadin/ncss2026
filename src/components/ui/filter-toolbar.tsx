@@ -14,7 +14,7 @@ export function FilterToolbar({
   return (
     <section
       aria-label={label}
-      className={cn("report-filter rounded-xl border bg-slate-50/80 p-4 sm:p-5", className)}
+      className={cn("report-filter rounded-xl border bg-surface-strong p-4 sm:p-5", className)}
     >
       {children}
     </section>

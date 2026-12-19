@@ -261,20 +261,20 @@ export default async function ExecutiveDashboardPage() {
         <div className="campus-disclosure-body space-y-6">
       <section className="panel-surface overflow-hidden rounded-xl text-card-foreground" aria-labelledby="executive-alert-title">
         <div className="grid lg:grid-cols-[minmax(18rem,0.78fr)_minmax(0,1.22fr)]">
-          <div className="flex min-h-full flex-col justify-between bg-sky-50 p-5 sm:p-7 lg:p-8">
+          <div className="flex min-h-full flex-col justify-between bg-brand-soft/60 p-5 sm:p-7 lg:p-8">
             <div>
               <div className={`inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-sm font-medium ${summaryTone}`}>
               <SummaryIcon className="h-5 w-5" aria-hidden="true" />
               สถานการณ์วันนี้
               </div>
               <h2 className="mt-5 max-w-xl text-3xl font-semibold leading-tight sm:text-4xl" id="executive-alert-title">{dayState.label}</h2>
-              <p className="mt-3 max-w-xl text-sm leading-6 text-slate-600 sm:text-base">
+              <p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground sm:text-base">
                 {dayState.activeSignals
                   ? `พบ ${dayState.activeSignals} กลุ่มงานที่ควรเปิดตรวจสอบก่อนดูรายงานภาพรวม`
                   : "ไม่พบห้อง นักเรียน หรือบุคลากรที่ต้องติดตามจากข้อมูลที่บันทึกวันนี้"}
               </p>
             </div>
-            <dl className="mt-8 grid grid-cols-3 gap-3 border-t border-sky-200 pt-5">
+            <dl className="mt-8 grid grid-cols-3 gap-3 border-t border-brand-border pt-5">
               <SummaryStat label="ห้องเช็กแล้ว" value={pct(stats.checkedRooms, stats.totalRooms)} />
               <SummaryStat label={`มีผล · ขอเข้าสาย ${stats.authorizedLate}`} value={pct(stats.recorded, stats.totalStudents)} />
               <SummaryStat label="บุคลากรลงเวลา" value={pct(Number(staff.checked_in), Number(staff.total_staff))} />
@@ -329,7 +329,7 @@ export default async function ExecutiveDashboardPage() {
         <section className="space-y-4" aria-labelledby="rooms-follow-up-title">
           <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div className="flex items-start gap-3">
-              <span className="flex min-h-11 min-w-11 items-center justify-center rounded-lg bg-sky-100 px-2 text-lg font-semibold tabular-nums text-sky-800" aria-hidden="true">
+              <span className="flex min-h-11 min-w-11 items-center justify-center rounded-lg bg-brand-soft px-2 text-lg font-semibold tabular-nums text-brand-foreground" aria-hidden="true">
                 {compactNumber(allRoomsNeedAction.length)}
               </span>
               <div>
@@ -367,7 +367,7 @@ export default async function ExecutiveDashboardPage() {
         </header>
         <div className="grid gap-6 xl:grid-cols-[1.15fr_0.85fr]">
           <Card className="overflow-hidden">
-            <CardHeader className="border-b bg-sky-50/70">
+            <CardHeader className="border-b bg-surface-strong">
               <CardTitle>สถานะการมาเรียนทุกห้อง</CardTitle>
               <CardDescription>เรียงระดับชั้น ม.1 ถึง ม.6 และเลขห้องจากน้อยไปมาก</CardDescription>
             </CardHeader>
@@ -501,7 +501,7 @@ function RoomIssueTags({ room }: { room: ClassroomOverview }) {
 
   return (
     <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-sm">
-      {!room.session_id ? <span className="text-slate-700">ยังไม่มีรอบเช็กชื่อ</span> : null}
+      {!room.session_id ? <span className="text-muted-foreground">ยังไม่มีรอบเช็กชื่อ</span> : null}
       {Number(room.absent_count) > 0 ? <span className="font-medium text-rose-800">ขาด {Number(room.absent_count)}</span> : null}
       {Number(room.late_count) > 0 ? <span className="font-medium text-amber-800">สาย {Number(room.late_count)}</span> : null}
       {unrecorded > 0 ? <span className="text-muted-foreground">ผลยังไม่ครบ {unrecorded}</span> : null}

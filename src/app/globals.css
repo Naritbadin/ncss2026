@@ -18,6 +18,8 @@
   --accent-foreground: #5e0006;
   --destructive: #9b0f06;
   --destructive-foreground: #ffffff;
+  --destructive-hover: #7d0b04;
+  --success: #2f855a;
   --warning: #c7360a;
   --warning-soft: #fff4ec;
   --warning-foreground: #6d1e0a;
@@ -66,6 +68,8 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
+  --color-destructive-hover: var(--destructive-hover);
+  --color-success: var(--success);
   --color-warning: var(--warning);
   --color-warning-soft: var(--warning-soft);
   --color-warning-foreground: var(--warning-foreground);
@@ -106,6 +110,11 @@ p {
 
 * {
   border-color: var(--border);
+}
+
+input,
+textarea {
+  caret-color: var(--brand);
 }
 
 button,
@@ -223,7 +232,7 @@ select {
 }
 
 @media (max-width: 1023px) {
-  .campus-workspace ~ .pwa-lifecycle-notice {
+  .campus-workspace:not(.campus-workspace-auth) ~ .pwa-lifecycle-notice {
     bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
   }
 }

@@ -29,6 +29,7 @@ const accountsByRole = new Map();
 
 function evidenceMask(targetPage) {
   return [
+    targetPage.locator(".campus-header [data-sensitive-identity]"),
     targetPage.locator(".campus-header p.text-sm.font-medium"),
     targetPage.locator(".campus-header p.text-xs"),
     targetPage.locator('.campus-report a[href^="/reports/staff/people/"]'),

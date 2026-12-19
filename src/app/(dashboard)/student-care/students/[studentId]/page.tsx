@@ -297,8 +297,8 @@ export default async function StudentCareDetailPage({ params, searchParams }: Pr
       ) : null}
 
       {hasTeacherPermissions(viewer.role) && !student.is_advisee ? (
-        <div className="flex items-start gap-3 rounded-md border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-950">
-          <ShieldCheck aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-sky-700" />
+        <div className="flex items-start gap-3 rounded-md border border-brand-border bg-brand-soft/60 px-4 py-3 text-sm text-foreground">
+          <ShieldCheck aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-brand" />
           <p>คุณสามารถดูประวัติการดูแลของนักเรียนคนนี้ได้ การเพิ่มหรือแก้ไขบันทึกสงวนไว้สำหรับครูที่ปรึกษาและ Admin</p>
         </div>
       ) : null}

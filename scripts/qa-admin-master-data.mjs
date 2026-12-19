@@ -54,6 +54,18 @@ try {
   const teacherContext = await browser.newContext();
   await teacherContext.addCookies([{ name: "ncss_session", url: baseUrl, value: sessionCookie(fixture.teacherId) }]);
   const teacherPage = await teacherContext.newPage();
+  await teacherPage.addLocatorHandler(
+    teacherPage.locator('dialog[aria-labelledby="push-permission-title"][open]'),
+    async (dialog) => {
+      await dialog.getByRole("button", { name: "ไว้ภายหลัง" }).first().click();
+    },
+  );
+  await teacherPage.addLocatorHandler(
+    teacherPage.locator('dialog[aria-labelledby="daily-announcements-title"][open]'),
+    async (dialog) => {
+      await dialog.evaluate((node) => node.close());
+    },
+  );
   await teacherPage.goto(`${baseUrl}/admin/master-data?tab=departments`, { waitUntil: "load" });
   await expect(teacherPage).toHaveURL(`${baseUrl}/teacher`);
   await teacherPage.goto(`${baseUrl}/admin/settings`, { waitUntil: "load" });
@@ -63,6 +75,18 @@ try {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
   await context.addCookies([{ name: "ncss_session", url: baseUrl, value: sessionCookie(fixture.adminId) }]);
   const page = await context.newPage();
+  await page.addLocatorHandler(
+    page.locator('dialog[aria-labelledby="push-permission-title"][open]'),
+    async (dialog) => {
+      await dialog.getByRole("button", { name: "ไว้ภายหลัง" }).first().click();
+    },
+  );
+  await page.addLocatorHandler(
+    page.locator('dialog[aria-labelledby="daily-announcements-title"][open]'),
+    async (dialog) => {
+      await dialog.evaluate((node) => node.close());
+    },
+  );
   const errors = [];
   page.on("pageerror", error => errors.push({ url: page.url(), message: error.message }));
   await page.goto(`${baseUrl}/admin/master-data?tab=departments&create=1`, { waitUntil: "load" });
@@ -268,6 +292,18 @@ try {
   const executiveContext = await browser.newContext();
   await executiveContext.addCookies([{ name: "ncss_session", url: baseUrl, value: sessionCookie(Number(executiveSaved.id)) }]);
   const executivePage = await executiveContext.newPage();
+  await executivePage.addLocatorHandler(
+    executivePage.locator('dialog[aria-labelledby="push-permission-title"][open]'),
+    async (dialog) => {
+      await dialog.getByRole("button", { name: "ไว้ภายหลัง" }).first().click();
+    },
+  );
+  await executivePage.addLocatorHandler(
+    executivePage.locator('dialog[aria-labelledby="daily-announcements-title"][open]'),
+    async (dialog) => {
+      await dialog.evaluate((node) => node.close());
+    },
+  );
   await executivePage.goto(`${baseUrl}/executive`, { waitUntil: "load" });
   await expect(executivePage).toHaveURL(`${baseUrl}/executive`);
   await executivePage.goto(`${baseUrl}/admin/settings`, { waitUntil: "load" });

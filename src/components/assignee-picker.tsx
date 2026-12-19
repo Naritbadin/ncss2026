@@ -20,7 +20,7 @@ export function AssigneePicker({ options, selectedIds }: { options: AssigneeOpti
   const selectedNames = options.filter((person) => selected.has(Number(person.id))).map((person) => person.label);
 
   return (
-    <div className="mt-2 rounded-md border bg-slate-50 p-2">
+    <div className="mt-2 rounded-md border bg-surface-strong p-2">
       {[...selected]
         .filter((id) => !visibleIds.has(id))
         .map((id) => <input key={id} name="assigneeIds" type="hidden" value={id} />)}

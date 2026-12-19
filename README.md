@@ -2,12 +2,12 @@
 
 ระบบสารสนเทศโรงเรียนสำหรับโรงเรียนนาจานศึกษา ครอบคลุมข้อมูลนักเรียน บุคลากร ปีการศึกษา ห้องเรียน ครูที่ปรึกษา การมาเรียน การมาปฏิบัติงาน งานติดตามและหนังสือเข้า ปฏิทิน ประกาศ รูปทะเบียนบุคคล SDQ ระบบดูแลช่วยเหลือนักเรียน การแจ้งเตือน PWA และรายงานสำหรับผู้บริหาร
 
-Production: [https://2026.ncss.ac.th](https://2026.ncss.ac.th) (รุ่นปัจจุบันที่ deploy: `v2.10.1`)
+Production: [https://2026.ncss.ac.th](https://2026.ncss.ac.th) (รุ่นล่าสุด: `v2.11.0`)
 
 ## เทคโนโลยีหลัก
 
 - Next.js `15.5.28` App Router, React `19.2.4` และ TypeScript
-- Tailwind CSS 4 และ component ภายในโปรเจกต์ (Campus Workspace B สำหรับพื้นที่หลังเข้าสู่ระบบ)
+- Tailwind CSS 4 และ component ภายในโปรเจกต์ (Campus Workspace B ทั้งหน้าเข้าสู่ระบบและพื้นที่ใช้งาน)
 - MySQL ผ่าน `mysql2/promise`
 - `pdf-lib` และ TH Sarabun สำหรับรายงาน PDF ทางการ 7 แบบ
 - `recharts` (โหลดแบบ deferred), `@dnd-kit/*` (จัดลำดับเลขที่นักเรียน), `sharp` (ประมวลผลรูปทะเบียนบุคคล), `read-excel-file` (นำเข้า DMC) และ `web-push` (แจ้งเตือน PWA)

@@ -59,7 +59,7 @@ export function MetricStrip({
         );
         const itemClassName = cn(
           "panel-surface flex min-w-0 items-start gap-3 rounded-xl p-4 sm:p-5",
-          item.href && "interactive-lift hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/40",
+          item.href && "interactive-lift hover:bg-surface-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/40",
           item.active && "ring-2 ring-brand/25",
         );
 

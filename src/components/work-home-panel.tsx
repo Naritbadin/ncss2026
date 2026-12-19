@@ -9,7 +9,7 @@ export function WorkHomePanel({ items }: { items: WorkItemRow[] }) {
   const visible = items.slice(0, 5);
   return (
     <section className="overflow-hidden rounded-xl border bg-card" aria-labelledby="home-work-title">
-      <header className="flex items-start justify-between gap-4 border-b bg-slate-50 px-4 py-4 sm:px-5">
+      <header className="flex items-start justify-between gap-4 border-b bg-surface-strong px-4 py-4 sm:px-5">
         <div><h2 className="flex items-center gap-2 font-semibold" id="home-work-title"><BriefcaseBusiness className="h-5 w-5 text-brand" />งานที่กำลังติดตาม</h2><p className="mt-1 text-sm text-muted-foreground">งานโรงเรียนที่ยังแสดงอยู่และได้รับมอบหมาย</p></div>
         <Button asChild size="sm" variant="outline"><Link href="/work">ดูงานทั้งหมด</Link></Button>
       </header>

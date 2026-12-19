@@ -28,6 +28,23 @@ const requestedRoles = new Set(
 );
 const results = [];
 let activePage;
+async function dismissStartupDialogs(page) {
+  for (let pass = 0; pass < 2; pass += 1) {
+    const pushDismiss = page.locator('dialog[aria-labelledby="push-permission-title"][open]').getByRole("button", { name: "ไว้ภายหลัง" }).first();
+    if (await pushDismiss.count()) {
+      await pushDismiss.click().catch(() => {});
+      await page.waitForTimeout(100);
+    }
+    await page.evaluate(() => {
+      // Closing the native dialogs is local UI state only; do not acknowledge
+      // announcements or write notification preferences during QA.
+      document.querySelector('dialog[aria-labelledby="push-permission-title"][open]')?.close();
+      document.querySelector('dialog[aria-labelledby="daily-announcements-title"][open]')?.close();
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    });
+  }
+  await page.evaluate(() => document.fonts.ready);
+}
 const fixture = { classroomId: null, studentAccountId: null, studentId: null, userIds: [] };
 const accountsByRole = new Map();
 try {
@@ -92,17 +109,25 @@ try {
       });
       const page = await context.newPage();
       activePage = page;
+      await page.addLocatorHandler(
+        page.locator('dialog[aria-labelledby="push-permission-title"][open]'),
+        async (promptDialog) => {
+          await promptDialog.getByRole("button", { name: "ไว้ภายหลัง" }).first().click();
+        },
+      );
       const errors = [];
       page.on("pageerror", (error) => errors.push(`${new URL(page.url()).pathname}: ${error.stack ?? error.message}`));
       const routePath = `/${role}`;
       const response = await page.goto(`${base}${routePath}`, { waitUntil: "networkidle" });
       assert.equal(response.status(), 200);
       assert.equal(new URL(page.url()).pathname, routePath);
+      await dismissStartupDialogs(page);
+      // Reset Chromium's sequential focus starting point after dismissing startup dialogs
+      // so Tab verifies the skip link as the first tab stop from the top of the document.
       await page.evaluate(() => {
-        // Closing the native dialog is local UI state only; do not acknowledge
-        // announcements in the database during a visual/navigation check.
-        document.querySelector('dialog[aria-labelledby="daily-announcements-title"]')?.close();
-        return document.fonts.ready;
+        document.body.setAttribute("tabindex", "-1");
+        document.body.focus({ preventScroll: true });
+        document.body.removeAttribute("tabindex");
       });
       const skipLink = page.getByRole("link", { name: "ข้ามไปยังเนื้อหาหลัก" });
       await page.keyboard.press("Tab");
@@ -192,8 +217,7 @@ try {
         await page.waitForURL((url) => url.pathname === profilePath, { timeout: 60000 });
         await page.waitForLoadState("networkidle");
         await page.locator("main nav.campus-sticky-below-shell").first().waitFor();
-        await page.evaluate(() => document.fonts.ready);
-        await page.evaluate(() => document.querySelector('dialog[aria-labelledby="daily-announcements-title"]')?.close());
+        await dismissStartupDialogs(page);
         const sectionNav = page.locator("main nav.campus-sticky-below-shell").first();
         await sectionNav.evaluate((node) => { scrollTo(0, node.getBoundingClientRect().top + scrollY + 250); });
         const headerBottom = async () => page.locator(".campus-header").evaluate((node) => node.getBoundingClientRect().bottom);
@@ -217,7 +241,7 @@ try {
             await report.finished();
             assert.equal(report.status(), 200);
             await page.locator("#staff-list").waitFor();
-            await page.evaluate(() => document.querySelector('dialog[aria-labelledby="daily-announcements-title"]')?.close());
+            await dismissStartupDialogs(page);
             assert.ok(await page.getByRole("button", { name: /ตรวจสอบแล้ว|ยืนยัน/ }).count() > 0, "Historical report exposes verification action");
           } else console.log("NOTE: no unverified development record; report-action check not exercised");
         }
